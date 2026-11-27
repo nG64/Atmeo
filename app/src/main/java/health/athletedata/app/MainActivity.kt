@@ -1,0 +1,121 @@
+package health.athletedata.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
+import health.athletedata.app.ui.AthleteTheme
+import health.athletedata.app.ui.SettingsDialog
+import health.athletedata.app.ui.SleepScreen
+import health.athletedata.app.ui.TodayScreen
+import health.athletedata.app.ui.ToolsScreen
+import health.athletedata.app.ui.TrainingScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { AthleteTheme { App() } }
+    }
+}
+
+private data class Tab(val title: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("Heute", Icons.Filled.FavoriteBorder),
+    Tab("Schlaf", Icons.Filled.Bedtime),
+    Tab("Training", Icons.Filled.DirectionsBike),
+    Tab("Tools", Icons.Filled.Build),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun App(vm: AppViewModel = viewModel()) {
+    val apiKey by vm.apiKey.collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showSettings by rememberSaveable { mutableStateOf(apiKey.isBlank()) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(tabs[tab].title) },
+                actions = {
+                    IconButton(onClick = {
+                        when (tab) {
+                            0 -> vm.loadToday(force = true)
+                            1 -> vm.loadSleep(force = true)
+                            2 -> vm.loadTraining(force = true)
+                            3 -> vm.loadTools(force = true)
+                        }
+                    }) { Icon(Icons.Filled.Refresh, "Aktualisieren") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { i, t ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Icon(t.icon, t.title) },
+                        label = { Text(t.title) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        val mod = Modifier.padding(padding)
+        if (apiKey.isNotBlank()) {
+            LaunchedEffect(tab, apiKey) {
+                when (tab) {
+                    0 -> vm.loadToday()
+                    1 -> vm.loadSleep()
+                    2 -> vm.loadTraining()
+                    3 -> vm.loadTools()
+                }
+            }
+        }
+        when (tab) {
+            0 -> TodayScreen(vm, mod)
+            1 -> SleepScreen(vm, mod)
+            2 -> TrainingScreen(vm, mod)
+            3 -> ToolsScreen(vm, mod)
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            current = apiKey,
+            onDismiss = { showSettings = false },
+            onSave = { vm.saveApiKey(it); showSettings = false },
+        )
+    }
+}
