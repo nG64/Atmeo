@@ -17,6 +17,8 @@ sealed interface Load<out T> {
     data class Ok<T>(val value: T) : Load<T>
 }
 
+data class ToolsData(val tools: List<ToolInfo>, val connected: Set<String>)
+
 data class TodayData(val readiness: JSONObject?, val pmc: JSONObject?, val errors: List<String>)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -36,8 +38,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val training: StateFlow<Load<JSONObject>> = _training
     val trainingDays = MutableStateFlow(28)
 
-    private val _tools = MutableStateFlow<Load<List<ToolInfo>>>(Load.Idle)
-    val tools: StateFlow<Load<List<ToolInfo>>> = _tools
+    private val _tools = MutableStateFlow<Load<ToolsData>>(Load.Idle)
+    val tools: StateFlow<Load<ToolsData>> = _tools
 
     private val _toolResult = MutableStateFlow<Load<String>>(Load.Idle)
     val toolResult: StateFlow<Load<String>> = _toolResult
@@ -99,7 +101,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && _tools.value is Load.Ok) return
         _tools.value = Load.Loading
         viewModelScope.launch {
-            _tools.value = runCatching { client.listTools() }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+            _tools.value = runCatching {
+                val list = client.listTools()
+                val connected = runCatching {
+                    ToolCatalog.parseConnected(client.callToolText("athletedata_subscription_status"))
+                }.getOrDefault(emptySet())
+                ToolsData(list, connected)
+            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
         }
     }
 
