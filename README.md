@@ -17,7 +17,8 @@ Native Android-App (Kotlin, Jetpack Compose) für den gehosteten
 - **Schlaf** – 7/14/30 Nächte, Diagramm nach Schlafphasen, Score, HRV, SpO₂, Atmung.
 - **Training** – Stunden/Einheiten/Load nach Sportart, Plan-Erfüllung inkl. verpasster Einheiten,
   Wochenumfang, Pulszonen-Verteilung.
-- **Tools** – Explorer für alle Tools des Servers: suchen, Argumente als JSON eingeben, ausführen.
+- **Tools** – alle Tools des Servers, gruppiert nach Funktion (Schlaf, Fitness, Ernährung, Uhr …) oder nach App
+  (verbundene Apps zuerst). Suche, Filter „Nur lesen“, Markierung für Tools, die Daten ändern.
 
 Der API-Key liegt nur lokal in den App-Einstellungen (privater App-Speicher, kein Backup).
 
