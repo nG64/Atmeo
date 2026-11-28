@@ -43,6 +43,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.Pool
+import androidx.compose.material.icons.filled.Rowing
+import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -346,3 +355,36 @@ fun prettyDate(iso: String?): String {
 fun shortWeekday(iso: String?): String = runCatching {
     weekdays[java.time.LocalDate.parse(iso!!.take(10)).dayOfWeek.value - 1]
 }.getOrDefault("")
+
+// ---------- Sportarten ----------
+
+data class SportStyle(val name: String, val color: Color, val icon: ImageVector)
+
+private val sportStyles = mapOf(
+    "ride" to SportStyle("Radfahren", Teal, Icons.Filled.DirectionsBike),
+    "run" to SportStyle("Laufen", Color(0xFFFF8A3D), Icons.Filled.DirectionsRun),
+    "swim" to SportStyle("Schwimmen", LoadBlue, Icons.Filled.Pool),
+    "strength" to SportStyle("Kraft", Color(0xFFB07CFF), Icons.Filled.FitnessCenter),
+    "walk" to SportStyle("Gehen", Color(0xFF9BD34C), Icons.Filled.DirectionsWalk),
+    "hike" to SportStyle("Wandern", Color(0xFF9BD34C), Icons.Filled.DirectionsWalk),
+    "row" to SportStyle("Rudern", Color(0xFFFF5CA8), Icons.Filled.Rowing),
+    "rest" to SportStyle("Ruhetag", TextSecondary, Icons.Filled.Hotel),
+)
+
+fun sport(s: String): SportStyle = sportStyles[s.lowercase()] ?: SportStyle(s, TextSecondary, Icons.Filled.SportsScore)
+
+/** "1h18m44s" → Minuten */
+fun durationToMin(d: String?): Double? {
+    if (d.isNullOrBlank()) return null
+    val m = Regex("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?").matchEntire(d.trim()) ?: return null
+    val (h, mi, se) = m.destructured
+    if (h.isEmpty() && mi.isEmpty() && se.isEmpty()) return null
+    return (h.toIntOrNull() ?: 0) * 60.0 + (mi.toIntOrNull() ?: 0) + (se.toIntOrNull() ?: 0) / 60.0
+}
+
+/** Minuten → "1:18 h" bzw. "46 min" */
+fun prettyDuration(min: Double?): String = when {
+    min == null -> "–"
+    min < 60 -> "${Math.round(min)} min"
+    else -> minutesToHm(min) + " h"
+}

@@ -48,7 +48,10 @@ class ScreenshotTest {
             containerColor = Bg,
             topBar = { androidx.compose.material3.TopAppBar(title = { androidx.compose.material3.Text("Heute") }) },
         ) { pad ->
-            health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList())), Modifier.padding(pad), onRetry = {}) {
+            val today = java.time.LocalDate.now().toString()
+            val acts = JSONObject(res("activities.json").replace("TODAY", today))
+            val plan = JSONObject(res("plan.json").replace("TODAY", today))
+            health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier.padding(pad), onRetry = {}) {
                 TodayContent(it)
             }
         }
