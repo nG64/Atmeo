@@ -76,7 +76,7 @@ private fun TotalsCard(t: JSONObject) {
         MetricRow(
             { m -> Metric("Stunden", t.num("hours").fmt(1), m, sub = "${t.num("hours_per_week").fmt(1)} pro Woche") },
             { m -> Metric("Einheiten", t.num("sessions").fmt(), m) },
-            { m -> Metric("Belastung", t.num("load").fmt(), m, color = LoadBlue) },
+            { m -> Metric("Belastung", t.num("load").fmt(), m, color = LoadBlue, info = Info.LOAD) },
         )
         val bySport = t.optJSONObject("by_sport")
         val dist = t.optJSONObject("by_sport_distance_display")
@@ -150,7 +150,7 @@ private fun PlanCard(p: JSONObject) {
     val pct = p.num("completion_pct")
     val color = if ((pct ?: 0.0) >= 85) RecGreen else RecYellow
     DarkCard {
-        Caps("Trainingsplan")
+        Caps("Trainingsplan", info = Info.PLAN)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(((pct ?: 0.0) / 100).toFloat(), color, 84.dp, stroke = 8.dp) {
@@ -187,7 +187,7 @@ private fun HrZonesCard(z: JSONObject) {
     val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
     val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "Maximal")
     DarkCard {
-        Caps("Pulszonen · ${z.num("total_hours").fmt(1)} h")
+        Caps("Pulszonen · ${z.num("total_hours").fmt(1)} h", info = Info.HR_ZONES)
         Spacer(Modifier.height(10.dp))
         (1..5).forEach { i ->
             val zo = zones.optJSONObject("z$i") ?: return@forEach

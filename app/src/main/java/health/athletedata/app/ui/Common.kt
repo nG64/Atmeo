@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,11 +109,22 @@ fun AthleteTheme(content: @Composable () -> Unit) {
 
 /** Kleine Überschrift in Großbuchstaben mit Sperrung. */
 @Composable
-fun Caps(text: String, modifier: Modifier = Modifier, color: Color = TextSecondary) {
-    Text(
-        text.uppercase(), modifier = modifier, color = color,
-        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp),
-    )
+fun Caps(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = TextSecondary,
+    info: Info? = null,
+    infoExtra: String? = null,
+) {
+    val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+    if (info == null) {
+        Text(text.uppercase(), modifier = modifier, color = color, style = style)
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Text(text.uppercase(), color = color, style = style)
+            InfoIcon(info, infoExtra, size = 12)
+        }
+    }
 }
 
 @Composable
@@ -157,8 +169,16 @@ fun Ring(
 
 /** Ring mit großer Zahl und Beschriftung darunter. */
 @Composable
-fun DialStat(label: String, value: String, unit: String?, progress: Float, color: Color, size: Dp, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+fun DialStat(
+    label: String, value: String, unit: String?, progress: Float, color: Color, size: Dp, modifier: Modifier = Modifier,
+    info: Info? = null, infoExtra: String? = null,
+) {
+    var show by remember { mutableStateOf(false) }
+    if (show && info != null) InfoDialog(info, infoExtra) { show = false }
+    Column(
+        modifier.then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -169,14 +189,23 @@ fun DialStat(label: String, value: String, unit: String?, progress: Float, color
             }
         }
         Spacer(Modifier.height(6.dp))
-        Caps(label, color = color)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps(label, color = color)
+            if (info != null) {
+                Spacer(Modifier.width(3.dp))
+                Icon(androidx.compose.material.icons.Icons.Outlined.Info, null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(12.dp))
+            }
+        }
     }
 }
 
 @Composable
-fun Metric(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, color: Color? = null, size: Int = 24) {
+fun Metric(
+    label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, color: Color? = null, size: Int = 24,
+    info: Info? = null, infoExtra: String? = null,
+) {
     Column(modifier) {
-        Caps(label)
+        Caps(label, info = info, infoExtra = infoExtra)
         Spacer(Modifier.height(4.dp))
         Text(value, fontSize = size.sp, fontWeight = FontWeight.Bold, color = color ?: TextPrimary, maxLines = 1, softWrap = false)
         if (sub != null) Text(sub, fontSize = 12.sp, color = TextSecondary)

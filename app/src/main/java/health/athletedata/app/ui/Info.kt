@@ -1,0 +1,116 @@
+package health.athletedata.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Erklärungen, die per ⓘ bzw. Antippen als kleines Fenster aufgehen. */
+enum class Info(val title: String, val body: String) {
+    SLEEP_SCORE("Schlaf-Score",
+        "Die Bewertung deiner Nacht von 0 bis 100, berechnet von deinem Gerät (hier meist Garmin). Sie fasst Dauer, Tief- und REM-Schlaf, Unterbrechungen und Stress in der Nacht zusammen.\n\n80–100: gut erholsam · 60–79: okay · unter 60: eher schlecht."),
+    READINESS("Bereitschaft",
+        "athletedatas Antwort auf die Frage: Wie hart kannst du heute trainieren?\n\nSie startet bei deiner Erholung und zieht Punkte ab, wenn deine Trainingsbelastung zuletzt sehr hoch war.\n\n90+: hart trainieren · 57–89: normal · 50–56: locker · unter 50: Erholung priorisieren.\n\nWichtig: Die Skala ist auf dich zugeschnitten – etwa 65 ist dein Normalwert, nicht „halb fit“."),
+    RECOVERY("Erholung",
+        "Wie gut sich dein Körper erholt hat – nur aus Körpersignalen: HRV und Ruhepuls im Vergleich zu deinem 60-Tage-Durchschnitt, dazu Schlaf und Schlafschuld. Das Training der letzten Tage fließt hier nicht ein, das macht erst die Bereitschaft."),
+    INFLUENCES("Was deine Erholung beeinflusst",
+        "Wie viele Punkte jeder Faktor zu deiner Erholung beiträgt. Grüne Balken heben sie an, rote ziehen sie nach unten.\n\nBeispiel: Eine HRV deutlich über deinem Durchschnitt bringt Plus, eine hohe Schlafschuld kostet Punkte."),
+    RECOMMENDATION("Empfehlung",
+        "Die Tagesempfehlung von athletedata aus HRV, Ruhepuls und Schlaf. Sie sagt, ob du deinen Plan wie geschrieben durchziehen kannst oder lieber reduzieren solltest.\n\nWie du dich fühlst, zählt mehr als die Zahl – sie ist eine Orientierung."),
+    FITNESS("Fitness (CTL)",
+        "Dein durchschnittliches Training der letzten rund 6 Wochen. Sie steigt langsam, wenn du regelmäßig trainierst, und sinkt langsam bei Pausen – sozusagen die Größe deines „Motors“.\n\nDie Zahl hat kein Maximum und ist nur mit deinen eigenen Werten vergleichbar."),
+    FATIGUE("Ermüdung (ATL)",
+        "Dein durchschnittliches Training der letzten rund 7 Tage. Sie reagiert schnell: Nach harten Tagen steigt sie stark, nach ruhigen Tagen fällt sie schnell wieder."),
+    FORM("Form (TSB)",
+        "Form = Fitness − Ermüdung. Sie zeigt, wie frisch oder müde du gerade bist.\n\nüber +25: sehr frisch (auf Dauer Fitnessverlust)\n+5 bis +25: frisch, ideal für Wettkämpfe\n−10 bis +5: neutral\n−30 bis −10: produktiver Trainingsbereich\nunter −30: hohe Belastung, Überlastungsrisiko\n\nDer Ring zeigt die Form zu Tagesbeginn – das Training von heute ist darin noch nicht enthalten."),
+    PMC("Trainingszustand",
+        "Fitness, Ermüdung und Form zusammen beschreiben deinen Trainingszustand.\n\n„Rampe“ ist, wie stark deine Fitness pro Woche steigt. Bis etwa +5 pro Woche gilt als gut verträglich, deutlich mehr erhöht das Verletzungsrisiko.\n\n„Fitness im Jahresvergleich“ zeigt, wo du heute zwischen deinem tiefsten und höchsten Wert der letzten 12 Monate stehst."),
+    ZONES("Deine Zonen heute",
+        "Deine Puls- und Leistungsbereiche für heute. Bist du gut erholt, werden sie leicht (max. 5 %) nach oben verschoben, bist du müde, etwas nach unten.\n\nZ1 Regeneration · Z2 Grundlage · Z3 Tempo · Z4 Schwelle · Z5+ hart.\nHat deine geplante Einheit eigene Vorgaben, gelten diese."),
+    LOAD("Belastung",
+        "Wie anstrengend eine Einheit für deinen Körper war, ähnlich dem TSS aus TrainingPeaks. Sie hängt von Dauer und Intensität ab: Eine Stunde genau an deiner Schwelle ergibt etwa 100.\n\nAus dieser Belastung werden Fitness, Ermüdung und Form berechnet. Garmin zeigt eine andere Skala (Trainingsbelastung) – beide sind richtig."),
+    SESSIONS("Einheiten heute",
+        "Alle heute aufgezeichneten Einheiten aus deinen verbundenen Apps (Garmin, Rouvy, Hevy …), doppelte Aufzeichnungen werden zusammengefasst. Antippen öffnet die Details.\n\n„✓ Plan“ markiert die Einheit, die zu deinem Trainingsplan gehört."),
+    SEASON("Zielrennen",
+        "Fitness: dein aktueller Wert.\nSoll heute: wo du laut Soll-Kurve heute stehen solltest.\nZiel: die Fitness, die du zum Rennen erreichen willst.\n\nDie Soll-Kurve steigt gleichmäßig vom Saisonstart bis zum Ziel am Ende der Spitzenphase. Ein paar Punkte darunter sind normal, z. B. nach Erholungswochen."),
+    ARC("Trainingsbogen",
+        "Durchgezogene Linie: deine tatsächliche Fitness.\nGestrichelt: die Soll-Kurve bis zum Rennen.\nGrüne Linie: dein Ziel.\nBalken: Belastung pro Woche – weiß erledigt, grau geplant.\nFarbige Flächen: Trainingsphasen."),
+    PHASES("Trainingsphasen",
+        "Grundlage: viel lockeres Training, um den Motor aufzubauen.\nAufbau: mehr wettkampfnahe, intensive Einheiten.\nSpitze: höchste Belastung, rennspezifisch.\nTapering: weniger Umfang, damit du frisch wirst.\nRennwoche: nur noch kurze Aktivierung."),
+    ON_TRACK("Auf Kurs?",
+        "Nötig: wie viel deine Fitness ab jetzt pro Woche steigen muss, um das Ziel rechtzeitig zu erreichen.\nZuletzt: wie viel sie in den letzten 4 Wochen tatsächlich gestiegen ist.\nAbstand: wie weit du gerade über (+) oder unter (−) der Soll-Kurve liegst."),
+    STAGES("Schlafphasen",
+        "Tiefschlaf: körperliche Erholung, Reparatur der Muskeln.\nLeichtschlaf: der größte Anteil, Übergang zwischen den Phasen.\nREM: Traumschlaf, wichtig für Kopf und Lernen.\nWach: kurze Wachphasen sind völlig normal.\n\nTypisch: 15–25 % Tief, 20–25 % REM."),
+    HYPNOGRAM("Schlafverlauf",
+        "Zeigt, wann du in der Nacht in welcher Phase warst. Normal sind 4–6 Zyklen pro Nacht: Tiefschlaf vor allem in der ersten Nachthälfte, REM-Phasen werden zum Morgen hin länger."),
+    SLEEP_RATING("Bewertung",
+        "Die Einschätzung deines Geräts zu den einzelnen Teilen deiner Nacht – von „Schwach“ über „Mittel“ und „Gut“ bis „Sehr gut“."),
+    HR_ZONES("Pulszonen",
+        "Wie viel Zeit du in welchem Pulsbereich verbracht hast.\n\nZone 1 Regeneration · Zone 2 Grundlage · Zone 3 Tempo · Zone 4 Schwelle · Zone 5 Maximal.\n\nFür die Langdistanz zählt vor allem viel Zeit in Zone 1–2."),
+    POWER_ZONES("Leistungszonen",
+        "Wie viel Zeit du in welchem Wattbereich gefahren bist, berechnet aus deiner FTP (215 W).\n\nZone 2 ist dein Grundlagenbereich, Zone 4 rund um die Schwelle, ab Zone 5 wird es richtig hart."),
+    BEST_POWER("Beste Leistung",
+        "Deine höchste Durchschnittsleistung über verschiedene Zeitspannen in dieser Einheit – z. B. die stärksten 5 Minuten. Persönliche Bestwerte siehst du erst im Vergleich mit allen Fahrten."),
+    ACTIVITY_METRICS("Kennzahlen",
+        "NP (normalisierte Leistung): Watt, die die Belastung besser abbilden als der Durchschnitt, weil harte Abschnitte stärker zählen.\n\nIntensität (IF): NP geteilt durch deine FTP. 0,75 ist locker, 0,85–0,95 zügig, 1,0 entspricht einer Stunde Vollgas.\n\nBelastung: siehe ⓘ bei „Einheiten heute“."),
+    WIND("Wind",
+        "Woher der Wind relativ zu deiner Fahrtrichtung kam, als Anteil der Strecke – berechnet aus Winddaten am Ort und deiner GPS-Richtung. Gegenwind = innerhalb von 60° von vorne, Rückenwind = innerhalb von 60° von hinten."),
+    PLAN("Trainingsplan",
+        "Wie viele deiner geplanten Einheiten du im Zeitraum erledigt hast. Ab etwa 85 % gilt der Plan als eingehalten.\n\nSchlüsseleinheiten sind die wichtigsten Einheiten der Woche."),
+}
+
+/** Kleines Fenster mit der Erklärung, optional mit einem persönlichen Zusatz. */
+@Composable
+fun InfoDialog(info: Info, extra: String? = null, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardBg2,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(info.title, color = TextPrimary, fontWeight = FontWeight.Bold) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { InfoContent(info, extra) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Verstanden", color = TextPrimary) } },
+    )
+}
+
+/** ⓘ-Symbol, das beim Antippen die Erklärung öffnet. */
+@Composable
+fun InfoIcon(info: Info, extra: String? = null, color: Color = TextSecondary, size: Int = 14) {
+    var show by remember { mutableStateOf(false) }
+    Icon(
+        Icons.Outlined.Info, "Erklärung: ${info.title}", tint = color.copy(alpha = 0.8f),
+        modifier = Modifier.size(size.dp + 10.dp).clickable { show = true }.padding(5.dp),
+    )
+    if (show) InfoDialog(info, extra) { show = false }
+}
+
+
+/** Inhalt des Info-Fensters (eigener Baustein, damit er auch ohne Dialog testbar ist). */
+@Composable
+fun InfoContent(info: Info, extra: String?) {
+    if (extra != null) {
+        Text(extra, color = RecGreen, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+        Spacer(Modifier.height(12.dp))
+    }
+    Text(info.body, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+}

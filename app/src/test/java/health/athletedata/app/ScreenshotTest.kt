@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -95,6 +97,20 @@ class ScreenshotTest {
     }
 
     @Test fun seasonScreen() = shot("11_saison") { health.athletedata.app.ui.SeasonContent(season()) }
+
+    @Test fun infoForm() = shot("12_info_form") {
+        val ctx = JSONObject().put("tsb", -14.9).put("ctl", 73).put("atl", 87.9)
+        androidx.compose.foundation.layout.Box(Modifier.padding(24.dp)) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.background(health.athletedata.app.ui.CardBg2, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(24.dp)
+            ) {
+                androidx.compose.material3.Text("Form (TSB)", color = health.athletedata.app.ui.TextPrimary, fontSize = 22.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+                health.athletedata.app.ui.InfoContent(health.athletedata.app.ui.Info.FORM, health.athletedata.app.ui.formExtra(10.9, ctx))
+            }
+        }
+    }
 
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
