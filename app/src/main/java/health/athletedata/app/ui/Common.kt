@@ -64,6 +64,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.LaunchedEffect
 import health.athletedata.app.Load
 import org.json.JSONObject
 
@@ -157,11 +160,16 @@ fun Ring(
     modifier: Modifier = Modifier,
     center: @Composable () -> Unit,
 ) {
+    val anim = remember { androidx.compose.animation.core.Animatable(if (Motion.enabled) 0f else progress.coerceIn(0f, 1f)) }
+    LaunchedEffect(progress) {
+        if (Motion.enabled) anim.animateTo(progress.coerceIn(0f, 1f), androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        else anim.snapTo(progress.coerceIn(0f, 1f))
+    }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(stroke / 2)) {
             val s = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
             drawArc(Track, startAngle = 135f, sweepAngle = 270f, useCenter = false, style = s)
-            val p = progress.coerceIn(0f, 1f)
+            val p = anim.value
             if (p > 0f) drawArc(color, startAngle = 135f, sweepAngle = 270f * p, useCenter = false, style = s)
         }
         center()
@@ -182,9 +190,8 @@ fun DialStat(
     ) {
         Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    value, color = TextPrimary, fontWeight = FontWeight.Black,
-                    fontSize = if (size > 120.dp) 40.sp else 24.sp,
+                AnimatedNumber(
+                    value, color = TextPrimary, fontSize = if (size > 120.dp) 50.sp else 30.sp,
                 )
                 if (unit != null) Text(unit, color = TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
             }
@@ -208,7 +215,8 @@ fun Metric(
     Column(modifier) {
         Caps(label, info = info, infoExtra = infoExtra)
         Spacer(Modifier.height(4.dp))
-        Text(value, fontSize = size.sp, fontWeight = FontWeight.Bold, color = color ?: TextPrimary, maxLines = 1, softWrap = false)
+        Text(value, fontSize = (size * 1.18f).sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+            color = color ?: TextPrimary, maxLines = 1, softWrap = false)
         if (sub != null) Text(sub, fontSize = 12.sp, color = TextSecondary)
     }
 }
@@ -295,10 +303,13 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
 
 @Composable
 fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Row(modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (v, l) ->
             FilterChip(
-                selected = selected == v, onClick = { onSelect(v) }, label = { Text(l) },
+                selected = selected == v,
+                onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(v) },
+                label = { Text(l) },
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = CardBg, labelColor = TextSecondary,
                     selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
@@ -315,7 +326,7 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
         Load.Idle -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.", color = TextSecondary)
         }
-        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RecGreen) }
+        Load.Loading -> Skeleton(modifier)
         is Load.Error -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Caps("Fehler", color = RecRed)
@@ -327,16 +338,96 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
                 }
             }
         }
-        is Load.Ok -> Box(modifier.fillMaxSize()) {
+        is Load.Ok -> PullRefresh(state.refreshing, onRetry, modifier) {
             content(state.value)
-            if (state.refreshing) {
-                androidx.compose.material3.LinearProgressIndicator(
-                    color = RecGreen, trackColor = Color.Transparent,
-                    modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
-                )
-            }
         }
     }
+}
+
+/** Zum Aktualisieren nach unten ziehen. Hintergrund-Aktualisierungen zeigen nur eine dünne Linie. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun PullRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = pulled && refreshing,
+        onRefresh = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            pulled = true; onRefresh()
+        },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        content()
+        if (refreshing && !pulled) {
+            androidx.compose.material3.LinearProgressIndicator(
+                color = RecGreen, trackColor = Color.Transparent,
+                modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
+            )
+        }
+    }
+}
+
+/** Schimmernde Platzhalter-Karten während des ersten Ladens. */
+@Composable
+fun Skeleton(modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
+    val x by t.animateFloat(
+        -1f, 2f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "x",
+    )
+    val brush = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(CardBg, CardBg2, CardBg),
+        start = androidx.compose.ui.geometry.Offset(x * 1000f, 0f),
+        end = androidx.compose.ui.geometry.Offset(x * 1000f + 600f, 300f),
+    )
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(190.dp, 120.dp, 220.dp, 140.dp).forEach { h ->
+            Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(20.dp)).background(brush))
+        }
+    }
+}
+
+/** Animationen global ein-/ausschalten (für Tests aus). */
+object Motion { @Volatile var enabled = true }
+
+/** Sportliche, schmale Schrift für große Zahlen (Barlow Condensed, SIL Open Font License). */
+val NumberFont = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(health.athletedata.app.R.font.barlow_condensed_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(health.athletedata.app.R.font.barlow_condensed_bold, FontWeight.Bold),
+    androidx.compose.ui.text.font.Font(health.athletedata.app.R.font.barlow_condensed_bold, FontWeight.Black),
+)
+
+/** Zahl, die beim ersten Anzeigen hochzählt ("83", "+11", "6:57" bleibt Text). */
+@Composable
+fun AnimatedNumber(value: String, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    val m = Regex("^([+−-]?)(\\d+)$").find(value)
+    if (m == null || !Motion.enabled) {
+        Text(value, color = color, fontSize = fontSize, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = modifier)
+        return
+    }
+    val target = m.groupValues[2].toInt()
+    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(target) { anim.animateTo(target.toFloat(), androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Text(m.groupValues[1] + anim.value.toInt(), color = color, fontSize = fontSize, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = modifier)
+}
+
+/** Weicher Übergang beim Öffnen/Schließen von Detailseiten. */
+@Composable
+fun <K> SlideNav(key: K, content: @Composable (K) -> Unit) {
+    androidx.compose.animation.AnimatedContent(
+        targetState = key,
+        transitionSpec = {
+            if (!Motion.enabled) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else if (targetState != null && initialState == null)
+                (androidx.compose.animation.slideInHorizontally { it / 3 } + androidx.compose.animation.fadeIn()) togetherWith androidx.compose.animation.fadeOut()
+            else (androidx.compose.animation.slideInHorizontally { -it / 3 } + androidx.compose.animation.fadeIn()) togetherWith
+                (androidx.compose.animation.slideOutHorizontally { it / 3 } + androidx.compose.animation.fadeOut())
+        },
+        label = "nav",
+    ) { k -> content(k) }
 }
 
 // ---------- JSON-Helfer ----------

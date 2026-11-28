@@ -90,11 +90,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val season by vm.season.collectAsState()
     val warning by vm.warning.collectAsState()
+    val name by vm.name.collectAsState()
+    val now by vm.weatherNow.collectAsState()
+    val milestones by vm.milestones.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSeason() }
-    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
-        val sel = open?.split("|")
-        val metric = open?.removePrefix("metric:")?.takeIf { open!!.startsWith("metric:") }
-        val planId = open?.removePrefix("plan:")?.takeIf { open!!.startsWith("plan:") }
+    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data -> SlideNav(open) { nav ->
+        val sel = nav?.split("|")
+        val metric = nav?.removePrefix("metric:")?.takeIf { nav.startsWith("metric:") }
+        val planId = nav?.removePrefix("plan:")?.takeIf { nav.startsWith("plan:") }
         val planSession = planId?.let { id ->
             data.plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
                 ?.firstOrNull { it.optString("session_id") == id }
@@ -104,7 +107,9 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
             androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan() }
             val plan by vm.plan.collectAsState()
             PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty()) { open = null }
-        } else if (open == "season") {
+        } else if (nav == "recap") {
+            RecapScreen(vm) { open = null }
+        } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
             MetricScreen(vm, KeyMetric.valueOf(metric)) { open = null }
@@ -116,13 +121,15 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 data, refreshing,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
+                name = name, now = now, milestones = milestones,
+                showRecap = recapVisible(), onRecap = { open = "recap" },
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
                 onPlan = { open = "plan:${it.optString("session_id")}" },
             )
         }
-    }
+    } }
 }
 
 @Composable
@@ -131,6 +138,13 @@ fun TodayContent(
     refreshing: Boolean = false,
     season: health.athletedata.app.Season? = null,
     warning: health.athletedata.app.Weather.Warning? = null,
+    name: String? = null,
+    now: health.athletedata.app.Greeting.Now? = null,
+    milestones: List<health.athletedata.app.Milestone> = emptyList(),
+    showRecap: Boolean = false,
+    onRecap: () -> Unit = {},
+    today: java.time.LocalDate = java.time.LocalDate.now(),
+    hour: Int = java.time.LocalTime.now().hour,
     onSeason: () -> Unit = {},
     onOpen: (Session, String?) -> Unit = { _, _ -> },
     onPlan: (JSONObject) -> Unit = {},
@@ -140,12 +154,14 @@ fun TodayContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
+            GreetingHeader(name, now, data.plan, today, hour)
             warning?.let { WarningBanner(it) }
+            if (showRecap) RecapTeaser(onOpen = onRecap)
             season?.let { SeasonCard(it, onSeason) }
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
+            MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }

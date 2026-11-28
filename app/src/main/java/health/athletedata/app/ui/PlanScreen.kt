@@ -78,11 +78,11 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     val weather by vm.weather.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadWeather() }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true) }) { data ->
-        val sel = open?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
+    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open) { nav ->
+        val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
         if (sel != null) PlanSessionScreen(sel, data.onWatch) { open = null }
         else PlanContent(data, weather = weather) { open = it.optString("session_id") }
-    }
+    } }
 }
 
 @Composable

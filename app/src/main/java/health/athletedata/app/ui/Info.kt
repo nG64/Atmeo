@@ -88,6 +88,8 @@ enum class Info(val title: String, val body: String) {
         "Fahrten und Läufe mit gleichem Namen in Garmin und ähnlicher Länge (±10 %) werden als eine Strecke erkannt – z. B. dein Arbeitsweg. So siehst du direkt, ob du auf derselben Strecke schneller oder effizienter wirst. Wind und Ampeln beeinflussen das Tempo natürlich mit."),
     EFFICIENCY("Effizienz",
         "Durchschnittliche Leistung geteilt durch den durchschnittlichen Puls. Trittst du bei gleichem Puls mehr Watt, steigt der Wert – ein gutes Zeichen für wachsende Grundlagenausdauer, weitgehend unabhängig vom Wind."),
+    MILESTONES("Meilensteine",
+        "Kleine Erfolge, die die App automatisch erkennt:\n\n⏳ Countdown-Marken bis zu deinem Zielrennen (z. B. noch 100 Tage)\n⚡ Leistungswerte der letzten 90 Tage, die so gut sind wie die besten des ganzen Jahres\n🏅 Deine längste Radfahrt, dein längster Lauf oder dein längstes Schwimmen der letzten 4 Wochen – wenn es diese Woche war\n🎯 Wenn du in den letzten 4 Wochen mindestens 90 % deines Plans umgesetzt hast\n\nNeue Meilensteine bekommst du auch als Benachrichtigung."),
     RATING("Wie war's?",
         "Deine eigene Einschätzung der Einheit. Anstrengung (RPE): 1–3 locker, 4–6 mittel, 7–8 hart, 9–10 maximal. Dazu, wie du dich danach gefühlt hast.\n\nDie Bewertung wird bei athletedata gespeichert. Dein athletedata-Coach liest sie mit, und sie fließt in die Einschätzung deiner Bereitschaft ein."),
     WARNING("Frühwarnung",

@@ -17,8 +17,9 @@ object AppInfo {
     /** Verwendete Open-Source-Bibliotheken und ihre Lizenzen. */
     val licenses = listOf(
         "Jetpack Compose, Material 3 & Material Icons" to "Apache License 2.0",
-        "AndroidX (Activity, Lifecycle, Core, WorkManager, Glance)" to "Apache License 2.0",
+        "AndroidX (Activity, Lifecycle, Core, SplashScreen, WorkManager, Glance)" to "Apache License 2.0",
         "Kotlin & Kotlin Coroutines" to "Apache License 2.0",
         "OkHttp" to "Apache License 2.0",
+        "Barlow Condensed (Schrift, Jeremy Tribby)" to "SIL Open Font License 1.1",
     )
 }

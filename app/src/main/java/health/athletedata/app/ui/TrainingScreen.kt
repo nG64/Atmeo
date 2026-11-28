@@ -55,21 +55,27 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     // Geöffnete Sportart ("ride") bzw. Einheit ("datum|name")
     var openSport by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var openSession by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    val sess = openSession?.split("|", limit = 2)
+    SlideNav(openSport to openSession) { (navSport, navSession) ->
+    val sess = navSession?.split("|", limit = 2)
     when {
+        navSport == "recap" -> RecapScreen(vm) { openSport = null }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
-        openSport != null -> SportSessionsScreen(vm, openSport!!, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
+        navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to "2 Wochen", 28 to "4 Wochen", 84 to "12 Wochen"), days, { vm.loadTraining(it) })
             LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
-                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value) { openSport = it }
+                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" }) { openSport = it }
             }
         }
+    }
     }
 }
 
 @Composable
-fun TrainingContent(data: JSONObject, season: health.athletedata.app.Season? = null, onSport: (String) -> Unit = {}) {
+fun TrainingContent(
+    data: JSONObject, season: health.athletedata.app.Season? = null,
+    onRecap: (() -> Unit)? = null, onSport: (String) -> Unit = {},
+) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -85,6 +91,7 @@ fun TrainingContent(data: JSONObject, season: health.athletedata.app.Season? = n
                     disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
                 }
                 data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard((0 until arr.length()).map { arr.getJSONObject(it) }) }
+                onRecap?.let { RecapTeaser("Wochenrückblick", "Deine letzte Woche als Story – zum Teilen", it) }
                 data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
                 data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
                 Spacer(Modifier.height(16.dp))

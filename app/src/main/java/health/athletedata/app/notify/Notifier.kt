@@ -38,6 +38,9 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(Channels.HINTS, "Hinweise", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Frühwarnung bei auffälligen Werten und Pendel-Wetter"
         })
+        nm.createNotificationChannel(NotificationChannel(Channels.HIGHLIGHTS, "Erfolge & Rückblick", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Meilensteine, neue Bestwerte und der Wochenrückblick am Sonntagabend"
+        })
     }
 
     fun canPost(ctx: Context): Boolean =
@@ -47,6 +50,7 @@ object Notifier {
     fun show(ctx: Context, m: Message) {
         if (!canPost(ctx)) return
         val intent = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        m.open?.let { intent.putExtra(MainActivity.EXTRA_OPEN, it) }
         val pi = PendingIntent.getActivity(ctx, m.id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, m.channel)
             .setSmallIcon(R.drawable.ic_stat_pulse)

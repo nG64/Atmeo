@@ -59,11 +59,11 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
     val days by vm.sleepDays.collectAsState()
     Column(modifier.fillMaxSize()) {
         ChipRow(listOf(7 to "7 Nächte", 14 to "14 Nächte", 30 to "30 Nächte"), days, { vm.loadSleep(it) })
-        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data ->
-            val night = open?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
+        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SlideNav(open) { nav ->
+            val night = nav?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
             if (night != null) NightScreen(vm, night) { open = null }
             else SleepContent(data) { open = it }
-        }
+        } }
     }
 }
 

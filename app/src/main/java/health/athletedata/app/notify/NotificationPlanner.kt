@@ -4,13 +4,14 @@ import org.json.JSONObject
 import java.util.Locale
 
 /** Eine Benachrichtigung, unabhängig von Android – damit die Logik testbar bleibt. */
-data class Message(val channel: String, val id: Int, val title: String, val text: String)
+data class Message(val channel: String, val id: Int, val title: String, val text: String, val open: String? = null)
 
 object Channels {
     const val MORNING = "morning"
     const val ACTIVITIES = "activities"
     const val REMINDERS = "reminders"
     const val HINTS = "hints"
+    const val HIGHLIGHTS = "highlights"
 }
 
 /** Erzeugt die Texte der Benachrichtigungen aus den Antworten des athletedata-Servers. */
@@ -137,4 +138,18 @@ object NotificationPlanner {
         }
         return Message(Channels.HINTS, 5000, title, lines.joinToString("\n"))
     }
+
+    /** Sonntagabend: Wochenrückblick mit den wichtigsten Zahlen. */
+    fun recap(pages: List<health.athletedata.app.RecapPage>): Message? {
+        val first = pages.firstOrNull() ?: return null
+        val more = listOfNotNull(
+            pages.firstOrNull { it.kicker == "Highlight" }?.let { "${it.text.substringBefore(" am ")}: ${it.big} km" },
+            pages.firstOrNull { it.kicker == "Plan" }?.let { "Plan zu ${it.big} % erfüllt" },
+        )
+        return Message(Channels.HIGHLIGHTS, 6000, "📊 Dein Wochenrückblick",
+            (listOf("${first.big} h Training · ${first.text}") + more).joinToString("\n"), open = "recap")
+    }
+
+    fun milestone(m: health.athletedata.app.Milestone) =
+        Message(Channels.HIGHLIGHTS, 7000 + (m.id.hashCode() and 0xFFF), "${m.emoji} ${m.title}", m.text)
 }
