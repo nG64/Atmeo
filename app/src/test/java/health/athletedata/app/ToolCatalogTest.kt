@@ -42,3 +42,13 @@ urban_sports_club_book_class wahoo_get_workouts whoop_get_recovery withings_get_
         assertEquals(setOf("garmin", "google_calendar", "google_health", "hevy", "rouvy"), ToolCatalog.parseConnected(s))
     }
 }
+
+class GermanTextsTest {
+    @Test fun everyKnownToolHasGermanText() {
+        val names = javaClass.classLoader!!.getResource("tools.txt")!!.readText().trim().split(Regex("\\s+"))
+        val missing = names.filter { it !in ToolTexts.de }
+        assertEquals(emptyList<String>(), missing)
+        val uncategorised = names.filter { ToolCatalog.category(it) == ToolCatalog.Category.OTHER }
+        assertEquals(emptyList<String>(), uncategorised)
+    }
+}

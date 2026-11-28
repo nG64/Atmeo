@@ -7,7 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
@@ -32,6 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import health.athletedata.app.ui.AthleteTheme
+import health.athletedata.app.ui.Bg
+import health.athletedata.app.ui.CardBg
+import health.athletedata.app.ui.CardBg2
+import health.athletedata.app.ui.TextPrimary
+import health.athletedata.app.ui.TextSecondary
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import health.athletedata.app.ui.SettingsDialog
 import health.athletedata.app.ui.SleepScreen
 import health.athletedata.app.ui.TodayScreen
@@ -52,7 +62,7 @@ private val tabs = listOf(
     Tab("Heute", Icons.Filled.FavoriteBorder),
     Tab("Schlaf", Icons.Filled.Bedtime),
     Tab("Training", Icons.Filled.DirectionsBike),
-    Tab("Tools", Icons.Filled.Build),
+    Tab("Tools", Icons.Filled.Apps),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,9 +73,11 @@ fun App(vm: AppViewModel = viewModel()) {
     var showSettings by rememberSaveable { mutableStateOf(apiKey.isBlank()) }
 
     Scaffold(
+        containerColor = Bg,
         topBar = {
             TopAppBar(
-                title = { Text(tabs[tab].title) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
+                title = { Text(tabs[tab].title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
                 actions = {
                     IconButton(onClick = {
                         when (tab) {
@@ -80,13 +92,18 @@ fun App(vm: AppViewModel = viewModel()) {
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = { Icon(t.icon, t.title) },
                         label = { Text(t.title) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
+                            unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,
+                            indicatorColor = CardBg2,
+                        ),
                     )
                 }
             }

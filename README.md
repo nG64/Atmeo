@@ -4,6 +4,8 @@ Native Android-App (Kotlin, Jetpack Compose) für den gehosteten
 [athletedata MCP-Server](https://github.com/athletedata-health/mcp)
 (`https://mcp.athletedata.health/mcp`, Streamable HTTP).
 
+![Heute](screenshots/1_heute.png)
+
 ## Installation
 
 1. `dist/Athletedata.apk` aufs Handy laden und öffnen (Installation aus unbekannten Quellen erlauben).
@@ -17,8 +19,10 @@ Native Android-App (Kotlin, Jetpack Compose) für den gehosteten
 - **Schlaf** – 7/14/30 Nächte, Diagramm nach Schlafphasen, Score, HRV, SpO₂, Atmung.
 - **Training** – Stunden/Einheiten/Load nach Sportart, Plan-Erfüllung inkl. verpasster Einheiten,
   Wochenumfang, Pulszonen-Verteilung.
-- **Tools** – alle Tools des Servers, gruppiert nach Funktion (Schlaf, Fitness, Ernährung, Uhr …) oder nach App
-  (verbundene Apps zuerst). Suche, Filter „Nur lesen“, Markierung für Tools, die Daten ändern.
+- **Tools** – alle Funktionen des Servers auf Deutsch, gruppiert nach Thema oder App (verbundene Apps zuerst),
+  mit Suche und Markierung (✎) für Funktionen, die Daten ändern.
+
+Screenshots: `./gradlew testDebugUnitTest` rendert alle Screens mit Beispieldaten nach `app/build/screenshots/`.
 
 Der API-Key liegt nur lokal in den App-Einstellungen (privater App-Speicher, kein Backup).
 
