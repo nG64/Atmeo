@@ -80,6 +80,8 @@ object CountdownDataSource {
 }
 
 class CountdownWidget : GlanceAppWidget() {
+    override val sizeMode = androidx.glance.appwidget.SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = CountdownDataSource.read(context)
         val bg = runCatching {
@@ -126,54 +128,52 @@ private fun CountdownContent(d: CountdownData?, bg: android.graphics.Bitmap?) {
         } else {
             Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_countdown_bg))) {}
         }
-        Box(GlanceModifier.fillMaxSize().padding(16.dp)) { CountdownInner(d) }
+        Box(GlanceModifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) { CountdownInner(d) }
     }
 }
 
 @Composable
 private fun CountdownInner(d: CountdownData?) {
-    run {
-        if (d == null) {
-            Text("Öffne die App einmal, damit dein Zielrennen geladen wird.",
-                style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
-            return@run
-        }
-        Column(GlanceModifier.fillMaxSize()) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-                Box(GlanceModifier.background(lime).cornerRadius(6.dp).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                    Text("A-RENNEN", style = TextStyle(color = ColorProvider(Color.Black), fontSize = 10.sp, fontWeight = FontWeight.Bold))
-                }
-                Spacer(GlanceModifier.width(8.dp))
-                Text(d.phase?.uppercase() ?: "", style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
-            }
-            Spacer(GlanceModifier.height(6.dp))
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.Bottom) {
+    if (d == null) {
+        Text("Öffne die App einmal, damit dein Zielrennen geladen wird.",
+            style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
+        return
+    }
+    // Ab ~130 dp Höhe zusätzlich Phase und Fitness zeigen, sonst nur die kompakte Zeile.
+    val tall = androidx.glance.LocalSize.current.height >= 130.dp
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+            // links: Tage
+            Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
                 Text(
                     if (d.days >= 0) "${d.days}" else "✓",
-                    style = TextStyle(color = ColorProvider(white), fontSize = 52.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ColorProvider(white), fontSize = 46.sp, fontWeight = FontWeight.Bold),
                 )
-                Spacer(GlanceModifier.width(8.dp))
-                Column(GlanceModifier.padding(bottom = 8.dp)) {
-                    Text(
-                        when { d.days == 0L -> "Heute ist Renntag!"; d.days < 0 -> "geschafft"; d.days == 1L -> "Tag bis"; else -> "Tage bis" },
-                        style = TextStyle(color = ColorProvider(grey), fontSize = 12.sp),
-                    )
-                    Text(d.name, maxLines = 1, style = TextStyle(color = ColorProvider(white), fontSize = 17.sp, fontWeight = FontWeight.Bold))
-                    Text(CountdownDataSource.dateText(d.date), style = TextStyle(color = ColorProvider(grey), fontSize = 12.sp))
-                }
+                Text(
+                    when { d.days == 0L -> "Renntag!"; d.days < 0 -> "geschafft"; d.days == 1L -> "Tag bis"; else -> "Tage bis" },
+                    style = TextStyle(color = ColorProvider(white), fontSize = 14.sp),
+                )
             }
-            if (d.ctl != null && d.target != null && d.target > 0) {
+            Spacer(GlanceModifier.defaultWeight())
+            // rechts: Rennen und Datum
+            Column(horizontalAlignment = Alignment.Horizontal.End) {
+                Text(d.name, maxLines = 2, style = TextStyle(color = ColorProvider(white), fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                    textAlign = androidx.glance.text.TextAlign.End))
                 Spacer(GlanceModifier.height(6.dp))
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-                    Text("Fitness ${Math.round(d.ctl)} / ${Math.round(d.target)}",
-                        style = TextStyle(color = ColorProvider(white), fontSize = 11.sp))
-                    Spacer(GlanceModifier.width(8.dp))
-                    LinearProgressIndicator(
-                        progress = (d.ctl / d.target).toFloat().coerceIn(0f, 1f),
-                        modifier = GlanceModifier.defaultWeight().height(6.dp),
-                        color = ColorProvider(blue), backgroundColor = ColorProvider(Color(0x33FFFFFF)),
-                    )
-                }
+                Text(CountdownDataSource.dateText(d.date), style = TextStyle(color = ColorProvider(white), fontSize = 15.sp))
+            }
+        }
+        if (tall && d.ctl != null && d.target != null && d.target > 0) {
+            Spacer(GlanceModifier.height(10.dp))
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                Text((d.phase?.let { "$it · " } ?: "") + "Fitness ${Math.round(d.ctl)} / ${Math.round(d.target)}",
+                    style = TextStyle(color = ColorProvider(grey), fontSize = 11.sp))
+                Spacer(GlanceModifier.width(8.dp))
+                LinearProgressIndicator(
+                    progress = (d.ctl / d.target).toFloat().coerceIn(0f, 1f),
+                    modifier = GlanceModifier.defaultWeight().height(5.dp),
+                    color = ColorProvider(lime), backgroundColor = ColorProvider(Color(0x33FFFFFF)),
+                )
             }
         }
     }
