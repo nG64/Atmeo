@@ -46,8 +46,6 @@ import health.athletedata.app.ui.SettingsDialog
 import health.athletedata.app.ui.SleepScreen
 import health.athletedata.app.ui.TodayScreen
 import health.athletedata.app.ui.ToolsScreen
-import health.athletedata.app.ui.CoachScreen
-import androidx.compose.material.icons.filled.Forum
 import health.athletedata.app.ui.TrainingScreen
 
 class MainActivity : ComponentActivity() {
@@ -66,7 +64,6 @@ private val tabs = listOf(
     Tab("Heute", Icons.Filled.FavoriteBorder),
     Tab("Schlaf", Icons.Filled.Bedtime),
     Tab("Training", Icons.Filled.DirectionsBike),
-    Tab("Coach", Icons.Filled.Forum),
     Tab("Tools", Icons.Filled.Apps),
 )
 
@@ -89,8 +86,7 @@ fun App(vm: AppViewModel = viewModel()) {
                             0 -> vm.loadToday(force = true)
                             1 -> vm.loadSleep(force = true)
                             2 -> vm.loadTraining(force = true)
-                            3 -> vm.resetCoach()
-                            4 -> vm.loadTools(force = true)
+                            3 -> vm.loadTools(force = true)
                         }
                     }) { Icon(Icons.Filled.Refresh, "Aktualisieren") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
@@ -122,7 +118,7 @@ fun App(vm: AppViewModel = viewModel()) {
                     0 -> vm.loadToday()
                     1 -> vm.loadSleep()
                     2 -> vm.loadTraining()
-                    4 -> vm.loadTools()
+                    3 -> vm.loadTools()
                 }
             }
         }
@@ -130,8 +126,7 @@ fun App(vm: AppViewModel = viewModel()) {
             0 -> TodayScreen(vm, mod)
             1 -> SleepScreen(vm, mod)
             2 -> TrainingScreen(vm, mod)
-            3 -> CoachScreen(vm, mod)
-            4 -> ToolsScreen(vm, mod)
+            3 -> ToolsScreen(vm, mod)
         }
     }
 
