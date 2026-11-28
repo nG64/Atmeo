@@ -431,7 +431,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { cache.put("history", histJson.toString()) }
                 buildSeason(goals, rowsOf(histJson), plan)
                     ?: throw McpException("Kein Zielrennen gefunden. Du kannst es in den Einstellungen eintragen.")
-            }.onSuccess { _season.value = Load.Ok(it) }
+            }.onSuccess {
+                _season.value = Load.Ok(it)
+                health.athletedata.app.widget.TodayWidget.refresh(getApplication())
+            }
                 .onFailure { e ->
                     val cur = _season.value
                     _season.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))

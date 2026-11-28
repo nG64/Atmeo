@@ -75,7 +75,11 @@ class TodayWidget : GlanceAppWidget() {
 
     companion object {
         /** Nach neuen Daten aufrufen (App-Start, Hintergrund-Check). */
-        suspend fun refresh(context: Context) = runCatching { TodayWidget().updateAll(context) }
+        /** Aktualisiert beide Widgets (Heute und Countdown). */
+        suspend fun refresh(context: Context) {
+            runCatching { TodayWidget().updateAll(context) }
+            CountdownWidget.refresh(context)
+        }
     }
 }
 
