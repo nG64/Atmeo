@@ -88,9 +88,9 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
         Text("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", color = TextSecondary, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
-            Metric("Fitness", cur.fmt(), Modifier.weight(1f), size = 20, color = LoadBlue)
-            Metric("Soll heute", soll.fmt(), Modifier.weight(1f), size = 20)
-            Metric("Ziel", season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = Lime)
+            Metric("Fitness", cur.fmt(), Modifier.weight(1f), size = 20, color = LoadBlue, info = Info.FITNESS)
+            Metric("Soll heute", soll.fmt(), Modifier.weight(1f), size = 20, info = Info.SEASON)
+            Metric("Ziel", season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = Lime, info = Info.SEASON)
         }
         Spacer(Modifier.height(10.dp))
         // Fortschritt Richtung Ziel, mit Markierung für das heutige Soll
@@ -150,14 +150,14 @@ fun SeasonContent(s: Season) {
     ) {
         SeasonCard(s) {}
         DarkCard(padding = 14.dp) {
-            Caps("Trainingsbogen", Modifier.padding(start = 4.dp))
+            Caps("Trainingsbogen", Modifier.padding(start = 4.dp), info = Info.ARC)
             Spacer(Modifier.height(10.dp))
             ArcChart(s, today)
             Spacer(Modifier.height(12.dp))
             Legend()
         }
         DarkCard {
-            Caps("Phasen")
+            Caps("Phasen", info = Info.PHASES)
             s.phases.forEach { p ->
                 val active = !today.isBefore(p.start) && !today.isAfter(p.end)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +174,7 @@ fun SeasonContent(s: Season) {
             }
         }
         DarkCard {
-            Caps("Auf Kurs?")
+            Caps("Auf Kurs?", info = Info.ON_TRACK)
             Spacer(Modifier.height(10.dp))
             val need = s.requiredRampPerWeek(today)
             val last4 = s.history.filter { it.ctl != null && !it.date.isBefore(today.minusDays(28)) }

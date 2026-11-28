@@ -118,7 +118,7 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
             a.num("totalSets")?.let { add("Sätze" to it.fmt()) }
         }
         DarkCard {
-            Caps("Kennzahlen")
+            Caps("Kennzahlen", info = Info.ACTIVITY_METRICS)
             Spacer(Modifier.height(6.dp))
             stats.chunked(3).forEach { row ->
                 Spacer(Modifier.height(10.dp))
@@ -134,7 +134,7 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
             val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
             val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "Maximal")
             DarkCard {
-                Caps("Pulszonen")
+                Caps("Pulszonen", info = Info.HR_ZONES)
                 Spacer(Modifier.height(8.dp))
                 (1..5).forEach { i ->
                     val zo = z.optJSONObject("z$i") ?: return@forEach
@@ -151,7 +151,7 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
                 val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
                 val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "VO₂max", "Anaerob", "Neuromuskulär")
                 DarkCard {
-                    Caps("Leistungszonen")
+                    Caps("Leistungszonen", info = Info.POWER_ZONES)
                     Spacer(Modifier.height(8.dp))
                     secs.forEachIndexed { i, s ->
                         ZoneRow("Zone ${i + 1}", names[i], s / total * 100, prettyZoneTime(secToHms(s)), colors[i])
@@ -163,7 +163,7 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
         // Bestwerte
         json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
             DarkCard {
-                Caps("Beste Leistung")
+                Caps("Beste Leistung", info = Info.BEST_POWER)
                 Spacer(Modifier.height(10.dp))
                 val items = (0 until arr.length()).map { arr.getJSONObject(it) }
                 items.chunked(4).forEach { row ->
@@ -268,7 +268,7 @@ private fun WindCard(w: JSONObject) {
     val main = parts.maxByOrNull { it.first.second }?.first
 
     DarkCard {
-        Caps("Wind")
+        Caps("Wind", info = Info.WIND)
         Spacer(Modifier.height(10.dp))
         if (main != null) {
             Caps("Vorwiegend")

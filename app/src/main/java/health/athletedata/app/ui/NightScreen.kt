@@ -90,7 +90,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
             Caps(nightTitle(n))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp)
+                DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp, info = Info.SLEEP_SCORE)
                 Spacer(Modifier.width(18.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")
@@ -104,7 +104,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
         // Schlafverlauf
         if (timeline != null) {
             DarkCard {
-                Caps("Schlafverlauf")
+                Caps("Schlafverlauf", info = Info.HYPNOGRAM)
                 Spacer(Modifier.height(12.dp))
                 when (timeline) {
                     is Load.Ok -> Hypnogram(timeline.value)
@@ -126,7 +126,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
         val total = stages.sumOf { it.second }
         if (total > 0) {
             DarkCard {
-                Caps("Schlafphasen")
+                Caps("Schlafphasen", info = Info.STAGES)
                 Spacer(Modifier.height(12.dp))
                 StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
                 Spacer(Modifier.height(8.dp))
@@ -147,7 +147,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
             val items = factorDe.mapNotNull { (k, l) -> f.str(k)?.let { l to (ratingDe[it.lowercase()] ?: (it to TextSecondary)) } }
             if (items.isNotEmpty()) {
                 DarkCard {
-                    Caps("Bewertung")
+                    Caps("Bewertung", info = Info.SLEEP_RATING)
                     Spacer(Modifier.height(4.dp))
                     items.forEachIndexed { i, (label, r) ->
                         if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp)

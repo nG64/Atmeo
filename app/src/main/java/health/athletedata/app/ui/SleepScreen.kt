@@ -106,7 +106,7 @@ private fun LastNight(n: JSONObject, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp)
+            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp, info = Info.SLEEP_SCORE)
             Spacer(Modifier.width(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")
@@ -136,7 +136,7 @@ private fun Stages(n: JSONObject) {
     val total = stages.sumOf { it.second }
     if (total <= 0) return
     DarkCard {
-        Caps("Schlafphasen")
+        Caps("Schlafphasen", info = Info.STAGES)
         Spacer(Modifier.height(12.dp))
         StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
         Spacer(Modifier.height(12.dp))
