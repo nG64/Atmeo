@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 import health.athletedata.app.notify.NotifySettings
 
 /** Einstellungen: API-Key und Benachrichtigungen. */
@@ -139,6 +142,8 @@ fun SettingsContent(
                         SeasonField("Datum", so.date, "TT.MM.JJJJ", KeyboardType.Number) { so = so.copy(date = it) }
                         SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
+
+                    CountdownWidgetCard()
 
                     AboutCard()
 
@@ -237,5 +242,57 @@ private fun AboutCard() {
             Spacer(Modifier.height(4.dp))
             Text("Lizenztext: apache.org/licenses/LICENSE-2.0", color = TextSecondary, fontSize = 11.sp)
         }
+    }
+}
+
+/** Hintergrundbild für das Countdown-Widget wählen oder entfernen. */
+@Composable
+private fun CountdownWidgetCard() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val file = remember { health.athletedata.app.widget.CountdownWidget.backgroundFile(ctx) }
+    var version by remember { mutableStateOf(0) }
+    val preview = remember(version) {
+        runCatching { if (file.exists()) android.graphics.BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() else null }.getOrNull()
+    }
+    var status by remember { mutableStateOf<String?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                health.athletedata.app.widget.CountdownWidget.saveBackground(ctx, uri)
+            }
+            status = if (ok) "Hintergrund gespeichert ✓" else "Bild konnte nicht geladen werden"
+            version++
+            health.athletedata.app.widget.CountdownWidget.refresh(ctx)
+        }
+    }
+    DarkCard {
+        Caps("Countdown-Widget")
+        Spacer(Modifier.height(6.dp))
+        Text("Eigenes Foto als Hintergrund, z. B. von deinem Zielrennen. Es wird leicht abgedunkelt, damit die Schrift lesbar bleibt.",
+            color = TextSecondary, fontSize = 12.sp)
+        if (preview != null) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.Image(
+                preview, contentDescription = "Widget-Hintergrund",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                picker.launch(androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Text(if (preview != null) "Anderes Bild" else "Bild wählen", color = TextPrimary) }
+            if (preview != null) TextButton(onClick = {
+                health.athletedata.app.widget.CountdownWidget.removeBackground(ctx)
+                version++; status = "Standard-Hintergrund"
+                scope.launch { health.athletedata.app.widget.CountdownWidget.refresh(ctx) }
+            }) { Text("Entfernen", color = RecRed) }
+        }
+        status?.let { Text(it, color = RecGreen, fontSize = 12.sp) }
     }
 }
