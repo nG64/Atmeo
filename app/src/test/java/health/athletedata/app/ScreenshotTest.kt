@@ -65,6 +65,20 @@ class ScreenshotTest {
         health.athletedata.app.ui.ActivityContent(json("strength_detail.json"))
     }
 
+    @org.junit.Before fun berlin() { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin")) }
+
+    @Test fun hrvTrend() = shot("7_verlauf_hrv") {
+        health.athletedata.app.ui.MetricContent(json("daily.json"), health.athletedata.app.ui.KeyMetric.HRV)
+    }
+
+    @Test fun sleepTrend() = shot("8_verlauf_schlaf") {
+        health.athletedata.app.ui.MetricContent(json("daily.json"), health.athletedata.app.ui.KeyMetric.SLEEP)
+    }
+
+    @Test fun nightDetail() = shot("9_nacht") {
+        health.athletedata.app.ui.NightContent(json("night.json"), Load.Ok(json("night_timeline.json")))
+    }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }

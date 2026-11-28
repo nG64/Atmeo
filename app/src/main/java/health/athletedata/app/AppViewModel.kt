@@ -86,6 +86,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _toolResult = MutableStateFlow<Load<String>>(Load.Idle)
     val toolResult: StateFlow<Load<String>> = _toolResult
 
+    private val _daily = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** get_daily_metrics der letzten 7 Tage – für die Verläufe der wichtigen Werte. */
+    val daily: StateFlow<Load<JSONObject>> = _daily
+
+    private val _night = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** Garmin-Schlafdatensatz einer Nacht inkl. Phasenverlauf. */
+    val night: StateFlow<Load<JSONObject>> = _night
+    private val nightCache = mutableMapOf<String, JSONObject>()
+
     private val _activity = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val activity: StateFlow<Load<JSONObject>> = _activity
     private val activityCache = mutableMapOf<String, JSONObject>()
@@ -181,8 +190,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Lädt die anderen Tabs leise im Hintergrund vor. */
     private fun prefetch() {
+        if (_daily.value is Load.Idle) loadDaily()
         if (_sleep.value is Load.Idle) loadSleep()
         if (_training.value is Load.Idle) loadTraining()
+    }
+
+    // ---------- Verläufe & Nacht im Detail ----------
+
+    fun loadDaily(force: Boolean = false) {
+        if (!force && _daily.value !is Load.Idle && _daily.value !is Load.Error) return
+        loadCached(_daily, "daily7", force) { fetch("daily7", "get_daily_metrics", JSONObject().put("days", 7)) }
+    }
+
+    /** Lädt den Phasenverlauf einer Nacht (nur Garmin liefert ihn). [date] = Aufwachdatum. */
+    fun loadNight(date: String) {
+        nightCache[date]?.let { _night.value = Load.Ok(it); return }
+        _night.value = Load.Loading
+        viewModelScope.launch {
+            _night.value = runCatching {
+                val res = client.callTool(
+                    "garmin_get_sleep",
+                    JSONObject().put("start_date", date).put("end_date", date).put("include_stage_timeline", true),
+                )
+                val rec = res.optJSONArray("records")?.let { arr ->
+                    (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("calendarDate") == date }
+                } ?: throw McpException("Kein Garmin-Schlafverlauf für diese Nacht")
+                rec.also { nightCache[date] = it }
+            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        }
     }
 
     // ---------- Einheit im Detail ----------
