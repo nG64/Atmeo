@@ -1,0 +1,356 @@
+package health.athletedata.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.AppViewModel
+import health.athletedata.app.PlanData
+import health.athletedata.app.Season
+import health.athletedata.app.Workout
+import org.json.JSONObject
+import java.time.LocalDate
+
+val ZoneColors = listOf(Color(0xFF3A3F47), Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
+
+private fun statusPill(s: JSONObject, today: LocalDate): Pair<String, Color>? {
+    val date = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()
+    return when (s.optString("status")) {
+        "completed" -> (if (s.optString("sport") == "Rest") "Ruhetag ✓" else "Erledigt") to RecGreen
+        "skipped" -> "Ausgelassen" to RecRed
+        "moved" -> "Verschoben" to RecYellow
+        else -> if (date != null && date.isBefore(today)) "Offen geblieben" to TextSecondary else null
+    }
+}
+
+private fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
+    today -> "Heute"
+    today.plusDays(1) -> "Morgen"
+    else -> prettyDate(d.toString())
+}
+
+@Composable
+fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
+    val state by vm.plan.collectAsState()
+    val weather by vm.weather.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadWeather() }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true) }) { data ->
+        val sel = open?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
+        if (sel != null) PlanSessionScreen(sel, data.onWatch) { open = null }
+        else PlanContent(data, weather = weather) { open = it.optString("session_id") }
+    }
+}
+
+@Composable
+fun PlanContent(
+    data: PlanData,
+    today: LocalDate = LocalDate.now(),
+    weather: health.athletedata.app.Weather.Commute? = null,
+    onOpen: (JSONObject) -> Unit = {},
+) {
+    val start = Season.monday(today)
+    val days = (0 until 21).map { start.plusDays(it.toLong()) }.filter { !it.isAfter(today.plusDays(13)) }
+    val byDay = data.sessions.groupBy { it.optString("date") }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        weather?.let { w -> item { WeatherCard(w, today) } }
+        item { WeekSummary(data, start, today) }
+        days.forEach { d ->
+            val list = byDay[d.toString()].orEmpty()
+            val past = d.isBefore(today)
+            item(key = d.toString()) {
+                Column(Modifier.alpha(if (past) 0.6f else 1f)) {
+                    Row(Modifier.padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (d.dayOfWeek.value == 1 && d != start) {
+                            Caps("Nächste Woche", color = TextPrimary); Spacer(Modifier.width(8.dp))
+                        }
+                        Caps(dayLabel(d, today), color = if (d == today) RecGreen else TextSecondary)
+                    }
+                    DarkCard(padding = 4.dp) {
+                        if (list.isEmpty()) {
+                            Text("Kein Training geplant", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+                        } else list.forEachIndexed { i, s ->
+                            if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                            PlanRow(s, data.onWatch, today) { onOpen(s) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekSummary(data: PlanData, monday: LocalDate, today: LocalDate) {
+    val week = data.sessions.filter {
+        val d = runCatching { LocalDate.parse(it.optString("date")) }.getOrNull()
+        d != null && !d.isBefore(monday) && d.isBefore(monday.plusDays(7)) && it.optString("sport") != "Rest"
+    }
+    val minutes = week.sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
+    val done = week.count { it.optString("status") == "completed" }
+    DarkCard {
+        Caps("Diese Woche")
+        Spacer(Modifier.height(10.dp))
+        MetricRow(
+            { m -> Metric("Geplant", prettyDuration(minutes), m, size = 20) },
+            { m -> Metric("Einheiten", "$done / ${week.size}", m, size = 20, sub = "erledigt") },
+            { m -> Metric("Belastung", week.sumOf { it.optDouble("targetLoad").takeIf { v -> !v.isNaN() } ?: 0.0 }.fmt(), m, size = 20, color = LoadBlue) },
+        )
+        Spacer(Modifier.height(14.dp))
+        // Mini-Kalender: ein Punkt je Einheit, eingefärbt nach Sportart
+        Row(Modifier.fillMaxWidth()) {
+            (0 until 7).forEach { i ->
+                val d = monday.plusDays(i.toLong())
+                val ss = week.filter { it.optString("date") == d.toString() }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(shortWeekday(d.toString()), color = if (d == today) RecGreen else TextSecondary, fontSize = 11.sp,
+                        fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (ss.isEmpty()) Box(Modifier.size(8.dp).clip(CircleShape).background(Track))
+                        ss.forEach { s ->
+                            val c = sport(s.optString("sport")).color
+                            val st = s.optString("status")
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(
+                                when (st) { "completed" -> c; "skipped" -> c.copy(alpha = 0.25f); else -> c.copy(alpha = 0.6f) }))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onClick: () -> Unit) {
+    val st = sport(s.optString("sport"))
+    val rest = s.optString("sport") == "Rest"
+    val pill = statusPill(s, today)
+    val watch = "${s.optString("date")}|${s.optString("title")}" in onWatch
+    val segs = Workout.segments(s)
+    Row(Modifier.fillMaxWidth().clickable(enabled = !rest, onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.optString("title").ifBlank { st.name }, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(
+                s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) },
+                s.optDouble("targetLoad").takeIf { !it.isNaN() }?.let { "Last ${it.fmt()}" },
+            ).joinToString(" · ")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
+                if (watch && !rest) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Filled.Watch, "Auf der Uhr", tint = TextSecondary, modifier = Modifier.size(13.dp))
+                }
+            }
+            if (segs.size > 1) {
+                Spacer(Modifier.height(6.dp))
+                WorkoutGraph(segs, Modifier.fillMaxWidth().height(16.dp))
+            }
+        }
+        if (pill != null) { Spacer(Modifier.width(8.dp)); Pill(pill.first, pill.second) }
+        if (!rest) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Intervall-Grafik: Breite = Dauer, Höhe und Farbe = Intensität. */
+@Composable
+fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
+    val total = segs.sumOf { it.seconds }.coerceAtLeast(1.0)
+    Canvas(modifier) {
+        var x = 0f
+        val gap = if (segs.size > 30) 0.5f else 1.5f
+        segs.forEach { s ->
+            val w = (s.seconds / total * size.width).toFloat()
+            val h = size.height * (0.22f + 0.78f * (s.intensity / 5f))
+            drawRoundRect(ZoneColors[s.intensity.coerceIn(0, 5)], Offset(x, size.height - h), Size((w - gap).coerceAtLeast(1f), h),
+                CornerRadius(2.dp.toPx()))
+            x += w
+        }
+    }
+}
+
+@Composable
+fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
+            Caps("Plan")
+        }
+        PlanSessionContent(s, onWatch)
+    }
+}
+
+@Composable
+fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now()) {
+    val st = sport(s.optString("sport"))
+    val segs = Workout.segments(s)
+    val steps = Workout.steps(s)
+    val ex = Workout.exercises(s)
+    val watch = "${s.optString("date")}|${s.optString("title")}" in onWatch
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DarkCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(26.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(s.optString("title"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    val d = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()
+                    Text(listOfNotNull(st.name, d?.let { dayLabel(it, today) }).joinToString(" · "), color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                statusPill(s, today)?.let { Pill(it.first, it.second) }
+                if (watch) Pill("⌚ Auf der Uhr", LoadBlue)
+                s.optString("execution").takeIf { it.isNotBlank() && it != "null" }?.let {
+                    Pill(when (it) { "DONE" -> "Wie geplant"; "PARTIAL" -> "Teilweise"; "OVER" -> "Mehr als geplant"; "HARDER" -> "Härter"; "EASIER" -> "Lockerer"; else -> it }, TextSecondary)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            MetricRow(
+                { m -> Metric("Dauer", s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) } ?: "–", m, size = 20) },
+                { m -> Metric("Belastung", s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
+            )
+        }
+
+        if (segs.size > 1) {
+            DarkCard {
+                Caps("Ablauf")
+                Spacer(Modifier.height(12.dp))
+                WorkoutGraph(segs, Modifier.fillMaxWidth().height(90.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(1 to "locker", 2 to "Grundlage", 3 to "Tempo", 4 to "Schwelle", 5 to "hart").forEach { (z, l) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(ZoneColors[z]))
+                            Spacer(Modifier.width(3.dp))
+                            Text(l, color = TextSecondary, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (steps.isNotEmpty()) {
+            DarkCard {
+                Caps("Schritte")
+                steps.forEach { step ->
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = if (step.indent) 18.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (step.intensity >= 0) {
+                            Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(ZoneColors[step.intensity]))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(step.text, color = if (step.intensity < 0) TextPrimary else TextPrimary,
+                            fontWeight = if (step.intensity < 0) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+
+        if (ex.isNotEmpty()) {
+            DarkCard {
+                Caps("Übungen")
+                ex.forEachIndexed { i, e ->
+                    if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 10.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text(e.name + if (e.warmup) " (inkl. Aufwärmsätze)" else "", color = TextPrimary, fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    }
+                    Text(e.sets, color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+        }
+
+        s.optString("description").takeIf { it.isNotBlank() && it != "null" }?.let {
+            DarkCard {
+                Caps("Beschreibung")
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalDate) {
+    val d = runCatching { LocalDate.parse(w.date) }.getOrNull()
+    DarkCard {
+        Caps("Pendel-Wetter · " + (d?.let { dayLabel(it, today) } ?: w.date) + (w.location?.let { " · $it" } ?: ""), info = Info.WEATHER)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            w.windows.forEach { x ->
+                Column(Modifier.weight(1f)) {
+                    Text(x.label, color = TextSecondary, fontSize = 12.sp)
+                    Text("${x.tempMin.fmt()}…${x.tempMax.fmt()} °C", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("gefühlt ${x.feelsMin.fmt()} °C", color = TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("💧 ${x.rainProb} %" + (if (x.rainMm >= 0.1) " · ${x.rainMm.fmt(1)} mm" else ""),
+                        color = if (x.rainProb >= 50) LoadBlue else TextPrimary, fontSize = 13.sp)
+                    Text("💨 ${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", color = TextPrimary, fontSize = 13.sp)
+                }
+            }
+        }
+        if (w.hints.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(w.hints.joinToString(" · "), color = RecYellow, fontSize = 12.sp)
+        }
+    }
+}

@@ -2,6 +2,9 @@ package health.athletedata.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -50,7 +53,13 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
             Caps("Einheiten heute")
         }
-        LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) { ActivityContent(it, planTitle) }
+        val fb by vm.feedback.collectAsState()
+        LaunchedEffect(id) { vm.resetFeedback() }
+        LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) {
+            ActivityContent(it, planTitle, feedback = fb) { rpe, feel ->
+                it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
+            }
+        }
     }
 }
 
@@ -69,7 +78,12 @@ private fun secToHms(sec: Double): String {
 }
 
 @Composable
-fun ActivityContent(json: JSONObject, planTitle: String? = null) {
+fun ActivityContent(
+    json: JSONObject,
+    planTitle: String? = null,
+    feedback: health.athletedata.app.Load<String> = health.athletedata.app.Load.Idle,
+    onRate: ((Int?, Int?) -> Unit)? = null,
+) {
     val a = json.optJSONObject("activity") ?: JSONObject()
     val st = sport(a.str("sportType") ?: "")
     val dm = json.optJSONObject("derived_metrics")
@@ -99,6 +113,8 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
                 Pill("✓ Geplant: $planTitle", RecGreen)
             }
         }
+
+        if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
 
         // Kennzahlen
         val stats = buildList {
@@ -304,3 +320,72 @@ private fun WindCard(w: JSONObject) {
         }
     }
 }
+
+private val feelLabels = listOf("😫" to "erschöpft", "😓" to "müde", "😐" to "okay", "🙂" to "gut", "😄" to "super")
+
+/** „Wie war's?“ – Anstrengung (RPE 1–10) und Gefühl (1–5), wird bei athletedata gespeichert. */
+@Composable
+private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Load<String>, onSave: (Int?, Int?) -> Unit) {
+    var rpe by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(rpe0) }
+    var feel by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(feel0) }
+    val changed = rpe != rpe0 || feel != feel0
+    DarkCard {
+        Caps("Wie war's?", info = Info.RATING)
+        Spacer(Modifier.height(10.dp))
+        Text("Anstrengung", color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (1..10).forEach { v ->
+                val sel = rpe == v
+                val c = when { v <= 3 -> RecGreen; v <= 6 -> RecYellow; v <= 8 -> Color(0xFFFF8A3D); else -> RecRed }
+                Box(
+                    Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) c else CardBg2)
+                        .androidx_click { rpe = if (sel) null else v },
+                    contentAlignment = Alignment.Center,
+                ) { Text("$v", color = if (sel) Color.Black else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text("sehr leicht", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text("maximal", color = TextSecondary, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Gefühl danach", color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            feelLabels.forEachIndexed { i, (emoji, label) ->
+                val v = i + 1
+                val sel = feel == v
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (sel) CardBg2 else Color.Transparent)
+                        .androidx_click { feel = if (sel) null else v }.padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(emoji, fontSize = 24.sp, modifier = Modifier.alpha(if (sel || feel == null) 1f else 0.45f))
+                    Text(label, color = if (sel) TextPrimary else TextSecondary, fontSize = 10.sp)
+                }
+            }
+        }
+        if (changed || state !is health.athletedata.app.Load.Idle) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when (state) {
+                    is health.athletedata.app.Load.Ok -> if (!changed) Text("✓ Bei athletedata gespeichert", color = RecGreen, fontSize = 13.sp)
+                    is health.athletedata.app.Load.Error -> Text(state.message.take(120), color = RecRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    health.athletedata.app.Load.Loading -> Text("Speichere …", color = TextSecondary, fontSize = 13.sp)
+                    else -> {}
+                }
+                Spacer(Modifier.weight(1f, fill = state !is health.athletedata.app.Load.Error))
+                if (changed && state !is health.athletedata.app.Load.Loading) {
+                    androidx.compose.material3.Button(
+                        onClick = { onSave(rpe, feel) },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+                    ) { Text("Speichern", fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_click(onClick: () -> Unit) = this.clickable(onClick = onClick)

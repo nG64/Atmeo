@@ -119,6 +119,11 @@ fun SettingsContent(
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow("Erinnerung", "Wenn eine geplante Einheit noch offen ist", ns.reminder) { ns = ns.copy(reminder = it) }
                         if (ns.reminder) HourChips("Um", listOf(16, 17, 18, 19, 20), ns.reminderHour) { ns = ns.copy(reminderHour = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Frühwarnung", "Wenn HRV, Ruhepuls oder Schlaf deutlich auffällig sind", ns.warning) { ns = ns.copy(warning = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Pendel-Wetter", "Abends das Wetter für deine Arbeitswege morgen", ns.weather) { ns = ns.copy(weather = it) }
+                        if (ns.weather) HourChips("Um", listOf(18, 19, 20, 21), ns.weatherHour) { ns = ns.copy(weatherHour = it) }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text("Test-Benachrichtigung senden", color = TextPrimary)

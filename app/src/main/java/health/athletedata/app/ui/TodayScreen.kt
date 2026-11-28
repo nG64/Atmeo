@@ -88,6 +88,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     // Geöffnete Einheit: "id|quelle|plantitel"
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val season by vm.season.collectAsState()
+    val warning by vm.warning.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSeason() }
     LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
         val sel = open?.split("|")
@@ -103,6 +104,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
             TodayContent(
                 data, refreshing,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
+                warning = warning,
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
@@ -116,6 +118,7 @@ fun TodayContent(
     data: health.athletedata.app.TodayData,
     refreshing: Boolean = false,
     season: health.athletedata.app.Season? = null,
+    warning: health.athletedata.app.Weather.Warning? = null,
     onSeason: () -> Unit = {},
     onOpen: (Session, String?) -> Unit = { _, _ -> },
     onMetric: (KeyMetric) -> Unit = {},
@@ -125,6 +128,7 @@ fun TodayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
+            warning?.let { WarningBanner(it) }
             season?.let { SeasonCard(it, onSeason) }
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
@@ -469,4 +473,22 @@ internal fun formExtra(startOfDay: Double?, ctx: JSONObject?): String? {
         sb.append("\n= Fitness ${ctx.num("ctl").fmt()} − Ermüdung ${ctx.num("atl").fmt()}")
     }
     return sb.toString()
+}
+
+@Composable
+private fun WarningBanner(w: health.athletedata.app.Weather.Warning) {
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(RecYellow.copy(alpha = 0.14f)).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text("⚠️", fontSize = 20.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(w.title, color = RecYellow, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(w.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        InfoIcon(Info.WARNING)
+    }
 }

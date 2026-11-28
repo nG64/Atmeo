@@ -35,6 +35,9 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(Channels.REMINDERS, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Geplante Einheiten, die heute noch offen sind"
         })
+        nm.createNotificationChannel(NotificationChannel(Channels.HINTS, "Hinweise", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Frühwarnung bei auffälligen Werten und Pendel-Wetter"
+        })
     }
 
     fun canPost(ctx: Context): Boolean =

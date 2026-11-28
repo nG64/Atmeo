@@ -1,0 +1,121 @@
+package health.athletedata.app.widget
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import health.athletedata.app.DiskCache
+import health.athletedata.app.MainActivity
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Was das Widget zeigt – aus dem App-Cache gelesen, ohne eigene Server-Abfrage. */
+data class WidgetData(
+    val readiness: Int?, val verdict: String?, val sleepScore: Int?, val hrv: Int?,
+    val nextTitle: String?, val nextWhen: String?, val asOf: String?,
+)
+
+object WidgetDataSource {
+    private val verdicts = mapOf("go_hard" to "Hart trainieren", "steady" to "Normales Training", "easy" to "Eher locker", "rest" to "Erholung")
+    private val weekdays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+    fun read(context: Context, today: LocalDate = LocalDate.now()): WidgetData {
+        val cache = DiskCache(context)
+        fun j(k: String) = cache.get(k)?.first?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val r = j("readiness")
+        val sleep = j("sleep1")?.optJSONArray("nights")?.optJSONObject(0)
+        // nächste offene Einheit (heute oder später)
+        val plan = j("plan_weeks") ?: j("plan")
+        val sessions = plan?.optJSONArray("sessions")
+        val next = (0 until (sessions?.length() ?: 0)).map { sessions!!.getJSONObject(it) }
+            .filter { it.optString("sport") != "Rest" && it.optString("status") == "planned" && it.optString("date") >= today.toString() }
+            .minByOrNull { it.optString("date") }
+        val nextWhen = next?.optString("date")?.let { d ->
+            val ld = runCatching { LocalDate.parse(d) }.getOrNull()
+            when (ld) { null -> d; today -> "heute"; today.plusDays(1) -> "morgen"; else -> weekdays[ld.dayOfWeek.value - 1] + ", ${ld.dayOfMonth}.${ld.monthValue}." }
+        }
+        return WidgetData(
+            r?.optDouble("readiness_score")?.takeIf { !it.isNaN() }?.toInt(),
+            r?.optString("verdict")?.let { verdicts[it] },
+            sleep?.optDouble("score")?.takeIf { !it.isNaN() }?.toInt(),
+            r?.optJSONObject("context")?.optDouble("hrv")?.takeIf { !it.isNaN() }?.toInt(),
+            next?.optString("title"), nextWhen, r?.optString("as_of"),
+        )
+    }
+}
+
+class TodayWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val data = WidgetDataSource.read(context)
+        provideContent { WidgetContent(data) }
+    }
+
+    companion object {
+        /** Nach neuen Daten aufrufen (App-Start, Hintergrund-Check). */
+        suspend fun refresh(context: Context) = runCatching { TodayWidget().updateAll(context) }
+    }
+}
+
+private val bg = Color(0xFF121418)
+private val white = Color(0xFFFFFFFF)
+private val grey = Color(0xFF8B929C)
+private val green = Color(0xFF1ED67A)
+private val yellow = Color(0xFFFFC53D)
+private val red = Color(0xFFFF4D57)
+private val purple = Color(0xFF8E7DFF)
+
+private fun readinessColor(v: Int?) = when { v == null -> grey; v >= 57 -> green; v >= 50 -> yellow; else -> red }
+
+@Composable
+private fun WidgetContent(d: WidgetData) {
+    Column(
+        GlanceModifier.fillMaxSize().background(bg).cornerRadius(20.dp).padding(14.dp)
+            .clickable(actionStartActivity<MainActivity>()),
+    ) {
+        Text("BEREITSCHAFT", style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+        Row(verticalAlignment = Alignment.Vertical.Bottom) {
+            Text(d.readiness?.toString() ?: "–", style = TextStyle(color = ColorProvider(readinessColor(d.readiness)), fontSize = 34.sp, fontWeight = FontWeight.Bold))
+            Text(" %", style = TextStyle(color = ColorProvider(grey), fontSize = 14.sp))
+            Spacer(GlanceModifier.width(10.dp))
+            Column {
+                Text(d.verdict ?: "Noch keine Daten", style = TextStyle(color = ColorProvider(white), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                Text(listOfNotNull(d.sleepScore?.let { "Schlaf $it" }, d.hrv?.let { "HRV $it ms" }).joinToString(" · "),
+                    style = TextStyle(color = ColorProvider(purple), fontSize = 11.sp))
+            }
+        }
+        Spacer(GlanceModifier.height(8.dp))
+        if (d.nextTitle != null) {
+            Text("ALS NÄCHSTES · ${d.nextWhen?.uppercase() ?: ""}", style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+            Text(d.nextTitle, maxLines = 2, style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
+        } else {
+            Text("Keine offene Einheit geplant", style = TextStyle(color = ColorProvider(grey), fontSize = 12.sp))
+        }
+    }
+}
+
+class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = TodayWidget()
+}

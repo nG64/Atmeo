@@ -34,6 +34,9 @@ data class TodayData(
     val plan: JSONObject? = null,
 )
 
+/** Trainingsplan (Montag dieser Woche bis +2 Wochen) und was davon auf der Uhr liegt ("datum|titel"). */
+data class PlanData(val sessions: List<JSONObject>, val onWatch: Set<String>)
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
     private val cache = DiskCache(app)
@@ -179,6 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     updateToday { it.copy(activities = v) }
                 },
             )
+            loadWarning()
             jobs.joinAll()
             val cur = (_today.value as? Load.Ok)?.value
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
@@ -186,6 +190,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false, savedAt = null)
                 prefetch()
+                health.athletedata.app.widget.TodayWidget.refresh(getApplication())
             }
         }
     }
@@ -196,6 +201,135 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_season.value is Load.Idle) loadSeason()
         if (_sleep.value is Load.Idle) loadSleep()
         if (_training.value is Load.Idle) loadTraining()
+    }
+
+    // ---------- Wetter & Frühwarnung ----------
+
+    private val _weather = MutableStateFlow<Weather.Commute?>(null)
+    /** Pendel-Wetter für heute (vor 9 Uhr) bzw. morgen. */
+    val weather: StateFlow<Weather.Commute?> = _weather
+    private val _warning = MutableStateFlow<Weather.Warning?>(null)
+    /** Frühwarnung, nur wenn wirklich etwas auffällig ist. */
+    val warning: StateFlow<Weather.Warning?> = _warning
+
+    private fun weatherDate(): String {
+        val now = java.time.LocalDateTime.now()
+        return (if (now.hour < 9) now.toLocalDate() else now.toLocalDate().plusDays(1)).toString()
+    }
+
+    fun loadWeather(force: Boolean = false) {
+        if (!force && _weather.value != null) return
+        viewModelScope.launch {
+            cached("weather")?.first?.let { _weather.value = Weather.commute(it, weatherDate()) }
+            runCatching {
+                val ctx = cached("location")?.first ?: fetch("location", "get_athlete_context",
+                    JSONObject().put("include_metrics", false).put("topics", JSONArray().put("location")))
+                val place = Weather.place(ctx) ?: return@runCatching
+                val args = JSONObject().put("units", "metric").put("forecast_days", 2).put("include_hourly", true)
+                if (place.lat != null && place.lon != null) args.put("latitude", place.lat).put("longitude", place.lon)
+                else args.put("location", place.city)
+                _weather.value = Weather.commute(fetch("weather", "get_weather_forecast", args), weatherDate())
+            }
+        }
+    }
+
+    fun loadWarning() {
+        viewModelScope.launch {
+            runCatching {
+                val a = fetch("anomalies", "get_anomalies", JSONObject().put("days", 7))
+                _warning.value = Weather.warning(a, java.time.LocalDate.now().toString())
+            }
+        }
+    }
+
+    // ---------- Plan ----------
+
+    private val _plan = MutableStateFlow<Load<PlanData>>(Load.Idle)
+    val plan: StateFlow<Load<PlanData>> = _plan
+
+    private fun planData(plan: JSONObject?, watch: JSONObject?): PlanData {
+        val arr = plan?.optJSONArray("sessions") ?: JSONArray()
+        val w = watch?.optJSONArray("workouts") ?: JSONArray()
+        return PlanData(
+            (0 until arr.length()).map { arr.getJSONObject(it) }.sortedBy { it.optString("date") },
+            (0 until w.length()).map { w.getJSONObject(it) }.map { "${it.optString("date")}|${it.optString("title")}" }.toSet(),
+        )
+    }
+
+    fun loadPlan(force: Boolean = false) {
+        if (!force && _plan.value !is Load.Idle && _plan.value !is Load.Error) return
+        viewModelScope.launch {
+            if (_plan.value !is Load.Ok) {
+                val p = cached("plan_weeks")?.first
+                _plan.value = if (p != null) Load.Ok(planData(p, cached("watch")?.first), refreshing = true) else Load.Loading
+            } else _plan.value = (_plan.value as Load.Ok).copy(refreshing = true)
+            val today = java.time.LocalDate.now()
+            val from = Season.monday(today)
+            runCatching {
+                val p = fetch("plan_weeks", "get_planned_workouts",
+                    JSONObject().put("start_date", from.toString()).put("end_date", today.plusDays(13).toString()))
+                val w = runCatching { fetch("watch", "list_workouts_on_watch") }.getOrNull()
+                planData(p, w)
+            }.onSuccess { _plan.value = Load.Ok(it) }
+                .onFailure { e ->
+                    val cur = _plan.value
+                    _plan.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))
+                }
+        }
+    }
+
+    // ---------- Fortschritt ----------
+
+    /** Bereiche im Fortschritt-Tab; jeder lädt erst, wenn er geöffnet wird. */
+    val progressSection = MutableStateFlow(0)
+    private val _roth = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val roth: StateFlow<Load<JSONObject>> = _roth
+    private val _curves = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val curves: StateFlow<Load<JSONObject>> = _curves
+    private val _strength = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val strength: StateFlow<Load<JSONObject>> = _strength
+    private val _routes = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val routes: StateFlow<Load<JSONObject>> = _routes
+
+    fun loadProgress(force: Boolean = false) {
+        when (progressSection.value) {
+            0 -> loadTraining(force = force)
+            1 -> loadCachedOnce(_roth, "roth56", force) {
+                fetch("roth56", "get_analytics_summary", JSONObject().put("days", 56).put("include", JSONArray().put("volume")))
+            }
+            2 -> loadCachedOnce(_curves, "curves", force) {
+                val o = JSONObject()
+                runCatching { o.put("power90", client.callTool("get_power_curve", JSONObject().put("window_days", 90))) }
+                runCatching { o.put("power365", client.callTool("get_power_curve", JSONObject().put("window_days", 365))) }
+                runCatching { o.put("pace90", client.callTool("get_pace_curve", JSONObject().put("window_days", 90))) }
+                runCatching { o.put("pace365", client.callTool("get_pace_curve", JSONObject().put("window_days", 365))) }
+                if (o.length() == 0) throw McpException("Keine Bestwerte verfügbar")
+                withContext(Dispatchers.IO) { cache.put("curves", o.toString()) }
+                o
+            }
+            3 -> loadCachedOnce(_strength, "hevy", force) {
+                // Hevy liefert max. 10 Workouts pro Seite – 3 Seiten ≈ die letzten 30 Krafteinheiten
+                val all = JSONArray()
+                for (page in 1..3) {
+                    val r = runCatching { client.callTool("hevy_get_workouts", JSONObject().put("page", page).put("pageSize", 10)) }.getOrNull() ?: break
+                    val w = r.optJSONArray("workouts") ?: break
+                    for (i in 0 until w.length()) all.put(w.getJSONObject(i))
+                    if (page >= r.optInt("page_count", 1)) break
+                }
+                JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
+            }
+            4 -> loadSeason(force)
+            5 -> loadCachedOnce(_routes, "routes", force) {
+                val today = java.time.LocalDate.now()
+                fetch("routes", "garmin_get_activities",
+                    JSONObject().put("start_date", today.minusDays(120).toString()).put("end_date", today.toString()).put("limit", 400))
+            }
+        }
+    }
+
+    private fun loadCachedOnce(flow: MutableStateFlow<Load<JSONObject>>, key: String, force: Boolean, call: suspend () -> JSONObject) {
+        if (!force && flow.value !is Load.Idle && flow.value !is Load.Error) return
+        loadCached(flow, key, force, call)
     }
 
     // ---------- Saison / Zielrennen ----------
@@ -277,6 +411,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } while (cursor != null && pages < 8)
                 val histJson = JSONObject().put("rows", JSONArray(all.map { r ->
                     JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("dailyLoad", r.opt("dailyLoad"))
+                        .put("weight", r.opt("weight")).put("weightSource", r.opt("weightSource"))
+                        .put("restingHr", r.opt("restingHr")).put("hrv", r.opt("hrv"))
                 }))
                 withContext(Dispatchers.IO) { cache.put("history", histJson.toString()) }
                 buildSeason(goals, rowsOf(histJson), plan)
@@ -313,6 +449,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
         }
     }
+
+    // ---------- Einheit bewerten ----------
+
+    private val _feedback = MutableStateFlow<Load<String>>(Load.Idle)
+    /** Ergebnis des letzten Speicherns einer Bewertung. */
+    val feedback: StateFlow<Load<String>> = _feedback
+
+    fun saveFeedback(activityId: String, sourceActivityId: String?, rpe: Int?, feel: Int?) {
+        _feedback.value = Load.Loading
+        viewModelScope.launch {
+            _feedback.value = runCatching {
+                val args = JSONObject().put("activity_id", activityId)
+                rpe?.let { args.put("rpe", it) }
+                feel?.let { args.put("feel", it) }
+                client.callToolText("set_activity_feedback", args)
+                // Zwischengespeicherte Einheit aktualisieren, damit die Bewertung sofort sichtbar bleibt
+                sourceActivityId?.let { id ->
+                    activityCache[id]?.optJSONObject("activity")?.apply {
+                        rpe?.let { put("rpe", it) }; feel?.let { put("feel", it) }
+                    }
+                }
+                "Gespeichert"
+            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        }
+    }
+
+    fun resetFeedback() { _feedback.value = Load.Idle }
 
     // ---------- Einheit im Detail ----------
 

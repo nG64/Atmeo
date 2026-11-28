@@ -112,6 +112,48 @@ class ScreenshotTest {
         }
     }
 
+    private val fixedToday = java.time.LocalDate.of(2026, 11, 28)
+    private fun planData(): PlanData {
+        val a = json("plan_weeks.json").getJSONArray("sessions")
+        val w = org.json.JSONArray(res("watch.json"))
+        return PlanData((0 until a.length()).map { a.getJSONObject(it) }, (0 until w.length()).map { w.getString(it) }.toSet())
+    }
+
+    @Test fun plan() = shot("15_plan") {
+        health.athletedata.app.ui.PlanContent(planData(), fixedToday,
+            weather = Weather.commute(json("weather.json"), "2026-11-29"))
+    }
+
+    @Test fun planSwim() = shot("16_plan_schwimmen") {
+        val s = planData().sessions.first { it.optString("title") == "Lockeres Schwimmen – 1.500 m" }
+        health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, fixedToday)
+    }
+
+    @Test fun planRide() = shot("16b_plan_rad") {
+        val s = planData().sessions.first { it.optString("title").startsWith("Radtempo") }
+        health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, fixedToday)
+    }
+
+    @Test fun roth() = shot("17_roth") { health.athletedata.app.ui.RothContent(Progress.roth(json("roth.json"))) }
+    @Test fun curves() = shot("18_bestwerte") { health.athletedata.app.ui.CurvesContent(json("curves.json")) }
+    @Test fun strength() = shot("19_kraft") {
+        health.athletedata.app.ui.StrengthContent(Progress.strength(json("hevy.json").getJSONArray("workouts")))
+    }
+    @Test fun body() = shot("20_koerper") { health.athletedata.app.ui.BodyContent(season()) }
+    @Test fun routesList() = shot("21_strecken") { health.athletedata.app.ui.RoutesContent(Progress.routes(json("routes.json"))) }
+
+    @Test fun rideWithRating() = shot("22_bewerten") {
+        health.athletedata.app.ui.ActivityContent(json("ride_detail.json").also {
+            it.getJSONObject("activity").put("id", "e52489a7").put("rpe", 6).put("feel", 4)
+        }, onRate = { _, _ -> })
+    }
+
+    @Test fun todayWithWarning() = shot("23_warnung") {
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0)
+        TodayContent(TodayData(json("readiness.json"), json("pmc.json"), sleep, emptyList()),
+            warning = Weather.warning(json("anomalies.json"), "2026-11-17"))
+    }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }

@@ -67,7 +67,35 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
         }
 
-        // 3. Erinnerung am Abend
+        // 3. Frühwarnung (höchstens einmal pro Tag)
+        if (s.warning && prefs.getString("n_last_warning", null) != today) {
+            val w = call("anomalies", "get_anomalies", JSONObject().put("days", 7))
+                ?.let { health.athletedata.app.Weather.warning(it, today) }
+            if (w != null) {
+                Notifier.show(applicationContext, NotificationPlanner.warning(w))
+                prefs.edit().putString("n_last_warning", today).apply()
+            }
+        }
+
+        // 4. Pendel-Wetter für morgen
+        if (s.weather && now.hour >= s.weatherHour && prefs.getString("n_last_weather", null) != today) {
+            val tomorrow = LocalDate.now().plusDays(1).toString()
+            val ctxJson = cache.get("location")?.first?.let { JSONObject(it) }
+                ?: call("location", "get_athlete_context",
+                    JSONObject().put("include_metrics", false).put("topics", org.json.JSONArray().put("location")))
+            val place = health.athletedata.app.Weather.place(ctxJson)
+            if (place != null) {
+                val args = JSONObject().put("units", "metric").put("forecast_days", 2).put("include_hourly", true)
+                if (place.lat != null && place.lon != null) args.put("latitude", place.lat).put("longitude", place.lon)
+                else args.put("location", place.city)
+                health.athletedata.app.Weather.commute(call("weather", "get_weather_forecast", args), tomorrow)?.let {
+                    Notifier.show(applicationContext, NotificationPlanner.weather(it))
+                    prefs.edit().putString("n_last_weather", today).apply()
+                }
+            }
+        }
+
+        // 5. Erinnerung am Abend
         if (s.reminder && now.hour >= s.reminderHour && prefs.getString("n_last_reminder", null) != today) {
             val p = plan()
             if (p != null) {
@@ -75,6 +103,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_reminder", today).apply()
             }
         }
+        health.athletedata.app.widget.TodayWidget.refresh(applicationContext)
         return Result.success()
     }
 }
