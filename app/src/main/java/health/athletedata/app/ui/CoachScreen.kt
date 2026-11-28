@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -153,12 +152,17 @@ fun CoachChat(state: CoachState, onAsk: (String) -> Unit, onReset: () -> Unit) {
         ) {
             item {
                 if (state.messages.isEmpty()) Welcome(onAsk)
-                else MemoryHeader(state, onReset)
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onReset, enabled = !state.busy) {
+                        Icon(Icons.Filled.Refresh, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Neues Gespräch", color = TextSecondary, fontSize = 13.sp)
+                    }
+                }
             }
             itemsIndexed(state.messages) { i, m ->
                 val isLast = i == state.messages.lastIndex
-                if (m.note) NoteLine(m.text)
-                else if (m.fromUser) UserBubble(m.text)
+                if (m.fromUser) UserBubble(m.text)
                 else CoachBubble(m, working = isLast && state.busy, currentTool = if (isLast) state.currentTool else null)
             }
             state.error?.let { e -> item { Text(e, color = RecRed, fontSize = 13.sp) } }
@@ -316,50 +320,4 @@ private fun inline(s: String): AnnotatedString = buildAnnotatedString {
         i = m.range.last + 1
     }
     append(s.substring(i))
-}
-
-@Composable
-private fun MemoryHeader(state: CoachState, onReset: () -> Unit) {
-    var confirm by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Psychology, null, tint = RecGreen, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Gedächtnis aktiv", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            state.since?.let {
-                val d = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                Text("Gespräch seit ${prettyDate(d.toString())} ${d.year}", color = TextSecondary, fontSize = 11.sp)
-            }
-        }
-        TextButton(onClick = { confirm = true }, enabled = !state.busy) {
-            Icon(Icons.Filled.Refresh, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Neues Gespräch", color = TextSecondary, fontSize = 13.sp)
-        }
-    }
-    if (confirm) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirm = false },
-            containerColor = CardBg2,
-            title = { Text("Neues Gespräch beginnen?", color = TextPrimary) },
-            text = {
-                Text(
-                    "Der Coach vergisst dann alles, was ihr bisher besprochen habt. Deine Trainingsdaten bleiben natürlich erhalten.",
-                    color = TextSecondary,
-                )
-            },
-            confirmButton = { TextButton(onClick = { confirm = false; onReset() }) { Text("Neu beginnen", color = RecRed) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen", color = TextPrimary) } },
-        )
-    }
-}
-
-@Composable
-private fun NoteLine(text: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(1.dp).background(Track))
-        Text(text, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp).widthIn(max = 260.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Box(Modifier.weight(1f).height(1.dp).background(Track))
-    }
 }
