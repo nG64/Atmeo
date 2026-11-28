@@ -35,7 +35,14 @@ data class TodayData(
 )
 
 /** Eine Chat-Nachricht für die Anzeige. */
-data class ChatMessage(val fromUser: Boolean, val text: String, val tools: List<String> = emptyList())
+data class ChatMessage(
+    val fromUser: Boolean,
+    val text: String,
+    val tools: List<String> = emptyList(),
+    /** Hinweiszeile (z. B. „Gespräch zusammengefasst“) statt Sprechblase. */
+    val note: Boolean = false,
+    val time: Long = System.currentTimeMillis(),
+)
 
 data class CoachState(
     val messages: List<ChatMessage> = emptyList(),
@@ -43,6 +50,8 @@ data class CoachState(
     /** Gerade abgefragte athletedata-Funktion (für „schaut in …“). */
     val currentTool: String? = null,
     val error: String? = null,
+    /** Wann das Gespräch begonnen hat (für „Gedächtnis seit …“). */
+    val since: Long? = null,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -125,10 +134,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         claudeKey.value = key.trim()
     }
 
+    private val coachFile = java.io.File(app.filesDir, "coach_chat.json")
+
+    init {
+        // Gespeichertes Gespräch laden
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!coachFile.exists()) return@runCatching null
+                    val o = JSONObject(coachFile.readText())
+                    val hist = health.athletedata.app.coach.CoachHistoryJson.read(o.getJSONArray("history").toString())
+                    val d = o.getJSONArray("display")
+                    val msgs = (0 until d.length()).map { i ->
+                        val m = d.getJSONObject(i)
+                        val t = m.optJSONArray("tools")
+                        ChatMessage(
+                            m.getBoolean("user"), m.getString("text"),
+                            (0 until (t?.length() ?: 0)).map { t!!.getString(it) },
+                            m.optBoolean("note"), m.optLong("time"),
+                        )
+                    }
+                    Triple(hist, msgs, o.optLong("since"))
+                }.getOrNull()
+            }
+            if (loaded != null && _coach.value.messages.isEmpty()) {
+                coachHistory.clear(); coachHistory += loaded.first
+                _coach.value = CoachState(loaded.second, since = loaded.third.takeIf { it > 0 })
+            }
+        }
+    }
+
+    private suspend fun saveCoach() {
+        val st = _coach.value
+        val hist = coachHistory.toList()
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val display = JSONArray(st.messages.map { m ->
+                    JSONObject().put("user", m.fromUser).put("text", m.text).put("tools", JSONArray(m.tools))
+                        .put("note", m.note).put("time", m.time)
+                })
+                val o = JSONObject()
+                    .put("since", st.since ?: System.currentTimeMillis())
+                    .put("display", display)
+                    .put("history", JSONArray(health.athletedata.app.coach.CoachHistoryJson.write(hist)))
+                val tmp = java.io.File(coachFile.parentFile, coachFile.name + ".tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(coachFile)
+            }
+        }
+    }
+
     fun resetCoach() {
         if (_coach.value.busy) return
         coachHistory.clear()
         _coach.value = CoachState()
+        runCatching { coachFile.delete() }
     }
 
     fun askCoach(question: String) {
@@ -140,10 +200,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Datum mitschicken, damit der Coach weiß, was „heute“ ist (steht in der Nachricht, nicht im System-Prompt → Cache bleibt gültig).
         val userParam = com.anthropic.models.beta.messages.BetaMessageParam.ofUser("[Heute ist $stamp]\n$q")
         val before = _coach.value.messages
-        _coach.value = CoachState(before + ChatMessage(true, q) + ChatMessage(false, ""), busy = true)
+        val since = _coach.value.since ?: System.currentTimeMillis()
+        _coach.value = CoachState(before + ChatMessage(true, q) + ChatMessage(false, ""), busy = true, since = since)
         viewModelScope.launch {
             val tools = mutableListOf<String>()
             val answer = StringBuilder()
+            var compacted = false
             fun update(tool: String? = _coach.value.currentTool) {
                 val msgs = _coach.value.messages.dropLast(1) + ChatMessage(false, answer.toString(), tools.toList())
                 _coach.value = _coach.value.copy(messages = msgs, currentTool = tool)
@@ -154,6 +216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         when (ev) {
                             is health.athletedata.app.coach.CoachEvent.Text -> { answer.append(ev.delta); update(null) }
                             is health.athletedata.app.coach.CoachEvent.ToolCall -> { tools += ev.toolName; update(ev.toolName) }
+                            health.athletedata.app.coach.CoachEvent.Compacted -> compacted = true
                         }
                     }
                 }
@@ -161,10 +224,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 coachHistory += userParam
                 coachHistory += added
                 update(null)
-                _coach.value = _coach.value.copy(busy = false, currentTool = null)
+                var msgs = _coach.value.messages
+                if (compacted) {
+                    msgs = msgs.dropLast(1) + ChatMessage(false, "Ältere Teile des Gesprächs wurden zusammengefasst – der Coach erinnert sich an das Wichtigste.", note = true) + msgs.last()
+                }
+                _coach.value = _coach.value.copy(messages = msgs, busy = false, currentTool = null)
+                saveCoach()
             }.onFailure { e ->
                 // Fehlgeschlagene Frage nicht im Verlauf behalten
-                _coach.value = CoachState(before, busy = false, error = errMsg(e))
+                _coach.value = CoachState(before, busy = false, error = errMsg(e), since = _coach.value.since.takeIf { before.isNotEmpty() })
             }
         }
     }
