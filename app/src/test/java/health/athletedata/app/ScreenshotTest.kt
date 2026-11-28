@@ -50,11 +50,19 @@ class ScreenshotTest {
         ) { pad ->
             val today = java.time.LocalDate.now().toString()
             val acts = JSONObject(res("activities.json").replace("TODAY", today))
-            val plan = JSONObject(res("plan.json").replace("TODAY", today))
+            val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", java.time.LocalDate.now().plusDays(1).toString()))
             health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier.padding(pad), onRetry = {}) {
                 TodayContent(it)
             }
         }
+    }
+
+    @Test fun rideDetail() = shot("5_einheit_rad") {
+        health.athletedata.app.ui.ActivityContent(json("ride_detail.json"))
+    }
+
+    @Test fun strengthDetail() = shot("6_einheit_kraft") {
+        health.athletedata.app.ui.ActivityContent(json("strength_detail.json"))
     }
 
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }

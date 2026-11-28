@@ -172,11 +172,11 @@ fun DialStat(label: String, value: String, unit: String?, progress: Float, color
 }
 
 @Composable
-fun Metric(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, color: Color? = null) {
+fun Metric(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, color: Color? = null, size: Int = 24) {
     Column(modifier) {
         Caps(label)
         Spacer(Modifier.height(4.dp))
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color ?: TextPrimary)
+        Text(value, fontSize = size.sp, fontWeight = FontWeight.Bold, color = color ?: TextPrimary, maxLines = 1, softWrap = false)
         if (sub != null) Text(sub, fontSize = 12.sp, color = TextSecondary)
     }
 }
@@ -285,7 +285,15 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
                 }
             }
         }
-        is Load.Ok -> Box(modifier.fillMaxSize()) { content(state.value) }
+        is Load.Ok -> Box(modifier.fillMaxSize()) {
+            content(state.value)
+            if (state.refreshing) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    color = RecGreen, trackColor = Color.Transparent,
+                    modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
+                )
+            }
+        }
     }
 }
 
