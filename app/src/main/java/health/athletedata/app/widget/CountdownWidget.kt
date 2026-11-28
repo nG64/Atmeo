@@ -82,10 +82,28 @@ object CountdownDataSource {
 class CountdownWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = CountdownDataSource.read(context)
-        provideContent { CountdownContent(data) }
+        val bg = runCatching {
+            val f = backgroundFile(context)
+            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.absolutePath) else null
+        }.getOrNull()
+        provideContent { CountdownContent(data, bg) }
     }
 
     companion object {
+        /** Eigenes Hintergrundbild (verkleinerte Kopie aus der Galerie). */
+        fun backgroundFile(context: Context) = java.io.File(context.filesDir, "countdown_bg.jpg")
+
+        /** Speichert ein Bild aus der Galerie verkleinert (max. 900 px Breite) als Widget-Hintergrund. */
+        fun saveBackground(context: Context, uri: android.net.Uri): Boolean = runCatching {
+            val src = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+            val scale = (900f / src.width).coerceAtMost(1f)
+            val bmp = android.graphics.Bitmap.createScaledBitmap(src, (src.width * scale).toInt(), (src.height * scale).toInt(), true)
+            backgroundFile(context).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+            true
+        }.getOrDefault(false)
+
+        fun removeBackground(context: Context) { backgroundFile(context).delete() }
+
         suspend fun refresh(context: Context) = runCatching { CountdownWidget().updateAll(context) }
     }
 }
@@ -96,15 +114,29 @@ private val lime = Color(0xFFB5E550)
 private val blue = Color(0xFF3D8BFF)
 
 @Composable
-private fun CountdownContent(d: CountdownData?) {
-    Box(
-        GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_countdown_bg)).cornerRadius(24.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(16.dp),
-    ) {
+private fun CountdownContent(d: CountdownData?, bg: android.graphics.Bitmap?) {
+    Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).clickable(actionStartActivity<MainActivity>())) {
+        if (bg != null) {
+            androidx.glance.Image(
+                ImageProvider(bg), contentDescription = null,
+                contentScale = androidx.glance.layout.ContentScale.Crop, modifier = GlanceModifier.fillMaxSize(),
+            )
+            // Abdunklung, damit die Schrift auf jedem Foto lesbar bleibt
+            Box(GlanceModifier.fillMaxSize().background(Color(0x8C000000))) {}
+        } else {
+            Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_countdown_bg))) {}
+        }
+        Box(GlanceModifier.fillMaxSize().padding(16.dp)) { CountdownInner(d) }
+    }
+}
+
+@Composable
+private fun CountdownInner(d: CountdownData?) {
+    run {
         if (d == null) {
             Text("Öffne die App einmal, damit dein Zielrennen geladen wird.",
                 style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
-            return@Box
+            return@run
         }
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
