@@ -61,6 +61,10 @@ class ScreenshotTest {
         health.athletedata.app.ui.ActivityContent(json("ride_detail.json"))
     }
 
+    @Test fun rideDetailTailwind() = shot("5b_einheit_rueckenwind") {
+        health.athletedata.app.ui.ActivityContent(json("ride_detail_tail.json"))
+    }
+
     @Test fun strengthDetail() = shot("6_einheit_kraft") {
         health.athletedata.app.ui.ActivityContent(json("strength_detail.json"))
     }

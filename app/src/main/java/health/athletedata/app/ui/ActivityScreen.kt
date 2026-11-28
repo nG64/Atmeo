@@ -181,29 +181,7 @@ fun ActivityContent(json: JSONObject, planTitle: String? = null) {
         }
 
         // Wind
-        json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w ->
-            DarkCard {
-                Caps("Wind")
-                Spacer(Modifier.height(10.dp))
-                val head = w.optJSONObject("distance_share").num("head")
-                val tail = w.optJSONObject("distance_share").num("tail")
-                MetricRow(
-                    { m -> Metric("Ø Wind", "${w.num("mean_speed_kph").fmt()} km/h", m, sub = w.str("from_compass")?.let { "aus ${compassDe[it] ?: it}" }) },
-                    { m -> Metric("Böen", "${w.num("max_gust_kph").fmt()} km/h", m) },
-                    { m -> Metric("Gegenwind", head?.let { "${(it * 100).fmt()} %" } ?: "–", m, sub = "der Strecke", color = RecRed) },
-                )
-                if (head != null && tail != null) {
-                    Spacer(Modifier.height(10.dp))
-                    StackedBar(listOf(head.toFloat() to RecRed, (1 - head - tail).toFloat() to TextSecondary, tail.toFloat() to RecGreen))
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        Text("Gegenwind", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        Text("Seitenwind", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                        Text("Rückenwind", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                    }
-                }
-            }
-        }
+        json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w -> WindCard(w) }
 
         // Krafttraining
         a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> StrengthCard(ex) }
@@ -275,3 +253,54 @@ private val sourceLabels = mapOf(
 )
 
 fun sourceLabel(s: String?) = s?.let { sourceLabels[it] ?: it.replaceFirstChar { c -> c.uppercase() } }
+
+@Composable
+private fun WindCard(w: JSONObject) {
+    val share = w.optJSONObject("distance_share")
+    val head = share.num("head")
+    val tail = share.num("tail")
+    val cross = share.num("cross") ?: if (head != null && tail != null) (1 - head - tail).coerceAtLeast(0.0) else null
+    val parts = listOfNotNull(
+        head?.let { Triple("Gegenwind", it, RecRed) to "von vorne" },
+        cross?.let { Triple("Seitenwind", it, TextSecondary) to "von der Seite" },
+        tail?.let { Triple("Rückenwind", it, RecGreen) to "von hinten" },
+    )
+    val main = parts.maxByOrNull { it.first.second }?.first
+
+    DarkCard {
+        Caps("Wind")
+        Spacer(Modifier.height(10.dp))
+        if (main != null) {
+            Caps("Vorwiegend")
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(main.first, color = main.third, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.width(8.dp))
+                Text("${(main.second * 100).fmt()} % der Strecke", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        MetricRow(
+            { m -> Metric("Ø Wind", "${w.num("mean_speed_kph").fmt()} km/h", m, size = 20, sub = w.str("from_compass")?.let { "aus ${compassDe[it] ?: it}" }) },
+            { m -> Metric("Böen", w.num("max_gust_kph")?.let { "${it.fmt()} km/h" } ?: "–", m, size = 20) },
+        )
+        if (parts.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            StackedBar(parts.map { it.first.second.toFloat() to it.first.third }, height = 12.dp)
+            Spacer(Modifier.height(8.dp))
+            parts.forEach { (p, sub) ->
+                val (label, v, color) = p
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+                    Spacer(Modifier.width(10.dp))
+                    Text(label, color = TextPrimary, fontSize = 15.sp, fontWeight = if (p == main) FontWeight.Bold else FontWeight.Normal)
+                    Spacer(Modifier.width(6.dp))
+                    Text(sub, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("${(v * 100).fmt()} %", color = if (p == main) color else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Anteil der Strecke – aus den Winddaten am Ort und deiner Fahrtrichtung laut GPS.", color = TextSecondary, fontSize = 11.sp)
+        }
+    }
+}
