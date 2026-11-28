@@ -140,6 +140,8 @@ fun SettingsContent(
                         SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
 
+                    AboutCard()
+
                     Button(
                         onClick = { if (so != season) onSaveSeason(so); onSave(key, ns) }, enabled = key.isNotBlank(),
                         shape = RoundedCornerShape(16.dp),
@@ -199,4 +201,41 @@ private fun SeasonField(label: String, value: String, hint: String, type: Keyboa
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
     )
+}
+
+@Composable
+private fun AboutCard() {
+    val ctx = LocalContext.current
+    val version = remember {
+        runCatching {
+            val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            "${p.versionName} (${if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()})"
+        }.getOrDefault("–")
+    }
+    var showLicenses by remember { mutableStateOf(false) }
+    DarkCard {
+        Caps("Über die App")
+        Spacer(Modifier.height(8.dp))
+        Text("Athletedata", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Version $version", color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(health.athletedata.app.AppInfo.DATA_NOTICE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(health.athletedata.app.AppInfo.DISCLAIMER, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        TextButton(onClick = { showLicenses = !showLicenses }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+            Text(if (showLicenses) "Open-Source-Lizenzen ausblenden" else "Open-Source-Lizenzen", color = TextPrimary, fontSize = 13.sp)
+        }
+        if (showLicenses) {
+            health.athletedata.app.AppInfo.licenses.forEach { (lib, lic) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text(lib, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(lic, color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("Lizenztext: apache.org/licenses/LICENSE-2.0", color = TextSecondary, fontSize = 11.sp)
+        }
+    }
 }
