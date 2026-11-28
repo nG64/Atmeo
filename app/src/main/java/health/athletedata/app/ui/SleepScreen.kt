@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,8 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,60 +29,120 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
-private val DeepC = Color(0xFF1E3A8A)
-private val LightC = Color(0xFF60A5FA)
-private val RemC = Color(0xFFA78BFA)
-private val AwakeC = Color(0xFFF87171)
+private val DeepC = Color(0xFF5B4BDB)
+private val LightC = Color(0xFF9D92FF)
+private val RemC = Color(0xFF3FC1E8)
+private val AwakeC = Color(0xFF6B7280)
+
+private fun scoreColor(s: Double?) = when {
+    s == null -> TextSecondary
+    s >= 80 -> RecGreen
+    s >= 60 -> RecYellow
+    else -> RecRed
+}
 
 @Composable
 fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.sleep.collectAsState()
     val days by vm.sleepDays.collectAsState()
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 14, 30).forEach { d ->
-                FilterChip(selected = days == d, onClick = { vm.loadSleep(d) }, label = { Text("$d Nächte") })
-            }
-        }
-        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data ->
+        ChipRow(listOf(7 to "7 Nächte", 14 to "14 Nächte", 30 to "30 Nächte"), days, { vm.loadSleep(it) })
+        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SleepContent(data) }
+    }
+}
+
+@Composable
+fun SleepContent(data: JSONObject) {
             val nights = data.optJSONArray("nights")
             val list = (0 until (nights?.length() ?: 0)).map { nights!!.getJSONObject(it) }
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (list.isNotEmpty()) item { SleepChart(list.reversed()) }
-                item { Legend() }
-                items(list) { NightCard(it) }
-                if (list.isEmpty()) item { Text("Keine Nächte im Zeitraum.") }
+                if (list.isEmpty()) item { Text("Keine Nächte im Zeitraum.", color = TextSecondary) }
+                else {
+                    item { LastNight(list.first()) }
+                    item { Stages(list.first()) }
+                    item { SleepChart(list.reversed()) }
+                    item { Averages(list) }
+                    item { Caps("Alle Nächte", Modifier.padding(start = 4.dp, top = 8.dp)) }
+                    item {
+                        DarkCard(padding = 6.dp) {
+                            list.forEachIndexed { i, n ->
+                                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                                NightRow(n)
+                            }
+                        }
+                    }
+                }
             }
+}
+
+@Composable
+private fun LastNight(n: JSONObject) {
+    val score = n.num("score")
+    DarkCard {
+        Caps("Letzte Nacht · ${prettyDate(n.str("date"))}")
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp)
+            Spacer(Modifier.width(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")
+                Metric("Im Bett", "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}")
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        MetricRow(
+            { m -> Metric("HRV", "${n.num("hrv_ms").fmt()} ms", m) },
+            { m -> Metric("Ruhepuls", n.num("resting_hr").fmt(), m) },
+            { m -> Metric("SpO₂", n.num("spo2_avg")?.let { "${it.fmt()} %" } ?: "–", m) },
+        )
+        if (n.optBoolean("still_syncing")) {
+            Spacer(Modifier.height(8.dp)); Pill("wird noch synchronisiert", RecYellow)
         }
     }
 }
 
 @Composable
-private fun Legend() {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("Tief" to DeepC, "Leicht" to LightC, "REM" to RemC, "Wach" to AwakeC).forEach { (l, c) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(c))
-                Spacer(Modifier.width(4.dp))
-                Text(l, style = MaterialTheme.typography.bodySmall)
+private fun Stages(n: JSONObject) {
+    val stages = listOf(
+        Triple("Tiefschlaf", n.num("deep_min") ?: 0.0, DeepC),
+        Triple("Leichtschlaf", n.num("light_min") ?: 0.0, LightC),
+        Triple("REM", n.num("rem_min") ?: 0.0, RemC),
+        Triple("Wach", n.num("awake_min") ?: 0.0, AwakeC),
+    )
+    val total = stages.sumOf { it.second }
+    if (total <= 0) return
+    DarkCard {
+        Caps("Schlafphasen")
+        Spacer(Modifier.height(12.dp))
+        StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
+        Spacer(Modifier.height(12.dp))
+        stages.forEach { (label, min, color) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+                Spacer(Modifier.width(10.dp))
+                Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(52.dp).padding(start = 8.dp))
             }
         }
     }
 }
 
-/** Säulendiagramm Schlafdauer pro Nacht (gestapelt nach Phasen). */
 @Composable
 private fun SleepChart(nights: List<JSONObject>) {
     val maxMin = nights.maxOf { (it.num("asleep_min") ?: 0.0) + (it.num("awake_min") ?: 0.0) }.coerceAtLeast(60.0)
-    SectionCard("Schlafdauer") {
-        Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+    DarkCard {
+        Caps("Schlafdauer")
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(if (nights.size > 14) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
             nights.forEach { n ->
                 val parts = listOf(
                     (n.num("awake_min") ?: 0.0) to AwakeC,
@@ -90,68 +150,50 @@ private fun SleepChart(nights: List<JSONObject>) {
                     (n.num("light_min") ?: 0.0) to LightC,
                     (n.num("deep_min") ?: 0.0) to DeepC,
                 )
-                val total = parts.sumOf { it.first }.takeIf { it > 0 } ?: (n.num("asleep_min") ?: 0.0)
+                val sum = parts.sumOf { it.first }
+                val total = if (sum > 0) sum else (n.num("asleep_min") ?: 0.0)
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    Column(Modifier.fillMaxWidth().fillMaxHeight((total / maxMin).toFloat().coerceIn(0.01f, 1f)).clip(RoundedCornerShape(3.dp))) {
-                        if (parts.sumOf { it.first } > 0) {
-                            parts.filter { it.first > 0 }.forEach { (m, c) -> Box(Modifier.fillMaxWidth().weight(m.toFloat()).background(c)) }
-                        } else Box(Modifier.fillMaxSize().background(LightC))
+                    Column(Modifier.fillMaxWidth().fillMaxHeight((total / maxMin).toFloat().coerceIn(0.01f, 1f)).clip(RoundedCornerShape(4.dp))) {
+                        if (sum > 0) parts.filter { it.first > 0 }.forEach { (m, c) -> Box(Modifier.fillMaxWidth().weight(m.toFloat()).background(c)) }
+                        else Box(Modifier.fillMaxSize().background(LightC))
                     }
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(nights.first().str("date")?.drop(5) ?: "", style = MaterialTheme.typography.bodySmall)
-            Text(nights.last().str("date")?.drop(5) ?: "", style = MaterialTheme.typography.bodySmall)
+        if (nights.size <= 14) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                nights.forEach { Text(shortWeekday(it.str("date")), color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            }
         }
     }
 }
 
 @Composable
-private fun NightCard(n: JSONObject) {
-    SectionCard(null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(n.str("night_of") ?: n.str("date") ?: "", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"} · ${n.str("source") ?: ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            n.num("score")?.let { s ->
-                Text(
-                    s.fmt(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = when { s >= 80 -> GoodGreen; s >= 60 -> WarnAmber; else -> BadRed },
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        StackedBar(
-            listOf(
-                (n.num("deep_min") ?: 0.0).toFloat() to DeepC,
-                (n.num("light_min") ?: 0.0).toFloat() to LightC,
-                (n.num("rem_min") ?: 0.0).toFloat() to RemC,
-                (n.num("awake_min") ?: 0.0).toFloat() to AwakeC,
-            )
-        )
-        Spacer(Modifier.height(10.dp))
+private fun Averages(list: List<JSONObject>) {
+    fun avg(k: String) = list.mapNotNull { it.num(k) }.takeIf { it.isNotEmpty() }?.average()
+    DarkCard {
+        Caps("Durchschnitt · ${list.size} Nächte")
+        Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric("Schlaf", n.str("asleep") ?: minutesToHm(n.num("asleep_min")), m) },
-            { m -> Metric("Tief/REM", "${n.num("deep_min").fmt()}/${n.num("rem_min").fmt()}", m, sub = "Minuten") },
-            { m -> Metric("HRV", n.num("hrv_ms").fmt(), m, sub = "Puls ${n.num("resting_hr").fmt()}") },
+            { m -> Metric("Schlaf", minutesToHm(avg("asleep_min")) + " h", m) },
+            { m -> Metric("Score", avg("score").fmt(), m, color = scoreColor(avg("score"))) },
+            { m -> Metric("HRV", avg("hrv_ms").fmt(), m) },
         )
-        val extra = listOfNotNull(
-            n.num("spo2_avg")?.let { "SpO₂ ${it.fmt(1)} %" },
-            n.num("respiratory_rate")?.let { "Atmung ${it.fmt(1)}/min" },
-            n.num("sleep_debt_min")?.let { "Schlafschuld ${minutesToHm(it)}" },
-            if (n.optBoolean("still_syncing")) "synchronisiert noch…" else null,
-        )
-        if (extra.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun NightRow(n: JSONObject) {
+    val score = n.num("score")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(prettyDate(n.str("date")), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", color = TextSecondary, fontSize = 12.sp)
+        }
+        Text(minutesToHm(n.num("asleep_min")) + " h", color = TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(end = 12.dp))
+        Box(Modifier.size(42.dp).clip(CircleShape).background(scoreColor(score).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Text(score.fmt(), color = scoreColor(score), fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
     }
 }

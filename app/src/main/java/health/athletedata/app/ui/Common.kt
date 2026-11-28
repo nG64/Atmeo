@@ -2,30 +2,35 @@ package health.athletedata.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,57 +40,135 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import health.athletedata.app.Load
 import org.json.JSONObject
 
-val Teal = Color(0xFF14B8A6)
-val GoodGreen = Color(0xFF22C55E)
-val WarnAmber = Color(0xFFF59E0B)
-val BadRed = Color(0xFFEF4444)
-val CalmBlue = Color(0xFF3B82F6)
+// ---------- Farben (dunkles Sport-Tracker-Design) ----------
+val Bg = Color(0xFF000000)
+val CardBg = Color(0xFF121418)
+val CardBg2 = Color(0xFF1B1E23)
+val Track = Color(0xFF262A30)
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFF8B929C)
+
+val RecGreen = Color(0xFF1ED67A)
+val RecYellow = Color(0xFFFFC53D)
+val RecRed = Color(0xFFFF4D57)
+val SleepPurple = Color(0xFF8E7DFF)
+val LoadBlue = Color(0xFF3D8BFF)
+val Teal = Color(0xFF19C3B1)
+
+// Alte Namen, weiter genutzt
+val GoodGreen = RecGreen
+val WarnAmber = RecYellow
+val BadRed = RecRed
+val CalmBlue = LoadBlue
+
+fun recoveryColor(score: Double?) = when {
+    score == null -> TextSecondary
+    score >= 67 -> RecGreen
+    score >= 34 -> RecYellow
+    else -> RecRed
+}
 
 @Composable
 fun AthleteTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) {
-        darkColorScheme(primary = Teal, secondary = CalmBlue, background = Color(0xFF101418), surface = Color(0xFF101418))
-    } else {
-        lightColorScheme(primary = Color(0xFF0F766E), secondary = CalmBlue)
-    }
+    val scheme = darkColorScheme(
+        primary = RecGreen, onPrimary = Color.Black, secondary = LoadBlue,
+        background = Bg, surface = Bg, surfaceVariant = CardBg, onSurface = TextPrimary,
+        onSurfaceVariant = TextSecondary, outlineVariant = Track, secondaryContainer = CardBg2,
+        surfaceContainer = CardBg, surfaceContainerHigh = CardBg2,
+    )
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+// ---------- Bausteine ----------
+
+/** Kleine Überschrift in Großbuchstaben mit Sperrung. */
+@Composable
+fun Caps(text: String, modifier: Modifier = Modifier, color: Color = TextSecondary) {
+    Text(
+        text.uppercase(), modifier = modifier, color = color,
+        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp),
+    )
+}
+
+@Composable
+fun DarkCard(modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(padding),
+        content = content,
+    )
 }
 
 @Composable
 fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
-            }
-            content()
+    DarkCard(modifier) {
+        if (title != null) {
+            Caps(title)
+            Spacer(Modifier.height(14.dp))
         }
+        content()
+    }
+}
+
+/** Kreisförmige Anzeige mit Wert in der Mitte. */
+@Composable
+fun Ring(
+    progress: Float,
+    color: Color,
+    size: Dp,
+    stroke: Dp = 10.dp,
+    modifier: Modifier = Modifier,
+    center: @Composable () -> Unit,
+) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(stroke / 2)) {
+            val s = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
+            drawArc(Track, startAngle = 135f, sweepAngle = 270f, useCenter = false, style = s)
+            val p = progress.coerceIn(0f, 1f)
+            if (p > 0f) drawArc(color, startAngle = 135f, sweepAngle = 270f * p, useCenter = false, style = s)
+        }
+        center()
+    }
+}
+
+/** Ring mit großer Zahl und Beschriftung darunter. */
+@Composable
+fun DialStat(label: String, value: String, unit: String?, progress: Float, color: Color, size: Dp, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    value, color = TextPrimary, fontWeight = FontWeight.Black,
+                    fontSize = if (size > 120.dp) 40.sp else 24.sp,
+                )
+                if (unit != null) Text(unit, color = TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Caps(label, color = color)
     }
 }
 
 @Composable
 fun Metric(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null, color: Color? = null) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = color ?: MaterialTheme.colorScheme.onSurface,
-        )
-        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Caps(label)
+        Spacer(Modifier.height(4.dp))
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color ?: TextPrimary)
+        if (sub != null) Text(sub, fontSize = 12.sp, color = TextSecondary)
     }
 }
 
@@ -96,11 +179,46 @@ fun MetricRow(vararg items: @Composable (Modifier) -> Unit) {
     }
 }
 
+/** Listenzeile: Icon, Bezeichnung, Wert rechts und Vergleich zur eigenen Baseline. */
+@Composable
+fun StatLine(
+    icon: ImageVector?,
+    label: String,
+    value: String,
+    compare: String? = null,
+    compareColor: Color = TextSecondary,
+    iconColor: Color = TextSecondary,
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(iconColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = iconColor, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            if (compare != null) Text(compare, color = compareColor, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Vergleich mit Baseline: "▲ 2 über Ø" grün/rot je nachdem ob höher besser ist. */
+fun compareText(value: Double?, baseline: Double?, higherIsBetter: Boolean, decimals: Int = 0): Pair<String?, Color> {
+    if (value == null || baseline == null) return null to TextSecondary
+    val d = value - baseline
+    if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) return "= Ø ${baseline.fmt(decimals)}" to TextSecondary
+    val good = (d > 0) == higherIsBetter
+    val arrow = if (d > 0) "▲" else "▼"
+    return "$arrow ${Math.abs(d).fmt(decimals)} ggü. Ø ${baseline.fmt(decimals)}" to (if (good) RecGreen else RecRed)
+}
+
 /** Horizontaler Balken aus mehreren gewichteten Segmenten. */
 @Composable
-fun StackedBar(segments: List<Pair<Float, Color>>, modifier: Modifier = Modifier) {
+fun StackedBar(segments: List<Pair<Float, Color>>, modifier: Modifier = Modifier, height: Dp = 8.dp) {
     val total = segments.sumOf { it.first.toDouble() }.toFloat()
-    Row(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+    Row(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Track)) {
         if (total > 0f) segments.filter { it.first > 0f }.forEach { (w, c) ->
             Box(Modifier.weight(w / total).fillMaxSize().background(c))
         }
@@ -108,11 +226,35 @@ fun StackedBar(segments: List<Pair<Float, Color>>, modifier: Modifier = Modifier
 }
 
 @Composable
-fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 6.dp) {
     val f = fraction.coerceIn(0f, 1f)
-    Row(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
-        if (f > 0f) Box(Modifier.weight(f).fillMaxSize().background(color))
+    Row(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Track)) {
+        if (f > 0f) Box(Modifier.weight(f).fillMaxSize().clip(RoundedCornerShape(height / 2)).background(color))
         if (f < 1f) Spacer(Modifier.weight(1f - f))
+    }
+}
+
+@Composable
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (v, l) ->
+            FilterChip(
+                selected = selected == v, onClick = { onSelect(v) }, label = { Text(l) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = CardBg, labelColor = TextSecondary,
+                    selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                ),
+                border = null,
+            )
+        }
     }
 }
 
@@ -120,16 +262,18 @@ fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         Load.Idle -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.")
+            Text("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.", color = TextSecondary)
         }
-        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RecGreen) }
         is Load.Error -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Fehler", style = MaterialTheme.typography.titleMedium, color = BadRed)
+                Caps("Fehler", color = RecRed)
                 Spacer(Modifier.height(8.dp))
-                Text(state.message.take(600))
+                Text(state.message.take(600), color = TextPrimary)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetry) { Text("Erneut versuchen") }
+                Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) {
+                    Text("Erneut versuchen")
+                }
             }
         }
         is Load.Ok -> content(state.value)
@@ -142,10 +286,11 @@ fun SettingsDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> U
     val ctx = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = CardBg2,
         title = { Text("athletedata verbinden") },
         text = {
             Column {
-                Text("Trage deinen MCP-API-Key ein (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.")
+                Text("Trage deinen MCP-API-Key ein (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", color = TextSecondary)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = key,
@@ -183,5 +328,21 @@ fun Double?.fmt(decimals: Int = 0): String = when {
 fun minutesToHm(min: Double?): String {
     if (min == null) return "–"
     val m = Math.round(min).toInt()
-    return "${m / 60}h ${"%02d".format(m % 60)}m"
+    return "${m / 60}:${"%02d".format(m % 60)}"
 }
+
+private val weekdays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+private val months = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+
+/** "2026-11-27" → "Fr, 27. Nov" */
+fun prettyDate(iso: String?): String {
+    if (iso == null) return ""
+    return runCatching {
+        val d = java.time.LocalDate.parse(iso.take(10))
+        "${weekdays[d.dayOfWeek.value - 1]}, ${d.dayOfMonth}. ${months[d.monthValue - 1]}"
+    }.getOrDefault(iso)
+}
+
+fun shortWeekday(iso: String?): String = runCatching {
+    weekdays[java.time.LocalDate.parse(iso!!.take(10)).dayOfWeek.value - 1]
+}.getOrDefault("")

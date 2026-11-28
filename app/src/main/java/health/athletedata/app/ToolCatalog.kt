@@ -83,7 +83,7 @@ object ToolCatalog {
         return when {
             n.contains("on_watch") || n.contains("watch") -> Category.WATCH
             n.contains("sleep") -> Category.SLEEP
-            n in setOf("get_readiness_today", "get_daily_metrics", "get_anomalies", "get_blood_pressure", "get_glucose") -> Category.TODAY
+            n in setOf("get_readiness_today", "get_daily_metrics", "get_anomalies", "get_blood_pressure", "get_glucose", "get_health_log") -> Category.TODAY
             n in setOf("get_pmc_status", "get_power_curve", "get_pace_curve", "get_performance_estimates", "get_race_prediction",
                 "get_efficiency_trend", "get_intensity_distribution", "get_load_balance", "get_load_flag") -> Category.FITNESS
             n.startsWith("analyze_") || n == "reality_check_goal" -> Category.ANALYSIS
@@ -110,35 +110,14 @@ object ToolCatalog {
         return tokens.none { it in readVerbs } && tokens.any { it in writeVerbs }
     }
 
-    private val verbDe = mapOf(
-        "get" to "", "list" to "Liste:", "find" to "Suchen:", "read" to "Lesen:", "create" to "Erstellen:",
-        "delete" to "Löschen:", "update" to "Ändern:", "upsert" to "Speichern:", "push" to "Senden:", "book" to "Buchen:",
-        "cancel" to "Stornieren:", "move" to "Verschieben:", "remove" to "Entfernen:", "save" to "Speichern:",
-        "set" to "Festlegen:", "analyze" to "Analyse:", "refetch" to "Neu laden:", "lookup" to "Nachschlagen:", "search" to "Suchen:",
-    )
+    /** Deutscher Titel des Tools. */
+    fun title(name: String): String = ToolTexts.of(name, providerOf(name)?.id).title
 
-    /** Lesbarer Titel, z. B. "garmin_get_heart_rate" → "Heart rate", "hevy_create_routine" → "Erstellen: Routine". */
-    fun title(name: String): String {
-        val p = providerOf(name)
-        var rest = if (p != null && name.length > p.id.length) name.removePrefix(p.id + "_") else name
-        val parts = rest.split('_').toMutableList()
-        var prefix = ""
-        if (parts.size > 1 && parts[0] in verbDe) {
-            prefix = verbDe.getValue(parts.removeAt(0))
-        } else if (parts.size > 1 && parts.last() in verbDe) {
-            prefix = verbDe.getValue(parts.removeAt(parts.size - 1))
-        }
-        rest = parts.joinToString(" ").replace("hrv", "HRV").replace("pmc", "PMC").replace("vo2max", "VO₂max")
-            .replace("spo2", "SpO₂").replace("ftp", "FTP")
-        rest = rest.replaceFirstChar { it.uppercase() }
-        return if (prefix.isEmpty()) rest else "$prefix $rest"
-    }
+    /** Deutsche Kurzbeschreibung (leer, wenn keine Übersetzung vorliegt). */
+    fun description(name: String): String = ToolTexts.of(name, providerOf(name)?.id).desc
 
-    /** Titel mit App-Namen davor, für die Funktionsansicht. */
-    fun titleWithApp(name: String): String {
-        val p = providerOf(name) ?: return title(name)
-        return p.name.substringBefore(" (") + " · " + title(name)
-    }
+    /** Kurzer App-Name, z. B. "Garmin". */
+    fun appName(name: String): String? = providerOf(name)?.name?.substringBefore(" (")
 
     /** Parst die verbundenen Apps aus der Antwort von athletedata_subscription_status. */
     fun parseConnected(statusText: String): Set<String> {

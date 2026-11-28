@@ -19,7 +19,7 @@ sealed interface Load<out T> {
 
 data class ToolsData(val tools: List<ToolInfo>, val connected: Set<String>)
 
-data class TodayData(val readiness: JSONObject?, val pmc: JSONObject?, val errors: List<String>)
+data class TodayData(val readiness: JSONObject?, val pmc: JSONObject?, val sleep: JSONObject?, val errors: List<String>)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
@@ -62,14 +62,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = async { runCatching { client.callTool("get_readiness_today") } }
             val p = async { runCatching { client.callTool("get_pmc_status") } }
+            val sl = async { runCatching { client.callTool("get_sleep", JSONObject().put("days", 1)) } }
             val rr = r.await()
             val pr = p.await()
+            val lastNight = sl.await().getOrNull()?.optJSONArray("nights")?.optJSONObject(0)
             if (rr.isFailure && pr.isFailure) {
                 _today.value = Load.Error(errMsg(rr.exceptionOrNull()!!))
             } else {
                 _today.value = Load.Ok(
                     TodayData(
-                        rr.getOrNull(), pr.getOrNull(),
+                        rr.getOrNull(), pr.getOrNull(), lastNight,
                         listOfNotNull(rr.exceptionOrNull()?.let(::errMsg), pr.exceptionOrNull()?.let(::errMsg)),
                     )
                 )

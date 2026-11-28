@@ -1,9 +1,13 @@
 package health.athletedata.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,19 +15,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,211 +65,213 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import health.athletedata.app.Load
-import health.athletedata.app.ToolInfo
 import health.athletedata.app.ToolCatalog
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Badge
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
+import health.athletedata.app.ToolCatalog.Category
+import health.athletedata.app.ToolInfo
 import org.json.JSONObject
+
+private data class Look(val icon: ImageVector, val color: Color)
+
+private fun look(c: Category): Look = when (c) {
+    Category.TODAY -> Look(Icons.Filled.Favorite, RecGreen)
+    Category.SLEEP -> Look(Icons.Filled.Bedtime, SleepPurple)
+    Category.FITNESS -> Look(Icons.Filled.TrendingUp, LoadBlue)
+    Category.TRAINING -> Look(Icons.Filled.DirectionsBike, Teal)
+    Category.ANALYSIS -> Look(Icons.Filled.Insights, Color(0xFF5CC8FF))
+    Category.WATCH -> Look(Icons.Filled.Watch, Color(0xFFFF8A3D))
+    Category.NUTRITION -> Look(Icons.Filled.Restaurant, Color(0xFF9BD34C))
+    Category.CALENDAR -> Look(Icons.Filled.CalendarMonth, Color(0xFFFF5CA8))
+    Category.CLASSES -> Look(Icons.Filled.FitnessCenter, Color(0xFFB07CFF))
+    Category.RACES -> Look(Icons.Filled.EmojiEvents, RecYellow)
+    Category.WEATHER -> Look(Icons.Filled.WbSunny, Color(0xFFFFD166))
+    Category.SETTINGS -> Look(Icons.Filled.Settings, TextSecondary)
+    Category.DEVICE_DATA -> Look(Icons.Filled.PhoneAndroid, TextSecondary)
+    Category.OTHER -> Look(Icons.Filled.Apps, TextSecondary)
+}
 
 private data class ToolGroup(
     val key: String,
     val title: String,
-    val emoji: String,
+    val look: Look,
     val tools: List<ToolInfo>,
     val connected: Boolean? = null,
     val showApp: Boolean = false,
 )
 
-private fun groupByFunction(tools: List<ToolInfo>): List<ToolGroup> =
+private fun groupByFunction(tools: List<ToolInfo>, connected: Set<String>): List<ToolGroup> =
     tools.groupBy { ToolCatalog.category(it.name) }.toSortedMap(compareBy { it.ordinal })
         .map { (c, list) ->
             // Übergreifende athletedata-Tools zuerst, danach die einzelnen Apps.
-            ToolGroup("f_" + c.name, c.title, c.emoji, list.sortedWith(compareBy({ ToolCatalog.providerOf(it.name) != null }, { ToolCatalog.titleWithApp(it.name) })), showApp = true)
+            ToolGroup(
+                "f_" + c.name, c.title, look(c),
+                list.sortedWith(compareBy(
+                    { ToolCatalog.providerOf(it.name) != null },
+                    { ToolCatalog.providerOf(it.name)?.id?.let { id -> id !in connected } ?: false },
+                    { ToolCatalog.appName(it.name) ?: "" }, { ToolCatalog.title(it.name) },
+                )),
+                showApp = true,
+            )
         }
 
 private fun groupByApp(tools: List<ToolInfo>, connected: Set<String>): List<ToolGroup> {
     val byProvider = tools.groupBy { ToolCatalog.providerOf(it.name) }
     val general = byProvider[null].orEmpty()
     val apps = byProvider.filterKeys { it != null }.map { (p, list) ->
-        ToolGroup("a_" + p!!.id, p.name, "📱", list.sortedBy { ToolCatalog.title(it.name) }, connected = p.id in connected)
+        val isConn = p!!.id in connected
+        ToolGroup("a_" + p.id, p.name, Look(Icons.Filled.PhoneAndroid, if (isConn) RecGreen else TextSecondary),
+            list.sortedBy { ToolCatalog.title(it.name) }, connected = isConn)
     }.sortedWith(compareBy<ToolGroup>({ it.connected != true }, { it.title }))
     return listOfNotNull(
-        general.takeIf { it.isNotEmpty() }?.let { ToolGroup("a_general", "athletedata (alle Apps zusammen)", "⭐", it.sortedBy { t -> ToolCatalog.title(t.name) }) }
+        general.takeIf { it.isNotEmpty() }?.let {
+            ToolGroup("a_general", "Alle Apps kombiniert", Look(Icons.Filled.Star, RecYellow), it.sortedBy { t -> ToolCatalog.title(t.name) })
+        }
     ) + apps
 }
 
-/** Explorer für alle MCP-Tools des Servers, gruppiert nach Funktion oder App. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Alle Funktionen des athletedata-Servers, gruppiert nach Thema oder App. */
 @Composable
 fun ToolsScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.tools.collectAsState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var byApp by rememberSaveable { mutableStateOf(false) }
-    var readOnly by rememberSaveable { mutableStateOf(false) }
-    var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     LoadContent(state, modifier, onRetry = { vm.loadTools(force = true) }) { data ->
         val tool = data.tools.firstOrNull { it.name == selected }
         if (tool != null) {
             ToolDetail(vm, tool, data.connected) { selected = null; vm.clearToolResult() }
-            return@LoadContent
+        } else {
+            ToolsList(data, onSelect = { selected = it })
         }
+    }
+}
+
+@Composable
+fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit, initiallyExpanded: List<String> = emptyList()) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var byApp by rememberSaveable { mutableStateOf(0) }
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    run {
         val filtered = data.tools.filter { t ->
-            (!readOnly || !ToolCatalog.isWrite(t.name)) &&
-                (query.isBlank() || t.name.contains(query, true) || ToolCatalog.titleWithApp(t.name).contains(query, true) ||
-                    t.description.contains(query, true))
+            query.isBlank() || ToolCatalog.title(t.name).contains(query, true) ||
+                ToolCatalog.description(t.name).contains(query, true) ||
+                (ToolCatalog.appName(t.name)?.contains(query, true) ?: false)
         }
-        val groups = if (byApp) groupByApp(filtered, data.connected) else groupByFunction(filtered)
+        val groups = if (byApp == 1) groupByApp(filtered, data.connected) else groupByFunction(filtered, data.connected)
         val searching = query.isNotBlank()
 
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                placeholder = { Text("Tools durchsuchen …") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                placeholder = { Text("Suchen, z. B. Schlaf oder Garmin", color = TextSecondary) },
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = TextSecondary) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Leeren") } },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = CardBg, focusedContainerColor = CardBg,
+                    unfocusedBorderColor = Color.Transparent, focusedBorderColor = Track,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp),
             )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    SegmentedButton(selected = !byApp, onClick = { byApp = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Funktionen") }
-                    SegmentedButton(selected = byApp, onClick = { byApp = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Apps") }
-                }
-                FilterChip(selected = readOnly, onClick = { readOnly = !readOnly }, label = { Text("Nur lesen") })
-            }
-            Text(
-                "${filtered.size} von ${data.tools.size} Tools" + if (data.connected.isNotEmpty()) " · ${data.connected.size} Apps verbunden" else "",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            ChipRow(listOf(0 to "Nach Thema", 1 to "Nach App"), byApp, { byApp = it })
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 var shownUnconnectedHeader = false
                 groups.forEach { g ->
-                    if (byApp && g.connected == false && !shownUnconnectedHeader) {
+                    if (byApp == 1 && g.connected == false && !shownUnconnectedHeader) {
                         shownUnconnectedHeader = true
-                        item(key = "hdr_unconnected") {
-                            Text(
-                                "Nicht verbunden – liefern erst Daten, wenn die App im athletedata-Konto verbunden ist",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
-                            )
-                        }
+                        item(key = "hdr_unconnected") { Caps("Nicht verbunden", Modifier.padding(start = 4.dp, top = 14.dp)) }
                     }
                     val open = searching || g.key in expanded
                     item(key = g.key) {
-                        GroupCard(g, open, onToggle = {
+                        GroupCard(g, open, data.connected, onToggle = {
                             expanded = if (g.key in expanded) expanded - g.key else expanded + g.key
-                        }, onSelect = { selected = it })
+                        }, onSelect = onSelect)
                     }
                 }
-                if (groups.isEmpty()) item { Text("Keine Tools gefunden.", Modifier.padding(16.dp)) }
+                if (groups.isEmpty()) item { Text("Nichts gefunden.", color = TextSecondary, modifier = Modifier.padding(16.dp)) }
             }
         }
     }
 }
 
 @Composable
-private fun GroupCard(g: ToolGroup, open: Boolean, onToggle: () -> Unit, onSelect: (String) -> Unit) {
+private fun IconBubble(look: Look, size: Int = 38) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(look.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+        Icon(look.icon, null, tint = look.color, modifier = Modifier.size((size / 2).dp))
+    }
+}
+
+@Composable
+private fun GroupCard(g: ToolGroup, open: Boolean, connected: Set<String>, onToggle: () -> Unit, onSelect: (String) -> Unit) {
     val dim = g.connected == false
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (dim) 0.3f else 0.6f)
-        ),
-    ) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(g.emoji, fontSize = 20.sp)
-            Spacer(Modifier.width(12.dp))
+            IconBubble(g.look)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(g.title, fontWeight = FontWeight.SemiBold, color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                if (g.connected == true) Text("● verbunden", style = MaterialTheme.typography.labelSmall, color = GoodGreen)
+                Text(g.title, color = if (dim) TextSecondary else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (g.connected == true) "Verbunden · ${g.tools.size} Funktionen" else "${g.tools.size} Funktionen",
+                    color = if (g.connected == true) RecGreen else TextSecondary, fontSize = 12.sp,
+                )
             }
-            Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text("${g.tools.size}") }
-            Spacer(Modifier.width(6.dp))
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = TextSecondary)
         }
         AnimatedVisibility(open) {
             Column {
-                g.tools.forEachIndexed { i, t ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    ToolRow(t, g.showApp) { onSelect(t.name) }
+                g.tools.forEach { t ->
+                    HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 68.dp))
+                    ToolRow(t, g.showApp, dimmed = g.showApp && ToolCatalog.providerOf(t.name)?.id?.let { it !in connected } == true) { onSelect(t.name) }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
     }
 }
 
 @Composable
-private fun ToolRow(t: ToolInfo, showApp: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ToolRow(t: ToolInfo, showApp: Boolean, dimmed: Boolean = false, onClick: () -> Unit) {
+    val desc = ToolCatalog.description(t.name)
+    val app = if (showApp) ToolCatalog.appName(t.name) else null
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 68.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (showApp) ToolCatalog.titleWithApp(t.name) else ToolCatalog.title(t.name), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+                Text(ToolCatalog.title(t.name), color = if (dimmed) TextSecondary else TextPrimary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (ToolCatalog.isWrite(t.name)) {
                     Spacer(Modifier.width(6.dp))
-                    WriteBadge()
+                    Icon(Icons.Filled.Edit, "ändert Daten", tint = RecYellow, modifier = Modifier.size(14.dp))
                 }
             }
-            Text(t.name, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(t.description, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (desc.isNotEmpty()) Text(desc, color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (app != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(app, color = if (dimmed) TextSecondary.copy(alpha = 0.6f) else TextPrimary, fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Track)
     }
-}
-
-@Composable
-private fun WriteBadge() {
-    Text(
-        "ändert Daten",
-        style = MaterialTheme.typography.labelSmall,
-        color = Color.Black,
-        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(WarnAmber).padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
 
 private fun exampleArgs(schema: JSONObject?): String {
-    val props = schema?.optJSONObject("properties") ?: return "{}"
+    val props = schema?.optJSONObject("properties") ?: return ""
     val required = schema.optJSONArray("required")
     val req = (0 until (required?.length() ?: 0)).map { required!!.getString(it) }.toSet()
     val o = JSONObject()
@@ -246,73 +279,115 @@ private fun exampleArgs(schema: JSONObject?): String {
         val p = props.optJSONObject(k)
         o.put(k, when (p?.optString("type")) { "number", "integer" -> 0; "boolean" -> false; "array" -> org.json.JSONArray(); "object" -> JSONObject(); else -> "" })
     }
-    return if (o.length() == 0) "{}" else o.toString(2)
+    return if (o.length() == 0) "" else o.toString(2)
 }
 
 @Composable
 private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>, onBack: () -> Unit) {
     val result by vm.toolResult.collectAsState()
     var args by remember(tool.name) { mutableStateOf(exampleArgs(tool.inputSchema)) }
-    var showDesc by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
     val writing = ToolCatalog.isWrite(tool.name)
     val provider = ToolCatalog.providerOf(tool.name)
     val category = ToolCatalog.category(tool.name)
+    val props = tool.inputSchema?.optJSONObject("properties")
+    val hasParams = (props?.length() ?: 0) > 0
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-            Column {
-                Text(ToolCatalog.title(tool.name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(tool.name, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            Caps(category.title)
+        }
+        DarkCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(look(category), 46)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(ToolCatalog.title(tool.name), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (provider != null) {
+                        val conn = provider.id in connected
+                        Text(
+                            provider.name + if (conn) " · verbunden" else if (connected.isNotEmpty()) " · nicht verbunden" else "",
+                            color = if (conn) RecGreen else TextSecondary, fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+            ToolCatalog.description(tool.name).takeIf { it.isNotEmpty() }?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = TextPrimary, fontSize = 15.sp)
+            }
+            if (writing) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Edit, null, tint = RecYellow, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Ändert Daten oder löst eine Aktion aus", color = RecYellow, fontSize = 13.sp)
+                }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${category.emoji} ${category.title}", style = MaterialTheme.typography.labelMedium)
-            if (provider != null) {
-                Text(
-                    " · ${provider.name}" + if (provider.id in connected) " ● verbunden" else if (connected.isNotEmpty()) " (nicht verbunden)" else "",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (provider.id in connected) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+
+        if (hasParams) {
+            DarkCard {
+                Caps("Eingaben (optional)")
+                Spacer(Modifier.height(4.dp))
+                Text("Leer lassen für Standardwerte. Beispiel: {\"days\": 14}", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = args, onValueChange = { args = it },
+                    textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = TextPrimary),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2, unfocusedBorderColor = Color.Transparent),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
                 )
             }
-            if (writing) { Spacer(Modifier.width(8.dp)); WriteBadge() }
         }
-        Text(
-            tool.description,
-            maxLines = if (showDesc) Int.MAX_VALUE else 4,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.clickable { showDesc = !showDesc },
-        )
-        tool.inputSchema?.optJSONObject("properties")?.takeIf { it.length() > 0 }?.let { props ->
-            Text("Parameter", style = MaterialTheme.typography.labelLarge)
-            props.keys().forEach { k ->
-                val p = props.optJSONObject(k)
-                Text("• $k (${p?.optString("type")}): ${p?.optString("description")?.take(140)}", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        OutlinedTextField(
-            value = args, onValueChange = { args = it }, label = { Text("Argumente (JSON)") },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-        )
-        if (writing) Text("Achtung: Dieses Tool kann Daten ändern oder Aktionen auslösen.", color = WarnAmber, style = MaterialTheme.typography.bodySmall)
-        Button(onClick = { vm.runTool(tool.name, args) }, enabled = result !is Load.Loading) { Text("Ausführen") }
-        Spacer(Modifier.height(4.dp))
+
+        Button(
+            onClick = { vm.runTool(tool.name, args) },
+            enabled = result !is Load.Loading,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Text(if (writing) "Ausführen" else "Abrufen", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+
         when (val r = result) {
-            Load.Loading -> CircularProgressIndicator()
-            is Load.Error -> Text(r.message, color = BadRed)
-            is Load.Ok -> SectionCard("Ergebnis") {
+            Load.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RecGreen) }
+            is Load.Error -> DarkCard { Caps("Fehler", color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = 13.sp) }
+            is Load.Ok -> DarkCard {
+                Caps("Ergebnis")
+                Spacer(Modifier.height(8.dp))
                 SelectionContainer {
                     Text(
-                        r.value,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
+                        r.value, color = TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     )
                 }
             }
             Load.Idle -> {}
         }
+
+        // Technische Infos nur auf Wunsch
+        Row(Modifier.fillMaxWidth().clickable { showInfo = !showInfo }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Technische Details", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Icon(if (showInfo) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = TextSecondary)
+        }
+        AnimatedVisibility(showInfo) {
+            DarkCard {
+                Caps("Name")
+                Text(tool.name, color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                if (hasParams) {
+                    Spacer(Modifier.height(10.dp))
+                    Caps("Parameter")
+                    props!!.keys().forEach { k ->
+                        Text("$k (${props.optJSONObject(k)?.optString("type")})", color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Caps("Beschreibung vom Server (Englisch)")
+                Text(tool.description, color = TextSecondary, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }

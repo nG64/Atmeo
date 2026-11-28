@@ -11,7 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,27 +32,26 @@ import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
 private fun verdictLabel(v: String?) = when (v) {
-    "go_hard" -> "Hart trainieren"
-    "steady" -> "Normal trainieren"
-    "easy" -> "Locker"
-    "rest" -> "Erholung / reduzieren"
-    else -> v ?: "–"
+    "go_hard" -> "Bereit für hartes Training"
+    "steady" -> "Normales Training"
+    "easy" -> "Heute eher locker"
+    "rest" -> "Erholung priorisieren"
+    else -> "–"
 }
 
 private fun verdictColor(v: String?) = when (v) {
-    "go_hard" -> GoodGreen
-    "steady" -> Teal
-    "easy" -> WarnAmber
-    "rest" -> BadRed
-    else -> Color.Gray
+    "go_hard", "steady" -> RecGreen
+    "easy" -> RecYellow
+    "rest" -> RecRed
+    else -> TextSecondary
 }
 
 private fun formLabel(s: String?) = when (s) {
-    "fresh" -> "frisch"
-    "neutral" -> "neutral"
-    "optimal" -> "optimal"
-    "tired" -> "müde"
-    "very_tired", "overreaching" -> "sehr müde"
+    "fresh" -> "Frisch"
+    "neutral" -> "Neutral"
+    "optimal" -> "Optimal"
+    "tired" -> "Müde"
+    "very_tired", "overreaching" -> "Sehr müde"
     "transition", "detraining" -> "Formverlust"
     else -> s ?: "–"
 }
@@ -61,58 +66,89 @@ private fun trendLabel(s: String?) = when (s) {
 @Composable
 fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.today.collectAsState()
-    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
+    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data -> TodayContent(data) }
+}
+
+@Composable
+fun TodayContent(data: health.athletedata.app.TodayData) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            data.readiness?.let { ReadinessCard(it) }
-            data.readiness?.optJSONObject("context")?.let { VitalsCard(it) }
+            Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
+            Dials(data.readiness, data.pmc, data.sleep)
+            data.readiness?.let { RecommendationCard(it) }
+            KeyStats(data.readiness?.optJSONObject("context"), data.sleep)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
-            data.errors.forEach { Text(it, color = BadRed, style = MaterialTheme.typography.bodySmall) }
+            data.errors.forEach { Text(it, color = RecRed, fontSize = 12.sp) }
+            Spacer(Modifier.height(16.dp))
+        }
+}
+
+@Composable
+private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?) {
+    val readiness = r.num("readiness_score")
+    val sleepScore = sleep.num("score")
+    val tsb = p.num("tsb")
+    DarkCard(padding = 16.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            DialStat(
+                "Schlaf", sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 92.dp,
+            )
+            DialStat(
+                "Bereitschaft", readiness.fmt(), "%", ((readiness ?: 0.0) / 100).toFloat(), verdictColor(r.str("verdict")), 150.dp,
+            )
+            DialStat(
+                "Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(), null,
+                (((tsb ?: 0.0) + 30) / 60).toFloat(), LoadBlue, 92.dp,
+            )
         }
     }
 }
 
 @Composable
-private fun ReadinessCard(r: JSONObject) {
+private fun RecommendationCard(r: JSONObject) {
     val verdict = r.str("verdict")
     val call = r.optJSONObject("readiness_call")
-    SectionCard("Bereitschaft · ${r.str("as_of") ?: ""}") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                r.num("readiness_score").fmt(),
-                fontSize = 56.sp,
-                fontWeight = FontWeight.Black,
-                color = verdictColor(verdict),
-            )
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(verdictLabel(verdict), style = MaterialTheme.typography.titleLarge, color = verdictColor(verdict))
-                Text("Erholung: ${r.num("recovery_score").fmt()} / 100", style = MaterialTheme.typography.bodyMedium)
-                r.str("night_of")?.let { Text("Nacht: $it", style = MaterialTheme.typography.bodySmall) }
-            }
+    DarkCard {
+        Caps("Empfehlung", color = verdictColor(verdict))
+        Spacer(Modifier.height(6.dp))
+        Text(verdictLabel(verdict), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        val callText = when (call.str("call")) {
+            "train" -> "Dein Training kann wie geplant stattfinden."
+            "reduce" -> "Reduziere heute Umfang oder Intensität."
+            "rest" -> "Heute lieber pausieren."
+            else -> null
         }
-        ProgressBar((r.num("readiness_score") ?: 0.0).toFloat() / 100f, verdictColor(verdict), Modifier.padding(top = 8.dp))
-        if (call != null) {
-            Spacer(Modifier.height(12.dp))
-            val c = call.str("call")
-            Text(
-                "Empfehlung: " + when (c) { "train" -> "Training wie geplant"; "reduce" -> "Training reduzieren"; "rest" -> "Pause"; else -> c ?: "–" },
-                fontWeight = FontWeight.SemiBold,
-            )
-            call.str("why")?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Metric("Erholung", "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")))
+            Metric("Bereitschaft", "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict))
         }
         r.optJSONObject("recovery_components")?.let { comp ->
-            Spacer(Modifier.height(12.dp))
-            Text("Einflüsse auf die Erholung (Punkte)", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(14.dp))
+            Caps("Was deine Erholung beeinflusst")
+            Spacer(Modifier.height(6.dp))
             val names = mapOf("hrv" to "HRV", "rhr" to "Ruhepuls", "sleepContribution" to "Schlaf", "sleepDebt" to "Schlafschuld")
             comp.keys().forEach { k ->
                 val v = comp.num(k) ?: return@forEach
-                Row(Modifier.fillMaxWidth()) {
-                    Text(names[k] ?: k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text((if (v > 0) "+" else "") + v.fmt(1), color = if (v >= 0) GoodGreen else BadRed)
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(names[k] ?: k, Modifier.width(100.dp), color = TextPrimary, fontSize = 14.sp)
+                    // Balken: Mitte = 0, links negativ, rechts positiv
+                    val f = (Math.abs(v) / 10.0).toFloat().coerceIn(0.03f, 1f)
+                    Row(Modifier.weight(1f)) {
+                        Row(Modifier.weight(1f)) {
+                            if (v < 0) { Spacer(Modifier.weight(1f - f + 0.0001f)); ProgressBar(1f, RecRed, Modifier.weight(f)) }
+                        }
+                        Spacer(Modifier.width(2.dp))
+                        Row(Modifier.weight(1f)) {
+                            if (v >= 0) { ProgressBar(1f, RecGreen, Modifier.weight(f)); Spacer(Modifier.weight(1f - f + 0.0001f)) }
+                        }
+                    }
+                    Text((if (v > 0) "+" else "") + v.fmt(1), Modifier.width(44.dp), color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -120,42 +156,62 @@ private fun ReadinessCard(r: JSONObject) {
 }
 
 @Composable
-private fun VitalsCard(c: JSONObject) {
-    SectionCard("Vitalwerte") {
-        MetricRow(
-            { m -> Metric("HRV", "${c.num("hrv").fmt()} ms", m, sub = "Ø ${c.num("hrv_baseline_60d").fmt()} · z ${c.num("hrv_z").fmt(1)}") },
-            { m -> Metric("Ruhepuls", "${c.num("resting_hr").fmt()}", m, sub = "Ø ${c.num("rhr_baseline_60d").fmt()} · z ${c.num("rhr_z").fmt(1)}") },
-        )
-        Spacer(Modifier.height(12.dp))
-        MetricRow(
-            { m -> Metric("Atemfrequenz", c.num("respiratory_rate").fmt(1), m, sub = "/min") },
-            { m -> Metric("Schlafschuld", minutesToHm(c.num("sleep_debt_min")), m, sub = "Nachholbedarf") },
-        )
+private fun KeyStats(c: JSONObject?, sleep: JSONObject?) {
+    if (c == null && sleep == null) return
+    DarkCard(padding = 14.dp) {
+        Caps("Wichtige Werte", Modifier.padding(start = 4.dp, top = 4.dp))
+        val (hrvCmp, hrvCol) = compareText(c.num("hrv"), c.num("hrv_baseline_60d"), higherIsBetter = true)
+        StatLine(Icons.Filled.MonitorHeart, "HRV", "${c.num("hrv").fmt()} ms", hrvCmp, hrvCol, iconColor = RecGreen)
+        Divider()
+        val (rhrCmp, rhrCol) = compareText(c.num("resting_hr"), c.num("rhr_baseline_60d"), higherIsBetter = false)
+        StatLine(Icons.Filled.Favorite, "Ruhepuls", "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed)
+        Divider()
+        StatLine(Icons.Filled.Air, "Atemfrequenz", "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal)
+        if (sleep != null) {
+            Divider()
+            StatLine(
+                Icons.Filled.Bedtime, "Schlafdauer", minutesToHm(sleep.num("asleep_min")) + " h",
+                "${sleep.str("bedtime") ?: "?"} – ${sleep.str("wake_time") ?: "?"}", iconColor = SleepPurple,
+            )
+        }
+        c.num("sleep_debt_min")?.let {
+            Divider()
+            StatLine(Icons.Filled.HourglassBottom, "Schlafschuld", minutesToHm(it) + " h", "Nachholbedarf", iconColor = RecYellow)
+        }
     }
 }
 
 @Composable
+private fun Divider() = HorizontalDivider(color = Track, thickness = 0.5.dp)
+
+@Composable
 private fun PmcCard(p: JSONObject) {
     val tsb = p.num("tsb")
-    SectionCard("Fitness & Form") {
+    DarkCard {
+        Caps("Trainingszustand")
+        Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric("Fitness (CTL)", p.num("ctl").fmt(1), m, color = CalmBlue) },
-            { m -> Metric("Ermüdung (ATL)", p.num("atl").fmt(1), m, color = WarnAmber) },
-            { m -> Metric("Form (TSB)", tsb.fmt(1), m, color = if ((tsb ?: 0.0) >= 0) GoodGreen else BadRed, sub = "Tagesbeginn") },
+            { m -> Metric("Fitness", p.num("ctl").fmt(1), m, color = LoadBlue) },
+            { m -> Metric("Ermüdung", p.num("atl").fmt(1), m, color = RecYellow) },
+            { m -> Metric("Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(1), m, color = if ((tsb ?: 0.0) >= 0) RecGreen else RecRed) },
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Form: ${formLabel(p.str("form_status"))} · Trend: ${trendLabel(p.str("fitness_trend"))} · Rampe: ${p.num("ramp_rate").fmt(2)}/Woche",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(formLabel(p.str("form_status")), Teal)
+            Pill("Trend " + trendLabel(p.str("fitness_trend")), LoadBlue)
+            Pill("Rampe ${p.num("ramp_rate").fmt(1)}/Wo", TextSecondary)
+        }
         p.optJSONObject("ctl_frame")?.let { f ->
             val lo = f.optJSONObject("low").num("ctl")
             val hi = f.optJSONObject("high").num("ctl")
             val cur = p.num("ctl")
             if (lo != null && hi != null && cur != null && hi > lo) {
-                Spacer(Modifier.height(10.dp))
-                Text("CTL im Jahresvergleich (${lo.fmt(1)} – ${hi.fmt(1)})", style = MaterialTheme.typography.labelMedium)
-                ProgressBar(((cur - lo) / (hi - lo)).toFloat(), CalmBlue, Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text("Fitness im Jahresvergleich", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("${lo.fmt()} – ${hi.fmt()}", color = TextSecondary, fontSize = 12.sp)
+                }
+                ProgressBar(((cur - lo) / (hi - lo)).toFloat(), LoadBlue, Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -163,21 +219,28 @@ private fun PmcCard(p: JSONObject) {
 
 @Composable
 private fun ZonesCard(z: JSONObject) {
-    SectionCard("Zonen heute") {
-        z.str("rationale")?.let { Text(it, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(8.dp)) }
-        Text("FTP ${z.num("ftp").fmt()} W · LTHR Rad ${z.num("lthr").fmt()} · LTHR Lauf ${z.num("lthr_run").fmt()}", style = MaterialTheme.typography.bodyMedium)
-        listOf("hr" to "Puls Rad", "hr_run" to "Puls Lauf", "power" to "Leistung (W)").forEach { (key, label) ->
+    DarkCard {
+        Caps("Deine Zonen heute")
+        Spacer(Modifier.height(4.dp))
+        Text("FTP ${z.num("ftp").fmt()} W · Schwelle Rad ${z.num("lthr").fmt()} · Lauf ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = 12.sp)
+        val zoneColors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
+        listOf("hr" to "Puls Rad", "hr_run" to "Puls Laufen", "power" to "Leistung (Watt)").forEach { (key, label) ->
             val adj = z.optJSONObject(key)?.optJSONObject("adjusted") ?: return@forEach
-            Spacer(Modifier.height(8.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            var prev = 0.0
-            val bounds = (1..6).mapNotNull { i -> adj.num("z${i}Max")?.let { i to it } }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                bounds.forEach { (i, max) ->
-                    Text("Z$i\n${prev.fmt()}–${max.fmt()}", style = MaterialTheme.typography.bodySmall)
-                    prev = max
+            Spacer(Modifier.height(14.dp))
+            Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            val bounds = (1..6).mapNotNull { i -> adj.num("z${i}Max") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                var prev = 0.0
+                (bounds + listOf<Double?>(null)).forEachIndexed { i, max ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ProgressBar(1f, zoneColors[i % zoneColors.size], height = 5.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Z${i + 1}", color = TextSecondary, fontSize = 10.sp)
+                        Text(if (max != null) max.fmt() else ">${prev.fmt()}", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (max != null) prev = max
                 }
-                Text("Z${bounds.size + 1}\n>${prev.fmt()}", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
