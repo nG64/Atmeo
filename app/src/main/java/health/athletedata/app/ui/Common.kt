@@ -309,37 +309,6 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
     }
 }
 
-@Composable
-fun SettingsDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var key by remember { mutableStateOf(current) }
-    val ctx = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = CardBg2,
-        title = { Text("athletedata verbinden") },
-        text = {
-            Column {
-                Text("Trage deinen MCP-API-Key ein (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", color = TextSecondary)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text("API-Key") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(onClick = {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.athletedata.health/dashboard/mcp")))
-                }) { Text("Key im Dashboard öffnen") }
-            }
-        },
-        confirmButton = { Button(onClick = { onSave(key) }, enabled = key.isNotBlank()) { Text("Speichern") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
-}
-
 // ---------- JSON-Helfer ----------
 
 fun JSONObject?.num(key: String): Double? =

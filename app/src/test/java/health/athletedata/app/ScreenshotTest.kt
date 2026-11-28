@@ -79,6 +79,10 @@ class ScreenshotTest {
         health.athletedata.app.ui.NightContent(json("night.json"), Load.Ok(json("night_timeline.json")))
     }
 
+    @Test fun settings() = shot("10_einstellungen") {
+        health.athletedata.app.ui.SettingsContent("sk_soma_test", health.athletedata.app.notify.NotifySettings(), {}, { _, _ -> }, {})
+    }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }
