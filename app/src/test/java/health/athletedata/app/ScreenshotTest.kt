@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h1800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w400dp-h2600dp-xxhdpi")
 class ScreenshotTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private fun json(name: String) = JSONObject(res(name))
