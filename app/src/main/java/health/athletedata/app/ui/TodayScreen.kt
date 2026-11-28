@@ -89,11 +89,18 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
         val sel = open?.split("|")
-        if (sel != null) {
+        val metric = open?.removePrefix("metric:")?.takeIf { open!!.startsWith("metric:") }
+        if (metric != null) {
+            MetricScreen(vm, KeyMetric.valueOf(metric)) { open = null }
+        } else if (sel != null) {
             ActivityScreen(vm, sel[0], sel.getOrNull(1)?.ifEmpty { null }, sel.getOrNull(2)?.ifEmpty { null }) { open = null }
         } else {
             val refreshing = (state as? health.athletedata.app.Load.Ok)?.refreshing == true
-            TodayContent(data, refreshing) { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" }
+            TodayContent(
+                data, refreshing,
+                onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
+                onMetric = { open = "metric:${it.name}" },
+            )
         }
     }
 }
@@ -103,6 +110,7 @@ fun TodayContent(
     data: health.athletedata.app.TodayData,
     refreshing: Boolean = false,
     onOpen: (Session, String?) -> Unit = { _, _ -> },
+    onMetric: (KeyMetric) -> Unit = {},
 ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -112,7 +120,7 @@ fun TodayContent(
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen)
-            KeyStats(data.readiness?.optJSONObject("context"), data.sleep)
+            KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
             data.errors.forEach { Text(it, color = RecRed, fontSize = 12.sp) }
@@ -192,27 +200,30 @@ private fun RecommendationCard(r: JSONObject) {
 }
 
 @Composable
-private fun KeyStats(c: JSONObject?, sleep: JSONObject?) {
+private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -> Unit) {
     if (c == null && sleep == null) return
     DarkCard(padding = 14.dp) {
-        Caps("Wichtige Werte", Modifier.padding(start = 4.dp, top = 4.dp))
+        Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
+            Caps("Wichtige Werte", Modifier.weight(1f))
+            Caps("Antippen für Verlauf", color = TextSecondary.copy(alpha = 0.6f))
+        }
         val (hrvCmp, hrvCol) = compareText(c.num("hrv"), c.num("hrv_baseline_60d"), higherIsBetter = true)
-        StatLine(Icons.Filled.MonitorHeart, "HRV", "${c.num("hrv").fmt()} ms", hrvCmp, hrvCol, iconColor = RecGreen)
+        StatLine(Icons.Filled.MonitorHeart, "HRV", "${c.num("hrv").fmt()} ms", hrvCmp, hrvCol, iconColor = RecGreen) { onMetric(KeyMetric.HRV) }
         Divider()
         val (rhrCmp, rhrCol) = compareText(c.num("resting_hr"), c.num("rhr_baseline_60d"), higherIsBetter = false)
-        StatLine(Icons.Filled.Favorite, "Ruhepuls", "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed)
+        StatLine(Icons.Filled.Favorite, "Ruhepuls", "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed) { onMetric(KeyMetric.RHR) }
         Divider()
-        StatLine(Icons.Filled.Air, "Atemfrequenz", "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal)
+        StatLine(Icons.Filled.Air, "Atemfrequenz", "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal) { onMetric(KeyMetric.RESP) }
         if (sleep != null) {
             Divider()
             StatLine(
                 Icons.Filled.Bedtime, "Schlafdauer", minutesToHm(sleep.num("asleep_min")) + " h",
                 "${sleep.str("bedtime") ?: "?"} – ${sleep.str("wake_time") ?: "?"}", iconColor = SleepPurple,
-            )
+            ) { onMetric(KeyMetric.SLEEP) }
         }
         c.num("sleep_debt_min")?.let {
             Divider()
-            StatLine(Icons.Filled.HourglassBottom, "Schlafschuld", minutesToHm(it) + " h", "Nachholbedarf", iconColor = RecYellow)
+            StatLine(Icons.Filled.HourglassBottom, "Schlafschuld", minutesToHm(it) + " h", "Nachholbedarf", iconColor = RecYellow) { onMetric(KeyMetric.DEBT) }
         }
     }
 }

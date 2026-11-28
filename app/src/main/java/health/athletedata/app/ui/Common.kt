@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -197,8 +199,14 @@ fun StatLine(
     compare: String? = null,
     compareColor: Color = TextSecondary,
     iconColor: Color = TextSecondary,
+    onClick: (() -> Unit)? = null,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (icon != null) {
             Box(Modifier.size(34.dp).clip(CircleShape).background(iconColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = iconColor, modifier = Modifier.size(18.dp))
@@ -209,6 +217,10 @@ fun StatLine(
         Column(horizontalAlignment = Alignment.End) {
             Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             if (compare != null) Text(compare, color = compareColor, fontSize = 12.sp)
+        }
+        if (onClick != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -395,4 +407,107 @@ fun prettyDuration(min: Double?): String = when {
     min == null -> "–"
     min < 60 -> "${Math.round(min)} min"
     else -> minutesToHm(min) + " h"
+}
+
+// ---------- Liniendiagramm ----------
+
+/**
+ * Liniendiagramm für einige Tage. [values] darf Lücken (null) haben.
+ * [reference] zeichnet eine gestrichelte Linie, z. B. deinen 60-Tage-Durchschnitt.
+ */
+@Composable
+fun LineChart(
+    values: List<Double?>,
+    labels: List<String>,
+    color: Color,
+    format: (Double) -> String,
+    modifier: Modifier = Modifier,
+    reference: Double? = null,
+    height: Dp = 170.dp,
+) {
+    val present = values.filterNotNull()
+    if (present.isEmpty()) {
+        Text("Keine Werte im Zeitraum.", color = TextSecondary, fontSize = 13.sp)
+        return
+    }
+    val all = present + listOfNotNull(reference)
+    var lo = all.min(); var hi = all.max()
+    if (hi - lo < 1e-6) { lo -= 1; hi += 1 }
+    val pad = (hi - lo) * 0.18
+    lo -= pad; hi += pad
+    val n = values.size
+
+    Column(modifier.fillMaxWidth()) {
+        // Werte über den Punkten
+        Row(Modifier.fillMaxWidth()) {
+            values.forEachIndexed { i, v ->
+                Text(
+                    v?.let(format) ?: "",
+                    color = if (i == n - 1) TextPrimary else TextSecondary,
+                    fontSize = 11.sp, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Canvas(Modifier.fillMaxWidth().height(height)) {
+            val w = size.width; val h = size.height
+            val step = w / n
+            fun x(i: Int) = step * i + step / 2
+            fun y(v: Double) = (h - ((v - lo) / (hi - lo) * h)).toFloat()
+
+            // Hilfslinien
+            for (k in 0..3) {
+                val yy = h * k / 3f
+                drawLine(Track, androidx.compose.ui.geometry.Offset(0f, yy), androidx.compose.ui.geometry.Offset(w, yy), strokeWidth = 1f)
+            }
+            // Referenzlinie
+            reference?.let { r ->
+                drawLine(
+                    TextSecondary, androidx.compose.ui.geometry.Offset(0f, y(r)), androidx.compose.ui.geometry.Offset(w, y(r)),
+                    strokeWidth = 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 10f)),
+                )
+            }
+            // Linie + Fläche (Lücken werden übersprungen)
+            val pts = values.mapIndexedNotNull { i, v -> v?.let { androidx.compose.ui.geometry.Offset(x(i), y(it)) } }
+            if (pts.size >= 2) {
+                val line = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(pts[0].x, pts[0].y)
+                    for (k in 1 until pts.size) {
+                        val p0 = pts[k - 1]; val p1 = pts[k]
+                        val cx = (p0.x + p1.x) / 2
+                        cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                    }
+                }
+                val fill = androidx.compose.ui.graphics.Path().apply {
+                    addPath(line)
+                    lineTo(pts.last().x, h); lineTo(pts.first().x, h); close()
+                }
+                drawPath(fill, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent)))
+                drawPath(line, color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            }
+            pts.forEachIndexed { k, p ->
+                val last = k == pts.size - 1
+                drawCircle(Bg, radius = (if (last) 7 else 5).dp.toPx(), center = p)
+                drawCircle(color, radius = (if (last) 5f else 3.5f).dp.toPx(), center = p)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { i, l ->
+                Text(
+                    l, color = if (i == n - 1) TextPrimary else TextSecondary, fontSize = 11.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (reference != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("- - -", color = TextSecondary, fontSize = 11.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("Dein Durchschnitt (${format(reference)})", color = TextSecondary, fontSize = 11.sp)
+            }
+        }
+    }
 }

@@ -1,6 +1,13 @@
 package health.athletedata.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,16 +54,21 @@ private fun scoreColor(s: Double?) = when {
 
 @Composable
 fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     val state by vm.sleep.collectAsState()
     val days by vm.sleepDays.collectAsState()
     Column(modifier.fillMaxSize()) {
         ChipRow(listOf(7 to "7 Nächte", 14 to "14 Nächte", 30 to "30 Nächte"), days, { vm.loadSleep(it) })
-        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SleepContent(data) }
+        LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data ->
+            val night = open?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
+            if (night != null) NightScreen(vm, night) { open = null }
+            else SleepContent(data) { open = it }
+        }
     }
 }
 
 @Composable
-fun SleepContent(data: JSONObject) {
+fun SleepContent(data: JSONObject, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
             val list = (0 until (nights?.length() ?: 0)).map { nights!!.getJSONObject(it) }
             LazyColumn(
@@ -66,7 +78,7 @@ fun SleepContent(data: JSONObject) {
             ) {
                 if (list.isEmpty()) item { Text("Keine Nächte im Zeitraum.", color = TextSecondary) }
                 else {
-                    item { LastNight(list.first()) }
+                    item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
                     item { Stages(list.first()) }
                     item { SleepChart(list.reversed()) }
                     item { Averages(list) }
@@ -75,7 +87,7 @@ fun SleepContent(data: JSONObject) {
                         DarkCard(padding = 6.dp) {
                             list.forEachIndexed { i, n ->
                                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                                NightRow(n)
+                                NightRow(n) { n.str("date")?.let(onOpen) }
                             }
                         }
                     }
@@ -84,10 +96,14 @@ fun SleepContent(data: JSONObject) {
 }
 
 @Composable
-private fun LastNight(n: JSONObject) {
+private fun LastNight(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
-    DarkCard {
-        Caps("Letzte Nacht · ${prettyDate(n.str("date"))}")
+    DarkCard(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps("Letzte Nacht · ${prettyDate(n.str("date"))}", Modifier.weight(1f))
+            Caps("Details", color = SleepPurple)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SleepPurple, modifier = Modifier.size(16.dp))
+        }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp)
@@ -184,9 +200,9 @@ private fun Averages(list: List<JSONObject>) {
 }
 
 @Composable
-private fun NightRow(n: JSONObject) {
+private fun NightRow(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(prettyDate(n.str("date")), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", color = TextSecondary, fontSize = 12.sp)
@@ -195,5 +211,12 @@ private fun NightRow(n: JSONObject) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(scoreColor(score).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Text(score.fmt(), color = scoreColor(score), fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
     }
+}
+
+fun nightsOf(data: JSONObject): List<JSONObject> {
+    val arr = data.optJSONArray("nights") ?: return emptyList()
+    return (0 until arr.length()).map { arr.getJSONObject(it) }
 }
