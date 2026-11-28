@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).
+        appPrefs(this).edit().remove("claude_key").apply()
+        java.io.File(filesDir, "coach_chat.json").delete()
         health.athletedata.app.notify.Notifier.createChannels(this)
         health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
         setContent { AthleteTheme { App() } }
