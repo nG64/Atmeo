@@ -1,0 +1,127 @@
+package health.athletedata.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.AppViewModel
+import health.athletedata.app.Progress
+
+/** Alle Einheiten einer Sportart im gewählten Zeitraum. */
+@Composable
+fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: () -> Unit, onOpen: (Progress.Session) -> Unit) {
+    BackHandler(onBack = onBack)
+    LaunchedEffect(sportKey, days) { vm.loadSportSessions(sportKey, days) }
+    val state by vm.sportSessions.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
+            Caps("Übersicht")
+        }
+        LoadContent(state, Modifier, onRetry = { vm.loadSportSessions(sportKey, days) }) {
+            SportSessionsContent(sportKey, days, Progress.sessions(it), onOpen)
+        }
+    }
+}
+
+@Composable
+fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Session>, onOpen: (Progress.Session) -> Unit = {}) {
+    val st = sport(sportKey)
+    val longest = list.filter { it.km != null }.maxByOrNull { it.km!! }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DarkCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(st.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Letzte ${days / 7} Wochen · ${list.size} Einheiten", color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            MetricRow(
+                { m -> Metric("Gesamt", list.mapNotNull { it.km }.sum().takeIf { it > 0 }?.let { "${it.fmt(if (it < 10) 1 else 0)} km" }
+                    ?: prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
+                { m -> Metric("Zeit", prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
+                { m -> Metric("Längste", longest?.km?.let { "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
+            )
+        }
+        if (list.isEmpty()) Text("Keine Einheiten im Zeitraum.", color = TextSecondary)
+        else DarkCard(padding = 6.dp) {
+            list.forEachIndexed { i, s ->
+                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                Row(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (s == longest) { Spacer(Modifier.width(6.dp)); Pill("Längste", st.color) }
+                        }
+                        Text(prettyDate(s.date), color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        s.km?.let { Text("${it.fmt(if (it < 10) 2 else 1)} km", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                        Text(prettyDuration(s.minutes), color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Einheit-Details, gesucht über Datum und Namen. */
+@Composable
+fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
+    val state by vm.activity.collectAsState()
+    val fb by vm.feedback.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
+            Caps("Einheiten")
+        }
+        LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
+            ActivityContent(it, feedback = fb) { rpe, feel ->
+                it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
+            }
+        }
+    }
+}

@@ -38,12 +38,29 @@ class NewFeaturesTest {
         assertEquals("3×45 s", ex[2].sets)
     }
 
-    @Test fun rothCheck() {
-        val d = Progress.roth(JSONObject(res("roth.json")))
-        d.forEach { println("${it.name}: längster Tag ${it.longestKm} km, ${it.kmPerWeek} km/Woche") }
-        assertEquals(152.7, d[1].longestKm!!, 0.01)
-        assertEquals(30.0, d[2].longestTargetKm, 0.01)
-        assertEquals(1640.2 / 8, d[1].kmPerWeek!!, 0.01)
+    @Test fun disciplines() {
+        val d = Progress.disciplines(JSONObject(res("training.json")))
+        d.forEach { println("${it.sport}: ${it.hours} h, längster Tag ${it.longestKm} km, ${it.kmPerWeek} km/Woche") }
+        assertEquals(listOf("ride", "swim", "run", "strength"), d.map { it.key })
+        assertEquals(152.7, d[0].longestKm!!, 0.01)
+        assertEquals(421.4 / 2, d[0].kmPerWeek!!, 0.01)
+        assertNull(d[3].totalKm)
+    }
+
+    @Test fun raceTargetsByType() {
+        assertEquals(180.0, Progress.raceTargets("Challenge Roth", "Langdistanz-Triathlon")["ride"]!!.raceKm, 0.01)
+        assertEquals(30.0, Progress.raceTargets("Challenge Roth", "Langdistanz-Triathlon")["run"]!!.longestTargetKm, 0.01)
+        assertEquals(90.0, Progress.raceTargets("IRONMAN 70.3 Duisburg", null)["ride"]!!.raceKm, 0.01)
+        assertEquals(setOf("run"), Progress.raceTargets("Berlin-Marathon", null).keys)
+        assertTrue(Progress.raceTargets("Stadtlauf", null).isEmpty())
+    }
+
+    @Test fun swimSessions() {
+        val s = Progress.sessions(JSONObject(res("swim_sessions.json")))
+        assertEquals(6, s.size)
+        assertEquals(4.05, s[0].km!!, 0.001)
+        assertEquals(90 + 41 / 60.0, s[0].minutes!!, 0.01)
+        assertEquals(46 + 25 / 60.0, s[4].minutes!!, 0.01)
     }
 
     @Test fun strengthProgress() {

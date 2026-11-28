@@ -282,8 +282,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bereiche im Fortschritt-Tab; jeder lädt erst, wenn er geöffnet wird. */
     val progressSection = MutableStateFlow(0)
-    private val _roth = MutableStateFlow<Load<JSONObject>>(Load.Idle)
-    val roth: StateFlow<Load<JSONObject>> = _roth
+    private val _sportSessions = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** Einheiten einer Sportart im Zeitraum (analyze_pattern sessions). */
+    val sportSessions: StateFlow<Load<JSONObject>> = _sportSessions
+
+    fun loadSportSessions(sport: String, days: Int) {
+        _sportSessions.value = Load.Loading
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            val key = "sessions_${sport}_$days"
+            cached(key)?.let { _sportSessions.value = Load.Ok(it.first, refreshing = true) }
+            _sportSessions.value = runCatching {
+                fetch(key, "analyze_pattern", JSONObject().put("view", "sessions")
+                    .put("group", JSONObject().put("sport", sport))
+                    .put("start", today.minusDays(days.toLong() - 1).toString()).put("end", today.toString()))
+            }.fold({ Load.Ok(it) }, { e ->
+                (_sportSessions.value as? Load.Ok)?.copy(refreshing = false) ?: Load.Error(errMsg(e))
+            })
+        }
+    }
     private val _curves = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val curves: StateFlow<Load<JSONObject>> = _curves
     private val _strength = MutableStateFlow<Load<JSONObject>>(Load.Idle)
@@ -293,11 +310,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadProgress(force: Boolean = false) {
         when (progressSection.value) {
-            0 -> loadTraining(force = force)
-            1 -> loadCachedOnce(_roth, "roth56", force) {
-                fetch("roth56", "get_analytics_summary", JSONObject().put("days", 56).put("include", JSONArray().put("volume")))
-            }
-            2 -> loadCachedOnce(_curves, "curves", force) {
+            0 -> { loadTraining(force = force); loadSeason() }
+            1 -> loadCachedOnce(_curves, "curves", force) {
                 val o = JSONObject()
                 runCatching { o.put("power90", client.callTool("get_power_curve", JSONObject().put("window_days", 90))) }
                 runCatching { o.put("power365", client.callTool("get_power_curve", JSONObject().put("window_days", 365))) }
@@ -307,7 +321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { cache.put("curves", o.toString()) }
                 o
             }
-            3 -> loadCachedOnce(_strength, "hevy", force) {
+            2 -> loadCachedOnce(_strength, "hevy", force) {
                 // Hevy liefert max. 10 Workouts pro Seite – 3 Seiten ≈ die letzten 30 Krafteinheiten
                 val all = JSONArray()
                 for (page in 1..3) {
@@ -318,8 +332,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
             }
-            4 -> loadSeason(force)
-            5 -> loadCachedOnce(_routes, "routes", force) {
+            3 -> loadSeason(force)
+            4 -> loadCachedOnce(_routes, "routes", force) {
                 val today = java.time.LocalDate.now()
                 fetch("routes", "garmin_get_activities",
                     JSONObject().put("start_date", today.minusDays(120).toString()).put("end_date", today.toString()).put("limit", 400))
@@ -478,6 +492,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resetFeedback() { _feedback.value = Load.Idle }
 
     // ---------- Einheit im Detail ----------
+
+    /** Öffnet eine Einheit über Datum und Namen (aus Listen ohne Aktivitäts-ID). */
+    fun loadActivityByDate(date: String, name: String) {
+        val cacheKey = "$date|$name"
+        activityCache[cacheKey]?.let { _activity.value = Load.Ok(it); return }
+        _activity.value = Load.Loading
+        viewModelScope.launch {
+            _activity.value = runCatching {
+                val day = client.callTool("get_activity_detail", JSONObject().put("date", date))
+                val main = day.optJSONObject("activity")
+                val result = if (main == null || main.optString("name") == name) day else {
+                    val others = day.optJSONArray("other_activities_on_date")
+                    val o = (0 until (others?.length() ?: 0)).map { others!!.getJSONObject(it) }.firstOrNull { it.optString("name") == name }
+                    if (o == null) day else client.callTool("get_activity_detail",
+                        JSONObject().put("source_activity_id", o.optString("source_activity_id")).put("source", o.optString("source")))
+                }
+                result.also { activityCache[cacheKey] = it }
+            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        }
+    }
 
     fun loadActivity(id: String, source: String?) {
         activityCache[id]?.let { _activity.value = Load.Ok(it); return }

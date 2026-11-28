@@ -1,6 +1,9 @@
 package health.athletedata.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,19 +51,39 @@ import org.json.JSONObject
 fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.training.collectAsState()
     val days by vm.trainingDays.collectAsState()
-    Column(modifier.fillMaxSize()) {
-        ChipRow(listOf(14 to "2 Wochen", 28 to "4 Wochen", 84 to "12 Wochen"), days, { vm.loadTraining(it) })
-        LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data -> TrainingContent(data) }
+    val season by vm.season.collectAsState()
+    // Geöffnete Sportart ("ride") bzw. Einheit ("datum|name")
+    var openSport by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var openSession by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val sess = openSession?.split("|", limit = 2)
+    when {
+        sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
+        openSport != null -> SportSessionsScreen(vm, openSport!!, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
+        else -> Column(modifier.fillMaxSize()) {
+            ChipRow(listOf(14 to "2 Wochen", 28 to "4 Wochen", 84 to "12 Wochen"), days, { vm.loadTraining(it) })
+            LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
+                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value) { openSport = it }
+            }
+        }
     }
 }
 
 @Composable
-fun TrainingContent(data: JSONObject) {
+fun TrainingContent(data: JSONObject, season: health.athletedata.app.Season? = null, onSport: (String) -> Unit = {}) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
+                val disc = health.athletedata.app.Progress.disciplines(data)
+                if (disc.isNotEmpty()) {
+                    val targets = health.athletedata.app.Progress.raceTargets(season?.raceName, season?.raceType)
+                    Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
+                        Caps("Sportarten", Modifier.weight(1f), info = Info.DISCIPLINES)
+                        Caps("Antippen für Einheiten", color = TextSecondary.copy(alpha = 0.6f))
+                    }
+                    disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
+                }
                 data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard((0 until arr.length()).map { arr.getJSONObject(it) }) }
                 data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
                 data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
@@ -86,23 +109,63 @@ private fun TotalsCard(t: JSONObject) {
             Spacer(Modifier.height(16.dp))
             StackedBar(entries.map { it.second.toFloat() to sport(it.first).color }, height = 10.dp)
             Spacer(Modifier.height(6.dp))
-            entries.forEachIndexed { i, (s, h) ->
-                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp)
-                val st = sport(s)
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                        Icon(st.icon, null, tint = st.color, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(st.name, color = TextPrimary, fontSize = 15.sp)
-                        dist.str(s)?.let { Text(it.replace(".", ",").replace("km", " km"), color = TextSecondary, fontSize = 12.sp) }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("${h.fmt(1)} h", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${(h / total * 100).fmt()} %", color = TextSecondary, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                entries.forEach { (sp, h) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(sport(sp).color))
+                        Spacer(Modifier.width(4.dp))
+                        Text("${(h / total * 100).fmt()} %", color = TextSecondary, fontSize = 11.sp)
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun kmTxt(v: Double?) = v?.let { if (it < 10) "${it.fmt(1)} km" else "${it.fmt()} km" } ?: "–"
+
+@Composable
+private fun DisciplineCard(
+    d: health.athletedata.app.Progress.Discipline,
+    target: health.athletedata.app.Progress.RaceTarget?,
+    raceName: String?,
+    onClick: () -> Unit,
+) {
+    val st = sport(d.sport)
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(CardBg)
+        .clickable(onClick = onClick).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(st.name, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", color = TextSecondary, fontSize = 12.sp)
+            }
+            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
+        }
+        Spacer(Modifier.height(12.dp))
+        MetricRow(
+            { m -> Metric("Pro Woche", if (d.kmPerWeek != null) kmTxt(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
+                sub = if (d.kmPerWeek != null) "${d.hoursPerWeek.fmt(1)} h" else null) },
+            { m -> Metric("Längster Tag", kmTxt(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
+            { m -> Metric("Gesamt", if (d.totalKm != null) kmTxt(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
+        )
+        if (target != null && d.longestKm != null) {
+            val pct = d.longestKm / target.longestTargetKm
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Text("Für ${raceName ?: "dein Zielrennen"}", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("${kmTxt(d.longestKm)} von ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %",
+                    color = if (pct >= 1) RecGreen else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(pct.toFloat(), st.color, height = 6.dp)
+            if (target.longestTargetKm < target.raceKm) {
+                Spacer(Modifier.height(4.dp))
+                Text("Richtwert ${kmTxt(target.longestTargetKm)} – die volle Renndistanz (${kmTxt(target.raceKm)}) läuft man im Training nicht.",
+                    color = TextSecondary, fontSize = 11.sp)
             }
         }
     }

@@ -134,7 +134,10 @@ class ScreenshotTest {
         health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, fixedToday)
     }
 
-    @Test fun roth() = shot("17_roth") { health.athletedata.app.ui.RothContent(Progress.roth(json("roth.json"))) }
+    @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season()) }
+    @Test fun swimList() = shot("17b_schwimmen_liste") {
+        health.athletedata.app.ui.SportSessionsContent("swim", 28, Progress.sessions(json("swim_sessions.json")))
+    }
     @Test fun curves() = shot("18_bestwerte") { health.athletedata.app.ui.CurvesContent(json("curves.json")) }
     @Test fun strength() = shot("19_kraft") {
         health.athletedata.app.ui.StrengthContent(Progress.strength(json("hevy.json").getJSONArray("workouts")))

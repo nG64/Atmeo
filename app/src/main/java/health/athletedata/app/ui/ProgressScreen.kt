@@ -51,7 +51,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections = listOf("Übersicht", "Roth-Check", "Bestwerte", "Kraft", "Körper", "Strecken")
+private val sections = listOf("Übersicht", "Bestwerte", "Kraft", "Körper", "Strecken")
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
@@ -76,11 +76,10 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
         Box(Modifier.weight(1f)) {
             when (section) {
                 0 -> TrainingScreen(vm, Modifier)
-                1 -> { val s by vm.roth.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RothContent(Progress.roth(it)) } }
-                2 -> { val s by vm.curves.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { CurvesContent(it) } }
-                3 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
-                4 -> { val s by vm.season.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it) } }
-                5 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
+                1 -> { val s by vm.curves.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { CurvesContent(it) } }
+                2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
+                3 -> { val s by vm.season.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it) } }
+                4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
             }
         }
     }
@@ -96,53 +95,6 @@ private fun Scroll(content: @Composable () -> Unit) {
 }
 
 private fun kmText(v: Double?) = v?.let { if (it < 10) "${it.fmt(1)} km" else "${it.fmt()} km" } ?: "–"
-
-// ---------- Roth-Check ----------
-
-@Composable
-fun RothContent(list: List<Progress.Discipline>) = Scroll {
-    DarkCard {
-        Caps("Roth-Check · letzte 8 Wochen", info = Info.ROTH)
-        Spacer(Modifier.height(6.dp))
-        Text("Wie nah sind deine längsten Einheiten schon an der Langdistanz?", color = TextSecondary, fontSize = 13.sp)
-    }
-    list.forEach { d ->
-        val st = sport(d.key)
-        DarkCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(d.name, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Renndistanz ${kmText(d.raceKm)}", color = TextSecondary, fontSize = 12.sp)
-                }
-                val pct = ((d.longestKm ?: 0.0) / d.longestTargetKm * 100)
-                Text("${pct.coerceAtMost(999.0).fmt()} %", color = if (pct >= 100) RecGreen else st.color, fontSize = 20.sp, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Text("Längster Tag", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("${kmText(d.longestKm)} von ${kmText(d.longestTargetKm)}" + (d.longestDate?.let { " · ${prettyDate(it)}" } ?: ""),
-                    color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(6.dp))
-            ProgressBar(((d.longestKm ?: 0.0) / d.longestTargetKm).toFloat(), st.color, height = 8.dp)
-            Spacer(Modifier.height(12.dp))
-            MetricRow(
-                { m -> Metric("Pro Woche", kmText(d.kmPerWeek), m, size = 18) },
-                { m -> Metric("Std./Woche", d.hoursPerWeek?.let { "${it.fmt(1)} h" } ?: "–", m, size = 18) },
-                { m -> Metric("8 Wochen", kmText(d.totalKm), m, size = 18) },
-            )
-            if (d.key == "run") {
-                Spacer(Modifier.height(8.dp))
-                Text("Richtwert für den längsten Lauf vor einer Langdistanz: etwa 30 km – mehr kostet meist mehr Erholung, als es bringt.",
-                    color = TextSecondary, fontSize = 11.sp)
-            }
-        }
-    }
-}
 
 // ---------- Bestwerte ----------
 
@@ -287,32 +239,52 @@ fun BodyContent(s: Season) = Scroll {
         fun avg(f: (health.athletedata.app.DayPoint) -> Double?) = d.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
         Weekly(m, avg { it.weight }, avg { it.restingHr }, avg { it.hrv })
     }.takeLast(13)
-    val labels = weeks.map { "${it.monday.dayOfMonth}.${it.monday.monthValue}." }
+    // Nur jede vierte Woche beschriften, damit es lesbar bleibt
+    val labels = weeks.mapIndexed { i, w -> if ((weeks.size - 1 - i) % 4 == 0) "${w.monday.dayOfMonth}.${w.monday.monthValue}." else "" }
     val lastWeight = s.history.lastOrNull { it.weight != null }
+    BodyCard(
+        "Gewicht", Info.BODY, Color(0xFF9BD34C), weeks.map { it.weight }, labels, unit = "kg", decimals = 1, higherIsBetter = null,
+        headline = lastWeight?.weight, headlineSub = lastWeight?.let { "zuletzt gewogen ${prettyDate(it.date.toString())}" },
+        empty = "Keine Waagen-Messungen in den letzten 13 Wochen.",
+    )
+    BodyCard("Ruhepuls", null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
+    BodyCard("HRV", null, RecGreen, weeks.map { it.hrv }, labels, unit = "ms", decimals = 0, higherIsBetter = true)
+    Text("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+}
+
+@Composable
+private fun BodyCard(
+    title: String, info: Info?, color: Color, values: List<Double?>, labels: List<String>,
+    unit: String, decimals: Int, higherIsBetter: Boolean?,
+    headline: Double? = null, headlineSub: String? = null, empty: String = "Keine Werte.",
+) {
+    val present = values.filterNotNull()
     DarkCard {
-        Caps("Gewicht · Wochenschnitt", info = Info.BODY)
+        Caps("$title · Wochenschnitt", info = info)
+        if (present.isEmpty()) {
+            Spacer(Modifier.height(8.dp)); Text(empty, color = TextSecondary, fontSize = 13.sp); return@DarkCard
+        }
+        val now = headline ?: values.lastOrNull { it != null }
+        val first = values.firstOrNull { it != null }
         Spacer(Modifier.height(4.dp))
-        if (lastWeight != null) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${lastWeight.weight!!.fmt(1)} kg", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.width(8.dp))
-                Text("zuletzt gewogen ${prettyDate(lastWeight.date.toString())}", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${now.fmt(decimals)} $unit", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(10.dp))
+            val diff = if (now != null && first != null) now - first else null
+            val sub = headlineSub ?: diff?.let { d ->
+                if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) "gleich wie vor 3 Monaten"
+                else (if (d > 0) "▲ " else "▼ ") + "${Math.abs(d).fmt(decimals)} ggü. vor 3 Monaten"
             }
-            Spacer(Modifier.height(10.dp))
-            LineChart(weeks.map { it.weight }, labels.map { "" }, Color(0xFF9BD34C), format = { it.fmt(1) })
-        } else Text("Keine Waagen-Messungen in den letzten 13 Wochen.", color = TextSecondary, fontSize = 13.sp)
-    }
-    DarkCard {
-        Caps("Ruhepuls · Wochenschnitt")
+            val subColor = when {
+                headlineSub != null || diff == null || higherIsBetter == null -> TextSecondary
+                (diff > 0) == higherIsBetter -> RecGreen
+                else -> RecYellow
+            }
+            if (sub != null) Text(sub, color = subColor, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        if (headline == null) Text("Schnitt dieser Woche", color = TextSecondary, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
-        LineChart(weeks.map { it.rhr }, labels.map { "" }, RecRed, format = { it.fmt() })
-    }
-    DarkCard {
-        Caps("HRV · Wochenschnitt")
-        Spacer(Modifier.height(10.dp))
-        LineChart(weeks.map { it.hrv }, labels.map { "" }, RecGreen, format = { it.fmt() })
-        Spacer(Modifier.height(6.dp))
-        Text("Letzte 13 Wochen, von links (${labels.firstOrNull() ?: ""}) nach rechts (diese Woche).", color = TextSecondary, fontSize = 11.sp)
+        LineChart(values, labels, color, format = { it.fmt(decimals) })
     }
 }
 

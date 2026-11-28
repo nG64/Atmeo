@@ -13,38 +13,71 @@ object Progress {
     private fun km(display: String?): Double? =
         display?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
 
-    // ---------- Roth-Check ----------
+    // ---------- Disziplinen ----------
+
+    /** Renndistanz und Richtwert für die längste Trainingseinheit davor. */
+    data class RaceTarget(val raceKm: Double, val longestTargetKm: Double)
+
+    /** Zieldistanzen je Sportart aus Name/Art des Zielrennens; leer, wenn unbekannt. */
+    fun raceTargets(raceName: String?, raceType: String?): Map<String, RaceTarget> {
+        val t = "${raceName.orEmpty()} ${raceType.orEmpty()}".lowercase()
+        return when {
+            listOf("langdistanz", "ironman", "140.6", "challenge roth", "full distance").any { it in t } && !t.contains("70.3") ->
+                mapOf("swim" to RaceTarget(3.8, 3.8), "ride" to RaceTarget(180.0, 180.0), "run" to RaceTarget(42.2, 30.0))
+            listOf("mitteldistanz", "70.3", "half").any { it in t } ->
+                mapOf("swim" to RaceTarget(1.9, 1.9), "ride" to RaceTarget(90.0, 90.0), "run" to RaceTarget(21.1, 18.0))
+            listOf("olympisch", "olympic", "kurzdistanz").any { it in t } ->
+                mapOf("swim" to RaceTarget(1.5, 1.5), "ride" to RaceTarget(40.0, 40.0), "run" to RaceTarget(10.0, 10.0))
+            listOf("sprint").any { it in t } ->
+                mapOf("swim" to RaceTarget(0.75, 0.75), "ride" to RaceTarget(20.0, 20.0), "run" to RaceTarget(5.0, 5.0))
+            listOf("halbmarathon", "half marathon").any { it in t } -> mapOf("run" to RaceTarget(21.1, 18.0))
+            listOf("marathon").any { it in t } -> mapOf("run" to RaceTarget(42.2, 32.0))
+            else -> emptyMap()
+        }
+    }
 
     data class Discipline(
         val key: String,
-        val name: String,
-        val raceKm: Double,
-        /** Allgemeiner Richtwert für die längste Einheit vor einer Langdistanz. */
-        val longestTargetKm: Double,
+        /** Bezeichnung der Sportart wie im Server ("Ride", "Run" …). */
+        val sport: String,
+        val hours: Double,
+        val totalKm: Double?,
         val longestKm: Double?,
         val longestDate: String?,
-        val totalKm: Double?,
         val kmPerWeek: Double?,
         val hoursPerWeek: Double?,
+        val share: Double,
     )
 
-    fun roth(summary: JSONObject?): List<Discipline> {
-        val totals = summary?.optJSONObject("range_totals")
-        val weeks = totals?.optJSONObject("rate_span").d("weeks")?.coerceAtLeast(1.0) ?: 8.0
-        val dist = totals?.optJSONObject("by_sport_distance_display")
-        val hpw = totals?.optJSONObject("by_sport_hours_per_week")
-        val records = summary?.optJSONObject("daily_records")?.optJSONObject("by_sport")
-        fun one(key: String, sport: String, name: String, race: Double, target: Double): Discipline {
+    /** Pro Sportart im Zeitraum einer Trainingsübersicht (get_analytics_summary). */
+    fun disciplines(summary: JSONObject?): List<Discipline> {
+        val totals = summary?.optJSONObject("range_totals") ?: return emptyList()
+        val weeks = totals.optJSONObject("rate_span").d("weeks")?.coerceAtLeast(1.0) ?: 1.0
+        val hours = totals.optJSONObject("by_sport") ?: return emptyList()
+        val dist = totals.optJSONObject("by_sport_distance_display")
+        val hpw = totals.optJSONObject("by_sport_hours_per_week")
+        val records = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
+        val all = hours.keys().asSequence().map { it to (hours.d(it) ?: 0.0) }.toList()
+        val sum = all.sumOf { it.second }.coerceAtLeast(0.01)
+        return all.sortedByDescending { it.second }.map { (sport, h) ->
+            val key = sport.lowercase()
             val best = records?.optJSONObject(key)?.optJSONObject("best_day")
             val total = km(dist?.optString(sport))
-            return Discipline(key, name, race, target, km(best?.optString("distance_display")), best?.optString("date"),
-                total, total?.div(weeks), hpw.d(sport))
+            Discipline(key, sport, h, total, km(best?.optString("distance_display")), best?.optString("date"),
+                total?.div(weeks), hpw.d(sport) ?: h / weeks, h / sum)
         }
-        return listOf(
-            one("swim", "Swim", "Schwimmen", 3.8, 3.8),
-            one("ride", "Ride", "Radfahren", 180.0, 180.0),
-            one("run", "Run", "Laufen", 42.2, 30.0),
-        )
+    }
+
+    /** Einheiten aus analyze_pattern(view = sessions). */
+    data class Session(val date: String, val name: String, val km: Double?, val minutes: Double?)
+
+    fun sessions(json: JSONObject?): List<Session> {
+        val arr = json?.optJSONArray("sessions") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
+            val dur = o.optString("duration").split(":").mapNotNull { it.toIntOrNull() }
+            val min = when (dur.size) { 3 -> dur[0] * 60 + dur[1] + dur[2] / 60.0; 2 -> dur[0] + dur[1] / 60.0; else -> null }
+            Session(o.optString("date"), o.optString("name"), km(o.optString("distance")), min)
+        }.sortedByDescending { it.date }
     }
 
     // ---------- Kraft (Hevy) ----------
