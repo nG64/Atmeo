@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +94,17 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
         val sel = open?.split("|")
         val metric = open?.removePrefix("metric:")?.takeIf { open!!.startsWith("metric:") }
-        if (open == "season") {
+        val planId = open?.removePrefix("plan:")?.takeIf { open!!.startsWith("plan:") }
+        val planSession = planId?.let { id ->
+            data.plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                ?.firstOrNull { it.optString("session_id") == id }
+        }
+        if (planSession != null) {
+            // Ob die Einheit auf der Uhr liegt, kommt aus dem Plan-Tab (wird dafür geladen)
+            androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan() }
+            val plan by vm.plan.collectAsState()
+            PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty()) { open = null }
+        } else if (open == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
             MetricScreen(vm, KeyMetric.valueOf(metric)) { open = null }
@@ -108,6 +119,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
+                onPlan = { open = "plan:${it.optString("session_id")}" },
             )
         }
     }
@@ -121,6 +133,7 @@ fun TodayContent(
     warning: health.athletedata.app.Weather.Warning? = null,
     onSeason: () -> Unit = {},
     onOpen: (Session, String?) -> Unit = { _, _ -> },
+    onPlan: (JSONObject) -> Unit = {},
     onMetric: (KeyMetric) -> Unit = {},
 ) {
         Column(
@@ -132,7 +145,7 @@ fun TodayContent(
             season?.let { SeasonCard(it, onSeason) }
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
-            SessionsCard(data.activities, data.plan, refreshing, onOpen)
+            SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
@@ -361,10 +374,13 @@ private fun planStatus(p: JSONObject): Pair<String, Color> = when (p.str("status
 }
 
 @Composable
-private fun PlanRow(p: JSONObject, dateLabel: String? = null) {
+private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Unit)? = null) {
     val st = sport(p.str("sport") ?: "")
     val (label, color) = planStatus(p)
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val clickable = onClick != null && p.str("sport") != "Rest"
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(12.dp))
+        .then(if (clickable) Modifier.clickable { onClick!!() } else Modifier).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(st.color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             Icon(st.icon, null, tint = st.color, modifier = Modifier.size(16.dp))
         }
@@ -375,11 +391,15 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null) {
             if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
         }
         if (dateLabel == null) { Spacer(Modifier.width(8.dp)); Pill(label, color) }
+        if (clickable) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-private fun SessionsCard(activities: JSONObject?, plan: JSONObject?, refreshing: Boolean, onOpen: (Session, String?) -> Unit) {
+private fun SessionsCard(
+    activities: JSONObject?, plan: JSONObject?, refreshing: Boolean,
+    onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {},
+) {
     val today = java.time.LocalDate.now().toString()
     val sessions = sessionsOf(activities)
     val planned = plan?.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
@@ -420,12 +440,12 @@ private fun SessionsCard(activities: JSONObject?, plan: JSONObject?, refreshing:
             Spacer(Modifier.height(14.dp))
             if (todayPlan.isNotEmpty()) {
                 Caps("Plan für heute")
-                todayPlan.forEach { PlanRow(it) }
+                todayPlan.forEach { p -> PlanRow(p) { onPlan(p) } }
             }
             if (next != null) {
                 if (todayPlan.isNotEmpty()) Spacer(Modifier.height(14.dp))
                 Caps("Als Nächstes")
-                PlanRow(next, dateLabel = prettyDate(next.str("date")))
+                PlanRow(next, dateLabel = prettyDate(next.str("date"))) { onPlan(next) }
             }
         } else if (plan == null && refreshing) {
             Spacer(Modifier.height(12.dp))
