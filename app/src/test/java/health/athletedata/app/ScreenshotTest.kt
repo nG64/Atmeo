@@ -3,6 +3,7 @@ package health.athletedata.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -34,6 +35,23 @@ class ScreenshotTest {
     @Test fun today() = shot("1_heute") {
         val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0)
         TodayContent(TodayData(json("readiness.json"), json("pmc.json"), sleep, emptyList()))
+    }
+
+    /** Wie in der App: mit oberer Leiste, damit der Abstand geprüft wird. */
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun todayWithTopBar() = shot("0_heute_mit_leiste") {
+        val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
+            .put("recovery_components", JSONObject("{\"hrv\":12.9,\"rhr\":8.7,\"sleepContribution\":6.6,\"sleepDebt\":-7.3}"))
+        val p = json("pmc.json").put("form_status", "slightly fresh").put("tsb", 10.9)
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(1)
+        androidx.compose.material3.Scaffold(
+            containerColor = Bg,
+            topBar = { androidx.compose.material3.TopAppBar(title = { androidx.compose.material3.Text("Heute") }) },
+        ) { pad ->
+            health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList())), Modifier.padding(pad), onRetry = {}) {
+                TodayContent(it)
+            }
+        }
     }
 
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }

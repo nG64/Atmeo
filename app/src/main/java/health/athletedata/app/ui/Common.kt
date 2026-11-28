@@ -276,7 +276,7 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
                 }
             }
         }
-        is Load.Ok -> content(state.value)
+        is Load.Ok -> Box(modifier.fillMaxSize()) { content(state.value) }
     }
 }
 

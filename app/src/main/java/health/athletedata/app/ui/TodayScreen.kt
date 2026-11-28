@@ -46,14 +46,21 @@ private fun verdictColor(v: String?) = when (v) {
     else -> TextSecondary
 }
 
-private fun formLabel(s: String?) = when (s) {
-    "fresh" -> "Frisch"
-    "neutral" -> "Neutral"
-    "optimal" -> "Optimal"
-    "tired" -> "Müde"
-    "very_tired", "overreaching" -> "Sehr müde"
-    "transition", "detraining" -> "Formverlust"
-    else -> s ?: "–"
+private fun formLabel(s: String?): String {
+    val k = s?.lowercase()?.replace(' ', '_')?.replace('-', '_') ?: return "–"
+    return when (k) {
+        "very_fresh" -> "Sehr frisch"
+        "fresh" -> "Frisch"
+        "slightly_fresh" -> "Leicht frisch"
+        "neutral" -> "Neutral"
+        "optimal", "productive", "optimal_training" -> "Optimal"
+        "slightly_tired", "slightly_fatigued" -> "Leicht müde"
+        "tired", "fatigued" -> "Müde"
+        "very_tired", "very_fatigued" -> "Sehr müde"
+        "overreaching", "high_risk" -> "Überlastet"
+        "transition", "detraining" -> "Formverlust"
+        else -> k.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
 }
 
 private fun trendLabel(s: String?) = when (s) {
@@ -133,12 +140,13 @@ private fun RecommendationCard(r: JSONObject) {
             Caps("Was deine Erholung beeinflusst")
             Spacer(Modifier.height(6.dp))
             val names = mapOf("hrv" to "HRV", "rhr" to "Ruhepuls", "sleepContribution" to "Schlaf", "sleepDebt" to "Schlafschuld")
+            val scale = comp.keys().asSequence().mapNotNull { comp.num(it)?.let(Math::abs) }.maxOrNull()?.coerceAtLeast(1.0) ?: 10.0
             comp.keys().forEach { k ->
                 val v = comp.num(k) ?: return@forEach
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(names[k] ?: k, Modifier.width(100.dp), color = TextPrimary, fontSize = 14.sp)
                     // Balken: Mitte = 0, links negativ, rechts positiv
-                    val f = (Math.abs(v) / 10.0).toFloat().coerceIn(0.03f, 1f)
+                    val f = (Math.abs(v) / scale).toFloat().coerceIn(0.03f, 1f)
                     Row(Modifier.weight(1f)) {
                         Row(Modifier.weight(1f)) {
                             if (v < 0) { Spacer(Modifier.weight(1f - f + 0.0001f)); ProgressBar(1f, RecRed, Modifier.weight(f)) }
@@ -148,7 +156,8 @@ private fun RecommendationCard(r: JSONObject) {
                             if (v >= 0) { ProgressBar(1f, RecGreen, Modifier.weight(f)); Spacer(Modifier.weight(1f - f + 0.0001f)) }
                         }
                     }
-                    Text((if (v > 0) "+" else "") + v.fmt(1), Modifier.width(44.dp), color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text((if (v > 0) "+" else "") + v.fmt(1), Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
