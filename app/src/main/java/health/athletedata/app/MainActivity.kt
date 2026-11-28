@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        health.athletedata.app.notify.Notifier.createChannels(this)
+        health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
         setContent { AthleteTheme { App() } }
     }
 }
@@ -128,11 +130,27 @@ fun App(vm: AppViewModel = viewModel()) {
         }
     }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { }
+    fun askPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !health.athletedata.app.notify.Notifier.canPost(ctx)) {
+            permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     if (showSettings) {
+        val ns by vm.notifySettings.collectAsState()
         SettingsDialog(
             current = apiKey,
-            onDismiss = { showSettings = false },
-            onSave = { vm.saveApiKey(it); showSettings = false },
+            notify = ns,
+            onDismiss = { if (apiKey.isNotBlank()) showSettings = false },
+            onSave = { k, n ->
+                vm.saveSettings(k, n)
+                if (n.anyEnabled) askPermissionIfNeeded()
+                showSettings = false
+            },
+            onTest = { askPermissionIfNeeded(); vm.sendTestNotification() },
         )
     }
 }

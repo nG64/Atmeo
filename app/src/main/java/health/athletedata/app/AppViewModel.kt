@@ -13,7 +13,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 sealed interface Load<out T> {
     data object Idle : Load<Nothing>
@@ -35,39 +34,12 @@ data class TodayData(
     val plan: JSONObject? = null,
 )
 
-/** Einfacher Datei-Cache: letzte Antworten werden beim Start sofort angezeigt. */
-private class DiskCache(context: Context) {
-    private val dir = File(context.filesDir, "cache").apply { mkdirs() }
-    private fun file(key: String) = File(dir, key.replace(Regex("[^a-zA-Z0-9_-]"), "_") + ".json")
-
-    fun get(key: String): Pair<String, Long>? = runCatching {
-        val f = file(key)
-        if (f.exists()) f.readText() to f.lastModified() else null
-    }.getOrNull()
-
-    fun put(key: String, value: String) { runCatching { file(key).writeText(value) } }
-
-    fun clear() { dir.listFiles()?.forEach { it.delete() } }
-}
-
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
     private val cache = DiskCache(app)
 
     val apiKey = MutableStateFlow(prefs.getString("api_key", "").orEmpty())
-    val client = McpClient(
-        apiKeyProvider = { apiKey.value },
-        sessionStore = object : McpClient.SessionStore {
-            override fun load(): Pair<String, String>? {
-                val id = prefs.getString("mcp_session", null) ?: return null
-                val key = prefs.getString("mcp_session_key", null) ?: return null
-                return id to key
-            }
-            override fun save(sessionId: String?, apiKey: String?) {
-                prefs.edit().putString("mcp_session", sessionId).putString("mcp_session_key", apiKey).apply()
-            }
-        },
-    )
+    val client = McpClient(apiKeyProvider = { apiKey.value }, sessionStore = PrefsSessionStore(prefs))
 
     private val _today = MutableStateFlow<Load<TodayData>>(Load.Idle)
     val today: StateFlow<Load<TodayData>> = _today
@@ -98,6 +70,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _activity = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val activity: StateFlow<Load<JSONObject>> = _activity
     private val activityCache = mutableMapOf<String, JSONObject>()
+
+    val notifySettings = MutableStateFlow(health.athletedata.app.notify.NotifySettings.load(prefs))
+
+    fun saveSettings(key: String, ns: health.athletedata.app.notify.NotifySettings) {
+        if (key.trim() != apiKey.value) saveApiKey(key)
+        ns.save(prefs)
+        notifySettings.value = ns
+        health.athletedata.app.notify.Notifier.schedule(getApplication(), ns)
+    }
+
+    /** Zeigt sofort ein echtes Morgen-Briefing (bzw. einen Hinweis), um Benachrichtigungen zu testen. */
+    fun sendTestNotification() {
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now().toString()
+            val r = runCatching { client.callTool("get_readiness_today") }.getOrNull()
+            val p = runCatching {
+                client.callTool("get_planned_workouts", JSONObject().put("start_date", today).put("end_date", today))
+            }.getOrNull()
+            val msg = health.athletedata.app.notify.NotificationPlanner.morning(r, p, today)
+                ?: health.athletedata.app.notify.Message(
+                    health.athletedata.app.notify.Channels.MORNING, 999, "Benachrichtigungen funktionieren ✓",
+                    "Deine Bereitschaft für heute ist noch nicht berechnet.",
+                )
+            health.athletedata.app.notify.Notifier.show(getApplication(), msg)
+        }
+    }
 
     fun saveApiKey(key: String) {
         prefs.edit().putString("api_key", key.trim()).apply()

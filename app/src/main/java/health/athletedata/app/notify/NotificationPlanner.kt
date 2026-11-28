@@ -1,0 +1,118 @@
+package health.athletedata.app.notify
+
+import org.json.JSONObject
+import java.util.Locale
+
+/** Eine Benachrichtigung, unabhängig von Android – damit die Logik testbar bleibt. */
+data class Message(val channel: String, val id: Int, val title: String, val text: String)
+
+object Channels {
+    const val MORNING = "morning"
+    const val ACTIVITIES = "activities"
+    const val REMINDERS = "reminders"
+}
+
+/** Erzeugt die Texte der Benachrichtigungen aus den Antworten des athletedata-Servers. */
+object NotificationPlanner {
+
+    private fun JSONObject?.num(k: String): Double? =
+        this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
+
+    private fun JSONObject?.str(k: String): String? =
+        this?.takeIf { it.has(k) && !it.isNull(k) }?.optString(k)?.takeIf { it.isNotBlank() }
+
+    private fun r(d: Double) = Math.round(d).toString()
+    private fun hm(min: Double): String { val m = Math.round(min).toInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
+    private fun dur(min: Double?) = when { min == null -> null; min < 60 -> "${Math.round(min)} min"; else -> hm(min) + " h" }
+
+    private val verdicts = mapOf(
+        "go_hard" to "Bereit für hartes Training", "steady" to "Normales Training",
+        "easy" to "Heute eher locker", "rest" to "Erholung priorisieren",
+    )
+    private val sports = mapOf(
+        "ride" to "Radfahren", "run" to "Laufen", "swim" to "Schwimmen", "strength" to "Kraft",
+        "walk" to "Gehen", "hike" to "Wandern", "row" to "Rudern",
+    )
+    private val sources = mapOf(
+        "garmin" to "Garmin", "rouvy" to "Rouvy", "hevy" to "Hevy", "whoop" to "WHOOP", "withings" to "Withings",
+        "google_health" to "Google Health", "apple_health" to "Apple Health", "oura" to "Oura", "wahoo" to "Wahoo",
+        "intervals" to "Intervals.icu", "zwift" to "Zwift", "peloton" to "Peloton", "concept2" to "Concept2",
+    )
+
+    fun plannedToday(plan: JSONObject?, today: String): List<JSONObject> {
+        val arr = plan?.optJSONArray("sessions") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.str("date") == today }
+    }
+
+    /** Morgen-Briefing, sobald die Bereitschaft für [today] berechnet ist – sonst null. */
+    fun morning(readiness: JSONObject?, plan: JSONObject?, today: String): Message? {
+        if (readiness == null || readiness.str("as_of") != today) return null
+        val score = readiness.num("readiness_score") ?: return null
+        val c = readiness.optJSONObject("context")
+        val title = "Bereitschaft ${r(score)} % · ${verdicts[readiness.str("verdict")] ?: "Heute"}"
+        val parts = mutableListOf<String>()
+        c.num("hrv")?.let { hrv ->
+            val base = c.num("hrv_baseline_60d")
+            val d = base?.let { hrv - it }
+            parts += "HRV ${r(hrv)} ms" + (d?.takeIf { Math.abs(it) >= 1 }?.let { if (it > 0) " (▲${r(it)})" else " (▼${r(-it)})" } ?: "")
+        }
+        c.num("resting_hr")?.let { parts += "Ruhepuls ${r(it)}" }
+        c.num("sleep_debt_min")?.takeIf { it >= 60 }?.let { parts += "Schlafschuld ${hm(it)} h" }
+        val lines = mutableListOf(parts.joinToString(" · "))
+        val todays = plannedToday(plan, today).filter { it.str("sport") != "Rest" }
+        when {
+            todays.isNotEmpty() -> lines += "Geplant: " + todays.joinToString(", ") { it.str("title") ?: "Einheit" }
+            plannedToday(plan, today).any { it.str("sport") == "Rest" } -> lines += "Heute ist Ruhetag."
+        }
+        return Message(Channels.MORNING, 1000, title, lines.filter { it.isNotBlank() }.joinToString("\n"))
+    }
+
+    data class Activity(val id: String, val source: String?, val sport: String?, val name: String?, val duration: String?, val distance: String?, val load: Double?)
+
+    /** Alle Einheiten aus get_activity_detail(date=…), nur wenn sie zum Tag [today] gehören. */
+    fun activities(detail: JSONObject?, today: String): List<Activity> {
+        val a = detail?.optJSONObject("activity") ?: return emptyList()
+        if (a.str("date") != null && a.str("date") != today) return emptyList()
+        val list = mutableListOf<Activity>()
+        a.str("sourceActivityId")?.let {
+            list += Activity(it, a.str("source"), a.str("sportType"), a.str("name"), a.str("durationDisplay"), a.str("distanceDisplay"), a.num("trainingLoad"))
+        }
+        val others = detail.optJSONArray("other_activities_on_date")
+        for (i in 0 until (others?.length() ?: 0)) {
+            val o = others!!.getJSONObject(i)
+            o.str("source_activity_id")?.let {
+                list += Activity(it, o.str("source"), o.str("sport_type"), o.str("name"), o.str("duration_display"), o.str("distance_display"), null)
+            }
+        }
+        return list
+    }
+
+    private fun prettyDuration(d: String?): String? {
+        val m = d?.let { Regex("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?").matchEntire(it) } ?: return null
+        val (h, mi, se) = m.destructured
+        val min = (h.toIntOrNull() ?: 0) * 60.0 + (mi.toIntOrNull() ?: 0) + (se.toIntOrNull() ?: 0) / 60.0
+        return dur(min)
+    }
+
+    fun newActivity(a: Activity): Message {
+        val sport = a.sport?.lowercase(Locale.ROOT)?.let { sports[it] }
+        val text = listOfNotNull(
+            sport,
+            prettyDuration(a.duration),
+            a.distance?.replace(".", ",")?.replace("km", " km"),
+            a.load?.let { "Last ${r(it)}" },
+            a.source?.let { sources[it] ?: it.replaceFirstChar { c -> c.uppercase() } },
+        ).joinToString(" · ")
+        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), "Neue Einheit: ${a.name ?: sport ?: "Training"}", text)
+    }
+
+    /** Erinnerung an offene, geplante Einheiten von heute – sonst null. */
+    fun reminder(plan: JSONObject?, today: String): Message? {
+        val open = plannedToday(plan, today).filter { it.str("status") == "planned" && it.str("sport") != "Rest" }
+        if (open.isEmpty()) return null
+        val text = open.joinToString("\n") { p ->
+            (p.str("title") ?: "Einheit") + (dur(p.num("targetDurationMin"))?.let { " · Ziel $it" } ?: "")
+        }
+        return Message(Channels.REMINDERS, 3000, if (open.size == 1) "Heute noch offen" else "Heute noch ${open.size} Einheiten offen", text)
+    }
+}

@@ -1,0 +1,171 @@
+package health.athletedata.app.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import health.athletedata.app.notify.NotifySettings
+
+/** Einstellungen: API-Key und Benachrichtigungen. */
+@Composable
+fun SettingsDialog(
+    current: String,
+    notify: NotifySettings,
+    onDismiss: () -> Unit,
+    onSave: (String, NotifySettings) -> Unit,
+    onTest: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        SettingsContent(current, notify, onDismiss, onSave, onTest)
+    }
+}
+
+@Composable
+fun SettingsContent(
+    current: String,
+    notify: NotifySettings,
+    onDismiss: () -> Unit,
+    onSave: (String, NotifySettings) -> Unit,
+    onTest: () -> Unit,
+) {
+    var key by remember { mutableStateOf(current) }
+    var ns by remember { mutableStateOf(notify) }
+    val ctx = LocalContext.current
+    run {
+        Column(Modifier.fillMaxSize().background(Bg)) {
+            run {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Einstellungen", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        if (current.isNotBlank()) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Schließen", tint = TextSecondary) }
+                    }
+
+                    DarkCard {
+                        Caps("athletedata verbinden")
+                        Spacer(Modifier.height(8.dp))
+                        Text("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", color = TextSecondary, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = key, onValueChange = { key = it }, label = { Text("API-Key") }, singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(onClick = {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.athletedata.health/dashboard/mcp")))
+                        }) { Text("Key im Dashboard öffnen") }
+                    }
+
+                    DarkCard {
+                        Caps("Benachrichtigungen")
+                        Spacer(Modifier.height(4.dp))
+                        Text("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", color = TextSecondary, fontSize = 12.sp)
+                        Spacer(Modifier.height(6.dp))
+                        ToggleRow("Morgen-Briefing", "Bereitschaft, HRV und Plan, sobald deine Daten für heute da sind", ns.morning) { ns = ns.copy(morning = it) }
+                        if (ns.morning) HourChips("Frühestens ab", listOf(5, 6, 7, 8, 9), ns.morningHour) { ns = ns.copy(morningHour = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Neue Einheiten", "Wenn eine Einheit synchronisiert wurde", ns.activities) { ns = ns.copy(activities = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Erinnerung", "Wenn eine geplante Einheit noch offen ist", ns.reminder) { ns = ns.copy(reminder = it) }
+                        if (ns.reminder) HourChips("Um", listOf(16, 17, 18, 19, 20), ns.reminderHour) { ns = ns.copy(reminderHour = it) }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                            Text("Test-Benachrichtigung senden", color = TextPrimary)
+                        }
+                    }
+
+                    Button(
+                        onClick = { onSave(key, ns) }, enabled = key.isNotBlank(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Speichern", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = TextSecondary, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = RecGreen, checkedThumbColor = Color.Black),
+        )
+    }
+}
+
+@Composable
+private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.padding(bottom = 10.dp)) {
+        Text(label, color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            hours.forEach { h ->
+                FilterChip(
+                    selected = h == selected, onClick = { onSelect(h) }, label = { Text("$h:00") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = CardBg2, labelColor = TextSecondary,
+                        selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                    ),
+                    border = null,
+                )
+            }
+        }
+    }
+}
