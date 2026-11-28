@@ -127,6 +127,10 @@ fun SettingsContent(
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow("Pendel-Wetter", "Abends das Wetter für deine Arbeitswege morgen", ns.weather) { ns = ns.copy(weather = it) }
                         if (ns.weather) HourChips("Um", listOf(18, 19, 20, 21), ns.weatherHour) { ns = ns.copy(weatherHour = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Wochenrückblick", "Sonntagabend deine Woche als Story", ns.recap) { ns = ns.copy(recap = it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow("Meilensteine", "Neue Bestwerte, Countdown-Marken, längste Einheiten", ns.milestones) { ns = ns.copy(milestones = it) }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text("Test-Benachrichtigung senden", color = TextPrimary)
@@ -167,8 +171,9 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
             Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(sub, color = TextSecondary, fontSize = 12.sp)
         }
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Switch(
-            checked = checked, onCheckedChange = onChange,
+            checked = checked, onCheckedChange = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onChange(it) },
             colors = SwitchDefaults.colors(checkedTrackColor = RecGreen, checkedThumbColor = Color.Black),
         )
     }

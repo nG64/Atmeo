@@ -1,0 +1,220 @@
+package health.athletedata.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.AppViewModel
+import health.athletedata.app.Greeting
+import health.athletedata.app.Load
+import health.athletedata.app.Milestone
+import health.athletedata.app.RecapPage
+import health.athletedata.app.Share
+import health.athletedata.app.ShareCard
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalTime
+
+private val weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+private val months = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+
+/** „Guten Morgen, Stefan“ + Datum + ein Satz zum Tag. */
+@Composable
+fun GreetingHeader(
+    name: String?, now: Greeting.Now?, plan: JSONObject?,
+    today: LocalDate = LocalDate.now(), hour: Int = LocalTime.now().hour,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp)) {
+        Text(
+            "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth}. ${months[today.monthValue - 1]}".uppercase(),
+            color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+        )
+        Text(
+            Greeting.salutation(hour) + (name?.let { ", $it" } ?: ""),
+            color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+        )
+        Text(Greeting.sentence(plan, today, now, hour), color = TextSecondary, fontSize = 14.sp)
+    }
+}
+
+/** Kleine Erfolge: neue Bestwerte, Countdown-Marken, längste Einheiten, Plan-Treue. */
+@Composable
+fun MilestonesCard(list: List<Milestone>) {
+    if (list.isEmpty()) return
+    DarkCard(padding = 14.dp) {
+        Caps("Meilensteine", info = Info.MILESTONES)
+        list.take(3).forEach { m ->
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
+                    Text(m.emoji, fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(m.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(m.text, color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+/** Hinweis auf den Wochenrückblick (Sonntag ab 17 Uhr und Montag). */
+@Composable
+fun RecapTeaser(
+    title: String = "Dein Wochenrückblick ist da",
+    sub: String = "Wischen, staunen, teilen",
+    onOpen: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF0F5132), Color(0xFF16324F))))
+            .clickable(onClick = onOpen).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("📊", fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(sub, color = TextPrimary.copy(alpha = 0.7f), fontSize = 13.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextPrimary)
+        }
+    }
+}
+
+fun recapVisible(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) =
+    (now.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 17) || now.dayOfWeek == java.time.DayOfWeek.MONDAY
+
+/** Wochenrückblick als wischbare Story. */
+@Composable
+fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { vm.loadRecap() }
+    val state by vm.recap.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecap(force = true) }) { pages ->
+            RecapStory(pages, onClose)
+        }
+        if (state !is Load.Ok) {
+            Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) } }
+        }
+    }
+}
+
+@Composable
+fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0) {
+    val pager = rememberPagerState(startPage) { pages.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val ctx = LocalContext.current
+    LaunchedEffect(pager.currentPage) { if (pager.currentPage > 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        // Fortschritts-Striche wie bei Stories
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            pages.indices.forEach { i ->
+                val f by animateFloatAsState(if (i <= pager.currentPage) 1f else 0f, tween(if (Motion.enabled) 300 else 0), label = "bar")
+                Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Track)) {
+                    Box(Modifier.fillMaxWidth(f).height(3.dp).background(TextPrimary))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps("Wochenrückblick", Modifier.weight(1f))
+            IconButton(onClick = { runCatching { Share.share(ctx, recapShareCard(pages)) } }) { Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary) }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) }
+        }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
+            RecapPageView(pages[i], Modifier.clickable {
+                scope.launch { if (i < pages.size - 1) pager.animateScrollToPage(i + 1) else onClose() }
+            })
+        }
+        Text(
+            if (pager.currentPage < pages.size - 1) "Tippen oder wischen für mehr" else "Tippen zum Schließen",
+            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun RecapPageView(p: RecapPage, modifier: Modifier = Modifier) {
+    val accent = Color(p.color)
+    Column(
+        modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), CardBg, CardBg)))
+            .padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(p.kicker.uppercase(), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            AnimatedNumber(p.big, TextPrimary, 110.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(p.unit, color = accent, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 20.dp))
+        }
+        Text(p.text, color = TextPrimary, fontSize = 18.sp)
+        if (p.lines.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            p.lines.forEach { (l, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(l, color = TextSecondary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(v, color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+/** Teilen-Karte für die Woche aus den Story-Seiten. */
+fun recapShareCard(pages: List<RecapPage>): ShareCard {
+    val first = pages.first()
+    val stats = buildList {
+        add("Einheiten" to first.text.substringBefore(" Einheiten").trim())
+        pages.firstOrNull { it.kicker == "Highlight" }?.let { add(it.text.substringBefore(" am ") to "${it.big} km") }
+        pages.firstOrNull { it.kicker == "Plan" }?.let { add("Plan erfüllt" to "${it.big} %") }
+        pages.firstOrNull { it.kicker == "Schlaf" }?.let { add("Ø Schlaf" to "${it.big} h") }
+        pages.firstOrNull { it.kicker == "Fitness" }?.let { add("Fitness" to "${it.big} CTL") }
+        pages.firstOrNull { it.kicker == "Sportarten" }?.lines?.firstOrNull()?.let { add(it.first to it.second.substringBefore(" ·")) }
+    }
+    return ShareCard(
+        kicker = first.kicker, big = first.big, unit = first.unit, title = "Trainingszeit diese Woche",
+        stats = stats.take(6), accent = 0xFF1ED67A.toInt(), footer = "Getrackt mit Athletedata",
+    )
+}

@@ -183,7 +183,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 },
             )
             loadWarning()
+            loadName()
+            loadWeather(force)
             jobs.joinAll()
+            loadMilestones()
             val cur = (_today.value as? Load.Ok)?.value
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
                 _today.value = Load.Error(errors.firstOrNull() ?: "Keine Daten")
@@ -217,10 +220,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return (if (now.hour < 9) now.toLocalDate() else now.toLocalDate().plusDays(1)).toString()
     }
 
+    private var weatherJob: Job? = null
+
     fun loadWeather(force: Boolean = false) {
-        if (!force && _weather.value != null) return
-        viewModelScope.launch {
-            cached("weather")?.first?.let { _weather.value = Weather.commute(it, weatherDate()) }
+        if (!force && (_weather.value != null || weatherJob?.isActive == true)) return
+        weatherJob = viewModelScope.launch {
+            cached("weather")?.first?.let { _weather.value = Weather.commute(it, weatherDate()); _now.value = Greeting.now(it) }
             runCatching {
                 val ctx = cached("location")?.first ?: fetch("location", "get_athlete_context",
                     JSONObject().put("include_metrics", false).put("topics", JSONArray().put("location")))
@@ -228,7 +233,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val args = JSONObject().put("units", "metric").put("forecast_days", 2).put("include_hourly", true)
                 if (place.lat != null && place.lon != null) args.put("latitude", place.lat).put("longitude", place.lon)
                 else args.put("location", place.city)
-                _weather.value = Weather.commute(fetch("weather", "get_weather_forecast", args), weatherDate())
+                val f = fetch("weather", "get_weather_forecast", args)
+                _weather.value = Weather.commute(f, weatherDate())
+                _now.value = Greeting.now(f)
             }
         }
     }
@@ -563,6 +570,75 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         trainingDays.value = days
         loadCached(_training, "training_$days", force) {
             fetch("training_$days", "get_analytics_summary", JSONObject().put("days", days))
+        }
+    }
+
+    // ---------- Begrüßung, Meilensteine, Wochenrückblick ----------
+
+    private val _name = MutableStateFlow(prefs.getString("first_name", null))
+    /** Vorname aus dem Coach-Gedächtnis. */
+    val name: StateFlow<String?> = _name
+    private val _now = MutableStateFlow<Greeting.Now?>(null)
+    /** Aktuelles Wetter am Wohnort. */
+    val weatherNow: StateFlow<Greeting.Now?> = _now
+
+    private fun loadName() {
+        if (_name.value != null && prefs.getLong("first_name_at", 0) > System.currentTimeMillis() - 7 * 86_400_000L) return
+        viewModelScope.launch {
+            runCatching {
+                val ctx = fetch("personal", "get_athlete_context",
+                    JSONObject().put("include_metrics", false).put("topics", JSONArray().put("personal")))
+                Greeting.name(ctx)?.let {
+                    _name.value = it
+                    prefs.edit().putString("first_name", it).putLong("first_name_at", System.currentTimeMillis()).apply()
+                }
+            }
+        }
+    }
+
+    private val _milestones = MutableStateFlow<List<Milestone>>(emptyList())
+    val milestones: StateFlow<List<Milestone>> = _milestones
+
+    fun loadMilestones() {
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            fun compute(summary: JSONObject?, curves: JSONObject?) {
+                val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication(), today) }.getOrNull()
+                _milestones.value = Milestones.all(cd?.name, cd?.date, curves, summary, today)
+            }
+            compute(cached("training_28")?.first, cached("curves")?.first)
+            val summary = runCatching { fetch("training_28", "get_analytics_summary", JSONObject().put("days", 28)) }.getOrNull()
+            val curves = cached("curves")?.takeIf { it.second > System.currentTimeMillis() - 86_400_000L }?.first ?: runCatching {
+                val o = JSONObject()
+                o.put("power90", client.callTool("get_power_curve", JSONObject().put("window_days", 90)))
+                o.put("power365", client.callTool("get_power_curve", JSONObject().put("window_days", 365)))
+                withContext(Dispatchers.IO) { cache.put("curves", o.toString()) }
+                o
+            }.getOrNull()
+            compute(summary ?: cached("training_28")?.first, curves)
+        }
+    }
+
+    private val _recap = MutableStateFlow<Load<List<RecapPage>>>(Load.Idle)
+    val recap: StateFlow<Load<List<RecapPage>>> = _recap
+
+    fun loadRecap(force: Boolean = false) {
+        if (!force && _recap.value is Load.Ok) return
+        viewModelScope.launch {
+            val start = WeekRecap.weekStart(java.time.LocalDate.now())
+            val end = start.plusDays(6)
+            if (_recap.value !is Load.Ok) {
+                val s = cached("recap_week")?.first
+                _recap.value = if (s != null && s.optString("period").startsWith(start.toString()))
+                    Load.Ok(WeekRecap.pages(s, cached("sleep_8")?.first, cached("pmc")?.first, start), refreshing = true) else Load.Loading
+            }
+            runCatching {
+                val summary = fetch("recap_week", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", end.toString()))
+                val sleep = runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull()
+                val pmc = runCatching { fetch("pmc", "get_pmc_status") }.getOrNull()
+                WeekRecap.pages(summary, sleep, pmc, start).ifEmpty { throw McpException("Für diese Woche gibt es noch keine Daten.") }
+            }.onSuccess { _recap.value = Load.Ok(it) }
+                .onFailure { e -> val c = _recap.value; _recap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
         }
     }
 

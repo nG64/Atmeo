@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,7 +53,13 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Einheiten heute")
+            Caps("Einheit", Modifier.weight(1f))
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
+                IconButton(onClick = { runCatching { health.athletedata.app.Share.share(ctx, activityShareCard(json)) } }) {
+                    Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary)
+                }
+            }
         }
         val fb by vm.feedback.collectAsState()
         LaunchedEffect(id) { vm.resetFeedback() }
@@ -61,6 +69,37 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             }
         }
     }
+}
+
+/** Teilen-Karte für eine Einheit. */
+fun activityShareCard(json: JSONObject): health.athletedata.app.ShareCard {
+    val a = json.optJSONObject("activity") ?: JSONObject()
+    val st = sport(a.str("sportType") ?: "")
+    val min = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)
+    val km = a.str("distanceDisplay")?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
+    val (big, unit) = when {
+        km != null && km >= 0.1 -> (if (km >= 100) km.fmt() else km.fmt(if (km < 10) 2 else 1)).replace('.', ',') to "km"
+        min != null -> prettyDuration(min).removeSuffix(" h").removeSuffix(" min") to (if (min >= 60) "h" else "min")
+        else -> "–" to ""
+    }
+    val stats = buildList {
+        if (km != null) add("Dauer" to prettyDuration(min))
+        a.num("avgPower")?.let { add("Ø Leistung" to "${it.fmt()} W") }
+        a.num("normalizedPower")?.let { add("NP" to "${it.fmt()} W") }
+        if (st.name == "Laufen" && km != null && min != null && km > 0) {
+            val p = min / km; add("Ø Pace" to "%d:%02d /km".format(p.toInt(), Math.round((p - p.toInt()) * 60).toInt()))
+        }
+        a.num("avgHr")?.let { add("Ø Puls" to "${it.fmt()} bpm") }
+        a.num("elevationGainM")?.takeIf { it >= 20 }?.let { add("Höhenmeter" to "${it.fmt()} m") }
+        a.num("trainingLoad")?.let { add("Belastung" to it.fmt()) }
+        json.num("energy_kcal")?.let { add("Kalorien" to "${it.fmt()} kcal") }
+        a.str("total_volume_display")?.let { add("Volumen" to it.replace(",", ".")) }
+    }
+    return health.athletedata.app.ShareCard(
+        kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · "),
+        big = big, unit = unit, title = a.str("name") ?: st.name, stats = stats.take(6),
+        accent = st.color.toArgb(), footer = "Getrackt mit Athletedata",
+    )
 }
 
 private val compassDe = mapOf("N" to "Nord", "NE" to "Nordost", "E" to "Ost", "SE" to "Südost", "S" to "Süd", "SW" to "Südwest", "W" to "West", "NW" to "Nordwest",
@@ -329,6 +368,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
     var rpe by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(rpe0) }
     var feel by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(feel0) }
     val changed = rpe != rpe0 || feel != feel0
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     DarkCard {
         Caps("Wie war's?", info = Info.RATING)
         Spacer(Modifier.height(10.dp))
@@ -379,7 +419,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
                 Spacer(Modifier.weight(1f, fill = state !is health.athletedata.app.Load.Error))
                 if (changed && state !is health.athletedata.app.Load.Loading) {
                     androidx.compose.material3.Button(
-                        onClick = { onSave(rpe, feel) },
+                        onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onSave(rpe, feel) },
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
                     ) { Text("Speichern", fontWeight = FontWeight.Bold) }
                 }
@@ -388,4 +428,8 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
     }
 }
 
-private fun Modifier.androidx_click(onClick: () -> Unit) = this.clickable(onClick = onClick)
+@Composable
+private fun Modifier.androidx_click(onClick: () -> Unit): Modifier {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    return this.clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onClick() }
+}

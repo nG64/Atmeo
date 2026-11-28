@@ -103,6 +103,37 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_reminder", today).apply()
             }
         }
+        // 6. Wochenrückblick am Sonntagabend
+        val date = LocalDate.now()
+        if (s.recap && date.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 19 && prefs.getString("n_last_recap", null) != today) {
+            val start = health.athletedata.app.WeekRecap.weekStart(date)
+            val summary = call("recap_week", "get_analytics_summary",
+                JSONObject().put("start", start.toString()).put("end", start.plusDays(6).toString()))
+            if (summary != null) {
+                val pages = health.athletedata.app.WeekRecap.pages(summary, call("sleep_8", "get_sleep", JSONObject().put("days", 8)), call("pmc", "get_pmc_status"), start)
+                NotificationPlanner.recap(pages)?.let { Notifier.show(applicationContext, it) }
+                prefs.edit().putString("n_last_recap", today).apply()
+            }
+        }
+
+        // 7. Meilensteine (einmal am Tag ab 17 Uhr, jeder nur einmal)
+        if (s.milestones && now.hour >= 17 && prefs.getString("n_last_milestones", null) != today) {
+            val summary = call("training_28", "get_analytics_summary", JSONObject().put("days", 28))
+            val curves = runCatching {
+                JSONObject().put("power90", client.callTool("get_power_curve", JSONObject().put("window_days", 90)))
+                    .put("power365", client.callTool("get_power_curve", JSONObject().put("window_days", 365)))
+            }.getOrNull()?.also { c -> cache.get("curves")?.first?.let { runCatching { JSONObject(it) }.getOrNull() }
+                ?.let { old -> old.keys().forEach { k -> if (!c.has(k)) c.put(k, old.get(k)) } }; cache.put("curves", c.toString()) }
+            val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(applicationContext, date) }.getOrNull()
+            val list = health.athletedata.app.Milestones.all(cd?.name, cd?.date, curves, summary, date)
+            val seen = prefs.getStringSet("n_seen_milestones", emptySet()).orEmpty()
+            val seeded = prefs.getBoolean("n_milestones_seeded", false)
+            // Beim ersten Mal nur merken – sonst kämen alle bestehenden Bestwerte auf einmal.
+            if (seeded) list.filter { it.id !in seen }.take(2).forEach { Notifier.show(applicationContext, NotificationPlanner.milestone(it)) }
+            prefs.edit().putStringSet("n_seen_milestones", (seen + list.map { it.id }).toList().takeLast(200).toSet())
+                .putBoolean("n_milestones_seeded", true).putString("n_last_milestones", today).apply()
+        }
+
         health.athletedata.app.widget.TodayWidget.refresh(applicationContext)
         return Result.success()
     }

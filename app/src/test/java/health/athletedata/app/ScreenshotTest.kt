@@ -54,7 +54,11 @@ class ScreenshotTest {
             val acts = JSONObject(res("activities.json").replace("TODAY", today))
             val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", java.time.LocalDate.now().plusDays(1).toString()))
             health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier.padding(pad), onRetry = {}) {
-                TodayContent(it)
+                TodayContent(it, name = "Stefan", now = Greeting.Now(2.0, 3), hour = 7, showRecap = true,
+                    milestones = listOf(
+                        Milestone("a", "⏳", "Noch 200 Tage bis Challenge Roth", "Jede Einheit bringt dich näher ran."),
+                        Milestone("b", "🏅", "Längste Radfahrt seit 4 Wochen: 152,7 km", "Am 21.11. – stark!"),
+                    ))
             }
         }
     }
@@ -71,7 +75,10 @@ class ScreenshotTest {
         health.athletedata.app.ui.ActivityContent(json("strength_detail.json"))
     }
 
-    @org.junit.Before fun berlin() { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin")) }
+    @org.junit.Before fun berlin() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
+        health.athletedata.app.ui.Motion.enabled = false
+    }
 
     @Test fun hrvTrend() = shot("7_verlauf_hrv") {
         health.athletedata.app.ui.MetricContent(json("daily.json"), health.athletedata.app.ui.KeyMetric.HRV)
@@ -167,5 +174,38 @@ class ScreenshotTest {
             ToolsData(tools, setOf("garmin", "google_calendar", "google_health", "hevy", "rouvy", "whoop", "withings")),
             onSelect = {}, initiallyExpanded = listOf("f_SLEEP"),
         )
+    }
+
+    private fun recapPages() = WeekRecap.pages(json("training.json"), json("sleep.json"), json("pmc.json"), java.time.LocalDate.parse("2026-11-16"))
+
+    @Test fun recapStory() = shot("30_wochenrueckblick") { health.athletedata.app.ui.RecapStory(recapPages()) }
+
+    @Test fun recapStoryPlan() = shot("31_wochenrueckblick_sport") { health.athletedata.app.ui.RecapStory(recapPages(), startPage = 1) }
+
+    private fun saveBitmap(name: String, b: android.graphics.Bitmap) {
+        val f = java.io.File("build/screenshots/$name.png"); f.parentFile!!.mkdirs()
+        f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun shareActivity() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        saveBitmap("32_teilen_einheit", Share.render(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))))
+    }
+
+    @Test fun shareWeek() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        saveBitmap("33_teilen_woche", Share.render(ctx, health.athletedata.app.ui.recapShareCard(recapPages())))
+    }
+
+    @Test fun launcherIcon() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val b = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val clip = android.graphics.Path().apply { addCircle(216f, 216f, 216f, android.graphics.Path.Direction.CW) }
+        c.clipPath(clip)
+        listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground).forEach {
+            ctx.getDrawable(it)!!.apply { setBounds(0, 0, 432, 432); draw(c) }
+        }
+        saveBitmap("34_icon", b)
     }
 }

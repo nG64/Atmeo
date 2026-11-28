@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,15 +52,27 @@ import androidx.compose.material.icons.filled.ShowChart
 import health.athletedata.app.ui.TrainingScreen
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_OPEN = "open" }
+
+    /** Was eine Benachrichtigung öffnen soll (z. B. "recap"). */
+    private val openRequest = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        openRequest.value = intent.getStringExtra(EXTRA_OPEN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.core.splashscreen.SplashScreen.Companion.run { installSplashScreen() }
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
         // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).
         appPrefs(this).edit().remove("claude_key").apply()
         java.io.File(filesDir, "coach_chat.json").delete()
         health.athletedata.app.notify.Notifier.createChannels(this)
         health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
-        setContent { AthleteTheme { App() } }
+        setContent { AthleteTheme { App(openRequest = openRequest.value, onOpened = { openRequest.value = null }) } }
     }
 }
 
@@ -77,10 +88,13 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: AppViewModel = viewModel()) {
+fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}) {
     val apiKey by vm.apiKey.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var showSettings by rememberSaveable { mutableStateOf(apiKey.isBlank()) }
+    var showRecap by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRequest) { if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() } }
 
     Scaffold(
         containerColor = Bg,
@@ -89,15 +103,6 @@ fun App(vm: AppViewModel = viewModel()) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
                 title = { Text(tabs[tab].title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
                 actions = {
-                    IconButton(onClick = {
-                        when (tab) {
-                            0 -> vm.loadToday(force = true)
-                            1 -> vm.loadPlan(force = true)
-                            2 -> vm.loadSleep(force = true)
-                            3 -> vm.loadProgress(force = true)
-                            4 -> vm.loadTools(force = true)
-                        }
-                    }) { Icon(Icons.Filled.Refresh, "Aktualisieren") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
                 },
             )
@@ -107,7 +112,10 @@ fun App(vm: AppViewModel = viewModel()) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i },
+                        onClick = {
+                            if (tab != i) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            tab = i
+                        },
                         icon = { Icon(t.icon, t.title) },
                         label = { Text(t.title) },
                         colors = NavigationBarItemDefaults.colors(
@@ -132,13 +140,14 @@ fun App(vm: AppViewModel = viewModel()) {
                 }
             }
         }
-        when (tab) {
+        if (showRecap) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
+        else androidx.compose.animation.Crossfade(tab, label = "tab") { t -> when (t) {
             0 -> TodayScreen(vm, mod)
             1 -> PlanScreen(vm, mod)
             2 -> SleepScreen(vm, mod)
             3 -> ProgressScreen(vm, mod)
             4 -> ToolsScreen(vm, mod)
-        }
+        } }
     }
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
