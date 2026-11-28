@@ -141,7 +141,7 @@ class ScreenshotTest {
         health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, fixedToday)
     }
 
-    @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season()) }
+    @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {}) }
     @Test fun swimList() = shot("17b_schwimmen_liste") {
         health.athletedata.app.ui.SportSessionsContent("swim", 28, Progress.sessions(json("swim_sessions.json")))
     }

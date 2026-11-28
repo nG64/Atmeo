@@ -80,6 +80,7 @@ fun TrainingContent(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                onRecap?.let { RecapTeaser("Wochenrückblick", "Deine letzte Woche als Story – zum Teilen", it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)
                 if (disc.isNotEmpty()) {
@@ -91,7 +92,6 @@ fun TrainingContent(
                     disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
                 }
                 data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard((0 until arr.length()).map { arr.getJSONObject(it) }) }
-                onRecap?.let { RecapTeaser("Wochenrückblick", "Deine letzte Woche als Story – zum Teilen", it) }
                 data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
                 data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
                 Spacer(Modifier.height(16.dp))
