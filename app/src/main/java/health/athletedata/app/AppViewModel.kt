@@ -67,6 +67,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val night: StateFlow<Load<JSONObject>> = _night
     private val nightCache = mutableMapOf<String, JSONObject>()
 
+    private val _season = MutableStateFlow<Load<Season>>(Load.Idle)
+    /** Zielrennen, Fitness-Verlauf, Soll-Kurve und Phasen. */
+    val season: StateFlow<Load<Season>> = _season
+
     private val _activity = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val activity: StateFlow<Load<JSONObject>> = _activity
     private val activityCache = mutableMapOf<String, JSONObject>()
@@ -189,8 +193,100 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Lädt die anderen Tabs leise im Hintergrund vor. */
     private fun prefetch() {
         if (_daily.value is Load.Idle) loadDaily()
+        if (_season.value is Load.Idle) loadSeason()
         if (_sleep.value is Load.Idle) loadSleep()
         if (_training.value is Load.Idle) loadTraining()
+    }
+
+    // ---------- Saison / Zielrennen ----------
+
+    /** Eigene Angaben aus den Einstellungen (leer = aus athletedata übernehmen). */
+    data class SeasonOverrides(val name: String, val date: String, val targetCtl: String)
+
+    fun seasonOverrides() = SeasonOverrides(
+        prefs.getString("season_name", "").orEmpty(),
+        prefs.getString("season_date", "").orEmpty(),
+        prefs.getString("season_target", "").orEmpty(),
+    )
+
+    fun saveSeasonOverrides(o: SeasonOverrides) {
+        prefs.edit().putString("season_name", o.name.trim()).putString("season_date", o.date.trim())
+            .putString("season_target", o.targetCtl.trim()).apply()
+        loadSeason(force = true)
+    }
+
+    private fun buildSeason(goals: JSONObject?, history: List<JSONObject>, plan: JSONObject?): Season? {
+        val g = Season.parseGoal(goals)
+        val o = seasonOverrides()
+        val date = o.date.takeIf { it.isNotBlank() }?.let { parseUserDate(it) } ?: g.date ?: return null
+        val name = o.name.ifBlank { g.name ?: "Zielrennen" }
+        val target = o.targetCtl.replace(',', '.').toDoubleOrNull() ?: g.targetCtl ?: return null
+        val points = Season.dayPoints(history)
+        val today = java.time.LocalDate.now()
+        // Saisonstart einmal festhalten, damit die Soll-Kurve stabil bleibt.
+        val start = prefs.getString("season_start", null)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+            ?: Season.monday(today).also { prefs.edit().putString("season_start", it.toString()).apply() }
+        val startCtl = prefs.getString("season_start_ctl", null)?.toDoubleOrNull()
+            ?: points.lastOrNull { !it.date.isAfter(start) && it.ctl != null }?.ctl?.also {
+                prefs.edit().putString("season_start_ctl", it.toString()).apply()
+            } ?: points.lastOrNull { it.ctl != null }?.ctl ?: return null
+        return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan))
+    }
+
+    private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {
+        if (s.contains('.')) {
+            val (d, m, y) = s.split('.').map { it.trim().toInt() }
+            java.time.LocalDate.of(if (y < 100) 2000 + y else y, m, d)
+        } else java.time.LocalDate.parse(s)
+    }.getOrNull()
+
+    private fun rowsOf(o: JSONObject?): List<JSONObject> {
+        val arr = o?.optJSONArray("rows") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+
+    fun loadSeason(force: Boolean = false) {
+        if (!force && _season.value !is Load.Idle && _season.value !is Load.Error) return
+        viewModelScope.launch {
+            // Sofort aus dem Cache
+            if (_season.value !is Load.Ok) {
+                val g = cached("goals")?.first
+                val h = cached("history")?.first
+                val p = cached("plan120")?.first
+                val s = h?.let { buildSeason(g, rowsOf(it), p) }
+                _season.value = if (s != null) Load.Ok(s, refreshing = true) else Load.Loading
+            }
+            runCatching {
+                val today = java.time.LocalDate.now()
+                val goals = fetch("goals", "get_athlete_context",
+                    JSONObject().put("include_metrics", false).put("topics", JSONArray().put("goals")))
+                val plan = fetch("plan120", "get_planned_workouts",
+                    JSONObject().put("start_date", today.toString()).put("end_date", today.plusDays(120).toString()))
+                // Fitness-Verlauf der letzten ~13 Wochen (mehrere Seiten)
+                val from = today.minusDays(91)
+                val all = mutableListOf<JSONObject>()
+                var cursor: String? = null
+                var pages = 0
+                do {
+                    val args = JSONObject().put("start", from.toString()).put("end", today.toString())
+                    cursor?.let { args.put("cursor", it) }
+                    val page = client.callTool("get_daily_metrics", args)
+                    all += rowsOf(page)
+                    cursor = page.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" }
+                    pages++
+                } while (cursor != null && pages < 8)
+                val histJson = JSONObject().put("rows", JSONArray(all.map { r ->
+                    JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("dailyLoad", r.opt("dailyLoad"))
+                }))
+                withContext(Dispatchers.IO) { cache.put("history", histJson.toString()) }
+                buildSeason(goals, rowsOf(histJson), plan)
+                    ?: throw McpException("Kein Zielrennen gefunden. Du kannst es in den Einstellungen eintragen.")
+            }.onSuccess { _season.value = Load.Ok(it) }
+                .onFailure { e ->
+                    val cur = _season.value
+                    _season.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))
+                }
+        }
     }
 
     // ---------- Verläufe & Nacht im Detail ----------

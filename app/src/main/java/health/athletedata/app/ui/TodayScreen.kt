@@ -87,10 +87,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.today.collectAsState()
     // Geöffnete Einheit: "id|quelle|plantitel"
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val season by vm.season.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSeason() }
     LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
         val sel = open?.split("|")
         val metric = open?.removePrefix("metric:")?.takeIf { open!!.startsWith("metric:") }
-        if (metric != null) {
+        if (open == "season") {
+            SeasonScreen(vm) { open = null }
+        } else if (metric != null) {
             MetricScreen(vm, KeyMetric.valueOf(metric)) { open = null }
         } else if (sel != null) {
             ActivityScreen(vm, sel[0], sel.getOrNull(1)?.ifEmpty { null }, sel.getOrNull(2)?.ifEmpty { null }) { open = null }
@@ -98,6 +102,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
             val refreshing = (state as? health.athletedata.app.Load.Ok)?.refreshing == true
             TodayContent(
                 data, refreshing,
+                season = (season as? health.athletedata.app.Load.Ok)?.value,
+                onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
             )
@@ -109,6 +115,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
 fun TodayContent(
     data: health.athletedata.app.TodayData,
     refreshing: Boolean = false,
+    season: health.athletedata.app.Season? = null,
+    onSeason: () -> Unit = {},
     onOpen: (Session, String?) -> Unit = { _, _ -> },
     onMetric: (KeyMetric) -> Unit = {},
 ) {
@@ -117,6 +125,7 @@ fun TodayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
+            season?.let { SeasonCard(it, onSeason) }
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen)

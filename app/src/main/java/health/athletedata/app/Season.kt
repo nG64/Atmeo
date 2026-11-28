@@ -1,0 +1,113 @@
+package health.athletedata.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+
+/** Trainingsphasen, rückwärts vom Renntag berechnet. */
+enum class Phase(val title: String, val color: Long) {
+    BASE("Grundlage", 0xFF3D8BFF),
+    BUILD("Aufbau", 0xFF1ED67A),
+    PEAK("Spitze", 0xFFFFC53D),
+    TAPER("Tapering", 0xFFFF8A3D),
+    RACE("Rennwoche", 0xFF8B929C),
+}
+
+data class PhaseRange(val phase: Phase, val start: LocalDate, val end: LocalDate)
+
+data class DayPoint(val date: LocalDate, val ctl: Double?, val load: Double?)
+
+data class Season(
+    val raceName: String,
+    val raceType: String?,
+    val raceDate: LocalDate,
+    val targetCtl: Double,
+    val seasonStart: LocalDate,
+    val startCtl: Double,
+    val history: List<DayPoint>,
+    /** Geplante Belastung pro Woche (Montag → Summe). */
+    val plannedWeekly: Map<LocalDate, Double>,
+) {
+    val phases: List<PhaseRange> get() = Season.phases(raceDate, seasonStart)
+    val peakEnd: LocalDate get() = raceDate.minusDays(14)
+
+    fun phaseAt(d: LocalDate): PhaseRange? = phases.firstOrNull { !d.isBefore(it.start) && !d.isAfter(it.end) }
+
+    /** Soll-Fitness an einem Tag: linear vom Saisonstart bis zum Ziel am Ende der Spitze, danach Tapering. */
+    fun targetAt(d: LocalDate): Double {
+        if (!d.isAfter(seasonStart)) return startCtl
+        if (!d.isAfter(peakEnd)) {
+            val total = ChronoUnit.DAYS.between(seasonStart, peakEnd).toDouble().coerceAtLeast(1.0)
+            val f = ChronoUnit.DAYS.between(seasonStart, d) / total
+            return startCtl + (targetCtl - startCtl) * f
+        }
+        // Tapering: in 14 Tagen auf etwa 88 % des Ziels
+        val f = (ChronoUnit.DAYS.between(peakEnd, d) / 14.0).coerceIn(0.0, 1.0)
+        return targetCtl * (1 - 0.12 * f)
+    }
+
+    val currentCtl: Double? get() = history.lastOrNull { it.ctl != null }?.ctl
+
+    /** Nötiger CTL-Anstieg pro Woche ab heute, um das Ziel zur Spitze zu erreichen. */
+    fun requiredRampPerWeek(today: LocalDate): Double? {
+        val cur = currentCtl ?: return null
+        val weeks = ChronoUnit.DAYS.between(today, peakEnd) / 7.0
+        return if (weeks <= 0) null else (targetCtl - cur) / weeks
+    }
+
+    /** Tatsächliche Belastung pro Woche (Montag → Summe) aus der Historie. */
+    fun actualWeekly(): Map<LocalDate, Double> =
+        history.filter { it.load != null }.groupBy { monday(it.date) }.mapValues { (_, v) -> v.sumOf { it.load!! } }
+
+    companion object {
+        fun monday(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+        fun phases(race: LocalDate, seasonStart: LocalDate): List<PhaseRange> {
+            val raceWeek = race.minusDays(6)
+            val taper = race.minusDays(13)
+            val peak = race.minusDays(27)
+            val build = race.minusDays(83)
+            return listOf(
+                PhaseRange(Phase.BASE, minOf(seasonStart, build.minusDays(1)), build.minusDays(1)),
+                PhaseRange(Phase.BUILD, build, peak.minusDays(1)),
+                PhaseRange(Phase.PEAK, peak, taper.minusDays(1)),
+                PhaseRange(Phase.TAPER, taper, raceWeek.minusDays(1)),
+                PhaseRange(Phase.RACE, raceWeek, race),
+            )
+        }
+
+        data class Goal(val name: String?, val type: String?, val date: LocalDate?, val targetCtl: Double?)
+
+        /** Liest Zielrennen und Ziel-CTL aus dem Gedächtnis des athletedata-Coaches (Freitext). */
+        fun parseGoal(context: JSONObject?): Goal {
+            val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: JSONArray()
+            val text = (0 until files.length()).map { files.getJSONObject(it) }
+                .firstOrNull { it.optString("slug") == "goals" }?.optString("content").orEmpty()
+            val race = Regex("""A-race:\s*([^(\n]+?)\s*\(([^)]*)\)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
+                ?: Regex("""A-race:\s*([^\n]+?)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
+            val ctl = Regex("""Ziel-CTL\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+            return if (race == null) Goal(null, null, null, ctl) else {
+                val g = race.groupValues
+                if (g.size == 4) Goal(g[1].trim(), g[2].trim(), runCatching { LocalDate.parse(g[3]) }.getOrNull(), ctl)
+                else Goal(g[1].trim(), null, runCatching { LocalDate.parse(g[2]) }.getOrNull(), ctl)
+            }
+        }
+
+        fun dayPoints(rows: List<JSONObject>): List<DayPoint> = rows.mapNotNull { r ->
+            val d = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return@mapNotNull null
+            fun n(k: String) = r.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
+            DayPoint(d, n("ctl"), n("dailyLoad"))
+        }.distinctBy { it.date }.sortedBy { it.date }
+
+        fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> {
+            val arr = plan?.optJSONArray("sessions") ?: return emptyMap()
+            return (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { it.optString("sport") != "Rest" && it.has("targetLoad") && !it.isNull("targetLoad") }
+                .mapNotNull { s -> runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()?.let { it to s.optDouble("targetLoad") } }
+                .groupBy { monday(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
+        }
+    }
+}
