@@ -128,12 +128,10 @@ class ScreenshotTest {
                 messages = listOf(
                     ChatMessage(true, "Soll ich heute hart trainieren?"),
                     ChatMessage(false, answer, listOf("get_athlete_context", "get_readiness_today", "get_activity_detail", "get_pmc_status")),
-                    ChatMessage(false, "Ältere Teile des Gesprächs wurden zusammengefasst – der Coach erinnert sich an das Wichtigste.", note = true),
                     ChatMessage(true, "Und was steht morgen an?"),
                     ChatMessage(false, ""),
                 ),
                 busy = true, currentTool = "get_planned_workouts",
-                since = java.time.LocalDate.of(2026, 11, 28).atStartOfDay(java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli(),
             ),
             {}, {},
         )

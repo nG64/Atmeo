@@ -9,9 +9,6 @@ import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.helpers.BetaMessageAccumulator
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
-import com.anthropic.models.beta.messages.BetaCompact20260112Edit
-import com.anthropic.models.beta.messages.BetaContextManagementConfig
-import com.anthropic.models.beta.messages.BetaInputTokensTrigger
 import com.anthropic.models.beta.messages.BetaMcpToolDefaultConfig
 import com.anthropic.models.beta.messages.BetaMcpToolset
 import com.anthropic.models.beta.messages.BetaMessage
@@ -33,8 +30,6 @@ sealed interface CoachEvent {
     data class Text(val delta: String) : CoachEvent
     /** Der Coach ruft gerade eine athletedata-Funktion auf. */
     data class ToolCall(val toolName: String) : CoachEvent
-    /** Ältere Teile des Gesprächs wurden serverseitig zusammengefasst. */
-    data object Compacted : CoachEvent
 }
 
 /**
@@ -62,16 +57,6 @@ class CoachClient(
             "garmin_get_hrv", "garmin_get_sleep", "whoop_get_recovery", "withings_get_measurements",
         )
 
-        /** Ab dieser Verlaufslänge (Tokens) wird zusammengefasst. */
-        const val COMPACT_AFTER_TOKENS = 80_000L
-
-        val COMPACTION_INSTRUCTIONS = """
-            Fasse das bisherige Coaching-Gespräch auf Deutsch so zusammen, dass du es als Gedächtnis weiterführen kannst.
-            Behalte: Ziele und Zielrennen, Beschwerden/Verletzungen mit Datum, getroffene Absprachen und Empfehlungen,
-            Vorlieben des Athleten, wichtige Messwerte mit Datum, offene Fragen und was er als Nächstes vorhat.
-            Lass Rohdaten aus Werkzeug-Antworten weg, sie können neu abgefragt werden.
-        """.trimIndent()
-
         val SYSTEM_PROMPT = """
             Du bist der persönliche Ausdauer- und Triathlon-Coach des Athleten in seiner Trainings-App.
             Du hast über die athletedata-Werkzeuge Zugriff auf seine echten Daten: Bereitschaft, Schlaf, HRV,
@@ -90,9 +75,6 @@ class CoachClient(
             - Keine medizinischen Diagnosen: Bei Schmerzen, Krankheit oder auffälligen Werten rätst du zu
               Vorsicht und gegebenenfalls zu ärztlichem Rat.
             - Formatierung: einfaches Markdown (**fett**, Aufzählungen mit „- “), keine Tabellen.
-            - Dieses Gespräch läuft über Tage und Wochen weiter. Jede Nachricht beginnt mit dem aktuellen Datum.
-              Greife frühere Absprachen auf („Wie lief der Lauf, den wir besprochen haben?“), aber hole aktuelle
-              Werte immer frisch ab, statt alte Zahlen aus dem Verlauf zu wiederholen.
         """.trimIndent()
     }
 
@@ -125,20 +107,6 @@ class CoachClient(
             .maxTokens(16000L)
             .addBeta("mcp-client-2025-11-20")
             .addBeta("server-side-fallback-2026-07-01")
-            .addBeta("compact-2026-01-12")
-            // Gedächtnis: Wird der Verlauf lang, fasst der Server ältere Teile zusammen – das Gespräch kann endlos weiterlaufen.
-            .contextManagement(
-                BetaContextManagementConfig.builder()
-                    .addEdit(
-                        BetaCompact20260112Edit.builder()
-                            .trigger(BetaInputTokensTrigger.builder().value(COMPACT_AFTER_TOKENS).build())
-                            .instructions(COMPACTION_INSTRUCTIONS)
-                            .build(),
-                    )
-                    .build(),
-            )
-            // Den bisherigen Verlauf zwischenspeichern – Folgefragen werden deutlich günstiger.
-            .cacheControl(BetaCacheControlEphemeral.builder().build())
             // Bei einer Ablehnung durch die Sicherheitsfilter springt automatisch ein anderes Modell ein.
             .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
             .thinking(BetaThinkingConfigAdaptive.builder().build())
@@ -194,7 +162,6 @@ class CoachClient(
                     throw IllegalStateException("Claude-Fehler (${e.statusCode()}): ${e.message?.take(300)}")
                 }
                 val msg: BetaMessage = acc.message()
-                if (msg.content().any { it.compaction().isPresent }) onEvent(CoachEvent.Compacted)
                 added += msg.toParam()
                 val stop = msg.stopReason().orElse(null)
                 when {
@@ -209,16 +176,4 @@ class CoachClient(
             }
             added
         }
-}
-
-/** Speichert den Verlauf (inkl. Werkzeug- und Zusammenfassungsblöcken) als JSON – unverändert, wie die API ihn erwartet. */
-object CoachHistoryJson {
-    fun write(history: List<BetaMessageParam>): String =
-        com.anthropic.core.jsonMapper().writeValueAsString(history)
-
-    fun read(json: String): List<BetaMessageParam> {
-        val mapper = com.anthropic.core.jsonMapper()
-        val tree = mapper.readTree(json)
-        return tree.map { mapper.treeToValue(it, BetaMessageParam::class.java) }
-    }
 }

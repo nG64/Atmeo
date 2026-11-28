@@ -23,35 +23,5 @@ class CoachRequestTest {
         assertEquals("ephemeral", json["system"][0]["cache_control"]["type"].asText())
         assertEquals("default", json["fallbacks"].asText())
         assertTrue(p._headers().values("anthropic-beta").toString().contains("mcp-client-2025-11-20"))
-        assertTrue(p._headers().values("anthropic-beta").toString().contains("compact-2026-01-12"))
-        val edit = json["context_management"]["edits"][0]
-        println("context_management: " + json["context_management"])
-        assertEquals("compact_20260112", edit["type"].asText())
-        assertEquals(80000, edit["trigger"]["value"].asInt())
-        assertEquals("ephemeral", json["cache_control"]["type"].asText())
-    }
-
-    /** Verlauf muss nach Speichern + Laden exakt gleich sein (Denk-, MCP- und Zusammenfassungsblöcke unverändert). */
-    @Test fun historyRoundTrip() {
-        val raw = """
-        [
-          {"role":"user","content":"[Heute ist Sa, 28. Nov 2026, 19:10 Uhr]\nSoll ich heute hart trainieren?"},
-          {"role":"assistant","content":[
-            {"type":"compaction","content":"Zusammenfassung: Ziel Challenge Roth 2027 …"},
-            {"type":"thinking","thinking":"","signature":"EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds"},
-            {"type":"mcp_tool_use","id":"mcptoolu_01","name":"get_readiness_today","server_name":"athletedata","input":{}},
-            {"type":"mcp_tool_result","tool_use_id":"mcptoolu_01","is_error":false,"content":[{"type":"text","text":"{\"readiness_score\":83}"}]},
-            {"type":"text","text":"Ja, deine Bereitschaft liegt bei 83 %."}
-          ]}
-        ]
-        """.trimIndent()
-        val hist = health.athletedata.app.coach.CoachHistoryJson.read(raw)
-        assertEquals(2, hist.size)
-        val again = health.athletedata.app.coach.CoachHistoryJson.write(hist)
-        val m = jsonMapper()
-        println(again)
-        assertEquals(m.readTree(raw), m.readTree(again))
-        // Zweite Runde stabil
-        assertEquals(again, health.athletedata.app.coach.CoachHistoryJson.write(health.athletedata.app.coach.CoachHistoryJson.read(again)))
     }
 }
