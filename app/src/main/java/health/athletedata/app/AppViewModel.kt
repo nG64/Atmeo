@@ -4,17 +4,22 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 sealed interface Load<out T> {
     data object Idle : Load<Nothing>
     data object Loading : Load<Nothing>
     data class Error(val message: String) : Load<Nothing>
-    data class Ok<T>(val value: T) : Load<T>
+    data class Ok<T>(val value: T, val refreshing: Boolean = false, val savedAt: Long? = null) : Load<T>
 }
 
 data class ToolsData(val tools: List<ToolInfo>, val connected: Set<String>)
@@ -26,15 +31,43 @@ data class TodayData(
     val errors: List<String>,
     /** Antwort von get_activity_detail(date = heute): alle Einheiten des Tages. */
     val activities: JSONObject? = null,
-    /** Antwort von get_planned_workouts für heute. */
+    /** Antwort von get_planned_workouts für heute bis in 7 Tagen. */
     val plan: JSONObject? = null,
 )
 
+/** Einfacher Datei-Cache: letzte Antworten werden beim Start sofort angezeigt. */
+private class DiskCache(context: Context) {
+    private val dir = File(context.filesDir, "cache").apply { mkdirs() }
+    private fun file(key: String) = File(dir, key.replace(Regex("[^a-zA-Z0-9_-]"), "_") + ".json")
+
+    fun get(key: String): Pair<String, Long>? = runCatching {
+        val f = file(key)
+        if (f.exists()) f.readText() to f.lastModified() else null
+    }.getOrNull()
+
+    fun put(key: String, value: String) { runCatching { file(key).writeText(value) } }
+
+    fun clear() { dir.listFiles()?.forEach { it.delete() } }
+}
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
+    private val cache = DiskCache(app)
 
     val apiKey = MutableStateFlow(prefs.getString("api_key", "").orEmpty())
-    val client = McpClient({ apiKey.value })
+    val client = McpClient(
+        apiKeyProvider = { apiKey.value },
+        sessionStore = object : McpClient.SessionStore {
+            override fun load(): Pair<String, String>? {
+                val id = prefs.getString("mcp_session", null) ?: return null
+                val key = prefs.getString("mcp_session_key", null) ?: return null
+                return id to key
+            }
+            override fun save(sessionId: String?, apiKey: String?) {
+                prefs.edit().putString("mcp_session", sessionId).putString("mcp_session_key", apiKey).apply()
+            }
+        },
+    )
 
     private val _today = MutableStateFlow<Load<TodayData>>(Load.Idle)
     val today: StateFlow<Load<TodayData>> = _today
@@ -53,10 +86,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _toolResult = MutableStateFlow<Load<String>>(Load.Idle)
     val toolResult: StateFlow<Load<String>> = _toolResult
 
+    private val _activity = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val activity: StateFlow<Load<JSONObject>> = _activity
+    private val activityCache = mutableMapOf<String, JSONObject>()
+
     fun saveApiKey(key: String) {
         prefs.edit().putString("api_key", key.trim()).apply()
         apiKey.value = key.trim()
         client.reset()
+        cache.clear()
+        activityCache.clear()
         _today.value = Load.Idle
         _sleep.value = Load.Idle
         _training.value = Load.Idle
@@ -65,69 +104,181 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
 
+    /** Ruft ein Tool auf und speichert die Antwort im Cache. */
+    private suspend fun fetch(cacheKey: String, name: String, args: JSONObject = JSONObject()): JSONObject {
+        val res = client.callTool(name, args)
+        withContext(Dispatchers.IO) { cache.put(cacheKey, res.toString()) }
+        return res
+    }
+
+    private suspend fun cached(key: String): Pair<JSONObject, Long>? = withContext(Dispatchers.IO) {
+        cache.get(key)?.let { (txt, t) -> runCatching { JSONObject(txt) to t }.getOrNull() }
+    }
+
+    // ---------- Heute ----------
+
+    private fun updateToday(refreshing: Boolean? = null, f: (TodayData) -> TodayData) {
+        val cur = _today.value as? Load.Ok
+        val base = cur?.value ?: TodayData(null, null, null, emptyList())
+        _today.value = Load.Ok(f(base), refreshing ?: cur?.refreshing ?: true, cur?.savedAt)
+    }
+
+    private var todayJob: Job? = null
+
     fun loadToday(force: Boolean = false) {
-        if (!force && _today.value is Load.Ok) return
-        _today.value = Load.Loading
-        viewModelScope.launch {
-            val r = async { runCatching { client.callTool("get_readiness_today") } }
-            val p = async { runCatching { client.callTool("get_pmc_status") } }
-            val sl = async { runCatching { client.callTool("get_sleep", JSONObject().put("days", 1)) } }
-            val day = java.time.LocalDate.now().toString()
-            val act = async { runCatching { client.callTool("get_activity_detail", JSONObject().put("date", day)) } }
-            val plan = async {
-                runCatching { client.callTool("get_planned_workouts", JSONObject().put("start_date", day).put("end_date", day)) }
-            }
-            val rr = r.await()
-            val pr = p.await()
-            val lastNight = sl.await().getOrNull()?.optJSONArray("nights")?.optJSONObject(0)
-            if (rr.isFailure && pr.isFailure) {
-                _today.value = Load.Error(errMsg(rr.exceptionOrNull()!!))
-            } else {
-                _today.value = Load.Ok(
-                    TodayData(
-                        rr.getOrNull(), pr.getOrNull(), lastNight,
-                        listOfNotNull(rr.exceptionOrNull()?.let(::errMsg), pr.exceptionOrNull()?.let(::errMsg)),
-                        activities = act.await().getOrNull(),
-                        plan = plan.await().getOrNull(),
+        if (!force && (_today.value is Load.Ok || todayJob?.isActive == true)) return
+        todayJob?.cancel()
+        todayJob = viewModelScope.launch {
+            // 1. Sofort die zuletzt gespeicherten Daten zeigen.
+            if (_today.value !is Load.Ok) {
+                val r = cached("readiness"); val p = cached("pmc"); val s = cached("sleep1")
+                val a = cached("activities"); val pl = cached("plan")
+                if (r != null || p != null) {
+                    _today.value = Load.Ok(
+                        TodayData(r?.first, p?.first, s?.first?.optJSONArray("nights")?.optJSONObject(0), emptyList(), a?.first, pl?.first),
+                        refreshing = true, savedAt = listOfNotNull(r?.second, p?.second).minOrNull(),
                     )
-                )
+                } else {
+                    _today.value = Load.Loading
+                }
+            } else {
+                updateToday(refreshing = true) { it }
             }
+
+            // 2. Alles parallel neu laden; jede Karte aktualisiert sich, sobald ihre Daten da sind.
+            val day = java.time.LocalDate.now()
+            val errors = mutableListOf<String>()
+            fun part(block: suspend () -> Unit) = launch {
+                runCatching { block() }.onFailure { errors += errMsg(it) }
+            }
+            val jobs = listOf(
+                part { val v = fetch("readiness", "get_readiness_today"); updateToday { it.copy(readiness = v) } },
+                part { val v = fetch("pmc", "get_pmc_status"); updateToday { it.copy(pmc = v) } },
+                part {
+                    val v = fetch("sleep1", "get_sleep", JSONObject().put("days", 1))
+                    updateToday { it.copy(sleep = v.optJSONArray("nights")?.optJSONObject(0)) }
+                },
+                part {
+                    val v = fetch("plan", "get_planned_workouts",
+                        JSONObject().put("start_date", day.toString()).put("end_date", day.plusDays(7).toString()))
+                    updateToday { it.copy(plan = v) }
+                },
+                part {
+                    val v = fetch("activities", "get_activity_detail", JSONObject().put("date", day.toString()))
+                    updateToday { it.copy(activities = v) }
+                },
+            )
+            jobs.joinAll()
+            val cur = (_today.value as? Load.Ok)?.value
+            if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
+                _today.value = Load.Error(errors.firstOrNull() ?: "Keine Daten")
+            } else {
+                _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false, savedAt = null)
+                prefetch()
+            }
+        }
+    }
+
+    /** Lädt die anderen Tabs leise im Hintergrund vor. */
+    private fun prefetch() {
+        if (_sleep.value is Load.Idle) loadSleep()
+        if (_training.value is Load.Idle) loadTraining()
+    }
+
+    // ---------- Einheit im Detail ----------
+
+    fun loadActivity(id: String, source: String?) {
+        activityCache[id]?.let { _activity.value = Load.Ok(it); return }
+        _activity.value = Load.Loading
+        viewModelScope.launch {
+            _activity.value = runCatching {
+                val args = JSONObject().put("source_activity_id", id)
+                if (source != null) args.put("source", source)
+                client.callTool("get_activity_detail", args).also { activityCache[id] = it }
+            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        }
+    }
+
+    // ---------- Schlaf, Training ----------
+
+    private fun loadCached(
+        flow: MutableStateFlow<Load<JSONObject>>, key: String, force: Boolean, call: suspend () -> JSONObject,
+    ) {
+        viewModelScope.launch {
+            val hadData = flow.value is Load.Ok
+            if (!hadData) {
+                val c = cached(key)
+                flow.value = if (c != null) Load.Ok(c.first, refreshing = true, savedAt = c.second) else Load.Loading
+            } else {
+                flow.value = (flow.value as Load.Ok).copy(refreshing = true)
+            }
+            runCatching { call() }
+                .onSuccess { flow.value = Load.Ok(it) }
+                .onFailure { e ->
+                    val cur = flow.value
+                    flow.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))
+                }
         }
     }
 
     fun loadSleep(days: Int = sleepDays.value, force: Boolean = false) {
-        if (!force && days == sleepDays.value && _sleep.value is Load.Ok) return
+        if (!force && days == sleepDays.value && _sleep.value !is Load.Idle && _sleep.value !is Load.Error) return
+        if (days != sleepDays.value) _sleep.value = Load.Loading
         sleepDays.value = days
-        _sleep.value = Load.Loading
-        viewModelScope.launch {
-            _sleep.value = runCatching { client.callTool("get_sleep", JSONObject().put("days", days)) }
-                .fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
-        }
+        loadCached(_sleep, "sleep_$days", force) { fetch("sleep_$days", "get_sleep", JSONObject().put("days", days)) }
     }
 
     fun loadTraining(days: Int = trainingDays.value, force: Boolean = false) {
-        if (!force && days == trainingDays.value && _training.value is Load.Ok) return
+        if (!force && days == trainingDays.value && _training.value !is Load.Idle && _training.value !is Load.Error) return
+        if (days != trainingDays.value) _training.value = Load.Loading
         trainingDays.value = days
-        _training.value = Load.Loading
-        viewModelScope.launch {
-            _training.value = runCatching { client.callTool("get_analytics_summary", JSONObject().put("days", days)) }
-                .fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        loadCached(_training, "training_$days", force) {
+            fetch("training_$days", "get_analytics_summary", JSONObject().put("days", days))
         }
     }
 
+    // ---------- Tools ----------
+
     fun loadTools(force: Boolean = false) {
-        if (!force && _tools.value is Load.Ok) return
-        _tools.value = Load.Loading
+        if (!force && _tools.value !is Load.Idle && _tools.value !is Load.Error) return
         viewModelScope.launch {
-            _tools.value = runCatching {
+            if (_tools.value !is Load.Ok) {
+                val c = cached("tools")?.first?.let(::toolsFromJson)
+                _tools.value = if (c != null) Load.Ok(c, refreshing = true) else Load.Loading
+            }
+            runCatching {
                 val list = client.listTools()
                 val connected = runCatching {
                     ToolCatalog.parseConnected(client.callToolText("athletedata_subscription_status"))
                 }.getOrDefault(emptySet())
                 ToolsData(list, connected)
-            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+            }.onSuccess { d ->
+                _tools.value = Load.Ok(d)
+                withContext(Dispatchers.IO) { cache.put("tools", toolsToJson(d).toString()) }
+            }.onFailure { e ->
+                val cur = _tools.value
+                _tools.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))
+            }
         }
     }
+
+    private fun toolsToJson(d: ToolsData) = JSONObject()
+        .put("connected", JSONArray(d.connected.toList()))
+        .put("tools", JSONArray(d.tools.map {
+            JSONObject().put("name", it.name).put("description", it.description).put("inputSchema", it.inputSchema)
+        }))
+
+    private fun toolsFromJson(o: JSONObject): ToolsData? = runCatching {
+        val arr = o.getJSONArray("tools")
+        val conn = o.optJSONArray("connected")
+        ToolsData(
+            (0 until arr.length()).map { i ->
+                val t = arr.getJSONObject(i)
+                ToolInfo(t.getString("name"), t.optString("description"), t.optJSONObject("inputSchema"))
+            },
+            (0 until (conn?.length() ?: 0)).map { conn!!.getString(it) }.toSet(),
+        )
+    }.getOrNull()
 
     fun runTool(name: String, argsJson: String) {
         _toolResult.value = Load.Loading

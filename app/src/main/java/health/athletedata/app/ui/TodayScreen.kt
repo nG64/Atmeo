@@ -1,6 +1,11 @@
 package health.athletedata.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -80,11 +85,25 @@ private fun trendLabel(s: String?) = when (s) {
 @Composable
 fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.today.collectAsState()
-    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data -> TodayContent(data) }
+    // Geöffnete Einheit: "id|quelle|plantitel"
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data ->
+        val sel = open?.split("|")
+        if (sel != null) {
+            ActivityScreen(vm, sel[0], sel.getOrNull(1)?.ifEmpty { null }, sel.getOrNull(2)?.ifEmpty { null }) { open = null }
+        } else {
+            val refreshing = (state as? health.athletedata.app.Load.Ok)?.refreshing == true
+            TodayContent(data, refreshing) { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" }
+        }
+    }
 }
 
 @Composable
-fun TodayContent(data: health.athletedata.app.TodayData) {
+fun TodayContent(
+    data: health.athletedata.app.TodayData,
+    refreshing: Boolean = false,
+    onOpen: (Session, String?) -> Unit = { _, _ -> },
+) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,7 +111,7 @@ fun TodayContent(data: health.athletedata.app.TodayData) {
             Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
-            SessionsCard(data.activities, data.plan)
+            SessionsCard(data.activities, data.plan, refreshing, onOpen)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
@@ -266,7 +285,7 @@ private fun ZonesCard(z: JSONObject) {
 
 // ---------- Einheiten heute ----------
 
-private data class Session(
+data class Session(
     val id: String?,
     val source: String?,
     val sport: String,
@@ -275,15 +294,6 @@ private data class Session(
     val distance: String?,
     val extra: String?,
 )
-
-private val sourceNames = mapOf(
-    "garmin" to "Garmin", "rouvy" to "Rouvy", "hevy" to "Hevy", "whoop" to "WHOOP", "withings" to "Withings",
-    "google_health" to "Google Health", "apple_health" to "Apple Health", "oura" to "Oura", "wahoo" to "Wahoo",
-    "intervals" to "Intervals.icu", "strava" to "Strava", "zwift" to "Zwift", "peloton" to "Peloton",
-    "concept2" to "Concept2", "trainingpeaks" to "TrainingPeaks", "polar" to "Polar", "coros" to "COROS", "suunto" to "Suunto",
-)
-
-private fun sourceName(s: String?) = s?.let { sourceNames[it] ?: it.replaceFirstChar { c -> c.uppercase() } }
 
 private fun prettyDistance(d: String?) = d?.replace(".", ",")?.replace(Regex("(\\d)(km|m)$"), "$1 $2")
 
@@ -298,7 +308,7 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
         extra = listOfNotNull(
             a.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
             a.num("avgPower")?.let { "Ø ${it.fmt()} W" },
-            a.num("trainingLoad")?.let { "Belastung ${it.fmt()}" },
+            a.num("trainingLoad")?.let { "Last ${it.fmt()}" },
         ).joinToString(" · ").ifEmpty { null },
     )
     val others = json.optJSONArray("other_activities_on_date")
@@ -313,12 +323,39 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
     return listOf(main) + rest
 }
 
+private fun planStatus(p: JSONObject): Pair<String, Color> = when (p.str("status")) {
+    "completed" -> (if (p.str("sport") == "Rest") "Ruhetag ✓" else "Erledigt") to RecGreen
+    "skipped" -> "Ausgelassen" to RecRed
+    "moved" -> "Verschoben" to RecYellow
+    else -> "Offen" to TextSecondary
+}
+
 @Composable
-private fun SessionsCard(activities: JSONObject?, plan: JSONObject?) {
+private fun PlanRow(p: JSONObject, dateLabel: String? = null) {
+    val st = sport(p.str("sport") ?: "")
+    val (label, color) = planStatus(p)
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(30.dp).clip(CircleShape).background(st.color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
+            val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { "Ziel ${prettyDuration(it)}" }).joinToString(" · ")
+            if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
+        }
+        if (dateLabel == null) { Spacer(Modifier.width(8.dp)); Pill(label, color) }
+    }
+}
+
+@Composable
+private fun SessionsCard(activities: JSONObject?, plan: JSONObject?, refreshing: Boolean, onOpen: (Session, String?) -> Unit) {
+    val today = java.time.LocalDate.now().toString()
     val sessions = sessionsOf(activities)
     val planned = plan?.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
-    val linked = planned.mapNotNull { it.str("linkedActivityId") }.toSet()
-    if (activities == null && plan == null) return
+    val todayPlan = planned.filter { it.str("date") == today }
+    val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }
+    val planByActivity = planned.mapNotNull { p -> p.str("linkedActivityId")?.let { it to (p.str("title") ?: "") } }.toMap()
 
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -327,7 +364,10 @@ private fun SessionsCard(activities: JSONObject?, plan: JSONObject?) {
         }
         if (sessions.isEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text("Heute noch keine Einheit aufgezeichnet.", color = TextSecondary, fontSize = 14.sp)
+            Text(
+                if (activities == null && refreshing) "Einheiten werden geladen …" else "Heute noch keine Einheit aufgezeichnet.",
+                color = TextSecondary, fontSize = 14.sp,
+            )
         } else {
             Spacer(Modifier.height(12.dp))
             val totalMin = sessions.mapNotNull { it.minutes }.sum()
@@ -340,52 +380,51 @@ private fun SessionsCard(activities: JSONObject?, plan: JSONObject?) {
             Spacer(Modifier.height(8.dp))
             sessions.forEach { s ->
                 HorizontalDivider(color = Track, thickness = 0.5.dp)
-                SessionRow(s, inPlan = s.id != null && s.id in linked)
+                val planTitle = s.id?.let { planByActivity[it] }
+                SessionRow(s, inPlan = planTitle != null) { if (s.id != null) onOpen(s, planTitle) }
             }
         }
-        val open = planned.filter { it.str("linkedActivityId") == null || it.str("linkedActivityId") !in sessions.mapNotNull { s -> s.id } }
-        if (open.isNotEmpty()) {
+        if (todayPlan.isNotEmpty() || next != null) {
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = Track, thickness = 0.5.dp)
             Spacer(Modifier.height(14.dp))
-            Caps("Laut Plan")
-            open.forEach { p ->
-                val st = sport(p.str("sport") ?: "")
-                val (label, color) = when (p.str("status")) {
-                    "completed" -> (if (p.str("sport") == "Rest") "Eingehalten" else "Erledigt") to RecGreen
-                    "skipped" -> "Ausgelassen" to RecRed
-                    "moved" -> "Verschoben" to RecYellow
-                    else -> "Offen" to TextSecondary
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
-                        p.num("targetDurationMin")?.let { Text("Ziel ${prettyDuration(it)}", color = TextSecondary, fontSize = 12.sp) }
-                    }
-                    Pill(label, color)
-                }
+            if (todayPlan.isNotEmpty()) {
+                Caps("Plan für heute")
+                todayPlan.forEach { PlanRow(it) }
             }
+            if (next != null) {
+                if (todayPlan.isNotEmpty()) Spacer(Modifier.height(14.dp))
+                Caps("Als Nächstes")
+                PlanRow(next, dateLabel = prettyDate(next.str("date")))
+            }
+        } else if (plan == null && refreshing) {
+            Spacer(Modifier.height(12.dp))
+            Text("Plan wird geladen …", color = TextSecondary, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-private fun SessionRow(s: Session, inPlan: Boolean) {
+private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
     val st = sport(s.sport)
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = s.id != null, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(sourceName(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
-            s.extra?.let { Text(it, color = TextSecondary, fontSize = 12.sp) }
+            Text(listOfNotNull(sourceLabel(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+            s.extra?.let { Text(it, color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             if (inPlan) Text("✓ Plan", color = RecGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (s.id != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
         }
     }
 }

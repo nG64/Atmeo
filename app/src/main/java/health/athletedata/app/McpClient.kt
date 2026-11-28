@@ -26,7 +26,14 @@ data class ToolInfo(val name: String, val description: String, val inputSchema: 
 class McpClient(
     private val apiKeyProvider: () -> String,
     private val endpoint: String = DEFAULT_ENDPOINT,
+    private val sessionStore: SessionStore? = null,
 ) {
+    /** Merkt sich die Server-Sitzung über App-Starts hinweg, damit nicht jedes Mal neu initialisiert wird. */
+    interface SessionStore {
+        fun load(): Pair<String, String>?
+        fun save(sessionId: String?, apiKey: String?)
+    }
+
     companion object {
         const val DEFAULT_ENDPOINT = "https://mcp.athletedata.health/mcp"
         private const val PROTOCOL_VERSION = "2025-06-18"
@@ -48,6 +55,7 @@ class McpClient(
         sessionId = null
         initialized = false
         keyUsedForSession = null
+        sessionStore?.save(null, null)
     }
 
     private suspend fun ensureInitialized() {
@@ -55,6 +63,15 @@ class McpClient(
         if (key.isBlank()) throw McpException("Kein API-Key hinterlegt. Bitte in den Einstellungen eintragen.")
         initLock.withLock {
             if (initialized && keyUsedForSession == key) return
+            // Gespeicherte Sitzung wiederverwenden (spart zwei Anfragen beim Start).
+            sessionStore?.load()?.let { (id, k) ->
+                if (k == key) {
+                    sessionId = id
+                    initialized = true
+                    keyUsedForSession = key
+                    return
+                }
+            }
             sessionId = null
             val params = JSONObject()
                 .put("protocolVersion", PROTOCOL_VERSION)
@@ -64,6 +81,7 @@ class McpClient(
             notify("notifications/initialized")
             initialized = true
             keyUsedForSession = key
+            sessionStore?.save(sessionId, key)
         }
     }
 
@@ -127,7 +145,7 @@ class McpClient(
                 resp.code to if (resp.isSuccessful) parseResponse(resp, id) else resp.body?.string().orEmpty()
             }
         }
-        if (code == 404 && allowReinit && sessionId != null) {
+        if ((code == 404 || code == 400) && allowReinit && sessionId != null) {
             // Session abgelaufen – neu initialisieren und einmal wiederholen.
             reset()
             ensureInitialized()
