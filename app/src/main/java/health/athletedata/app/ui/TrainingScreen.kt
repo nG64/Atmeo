@@ -43,17 +43,6 @@ import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
-private data class SportStyle(val name: String, val color: Color, val icon: ImageVector)
-
-private val sports = mapOf(
-    "Ride" to SportStyle("Radfahren", Teal, Icons.Filled.DirectionsBike),
-    "Run" to SportStyle("Laufen", Color(0xFFFF8A3D), Icons.Filled.DirectionsRun),
-    "Swim" to SportStyle("Schwimmen", LoadBlue, Icons.Filled.Pool),
-    "Strength" to SportStyle("Kraft", Color(0xFFB07CFF), Icons.Filled.FitnessCenter),
-    "Walk" to SportStyle("Gehen", Color(0xFF9BD34C), Icons.Filled.DirectionsWalk),
-    "Row" to SportStyle("Rudern", Color(0xFFFF5CA8), Icons.Filled.Rowing),
-)
-private fun sport(s: String) = sports[s] ?: SportStyle(s, TextSecondary, Icons.Filled.SportsScore)
 
 @Composable
 fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {

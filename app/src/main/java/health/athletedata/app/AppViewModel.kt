@@ -19,7 +19,16 @@ sealed interface Load<out T> {
 
 data class ToolsData(val tools: List<ToolInfo>, val connected: Set<String>)
 
-data class TodayData(val readiness: JSONObject?, val pmc: JSONObject?, val sleep: JSONObject?, val errors: List<String>)
+data class TodayData(
+    val readiness: JSONObject?,
+    val pmc: JSONObject?,
+    val sleep: JSONObject?,
+    val errors: List<String>,
+    /** Antwort von get_activity_detail(date = heute): alle Einheiten des Tages. */
+    val activities: JSONObject? = null,
+    /** Antwort von get_planned_workouts für heute. */
+    val plan: JSONObject? = null,
+)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
@@ -63,6 +72,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = async { runCatching { client.callTool("get_readiness_today") } }
             val p = async { runCatching { client.callTool("get_pmc_status") } }
             val sl = async { runCatching { client.callTool("get_sleep", JSONObject().put("days", 1)) } }
+            val day = java.time.LocalDate.now().toString()
+            val act = async { runCatching { client.callTool("get_activity_detail", JSONObject().put("date", day)) } }
+            val plan = async {
+                runCatching { client.callTool("get_planned_workouts", JSONObject().put("start_date", day).put("end_date", day)) }
+            }
             val rr = r.await()
             val pr = p.await()
             val lastNight = sl.await().getOrNull()?.optJSONArray("nights")?.optJSONObject(0)
@@ -73,6 +87,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     TodayData(
                         rr.getOrNull(), pr.getOrNull(), lastNight,
                         listOfNotNull(rr.exceptionOrNull()?.let(::errMsg), pr.exceptionOrNull()?.let(::errMsg)),
+                        activities = act.await().getOrNull(),
+                        plan = plan.await().getOrNull(),
                     )
                 )
             }

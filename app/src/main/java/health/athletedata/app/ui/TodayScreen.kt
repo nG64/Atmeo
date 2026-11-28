@@ -1,5 +1,12 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,6 +92,7 @@ fun TodayContent(data: health.athletedata.app.TodayData) {
             Caps(prettyDate(data.readiness.str("as_of") ?: data.pmc.str("date")), Modifier.padding(top = 4.dp))
             Dials(data.readiness, data.pmc, data.sleep)
             data.readiness?.let { RecommendationCard(it) }
+            SessionsCard(data.activities, data.plan)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep)
             data.pmc?.let { PmcCard(it) }
             data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
@@ -251,6 +259,133 @@ private fun ZonesCard(z: JSONObject) {
                     if (max != null) prev = max
                 }
             }
+        }
+    }
+}
+
+
+// ---------- Einheiten heute ----------
+
+private data class Session(
+    val id: String?,
+    val source: String?,
+    val sport: String,
+    val name: String,
+    val minutes: Double?,
+    val distance: String?,
+    val extra: String?,
+)
+
+private val sourceNames = mapOf(
+    "garmin" to "Garmin", "rouvy" to "Rouvy", "hevy" to "Hevy", "whoop" to "WHOOP", "withings" to "Withings",
+    "google_health" to "Google Health", "apple_health" to "Apple Health", "oura" to "Oura", "wahoo" to "Wahoo",
+    "intervals" to "Intervals.icu", "strava" to "Strava", "zwift" to "Zwift", "peloton" to "Peloton",
+    "concept2" to "Concept2", "trainingpeaks" to "TrainingPeaks", "polar" to "Polar", "coros" to "COROS", "suunto" to "Suunto",
+)
+
+private fun sourceName(s: String?) = s?.let { sourceNames[it] ?: it.replaceFirstChar { c -> c.uppercase() } }
+
+private fun prettyDistance(d: String?) = d?.replace(".", ",")?.replace(Regex("(\\d)(km|m)$"), "$1 $2")
+
+private fun sessionsOf(json: JSONObject?): List<Session> {
+    val a = json?.optJSONObject("activity") ?: return emptyList()
+    val today = java.time.LocalDate.now().toString()
+    if (a.str("date") != null && a.str("date") != today) return emptyList()
+    val main = Session(
+        id = a.str("sourceActivityId"), source = a.str("source"), sport = a.str("sportType") ?: "",
+        name = a.str("name") ?: "", minutes = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60),
+        distance = prettyDistance(a.str("distanceDisplay")),
+        extra = listOfNotNull(
+            a.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
+            a.num("avgPower")?.let { "Ø ${it.fmt()} W" },
+            a.num("trainingLoad")?.let { "Belastung ${it.fmt()}" },
+        ).joinToString(" · ").ifEmpty { null },
+    )
+    val others = json.optJSONArray("other_activities_on_date")
+    val rest = (0 until (others?.length() ?: 0)).map { i ->
+        val o = others!!.getJSONObject(i)
+        Session(
+            id = o.str("source_activity_id"), source = o.str("source"), sport = o.str("sport_type") ?: "",
+            name = o.str("name") ?: "", minutes = durationToMin(o.str("duration_display")),
+            distance = prettyDistance(o.str("distance_display")), extra = null,
+        )
+    }
+    return listOf(main) + rest
+}
+
+@Composable
+private fun SessionsCard(activities: JSONObject?, plan: JSONObject?) {
+    val sessions = sessionsOf(activities)
+    val planned = plan?.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
+    val linked = planned.mapNotNull { it.str("linkedActivityId") }.toSet()
+    if (activities == null && plan == null) return
+
+    DarkCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps("Einheiten heute", Modifier.weight(1f))
+            if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) "Einheit" else "Einheiten"}", color = TextPrimary)
+        }
+        if (sessions.isEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("Heute noch keine Einheit aufgezeichnet.", color = TextSecondary, fontSize = 14.sp)
+        } else {
+            Spacer(Modifier.height(12.dp))
+            val totalMin = sessions.mapNotNull { it.minutes }.sum()
+            val totalKm = sessions.mapNotNull { s -> s.distance?.takeIf { it.endsWith("km") }?.removeSuffix(" km")?.replace(",", ".")?.toDoubleOrNull() }.sum()
+            MetricRow(
+                { m -> Metric("Dauer", prettyDuration(totalMin), m) },
+                { m -> Metric("Distanz", if (totalKm > 0) "${totalKm.fmt(1)} km" else "–", m) },
+                { m -> Metric("Sportarten", sessions.map { sport(it.sport).name }.distinct().size.toString(), m) },
+            )
+            Spacer(Modifier.height(8.dp))
+            sessions.forEach { s ->
+                HorizontalDivider(color = Track, thickness = 0.5.dp)
+                SessionRow(s, inPlan = s.id != null && s.id in linked)
+            }
+        }
+        val open = planned.filter { it.str("linkedActivityId") == null || it.str("linkedActivityId") !in sessions.mapNotNull { s -> s.id } }
+        if (open.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Caps("Laut Plan")
+            open.forEach { p ->
+                val st = sport(p.str("sport") ?: "")
+                val (label, color) = when (p.str("status")) {
+                    "completed" -> (if (p.str("sport") == "Rest") "Eingehalten" else "Erledigt") to RecGreen
+                    "skipped" -> "Ausgelassen" to RecRed
+                    "moved" -> "Verschoben" to RecYellow
+                    else -> "Offen" to TextSecondary
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
+                        p.num("targetDurationMin")?.let { Text("Ziel ${prettyDuration(it)}", color = TextSecondary, fontSize = 12.sp) }
+                    }
+                    Pill(label, color)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionRow(s: Session, inPlan: Boolean) {
+    val st = sport(s.sport)
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(sourceName(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+            s.extra?.let { Text(it, color = TextSecondary, fontSize = 12.sp) }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (inPlan) Text("✓ Plan", color = RecGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
