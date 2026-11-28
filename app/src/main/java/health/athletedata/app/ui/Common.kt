@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -493,10 +494,14 @@ fun LineChart(
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { i, l ->
-                Text(
-                    l, color = if (i == n - 1) TextPrimary else TextSecondary, fontSize = 11.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
-                )
+                // Beschriftung darf breiter als die Spalte sein (bei vielen Punkten), aber nie umbrechen
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        l, color = if (i == n - 1) TextPrimary else TextSecondary, fontSize = 11.sp,
+                        maxLines = 1, softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true),
+                    )
+                }
             }
         }
         if (reference != null) {
