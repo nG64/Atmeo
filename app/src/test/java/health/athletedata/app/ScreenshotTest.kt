@@ -87,6 +87,15 @@ class ScreenshotTest {
         health.athletedata.app.ui.SettingsContent("sk_soma_test", health.athletedata.app.notify.NotifySettings(), {}, { _, _ -> }, {})
     }
 
+    private fun season(): Season {
+        val rows = json("history.json").getJSONArray("rows").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        // Ziel 110 wie in der athletedata-App, Saisonstart 23.11. mit echtem CTL 75,1
+        return Season("Challenge Roth", "Langdistanz-Triathlon", java.time.LocalDate.of(2027, 7, 4), 110.0,
+            java.time.LocalDate.of(2026, 11, 23), 75.1, Season.dayPoints(rows), Season.plannedWeekly(json("plan120.json")))
+    }
+
+    @Test fun seasonScreen() = shot("11_saison") { health.athletedata.app.ui.SeasonContent(season()) }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }

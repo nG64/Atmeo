@@ -58,9 +58,11 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     onSave: (String, NotifySettings) -> Unit,
     onTest: () -> Unit,
+    season: health.athletedata.app.AppViewModel.SeasonOverrides = health.athletedata.app.AppViewModel.SeasonOverrides("", "", ""),
+    onSaveSeason: (health.athletedata.app.AppViewModel.SeasonOverrides) -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason)
     }
 }
 
@@ -71,7 +73,10 @@ fun SettingsContent(
     onDismiss: () -> Unit,
     onSave: (String, NotifySettings) -> Unit,
     onTest: () -> Unit,
+    season: health.athletedata.app.AppViewModel.SeasonOverrides = health.athletedata.app.AppViewModel.SeasonOverrides("", "", ""),
+    onSaveSeason: (health.athletedata.app.AppViewModel.SeasonOverrides) -> Unit = {},
 ) {
+    var so by remember { mutableStateOf(season) }
     var key by remember { mutableStateOf(current) }
     var ns by remember { mutableStateOf(notify) }
     val ctx = LocalContext.current
@@ -120,8 +125,18 @@ fun SettingsContent(
                         }
                     }
 
+                    DarkCard {
+                        Caps("Saisonziel")
+                        Spacer(Modifier.height(4.dp))
+                        Text("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", color = TextSecondary, fontSize = 12.sp)
+                        Spacer(Modifier.height(10.dp))
+                        SeasonField("Zielrennen", so.name, "z. B. Challenge Roth") { so = so.copy(name = it) }
+                        SeasonField("Datum", so.date, "TT.MM.JJJJ", KeyboardType.Number) { so = so.copy(date = it) }
+                        SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
+                    }
+
                     Button(
-                        onClick = { onSave(key, ns) }, enabled = key.isNotBlank(),
+                        onClick = { if (so != season) onSaveSeason(so); onSave(key, ns) }, enabled = key.isNotBlank(),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -168,4 +183,15 @@ private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: 
             }
         }
     }
+}
+
+@Composable
+private fun SeasonField(label: String, value: String, hint: String, type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, label = { Text(label) }, placeholder = { Text(hint, color = TextSecondary) },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = type),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+    )
 }

@@ -151,6 +151,8 @@ fun App(vm: AppViewModel = viewModel()) {
                 showSettings = false
             },
             onTest = { askPermissionIfNeeded(); vm.sendTestNotification() },
+            season = vm.seasonOverrides(),
+            onSaveSeason = { vm.saveSeasonOverrides(it) },
         )
     }
 }
