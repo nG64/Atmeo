@@ -112,6 +112,31 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun coachWelcome() = shot("13_coach_start") {
+        health.athletedata.app.ui.CoachChat(CoachState(), {}, {})
+    }
+
+    @Test fun coachChat() = shot("14_coach_chat") {
+        val answer = "Ja, heute passt ein normales bis forderndes Training. Deine **Bereitschaft liegt bei 83 %** – " +
+            "deine HRV ist mit 55 ms deutlich über deinem Schnitt (49), der Ruhepuls mit 44 etwas darunter. Beides spricht für gute Erholung.\n\n" +
+            "Worauf ich achten würde:\n" +
+            "- **Schlafschuld 3:40 h** – geh heute möglichst früh ins Bett.\n" +
+            "- Mit 4:16 h Rad und Kraft hast du heute schon viel gemacht; deine Form fällt dadurch auf etwa −15. Das ist ein guter Trainingsreiz, morgen also eher locker.\n" +
+            "- Für Roth bist du in der **Grundlagenphase**: viel ruhiges Training in Zone 2 bringt dich gerade am weitesten."
+        health.athletedata.app.ui.CoachChat(
+            CoachState(
+                messages = listOf(
+                    ChatMessage(true, "Soll ich heute hart trainieren?"),
+                    ChatMessage(false, answer, listOf("get_athlete_context", "get_readiness_today", "get_activity_detail", "get_pmc_status")),
+                    ChatMessage(true, "Und was steht morgen an?"),
+                    ChatMessage(false, ""),
+                ),
+                busy = true, currentTool = "get_planned_workouts",
+            ),
+            {}, {},
+        )
+    }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }

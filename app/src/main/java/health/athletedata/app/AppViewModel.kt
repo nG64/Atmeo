@@ -34,6 +34,17 @@ data class TodayData(
     val plan: JSONObject? = null,
 )
 
+/** Eine Chat-Nachricht für die Anzeige. */
+data class ChatMessage(val fromUser: Boolean, val text: String, val tools: List<String> = emptyList())
+
+data class CoachState(
+    val messages: List<ChatMessage> = emptyList(),
+    val busy: Boolean = false,
+    /** Gerade abgefragte athletedata-Funktion (für „schaut in …“). */
+    val currentTool: String? = null,
+    val error: String? = null,
+)
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
     private val cache = DiskCache(app)
@@ -98,6 +109,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     "Deine Bereitschaft für heute ist noch nicht berechnet.",
                 )
             health.athletedata.app.notify.Notifier.show(getApplication(), msg)
+        }
+    }
+
+    // ---------- Coach ----------
+
+    val claudeKey = MutableStateFlow(prefs.getString("claude_key", "").orEmpty())
+    private val coach = health.athletedata.app.coach.CoachClient({ claudeKey.value }, { apiKey.value })
+    private val coachHistory = mutableListOf<com.anthropic.models.beta.messages.BetaMessageParam>()
+    private val _coach = MutableStateFlow(CoachState())
+    val coachState: StateFlow<CoachState> = _coach
+
+    fun saveClaudeKey(key: String) {
+        prefs.edit().putString("claude_key", key.trim()).apply()
+        claudeKey.value = key.trim()
+    }
+
+    fun resetCoach() {
+        if (_coach.value.busy) return
+        coachHistory.clear()
+        _coach.value = CoachState()
+    }
+
+    fun askCoach(question: String) {
+        val q = question.trim()
+        if (q.isEmpty() || _coach.value.busy) return
+        val now = java.time.LocalDateTime.now()
+        val stamp = health.athletedata.app.ui.prettyDate(now.toLocalDate().toString()) + " ${now.year}, " +
+            "%02d:%02d Uhr".format(now.hour, now.minute)
+        // Datum mitschicken, damit der Coach weiß, was „heute“ ist (steht in der Nachricht, nicht im System-Prompt → Cache bleibt gültig).
+        val userParam = com.anthropic.models.beta.messages.BetaMessageParam.ofUser("[Heute ist $stamp]\n$q")
+        val before = _coach.value.messages
+        _coach.value = CoachState(before + ChatMessage(true, q) + ChatMessage(false, ""), busy = true)
+        viewModelScope.launch {
+            val tools = mutableListOf<String>()
+            val answer = StringBuilder()
+            fun update(tool: String? = _coach.value.currentTool) {
+                val msgs = _coach.value.messages.dropLast(1) + ChatMessage(false, answer.toString(), tools.toList())
+                _coach.value = _coach.value.copy(messages = msgs, currentTool = tool)
+            }
+            runCatching {
+                coach.reply(coachHistory + userParam) { ev ->
+                    viewModelScope.launch {
+                        when (ev) {
+                            is health.athletedata.app.coach.CoachEvent.Text -> { answer.append(ev.delta); update(null) }
+                            is health.athletedata.app.coach.CoachEvent.ToolCall -> { tools += ev.toolName; update(ev.toolName) }
+                        }
+                    }
+                }
+            }.onSuccess { added ->
+                coachHistory += userParam
+                coachHistory += added
+                update(null)
+                _coach.value = _coach.value.copy(busy = false, currentTool = null)
+            }.onFailure { e ->
+                // Fehlgeschlagene Frage nicht im Verlauf behalten
+                _coach.value = CoachState(before, busy = false, error = errMsg(e))
+            }
         }
     }
 
