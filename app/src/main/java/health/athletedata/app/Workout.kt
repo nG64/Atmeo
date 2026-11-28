@@ -1,0 +1,151 @@
+package health.athletedata.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Übersetzt strukturierte Einheiten (workoutBlocks) in Grafik-Abschnitte und lesbare Schritte. */
+object Workout {
+
+    /** Ein Abschnitt der Intervall-Grafik: Dauer (geschätzt) und Intensität 0 (Pause) … 5 (maximal). */
+    data class Segment(val seconds: Double, val intensity: Int)
+
+    /** Eine Zeile der Schrittliste. [indent] = innerhalb einer Wiederholung. */
+    data class Step(val text: String, val intensity: Int, val indent: Boolean = false)
+
+    data class Exercise(val name: String, val sets: String, val warmup: Boolean)
+
+    private fun JSONObject.d(k: String) = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
+    private fun JSONObject.band(k: String): Pair<Double, Double>? {
+        val a = optJSONArray(k)
+        if (a != null && a.length() >= 2) return a.getDouble(0) to a.getDouble(1)
+        return d(k)?.let { it to it }
+    }
+
+    /** Intensität eines Schritts aus seinem Ziel. */
+    fun intensity(b: JSONObject): Int {
+        val kind = b.optString("kind")
+        if (kind == "rest") return 0
+        b.d("targetHrZone")?.let { return it.toInt().coerceIn(1, 5) }
+        b.band("targetRpe")?.let { (lo, hi) ->
+            val r = (lo + hi) / 2
+            return when { r <= 3 -> 1; r <= 4.5 -> 2; r <= 6 -> 3; r <= 7.5 -> 4; else -> 5 }
+        }
+        b.band("targetFtpPct")?.let { (lo, hi) ->
+            val p = (lo + hi) / 2
+            return when { p < 56 -> 1; p < 76 -> 2; p < 91 -> 3; p < 106 -> 4; else -> 5 }
+        }
+        b.band("targetHrPctMax")?.let { (lo, hi) ->
+            val p = (lo + hi) / 2
+            return when { p < 68 -> 1; p < 78 -> 2; p < 85 -> 3; p < 92 -> 4; else -> 5 }
+        }
+        return when (kind) { "warmup", "cooldown" -> 1; else -> 2 }
+    }
+
+    /** Dauer eines Schritts in Sekunden; Distanzen werden je nach Sportart geschätzt. */
+    fun seconds(b: JSONObject, sport: String): Double {
+        b.d("durationSec")?.let { return it }
+        val m = b.d("distanceMeters") ?: return 60.0
+        return when (sport.lowercase()) {
+            "swim" -> m / 100 * 120       // ~2:00 / 100 m
+            "run" -> m / 1000 * 360       // ~6:00 / km
+            else -> m / 1000 * 120        // ~30 km/h
+        }
+    }
+
+    private fun blocks(session: JSONObject): List<JSONObject> {
+        val arr = session.optJSONObject("workoutBlocks")?.optJSONArray("blocks") ?: JSONArray()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+
+    fun isStrength(session: JSONObject) = blocks(session).any { it.optString("kind") == "strength" }
+
+    fun segments(session: JSONObject): List<Segment> {
+        val sport = session.optString("sport")
+        val out = mutableListOf<Segment>()
+        blocks(session).forEach { b ->
+            when (b.optString("kind")) {
+                "strength" -> {}
+                "interval" -> {
+                    val work = b.optJSONObject("work") ?: JSONObject()
+                    val rest = b.optJSONObject("rest")
+                    repeat(b.optInt("repeats", 1)) {
+                        out += Segment(seconds(work, sport), intensity(work))
+                        if (rest != null) out += Segment(seconds(rest, sport), intensity(rest))
+                    }
+                }
+                else -> out += Segment(seconds(b, sport), intensity(b))
+            }
+        }
+        return out
+    }
+
+    private fun dur(sec: Double): String {
+        val s = Math.round(sec).toInt()
+        return when {
+            s % 60 != 0 && s < 600 -> if (s < 60) "$s s" else "${s / 60}:${"%02d".format(s % 60)} min"
+            s >= 3600 && s % 3600 == 0 -> "${s / 3600} h"
+            s >= 3600 -> "${s / 3600}:${"%02d".format(s % 3600 / 60)} h"
+            else -> "${s / 60} min"
+        }
+    }
+
+    private fun extent(b: JSONObject): String? =
+        b.d("distanceMeters")?.let { m -> if (m >= 1000) "${(m / 1000).toString().removeSuffix(".0").replace('.', ',')} km" else "${m.toInt()} m" }
+            ?: b.d("durationSec")?.let { dur(it) }
+
+    private fun pace(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(sec.toInt() % 60)}"
+
+    private fun target(b: JSONObject): String? {
+        b.d("targetHrZone")?.let { return "Pulszone ${it.toInt()}" }
+        b.band("targetRpe")?.let { (lo, hi) -> return if (lo == hi) "RPE ${lo.toInt()}" else "RPE ${lo.toInt()}–${hi.toInt()}" }
+        b.band("targetFtpPct")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} % FTP" }
+        b.band("targetPowerWatts")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} W" }
+        b.band("targetPaceSecPerKm")?.let { (lo, hi) -> return "${pace(lo)}–${pace(hi)} /km" }
+        b.band("targetHrBpm")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} bpm" }
+        if (b.optBoolean("freeEffort")) return "frei"
+        return null
+    }
+
+    private val kindDe = mapOf("warmup" to "Einwärmen", "cooldown" to "Ausklang", "steady" to "Gleichmäßig", "rest" to "Pause", "ramp" to "Steigerung")
+    private val strokeDe = mapOf("freestyle" to "Kraul", "backstroke" to "Rücken", "breaststroke" to "Brust", "butterfly" to "Delfin", "drill" to "Technik", "mixed" to "gemischt", "im" to "Lagen")
+
+    private fun stepText(b: JSONObject): String {
+        val name = b.optString("label").takeIf { it.isNotBlank() }
+            ?: b.optString("swimStroke").takeIf { it.isNotBlank() }?.let { strokeDe[it] }
+            ?: kindDe[b.optString("kind")] ?: b.optString("kind")
+        return listOfNotNull(extent(b), name, target(b)).joinToString(" · ")
+    }
+
+    fun steps(session: JSONObject): List<Step> {
+        val out = mutableListOf<Step>()
+        blocks(session).forEach { b ->
+            when (b.optString("kind")) {
+                "strength" -> {}
+                "interval" -> {
+                    val label = b.optString("label").takeIf { it.isNotBlank() }
+                    out += Step("${b.optInt("repeats", 1)}× wiederholen" + (label?.let { " – $it" } ?: ""), -1)
+                    b.optJSONObject("work")?.let { out += Step(stepText(it), intensity(it), indent = true) }
+                    b.optJSONObject("rest")?.let { out += Step(stepText(it), 0, indent = true) }
+                }
+                else -> out += Step(stepText(b), intensity(b))
+            }
+        }
+        return out
+    }
+
+    /** Kraftübungen zusammengefasst (gleiche Übung hintereinander = eine Zeile). */
+    fun exercises(session: JSONObject): List<Exercise> {
+        val out = mutableListOf<Pair<String, MutableList<String>>>()
+        val warm = mutableSetOf<String>()
+        blocks(session).filter { it.optString("kind") == "strength" }.forEach { b ->
+            val name = b.optString("exerciseName").ifBlank { b.optString("exerciseCategory") }
+            val sets = b.optInt("sets", 1)
+            val what = b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
+            val w = b.d("weightKg")?.let { " × ${it.toString().removeSuffix(".0").replace('.', ',')} kg" } ?: ""
+            val txt = (if (sets > 1) "$sets×" else "") + what + w
+            if (out.lastOrNull()?.first == name) out.last().second += txt else out += name to mutableListOf(txt)
+            if (b.optBoolean("isWarmup")) warm += name
+        }
+        return out.map { (n, s) -> Exercise(n, s.joinToString(", "), n in warm) }
+    }
+}

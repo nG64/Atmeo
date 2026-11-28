@@ -46,6 +46,10 @@ import health.athletedata.app.ui.SettingsDialog
 import health.athletedata.app.ui.SleepScreen
 import health.athletedata.app.ui.TodayScreen
 import health.athletedata.app.ui.ToolsScreen
+import health.athletedata.app.ui.PlanScreen
+import health.athletedata.app.ui.ProgressScreen
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ShowChart
 import health.athletedata.app.ui.TrainingScreen
 
 class MainActivity : ComponentActivity() {
@@ -65,8 +69,9 @@ private data class Tab(val title: String, val icon: ImageVector)
 
 private val tabs = listOf(
     Tab("Heute", Icons.Filled.FavoriteBorder),
+    Tab("Plan", Icons.Filled.CalendarMonth),
     Tab("Schlaf", Icons.Filled.Bedtime),
-    Tab("Training", Icons.Filled.DirectionsBike),
+    Tab("Fortschritt", Icons.Filled.ShowChart),
     Tab("Tools", Icons.Filled.Apps),
 )
 
@@ -87,9 +92,10 @@ fun App(vm: AppViewModel = viewModel()) {
                     IconButton(onClick = {
                         when (tab) {
                             0 -> vm.loadToday(force = true)
-                            1 -> vm.loadSleep(force = true)
-                            2 -> vm.loadTraining(force = true)
-                            3 -> vm.loadTools(force = true)
+                            1 -> vm.loadPlan(force = true)
+                            2 -> vm.loadSleep(force = true)
+                            3 -> vm.loadProgress(force = true)
+                            4 -> vm.loadTools(force = true)
                         }
                     }) { Icon(Icons.Filled.Refresh, "Aktualisieren") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
@@ -119,17 +125,19 @@ fun App(vm: AppViewModel = viewModel()) {
             LaunchedEffect(tab, apiKey) {
                 when (tab) {
                     0 -> vm.loadToday()
-                    1 -> vm.loadSleep()
-                    2 -> vm.loadTraining()
-                    3 -> vm.loadTools()
+                    1 -> vm.loadPlan()
+                    2 -> vm.loadSleep()
+                    3 -> vm.loadProgress()
+                    4 -> vm.loadTools()
                 }
             }
         }
         when (tab) {
             0 -> TodayScreen(vm, mod)
-            1 -> SleepScreen(vm, mod)
-            2 -> TrainingScreen(vm, mod)
-            3 -> ToolsScreen(vm, mod)
+            1 -> PlanScreen(vm, mod)
+            2 -> SleepScreen(vm, mod)
+            3 -> ProgressScreen(vm, mod)
+            4 -> ToolsScreen(vm, mod)
         }
     }
 

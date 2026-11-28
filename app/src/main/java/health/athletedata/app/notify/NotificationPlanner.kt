@@ -10,6 +10,7 @@ object Channels {
     const val MORNING = "morning"
     const val ACTIVITIES = "activities"
     const val REMINDERS = "reminders"
+    const val HINTS = "hints"
 }
 
 /** Erzeugt die Texte der Benachrichtigungen aus den Antworten des athletedata-Servers. */
@@ -114,5 +115,26 @@ object NotificationPlanner {
             (p.str("title") ?: "Einheit") + (dur(p.num("targetDurationMin"))?.let { " · Ziel $it" } ?: "")
         }
         return Message(Channels.REMINDERS, 3000, if (open.size == 1) "Heute noch offen" else "Heute noch ${open.size} Einheiten offen", text)
+    }
+
+    /** Frühwarnung als Benachrichtigung. */
+    fun warning(w: health.athletedata.app.Weather.Warning): Message =
+        Message(Channels.HINTS, 4000, "⚠️ " + w.title, w.text)
+
+    /** Wetter für die Arbeitswege morgen. */
+    fun weather(c: health.athletedata.app.Weather.Commute): Message {
+        val lines = c.windows.map { w ->
+            "${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h"
+        } + listOfNotNull(c.hints.takeIf { it.isNotEmpty() }?.joinToString(" · "))
+        val rainy = c.windows.any { it.rainProb >= 50 }
+        val cold = c.windows.any { it.tempMin <= 1 }
+        val title = "Pendel-Wetter morgen: " + when {
+            rainy && cold -> "nass und kalt"
+            rainy -> "Regen wahrscheinlich"
+            cold -> "frostig"
+            c.windows.any { it.gustMax >= 40 } -> "windig"
+            else -> "trocken"
+        }
+        return Message(Channels.HINTS, 5000, title, lines.joinToString("\n"))
     }
 }

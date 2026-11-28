@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Athletedata</string>
+    <string name="widget_description">Bereitschaft, Schlaf und nächste Einheit</string>
 </resources>

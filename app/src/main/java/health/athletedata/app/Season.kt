@@ -18,7 +18,15 @@ enum class Phase(val title: String, val color: Long) {
 
 data class PhaseRange(val phase: Phase, val start: LocalDate, val end: LocalDate)
 
-data class DayPoint(val date: LocalDate, val ctl: Double?, val load: Double?)
+data class DayPoint(
+    val date: LocalDate,
+    val ctl: Double?,
+    val load: Double?,
+    /** Gewicht nur von einer echten Waage (nicht der selbst eingetippte WHOOP-Profilwert). */
+    val weight: Double? = null,
+    val restingHr: Double? = null,
+    val hrv: Double? = null,
+)
 
 data class Season(
     val raceName: String,
@@ -99,7 +107,8 @@ data class Season(
         fun dayPoints(rows: List<JSONObject>): List<DayPoint> = rows.mapNotNull { r ->
             val d = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return@mapNotNull null
             fun n(k: String) = r.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
-            DayPoint(d, n("ctl"), n("dailyLoad"))
+            val w = n("weight")?.takeIf { r.optString("weightSource") != "whoop_profile" }
+            DayPoint(d, n("ctl"), n("dailyLoad"), w, n("restingHr"), n("hrv"))
         }.distinctBy { it.date }.sortedBy { it.date }
 
         fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> {
