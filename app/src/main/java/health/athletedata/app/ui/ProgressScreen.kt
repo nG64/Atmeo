@@ -236,6 +236,21 @@ fun StrengthContent(list: List<Progress.Exercise>) {
         return
     }
     Scroll {
+        val sugg = health.athletedata.app.Progress.suggestions(list)
+        if (sugg.isNotEmpty()) DarkCard {
+            Caps(t("Nächstes Mal", "Next time"), info = Info.STRENGTH_NEXT)
+            sugg.forEach { sg ->
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(sg.exercise, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(sg.detail, color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(sg.badge, color = if (sg.up) RecGreen else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (sg.up) RecGreen.copy(alpha = 0.16f) else CardBg2).padding(horizontal = 9.dp, vertical = 5.dp))
+                }
+            }
+        }
         if (list.isEmpty()) Text(t("Keine Krafteinheiten aus Hevy gefunden.", "No strength sessions found from Hevy."), color = TextSecondary)
         else DarkCard(padding = 6.dp) {
             Caps(t("Übungen aus Hevy", "Exercises from Hevy"), Modifier.padding(start = 12.dp, top = 10.dp), info = Info.STRENGTH)

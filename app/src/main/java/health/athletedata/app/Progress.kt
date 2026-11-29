@@ -82,7 +82,9 @@ object Progress {
 
     // ---------- Kraft (Hevy) ----------
 
-    data class StrengthPoint(val date: LocalDate, val bestWeight: Double?, val bestReps: Int, val e1rm: Double?, val volume: Double)
+    data class StrengthPoint(val date: LocalDate, val bestWeight: Double?, val bestReps: Int, val e1rm: Double?, val volume: Double,
+        /** Arbeitssätze (Gewicht, Wiederholungen). */
+        val sets: List<Pair<Double?, Int>> = emptyList())
     data class Exercise(val name: String, val points: List<StrengthPoint>) {
         val weighted get() = points.any { it.bestWeight != null && it.bestWeight > 0 }
         /** Kennzahl für den Verlauf: geschätztes 1RM, bei Übungen ohne Gewicht die meisten Wiederholungen. */
@@ -110,6 +112,7 @@ object Progress {
                     date, bw, best.optInt("reps"),
                     bw?.takeIf { it > 0 }?.let { e1rm(it, best.optInt("reps")) },
                     work.sumOf { (it.d("weight_kg") ?: 0.0) * it.optInt("reps") },
+                    work.map { it.d("weight_kg") to it.optInt("reps") },
                 )
                 if (weights.isEmpty() && point.bestReps == 0) continue
                 by.getOrPut(e.optString("title")) { mutableListOf() } += point
@@ -118,6 +121,42 @@ object Progress {
         return by.map { (n, p) -> Exercise(n, p.sortedBy { it.date }) }
             .sortedWith(compareByDescending<Exercise> { it.points.size }.thenBy { it.name })
     }
+
+    /** Vorschlag fürs nächste Mal: mehr Gewicht, eine Wiederholung mehr oder halten. */
+    data class Suggestion(val exercise: String, val badge: String, val detail: String, val up: Boolean)
+
+    private fun kg(v: Double) = if (v % 1.0 == 0.0) "${v.toInt()}" else String.format(I18n.locale, "%.1f", v)
+
+    fun suggest(e: Exercise): Suggestion? {
+        val last = e.points.lastOrNull()?.takeIf { it.sets.isNotEmpty() } ?: return null
+        val prev = e.points.dropLast(1).lastOrNull()
+        val w = last.sets.mapNotNull { it.first }.maxOrNull()?.takeIf { it > 0 }
+        if (w == null) {
+            // Ohne Gewicht: Wiederholungen steigern, solange sie nicht einbrechen
+            val best = last.sets.maxOf { it.second }
+            return if (prev == null || best >= prev.bestReps) Suggestion(e.name, t("+1 Wdh.", "+1 rep"),
+                t("${last.sets.size} Sätze, bis $best Wiederholungen", "${last.sets.size} sets, up to $best reps"), true)
+            else Suggestion(e.name, t("halten", "hold"), t("zuletzt weniger Wiederholungen als davor", "fewer reps than last time"), false)
+        }
+        val top = last.sets.filter { it.first == w }.map { it.second }
+        val target = top.first()
+        val dropped = top.any { it < target - 2 }
+        val prevSame = prev?.sets?.filter { it.first == w }?.map { it.second }
+        val clean = !dropped && top.all { it >= target - 1 }
+        val step = if (w >= 20) 2.5 else 1.0
+        return when {
+            dropped -> Suggestion(e.name, t("halten", "hold"), t("${top.size} × ${kg(w)} kg – in den letzten Sätzen nachgelassen", "${top.size} × ${kg(w)} kg – faded in the last sets"), false)
+            clean && prevSame != null && prevSame.isNotEmpty() && prevSame.size >= top.size && prevSame.all { it >= target - 1 } ->
+                Suggestion(e.name, t("+${kg(step)} kg", "+${kg(step)} kg"), t("${top.size} × $target mit ${kg(w)} kg – zweimal sauber geschafft", "${top.size} × $target at ${kg(w)} kg – done cleanly twice"), true)
+            clean -> Suggestion(e.name, t("+1 Wdh.", "+1 rep"), t("${top.size} × $target mit ${kg(w)} kg", "${top.size} × $target at ${kg(w)} kg"), true)
+            else -> null
+        }
+    }
+
+    /** Vorschläge für Übungen der letzten [days] Tage, zuerst die mit Steigerung. */
+    fun suggestions(list: List<Exercise>, today: LocalDate = LocalDate.now(), days: Long = 28): List<Suggestion> =
+        list.filter { it.points.lastOrNull()?.date?.isAfter(today.minusDays(days)) == true }
+            .mapNotNull { suggest(it) }.sortedByDescending { it.up }.take(6)
 
     // ---------- Strecken ----------
 
