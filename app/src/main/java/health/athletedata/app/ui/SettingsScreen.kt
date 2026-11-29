@@ -184,7 +184,7 @@ fun SettingsContent(
                         Spacer(Modifier.height(10.dp))
                         SeasonField(t("Zielrennen", "Goal race"), so.name, t("Name deines Hauptrennens", "Name of your main race")) { so = so.copy(name = it) }
                         SeasonField(t("Datum", "Date"), so.date, t("TT.MM.JJJJ", "DD.MM.YYYY"), KeyboardType.Number) { so = so.copy(date = it) }
-                        SeasonField(t("Ziel-Fitness (CTL)", "Target fitness (CTL)"), so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
+                        SeasonField(t("Ziel-Fitness (CTL)", "Target fitness (CTL)"), so.targetCtl, t("z. B. 110", "e.g. 110"), KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
 
                     PoolSettingsCard(poolDays, { poolDays = it }, onImportPool)
@@ -196,12 +196,13 @@ fun SettingsContent(
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(2f)) { SeasonField(t("Kohlenhydrat-Produkt", "Carb product"), fu.carbName, t("z. B. Maltodextrin", "e.g. maltodextrin")) { fu = fu.copy(carbName = it) } }
-                            Box(Modifier.weight(1f)) { SeasonField(t("g pro Portion", "g per serving"), fu.carbG, "z. B. 60", KeyboardType.Number) { fu = fu.copy(carbG = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField(t("g pro Portion", "g per serving"), fu.carbG, t("z. B. 60", "e.g. 60"), KeyboardType.Number) { fu = fu.copy(carbG = it) } }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(2f)) { SeasonField(t("Elektrolyt-Produkt", "Electrolyte product"), fu.saltName, t("z. B. Salztablette", "e.g. salt tablet")) { fu = fu.copy(saltName = it) } }
-                            Box(Modifier.weight(1f)) { SeasonField(t("mg Natrium", "mg sodium"), fu.saltMg, "z. B. 300", KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField(t("mg Natrium", "mg sodium"), fu.saltMg, t("z. B. 300", "e.g. 300"), KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
                         }
+                        SeasonField(t("Natrium im Schweiß (mg/l)", "Sodium in sweat (mg/l)"), fu.sweatNa, t("nur mit Schweißtest-Labor, sonst leer", "only from a sweat lab test, else empty"), KeyboardType.Number) { fu = fu.copy(sweatNa = it) }
                     }
 
                     CountdownWidgetCard()
@@ -213,7 +214,7 @@ fun SettingsContent(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text("Speichern", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                     Spacer(Modifier.height(24.dp))
                 }
             }

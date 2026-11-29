@@ -9,7 +9,9 @@ object Fueling {
     data class Advice(val headline: String, val lines: List<String>)
 
     /** Eigene Verpflegung aus den Einstellungen: ein Kohlenhydrat-Produkt und ein Elektrolyt-Produkt. */
-    data class Settings(val carbName: String = "", val carbG: String = "", val saltName: String = "", val saltMg: String = "") {
+    data class Settings(val carbName: String = "", val carbG: String = "", val saltName: String = "", val saltMg: String = "", val sweatNa: String = "") {
+        /** Natrium im Schweiß (mg/l) aus einem Labortest; null = Durchschnitt. */
+        val sweatSodium: Double? get() = sweatNa.replace(',', '.').toDoubleOrNull()?.takeIf { it in 200.0..3000.0 }
         val products: List<Product> get() = listOfNotNull(
             carbG.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && carbName.isNotBlank() }?.let { Product(carbName.trim(), it, null) },
             saltMg.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && saltName.isNotBlank() }?.let { Product(saltName.trim(), null, it) },
@@ -19,11 +21,12 @@ object Fueling {
     fun load(p: android.content.SharedPreferences) = Settings(
         p.getString("fuel_carb_name", "").orEmpty(), p.getString("fuel_carb_g", "").orEmpty(),
         p.getString("fuel_salt_name", "").orEmpty(), p.getString("fuel_salt_mg", "").orEmpty(),
+        p.getString("fuel_sweat_na", "").orEmpty(),
     )
 
     fun save(p: android.content.SharedPreferences, s: Settings) = p.edit()
         .putString("fuel_carb_name", s.carbName).putString("fuel_carb_g", s.carbG)
-        .putString("fuel_salt_name", s.saltName).putString("fuel_salt_mg", s.saltMg).apply()
+        .putString("fuel_salt_name", s.saltName).putString("fuel_salt_mg", s.saltMg).putString("fuel_sweat_na", s.sweatNa).apply()
 
     private fun round10(v: Double) = ((v / 10).roundToInt() * 10)
     private fun hm(min: Double): String { val m = min.roundToInt(); return if (m < 60) "$m min" else "${m / 60}:${"%02d".format(m % 60)} h" }

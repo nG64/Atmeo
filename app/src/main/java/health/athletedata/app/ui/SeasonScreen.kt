@@ -177,7 +177,23 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             val history = androidx.compose.runtime.remember(estimate) {
                 estimate?.let { vm.rememberEstimate(season.raceDate.toString(), it.total.mid) }.orEmpty()
             }
-            SeasonContent(season, pred, estimate, history, prep) { r, d -> vm.setDistances(r, d) }
+            val tests by vm.sweatTests.collectAsState()
+            val cands by vm.sweatCandidates.collectAsState()
+            val weathers by vm.raceWeather.collectAsState()
+            val fuelSettings by vm.fuel.collectAsState()
+            val fuel = androidx.compose.runtime.remember(estimate, prep, tests, cands, weathers, fuelSettings) {
+                fun planFor(r: health.athletedata.app.Race, e: health.athletedata.app.TriEstimate.Result?) = e?.let {
+                    health.athletedata.app.RaceFuel.plan(it, vm.weatherFor(r).tempC, tests, fuelSettings.products, fuelSettings.sweatSodium)
+                }
+                FuelUi(
+                    mainRace = main, main = planFor(main, estimate),
+                    prep = prep.mapValues { (r, v) -> planFor(r, v.second) },
+                    weather = { vm.weatherFor(it) }, tests = tests, candidates = cands,
+                    onTemp = vm::setRaceTemp, onForecast = vm::loadRaceForecast, onFind = vm::findSweatCandidates,
+                    onAddTest = vm::addSweatTest, onRemoveTest = vm::removeSweatTest,
+                )
+            }
+            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel)
         }
     }
 }
@@ -190,6 +206,7 @@ fun SeasonContent(
     estimateHistory: List<Pair<String, Double>> = emptyList(),
     prep: Map<health.athletedata.app.Race, Pair<health.athletedata.app.Distances?, health.athletedata.app.TriEstimate.Result?>> = emptyMap(),
     onDistances: (health.athletedata.app.Race, health.athletedata.app.Distances?) -> Unit = { _, _ -> },
+    fuel: FuelUi? = null,
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -222,8 +239,9 @@ fun SeasonContent(
                 }
             }
         }
-        PrepRacesCard(s, today, prep, onDistances)
+        PrepRacesCard(s, today, prep, onDistances, fuel)
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
+        RaceFuelCard(fuel)
         PredictionCard(prediction, s.raceName)
         DarkCard {
             Caps(t("Auf Kurs?", "On track?"), info = Info.ON_TRACK)

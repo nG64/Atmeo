@@ -17,7 +17,14 @@ object TriEstimate {
 
     data class Leg(val key: String, val label: String, val time: Range, val detail: String)
 
-    data class Result(val legs: List<Leg>, val total: Range, val assumptions: List<String>)
+    data class Result(
+        val legs: List<Leg>, val total: Range, val assumptions: List<String>,
+        /** Für die Verpflegung: Radleistung, FTP, Gewicht (null = angenommen) und Distanzen. */
+        val bikeWatts: Range? = null, val ftp: Double? = null, val weightKg: Double? = null,
+        val swimKm: Double = 0.0, val bikeKm: Double = 0.0, val runKm: Double = 0.0,
+    ) {
+        fun leg(key: String) = legs.firstOrNull { it.key == key }
+    }
 
     data class Inputs(
         val swimCssSecPer100: Double?,
@@ -90,7 +97,7 @@ object TriEstimate {
             t("Laufen: Prognose für einen frischen Lauf plus ${pct(ra - 1)}–${pct(rb - 1)} % für die Ermüdung nach dem Rad", "Run: prediction for a fresh run plus ${pct(ra - 1)}–${pct(rb - 1)} % for fatigue after the bike"),
             t("Wechsel: ${hm(t1.low + t2.low).removePrefix("0:")}–${hm(t1.high + t2.high).removePrefix("0:")} Minuten zusammen", "Transitions: ${hm(t1.low + t2.low).removePrefix("0:")}–${hm(t1.high + t2.high).removePrefix("0:")} minutes in total"),
         )
-        return Result(legs, total, assumptions)
+        return Result(legs, total, assumptions, Range(pLow, pHigh), ftp, i.weightKg, i.swimKm, i.bikeKm, i.runKm)
     }
 
     private fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
