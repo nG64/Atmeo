@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.2.1 – Trends laden schneller
+
+- Trends werden parallel geladen, die neuesten Wochen erscheinen sofort
+- Doppeltes Laden beim Öffnen des Tabs behoben
+
 ## 3.2.0 – atmeo
 
 - Neuer Name: atmeo – Athlete Metrics (und auf Deutsch: „atme“)

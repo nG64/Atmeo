@@ -4,7 +4,7 @@
   {
    "version": "3.2.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "1d080a0913d87288a64ec8827b2b8eaa246cee93",
    "apk": "dist/atmeo.apk",
    "title": "atmeo – Athlete Metrics",
    "changes": [
@@ -15,6 +15,18 @@
     "Plan mit Pendel-Wetter, Kleidungstipp, Verpflegung und Schwimmzeiten; Schlaf mit Schlafschuld und Bilanz pro Nacht",
     "Fortschritt mit Wochenrückblick, Sportarten, Bestwerten, Kraft, Körper, Strecken und Langzeit-Trends; Saison mit Trainingsbogen und Lauf-Prognose",
     "Benachrichtigungen, Widgets und Erklärungen zu jedem Wert"
+   ]
+  },
+  {
+   "version": "3.2.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Trends laden schneller",
+   "changes": [
+    "Fortschritt → Trends: Die 12 Monate werden jetzt parallel in kleinen Stücken geladen statt nacheinander",
+    "Die neuesten Wochen erscheinen sofort, ältere füllen sich im Hintergrund auf (mit Hinweis)",
+    "Doppeltes Laden beim Öffnen des Tabs behoben"
    ]
   }
  ]

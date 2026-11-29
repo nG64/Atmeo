@@ -721,37 +721,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _trends = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val trends: StateFlow<Load<JSONObject>> = _trends
 
-    /** Tageswerte der letzten 12 Monate (in Seiten geladen, einmal am Tag frisch). */
+    private var trendsJob: Job? = null
+
+    /** Tageswerte der letzten 12 Monate: in 16-Tage-Stücken parallel geladen, neueste zuerst; einmal am Tag frisch. */
     fun loadTrends(force: Boolean = false) {
-        if (!force && _trends.value is Load.Ok && (_trends.value as Load.Ok).refreshing.not()) {
-            val c = (_trends.value as Load.Ok).savedAt
-            if (c == null || c > System.currentTimeMillis() - 86_400_000L) return
-        }
-        viewModelScope.launch {
+        if (trendsJob?.isActive == true) return
+        trendsJob = viewModelScope.launch {
             val c = cached("trends365")
-            if (_trends.value !is Load.Ok) _trends.value = if (c != null) Load.Ok(c.first, refreshing = true, savedAt = c.second) else Load.Loading
-            if (!force && c != null && c.second > System.currentTimeMillis() - 86_400_000L) {
-                _trends.value = Load.Ok(c.first, savedAt = c.second); return@launch
+            val fresh = c != null && c.second > System.currentTimeMillis() - 86_400_000L
+            if (c != null) _trends.value = Load.Ok(c.first, refreshing = !fresh || force, savedAt = c.second)
+            else if (_trends.value !is Load.Ok) _trends.value = Load.Loading
+            if (fresh && !force) return@launch
+            val today = java.time.LocalDate.now()
+            val chunks = (0 until 23).map { i ->
+                val end = today.minusDays(16L * i)
+                end.minusDays(15) to end
             }
-            runCatching {
-                val today = java.time.LocalDate.now()
-                val all = JSONArray()
-                var cursor: String? = null
-                var pages = 0
-                do {
-                    val args = JSONObject().put("start", today.minusDays(365).toString()).put("end", today.toString())
-                    cursor?.let { args.put("cursor", it) }
-                    val page = client.callTool("get_daily_metrics", args)
-                    rowsOf(page).forEach { r ->
-                        all.put(JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("hrv", r.opt("hrv"))
-                            .put("restingHr", r.opt("restingHr")).put("sleepDurationMin", r.opt("sleepDurationMin")))
+            val results = java.util.concurrent.ConcurrentHashMap<Int, List<JSONObject>>()
+            fun slim(r: JSONObject) = JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("hrv", r.opt("hrv"))
+                .put("restingHr", r.opt("restingHr")).put("sleepDurationMin", r.opt("sleepDurationMin"))
+            fun merged() = JSONObject().put("rows", JSONArray(results.values.flatten().distinctBy { it.optString("date") }.sortedBy { it.optString("date") }))
+            val gate = kotlinx.coroutines.sync.Semaphore(5)
+            val failures = java.util.concurrent.atomic.AtomicInteger()
+            kotlinx.coroutines.coroutineScope {
+                chunks.forEachIndexed { i, (start, end) ->
+                    launch {
+                        gate.acquire()
+                        try {
+                            val rows = mutableListOf<JSONObject>()
+                            var cursor: String? = null
+                            var pages = 0
+                            do {
+                                val args = JSONObject().put("start", start.toString()).put("end", end.toString())
+                                cursor?.let { args.put("cursor", it) }
+                                val page = client.callTool("get_daily_metrics", args)
+                                rows += rowsOf(page).map(::slim)
+                                cursor = page.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" }
+                                pages++
+                            } while (cursor != null && pages < 3)
+                            results[i] = rows
+                            // Ohne gespeicherte Daten sofort zeigen, was schon da ist (neueste Wochen zuerst)
+                            if (c == null) _trends.value = Load.Ok(merged(), refreshing = true)
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            failures.incrementAndGet()
+                        } finally {
+                            gate.release()
+                        }
                     }
-                    cursor = page.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" }
-                    pages++
-                } while (cursor != null && pages < 30)
-                JSONObject().put("rows", all).also { withContext(Dispatchers.IO) { cache.put("trends365", it.toString()) } }
-            }.onSuccess { _trends.value = Load.Ok(it, savedAt = System.currentTimeMillis()) }
-                .onFailure { e -> val cur = _trends.value; _trends.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e)) }
+                }
+            }
+            if (results.isEmpty()) {
+                val cur = _trends.value
+                _trends.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error("Trends konnten nicht geladen werden.")
+                return@launch
+            }
+            val all = merged()
+            if (failures.get() == 0) withContext(Dispatchers.IO) { cache.put("trends365", all.toString()) }
+            _trends.value = Load.Ok(all, savedAt = System.currentTimeMillis())
         }
     }
 
