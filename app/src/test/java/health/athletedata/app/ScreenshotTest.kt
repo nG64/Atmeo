@@ -316,6 +316,12 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.NotesCard(health.athletedata.app.ui.NotesUi(notes), today) }
     }
 
+    @Test fun sportSplit() = shot("52_verteilung") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            health.athletedata.app.ui.SportSplitCard(SportSplit.of(json("training.json"), "Langdistanz Musterstadt", "Langdistanz-Triathlon")!!)
+        }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)
