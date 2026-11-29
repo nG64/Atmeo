@@ -38,7 +38,7 @@ enum class Info(val title: String, val body: String) {
     RECOVERY("Erholung",
         "Wie gut sich dein Körper erholt hat – nur aus Körpersignalen: HRV und Ruhepuls im Vergleich zu deinem 60-Tage-Durchschnitt, dazu Schlaf und Schlafschuld. Das Training der letzten Tage fließt hier nicht ein, das macht erst die Bereitschaft."),
     INFLUENCES("Was deine Erholung beeinflusst",
-        "Wie viele Punkte jeder Faktor zu deiner Erholung beiträgt. Grüne Balken heben sie an, rote ziehen sie nach unten.\n\nBeispiel: Eine HRV deutlich über deinem Durchschnitt bringt Plus, eine hohe Schlafschuld kostet Punkte."),
+        "Wie viele Punkte (P.) jeder Faktor zu deiner Erholung beiträgt. Grüne Balken heben sie an, rote ziehen sie nach unten. Die Zahlen rechts sind Punkte, keine Stunden – der echte Messwert steht klein unter dem Namen.\n\nBeispiel: Eine HRV deutlich über deinem Durchschnitt bringt Plus, eine hohe Schlafschuld kostet Punkte."),
     RECOMMENDATION("Empfehlung",
         "Die Tagesempfehlung von athletedata aus HRV, Ruhepuls und Schlaf. Sie sagt, ob du deinen Plan wie geschrieben durchziehen kannst oder lieber reduzieren solltest.\n\nWie du dich fühlst, zählt mehr als die Zahl – sie ist eine Orientierung."),
     FITNESS("Fitness (CTL)",
