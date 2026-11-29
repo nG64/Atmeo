@@ -99,7 +99,11 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     val poolDays by vm.pool.collectAsState()
     val products by vm.products.collectAsState()
     var showRecap by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(openRequest) { if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() } }
+    var showYear by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRequest) {
+        if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
+        if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(
         health.athletedata.app.ui.LocalPool provides poolDays,
@@ -146,6 +150,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             }
         }
         if (showRecap) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
+        if (showYear) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.YearRecapScreen(vm) { showYear = false } }
         else androidx.compose.animation.Crossfade(tab, label = "tab") { t -> when (t) {
             0 -> TodayScreen(vm, mod)
             1 -> PlanScreen(vm, mod)

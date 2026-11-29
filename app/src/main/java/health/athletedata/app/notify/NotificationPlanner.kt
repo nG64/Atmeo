@@ -153,6 +153,14 @@ object NotificationPlanner {
     }
 
     /** Sonntagabend: Wochenrückblick mit den wichtigsten Zahlen. */
+    /** Jahresrückblick (einmal ab dem 28. Dezember). */
+    fun yearRecap(pages: List<health.athletedata.app.RecapPage>, year: Int): Message? {
+        val first = pages.firstOrNull() ?: return null
+        val km = pages.firstOrNull { it.key == "km" }
+        return Message(Channels.HIGHLIGHTS, 6001, t("🎆 Dein Jahr $year", "🎆 Your $year"),
+            listOfNotNull(t("${first.big} h Training · ${first.text}", "${first.big} h of training · ${first.text}"), km?.let { "${it.big} km · ${it.text}" }).joinToString("\n"), open = "year")
+    }
+
     fun recap(pages: List<health.athletedata.app.RecapPage>): Message? {
         val first = pages.firstOrNull() ?: return null
         val more = listOfNotNull(

@@ -1,0 +1,145 @@
+package health.athletedata.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Jahresrückblick als Story – gleiche Karten wie der Wochenrückblick, nur fürs ganze Jahr. */
+object YearRecap {
+    private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
+    private fun f1(d: Double) = String.format(I18n.locale, "%.1f", d)
+    private fun int(d: Double) = String.format(I18n.locale, "%,d", Math.round(d))
+    private fun km(s: String?) = s?.let { Regex("([\\d.]+)\\s*km").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
+    private fun date(s: String?) = runCatching { LocalDate.parse(s) }.getOrNull()
+    private fun day(d: LocalDate) = if (I18n.en) "${d.dayOfMonth} ${months[d.monthValue - 1]}" else "${d.dayOfMonth}. ${months[d.monthValue - 1]}"
+    private val months get() = if (I18n.en) listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        else listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+
+    /** Welches Jahr gezeigt wird: im Januar das vergangene, sonst das laufende. */
+    fun year(today: LocalDate) = if (today.monthValue == 1) today.year - 1 else today.year
+
+    /** Ab Mitte November bis Ende Januar wird der Rückblick angeboten. */
+    fun visible(today: LocalDate) = (today.monthValue == 11 && today.dayOfMonth >= 15) || today.monthValue == 12 || today.monthValue == 1
+
+    private val sportName get() = mapOf("Ride" to t("Rad", "Bike"), "Run" to t("Laufen", "Run"), "Swim" to t("Schwimmen", "Swim"),
+        "Strength" to t("Kraft", "Strength"), "Walk" to t("Gehen", "Walk"), "Hike" to t("Wandern", "Hike"), "Yoga" to "Yoga", "Row" to t("Rudern", "Row"))
+
+    /** Wochen aus beiden Abfragen (das Jahr passt nicht in eine Antwort), ohne Doppelte. */
+    fun weeks(vararg summaries: JSONObject?): List<JSONObject> = summaries.flatMap { s ->
+        s?.optJSONArray("weekly_volume")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    }.distinctBy { it.optString("week") }.sortedBy { it.optString("week") }
+
+    fun pages(
+        summary: JSONObject?, older: JSONObject?, year: Int,
+        curves: JSONObject? = null, swim: SwimBests.Summary? = null,
+        raceName: String? = null, raceDate: LocalDate? = null, today: LocalDate = LocalDate.now(),
+    ): List<RecapPage> {
+        val t = summary?.optJSONObject("range_totals") ?: return emptyList()
+        val pages = mutableListOf<RecapPage>()
+        val hours = t.d("hours") ?: 0.0
+        pages += RecapPage(t("Dein Jahr $year", "Your $year"), int(hours), "h",
+            t("${t.optInt("sessions")} Einheiten · ${f1(t.d("hours_per_week") ?: 0.0)} h pro Woche", "${t.optInt("sessions")} sessions · ${f1(t.d("hours_per_week") ?: 0.0)} h per week"),
+            listOfNotNull(t.d("load")?.let { t("Belastung", "Load") to int(it) }), 0xFF1ED67A, key = "year")
+
+        // Kilometer pro Sportart, dazu „um die Erde“
+        val dist = t.optJSONObject("by_sport_distance_display")
+        val by = t.optJSONObject("by_sport")
+        val main = listOf("Ride", "Run", "Swim")
+        val kms = main.mapNotNull { s -> km(dist?.optString(s))?.let { s to it } }
+        if (kms.isNotEmpty()) {
+            val total = kms.sumOf { it.second }
+            pages += RecapPage(t("Kilometer", "Kilometres"), int(total), "km",
+                t("Das sind ${f1(total / 40075 * 100)} % einmal um die Erde.", "That's ${f1(total / 40075 * 100)} % of the way around the Earth."),
+                kms.map { (s, k) -> (sportName[s] ?: s) to "${int(k)} km · ${int(by.d(s) ?: 0.0)} h" } +
+                    listOfNotNull(by.d("Strength")?.takeIf { it >= 1 }?.let { t("Kraft", "Strength") to "${int(it)} h" }),
+                0xFF3D8BFF, key = "km")
+        }
+
+        // Längste Tage
+        val rec = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
+        val longest = listOf("ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"), "swim" to t("Schwimmen", "Swim")).mapNotNull { (k, label) ->
+            val b = rec?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
+            val v = km(b.optString("distance_display")) ?: return@mapNotNull null
+            Triple(label, v, date(b.optString("date")))
+        }
+        longest.firstOrNull()?.let { top ->
+            pages += RecapPage(t("Längster Tag", "Longest day"), f1(top.second).removeSuffix(",0").removeSuffix(".0"), "km",
+                t("${top.first}" + (top.third?.let { " am ${day(it)}" } ?: ""), top.first + (top.third?.let { " on ${day(it)}" } ?: "")),
+                longest.drop(1).map { (l, v, d) -> l to (f1(v).removeSuffix(",0").removeSuffix(".0") + " km" + (d?.let { " · ${day(it)}" } ?: "")) },
+                0xFFFFC53D, key = "longest")
+        }
+
+        // Beste Woche
+        weeks(older, summary).maxByOrNull { it.d("hours") ?: 0.0 }?.let { w ->
+            val start = date(w.optString("week"))
+            val bs = w.optJSONObject("by_sport")
+            pages += RecapPage(t("Stärkste Woche", "Biggest week"), f1(w.d("hours") ?: 0.0), "h",
+                start?.let { t("Woche ab ${day(it)} · ${w.optInt("sessions")} Einheiten", "Week of ${day(it)} · ${w.optInt("sessions")} sessions") } ?: "",
+                bs?.keys()?.asSequence()?.map { it to (bs.d(it) ?: 0.0) }?.filter { it.second >= 0.1 }?.sortedByDescending { it.second }
+                    ?.map { (s, h) -> (sportName[s] ?: s) to "${f1(h)} h" }?.toList().orEmpty(),
+                0xFFFF8A3D, key = "bestweek")
+        }
+
+        // Fitness über das Jahr
+        summary.optJSONObject("pmc")?.optJSONObject("window")?.let { win ->
+            val a = win.optJSONObject("start").d("ctl"); val b = win.optJSONObject("end").d("ctl")
+            if (a != null && b != null) {
+                val high = summary.optJSONObject("pmc")?.optJSONObject("ctl_frame")?.optJSONObject("high")
+                pages += RecapPage("Fitness", (if (b - a >= 0) "+" else "") + Math.round(b - a), "CTL",
+                    t("Von ${Math.round(a)} im Januar auf ${Math.round(b)} heute.", "From ${Math.round(a)} in January to ${Math.round(b)} today."),
+                    listOfNotNull(high?.d("ctl")?.let { h -> t("Höchster Wert", "Peak") to (Math.round(h).toString() + (date(high.optString("date"))?.let { " · ${day(it)}" } ?: "")) }),
+                    0xFF3FC1E8, key = "fitness")
+            }
+        }
+
+        // Bestwerte aus Rad-, Lauf- und Schwimmkurven
+        fun point(o: JSONObject?, sec: Int) = o?.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            ?.firstOrNull { it.optInt("durationSec") == sec }?.d("bestValue")
+        val p20 = point(curves?.optJSONObject("power365"), 1200)
+        val p60 = point(curves?.optJSONObject("power365"), 3600)
+        val run20 = point(curves?.optJSONObject("pace365"), 1200)
+        val s400 = swim?.best365?.get(400)
+        fun pace(sec: Double, unit: String) = "${sec.toInt() / 60}:${"%02d".format(Math.round(sec % 60).toInt().coerceAtMost(59))} $unit"
+        val bestLines = listOfNotNull(
+            p60?.let { t("Rad 1 h", "Bike 1 h") to "${Math.round(it)} W" },
+            run20?.let { t("Laufen 20 min", "Run 20 min") to pace(it, "/km") },
+            s400?.let { t("Schwimmen 400 m", "Swim 400 m") to pace(it.sec, "").trim() },
+        )
+        if (p20 != null || bestLines.isNotEmpty()) {
+            pages += RecapPage(t("Bestwerte", "Bests"), p20?.let { Math.round(it).toString() } ?: "★", if (p20 != null) "W" else "",
+                if (p20 != null) t("Deine beste 20-Minuten-Leistung auf dem Rad.", "Your best 20-minute power on the bike.") else t("Deine besten Werte des Jahres.", "Your best values of the year."),
+                bestLines, 0xFFFF5C8A, key = "bests")
+        }
+
+        // Erholung
+        summary.optJSONObject("wellness")?.let { w ->
+            w.d("sleep_avg_hours")?.let { sl ->
+                val m = Math.round(sl * 60).toInt()
+                pages += RecapPage(t("Erholung", "Recovery"), "${m / 60}:${"%02d".format(m % 60)}", t("h pro Nacht", "h per night"),
+                    t("Im Schnitt über ${w.optInt("days_tracked")} Tage.", "Average over ${w.optInt("days_tracked")} days."),
+                    listOfNotNull(w.d("hrv_avg")?.let { "HRV" to "${Math.round(it)} ms" }, w.d("rhr_avg")?.let { t("Ruhepuls", "Resting HR") to "${Math.round(it)}" }),
+                    0xFF9D92FF, key = "sleep")
+            }
+        }
+
+        // Plan
+        summary.optJSONObject("plan_adherence")?.takeIf { it.optInt("planned_graded") >= 5 }?.let { a ->
+            val k = a.optJSONObject("key_sessions")
+            pages += RecapPage("Plan", "${a.optInt("completion_pct")}", "%",
+                t("${a.optInt("completed")} von ${a.optInt("planned_graded")} geplanten Einheiten erledigt.", "${a.optInt("completed")} of ${a.optInt("planned_graded")} planned sessions done."),
+                listOfNotNull(k?.let { t("Schlüsseleinheiten", "Key sessions") to "${it.optInt("completed")} / ${it.optInt("completed") + it.optInt("missed")}" }),
+                0xFF1ED67A, key = "plan")
+        }
+
+        // Ausblick aufs Zielrennen
+        if (raceName != null && raceDate != null && raceDate.isAfter(today)) {
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, raceDate)
+            pages += RecapPage(t("Ausblick ${raceDate.year}", "Looking ahead to ${raceDate.year}"), "$days", t("Tage", "days"),
+                t("bis $raceName. Auf geht's!", "to $raceName. Let's go!"), color = 0xFFFFC53D, key = "ahead")
+        }
+        return pages
+    }
+
+    /** Liste der Wochen für Tests/Cache. */
+    fun weeksJson(list: List<JSONObject>) = JSONObject().put("weekly_volume", JSONArray(list))
+}

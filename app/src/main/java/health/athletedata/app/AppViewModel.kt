@@ -1021,6 +1021,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Jahresrückblick ----------
+
+    private val _yearRecap = MutableStateFlow<Load<List<RecapPage>>>(Load.Idle)
+    val yearRecap: StateFlow<Load<List<RecapPage>>> = _yearRecap
+
+    fun loadYearRecap(force: Boolean = false) {
+        if (!force && _yearRecap.value is Load.Ok) return
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            val year = YearRecap.year(today)
+            val end = minOf(today, java.time.LocalDate.of(year, 12, 31))
+            fun build(summary: JSONObject?, older: JSONObject?): List<RecapPage> {
+                val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
+                val swim = _swimBests.value
+                return YearRecap.pages(summary, older, year, _curves.value.let { (it as? Load.Ok)?.value }, swim, cd?.name, cd?.date, today)
+            }
+            if (_yearRecap.value !is Load.Ok) {
+                val c = cached("year_$year")?.first
+                _yearRecap.value = if (c != null) Load.Ok(build(c, cached("year_${year}_older")?.first), refreshing = true) else Load.Loading
+            }
+            runCatching {
+                val summary = fetch("year_$year", "get_analytics_summary", JSONObject().put("start", "$year-01-01").put("end", end.toString()))
+                // Das ganze Jahr passt nicht in eine Antwort: ältere Wochen separat holen
+                val older = if (summary.has("_volume_coverage")) runCatching {
+                    fetch("year_${year}_older", "get_analytics_summary", JSONObject().put("start", "$year-01-01").put("end", "$year-06-30")
+                        .put("include", JSONArray().put("volume")))
+                }.getOrNull() else null
+                if (_curves.value !is Load.Ok) cached("curves")?.first?.let { _curves.value = Load.Ok(it) }
+                if (_swimBests.value == null) cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
+                    _swimBests.value = SwimBests.summary((0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) }, today, 1, 1)
+                }
+                build(summary, older).also { if (it.isEmpty()) throw McpException(t("Für dieses Jahr gibt es noch keine Daten.", "There is no data for this year yet.")) }
+            }.onSuccess { _yearRecap.value = Load.Ok(it) }
+                .onFailure { e -> val c = _yearRecap.value; _yearRecap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
+        }
+    }
+
     // ---------- Tools ----------
 
     fun loadTools(force: Boolean = false) {

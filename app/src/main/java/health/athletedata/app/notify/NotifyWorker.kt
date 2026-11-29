@@ -114,6 +114,13 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
         // 6. Wochenrückblick am Sonntagabend
         val date = LocalDate.now()
+        if (s.recap && date.monthValue == 12 && date.dayOfMonth >= 28 && now.hour >= 18 && prefs.getString("n_last_year", null) != date.year.toString()) {
+            runCatching {
+                val summary = call("year_${date.year}", "get_analytics_summary", JSONObject().put("start", "${date.year}-01-01").put("end", today))
+                NotificationPlanner.yearRecap(health.athletedata.app.YearRecap.pages(summary, null, date.year), date.year)?.let { Notifier.show(applicationContext, it) }
+                prefs.edit().putString("n_last_year", date.year.toString()).apply()
+            }
+        }
         if (s.recap && date.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 19 && prefs.getString("n_last_recap", null) != today) {
             val start = health.athletedata.app.WeekRecap.weekStart(date)
             val summary = call("recap_week", "get_analytics_summary",

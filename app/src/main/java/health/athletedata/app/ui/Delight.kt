@@ -108,6 +108,7 @@ fun RecapTeaser(
     title: String = t("Dein Wochenrückblick ist da", "Your weekly recap is here"),
     sub: String = t("Wischen, staunen, teilen", "Swipe, enjoy, share"),
     onOpen: () -> Unit,
+    emoji: String = "📊",
 ) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -115,7 +116,7 @@ fun RecapTeaser(
             .clickable(onClick = onOpen).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("📊", fontSize = 26.sp)
+            Text(emoji, fontSize = 26.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -145,8 +146,24 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
+/** Jahresrückblick als Story (gleiche Karten, nur „Diese Karte“ teilen). */
 @Composable
-fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: health.athletedata.app.WeekShare? = null) {
+fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { vm.loadYearRecap() }
+    val state by vm.yearRecap.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadYearRecap(force = true) }) { pages ->
+            RecapStory(pages, onClose, title = t("Jahresrückblick ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}", "Year in review ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}"))
+        }
+        if (state !is Load.Ok) {
+            Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) } }
+        }
+    }
+}
+
+@Composable
+fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: health.athletedata.app.WeekShare? = null, title: String = t("Wochenrückblick", "Weekly recap")) {
     var choose by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val pager = rememberPagerState(startPage) { pages.size }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -164,7 +181,7 @@ fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int 
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(t("Wochenrückblick", "Weekly recap"), Modifier.weight(1f))
+            Caps(title, Modifier.weight(1f))
             IconButton(onClick = { choose = true }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
         }
@@ -263,7 +280,7 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, onDis
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen", color = TextSecondary) }
+            androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
         }
     }
 }

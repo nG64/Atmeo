@@ -60,12 +60,14 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     val sess = navSession?.split("|", limit = 2)
     when {
         navSport == "recap" -> RecapScreen(vm) { openSport = null }
+        navSport == "year" -> YearRecapScreen(vm) { openSport = null }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it) })
             LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
-                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" }) { openSport = it }
+                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                    onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null) { openSport = it }
             }
         }
     }
@@ -75,12 +77,16 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
 @Composable
 fun TrainingContent(
     data: JSONObject, season: health.athletedata.app.Season? = null,
-    onRecap: (() -> Unit)? = null, onSport: (String) -> Unit = {},
+    onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null, onSport: (String) -> Unit = {},
 ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                onYear?.let {
+                    val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
+                    RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, emoji = "🎆")
+                }
                 onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)
