@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.5.0 – Deutsch & English
+
+- Sprachauswahl Deutsch / English in den Einstellungen – die ganze App, Benachrichtigungen, Widgets und Teilen-Karten wechseln sofort
+- Alle Erklärungen (ⓘ) auch auf Englisch
+- Neutrale Beispiel-Screenshots auf der GitHub-Seite, plus ein englischer Screenshot
+
 ## 3.4.0 – Zielzeit für jede Distanz
 
 - Vorbereitungsrennen mit Distanz-Auswahl und geschätzter Zielzeit

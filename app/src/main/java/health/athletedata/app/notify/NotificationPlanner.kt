@@ -1,5 +1,6 @@
 package health.athletedata.app.notify
 
+import health.athletedata.app.t
 import org.json.JSONObject
 import java.util.Locale
 
@@ -31,13 +32,13 @@ object NotificationPlanner {
     private fun hm(min: Double): String { val m = Math.round(min).toInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
     private fun dur(min: Double?) = when { min == null -> null; min < 60 -> "${Math.round(min)} min"; else -> hm(min) + " h" }
 
-    private val verdicts = mapOf(
-        "go_hard" to "Bereit für hartes Training", "steady" to "Normales Training",
-        "easy" to "Heute eher locker", "rest" to "Erholung priorisieren",
+    private val verdicts get() = mapOf(
+        "go_hard" to t("Bereit für hartes Training", "Ready for hard training"), "steady" to t("Normales Training", "Normal training"),
+        "easy" to t("Heute eher locker", "Take it easy today"), "rest" to t("Erholung priorisieren", "Prioritise recovery"),
     )
-    private val sports = mapOf(
-        "ride" to "Radfahren", "run" to "Laufen", "swim" to "Schwimmen", "strength" to "Kraft",
-        "walk" to "Gehen", "hike" to "Wandern", "row" to "Rudern",
+    private val sports get() = mapOf(
+        "ride" to t("Radfahren", "Cycling"), "run" to t("Laufen", "Running"), "swim" to t("Schwimmen", "Swimming"), "strength" to t("Kraft", "Strength"),
+        "walk" to t("Gehen", "Walking"), "hike" to t("Wandern", "Hiking"), "row" to t("Rudern", "Rowing"),
     )
     private val sources = mapOf(
         "garmin" to "Garmin", "rouvy" to "Rouvy", "hevy" to "Hevy", "whoop" to "WHOOP", "withings" to "Withings",
@@ -55,20 +56,20 @@ object NotificationPlanner {
         if (readiness == null || readiness.str("as_of") != today) return null
         val score = readiness.num("readiness_score") ?: return null
         val c = readiness.optJSONObject("context")
-        val title = "Bereitschaft ${r(score)} % · ${verdicts[readiness.str("verdict")] ?: "Heute"}"
+        val title = t("Bereitschaft ${r(score)} % · ${verdicts[readiness.str("verdict")] ?: "Heute"}", "Readiness ${r(score)} % · ${verdicts[readiness.str("verdict")] ?: "Today"}")
         val parts = mutableListOf<String>()
         c.num("hrv")?.let { hrv ->
             val base = c.num("hrv_baseline_60d")
             val d = base?.let { hrv - it }
             parts += "HRV ${r(hrv)} ms" + (d?.takeIf { Math.abs(it) >= 1 }?.let { if (it > 0) " (▲${r(it)})" else " (▼${r(-it)})" } ?: "")
         }
-        c.num("resting_hr")?.let { parts += "Ruhepuls ${r(it)}" }
-        c.num("sleep_debt_min")?.takeIf { it >= 60 }?.let { parts += "Schlafschuld ${hm(it)} h" }
+        c.num("resting_hr")?.let { parts += t("Ruhepuls ${r(it)}", "Resting HR ${r(it)}") }
+        c.num("sleep_debt_min")?.takeIf { it >= 60 }?.let { parts += t("Schlafschuld ${hm(it)} h", "Sleep debt ${hm(it)} h") }
         val lines = mutableListOf(parts.joinToString(" · "))
         val todays = plannedToday(plan, today).filter { it.str("sport") != "Rest" }
         when {
-            todays.isNotEmpty() -> lines += "Geplant: " + todays.joinToString(", ") { it.str("title") ?: "Einheit" }
-            plannedToday(plan, today).any { it.str("sport") == "Rest" } -> lines += "Heute ist Ruhetag."
+            todays.isNotEmpty() -> lines += t("Geplant: ", "Planned: ") + todays.joinToString(", ") { it.str("title") ?: t("Einheit", "Session") }
+            plannedToday(plan, today).any { it.str("sport") == "Rest" } -> lines += t("Heute ist Ruhetag.", "Today is a rest day.")
         }
         lines += extras
         return Message(Channels.MORNING, 1000, title, lines.filter { it.isNotBlank() }.joinToString("\n"))
@@ -107,10 +108,10 @@ object NotificationPlanner {
             sport,
             prettyDuration(a.duration),
             a.distance?.replace(".", ",")?.replace("km", " km"),
-            a.load?.let { "Last ${r(it)}" },
+            a.load?.let { t("Last ${r(it)}", "Load ${r(it)}") },
             a.source?.let { sources[it] ?: it.replaceFirstChar { c -> c.uppercase() } },
         ).joinToString(" · ")
-        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), "Neue Einheit: ${a.name ?: sport ?: "Training"}",
+        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), t("Neue Einheit: ${a.name ?: sport ?: "Training"}", "New session: ${a.name ?: sport ?: "Training"}"),
             text, rate = a.source to a.id)
     }
 
@@ -119,9 +120,9 @@ object NotificationPlanner {
         val open = plannedToday(plan, today).filter { it.str("status") == "planned" && it.str("sport") != "Rest" }
         if (open.isEmpty()) return null
         val text = open.joinToString("\n") { p ->
-            (p.str("title") ?: "Einheit") + (dur(p.num("targetDurationMin"))?.let { " · Ziel $it" } ?: "")
+            (p.str("title") ?: t("Einheit", "Session")) + (dur(p.num("targetDurationMin"))?.let { t(" · Ziel $it", " · target $it") } ?: "")
         }
-        return Message(Channels.REMINDERS, 3000, if (open.size == 1) "Heute noch offen" else "Heute noch ${open.size} Einheiten offen", text)
+        return Message(Channels.REMINDERS, 3000, if (open.size == 1) t("Heute noch offen", "Still open today") else t("Heute noch ${open.size} Einheiten offen", "${open.size} sessions still open today"), text)
     }
 
     /** Frühwarnung als Benachrichtigung. */
@@ -131,7 +132,7 @@ object NotificationPlanner {
     /** Wetter für die Arbeitswege morgen. */
     fun weather(c: health.athletedata.app.Weather.Commute): Message {
         val lines = c.windows.map { w ->
-            "${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h"
+            t("${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h", "${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (feels ${r(w.feelsMin)}), rain ${w.rainProb} %, wind ${r(w.windMax)} km/h")
         } + listOfNotNull(
             c.hints.takeIf { it.isNotEmpty() }?.joinToString(" · "),
             c.clothing.map { it.second }.distinct().let { cl ->
@@ -141,12 +142,12 @@ object NotificationPlanner {
         )
         val rainy = c.windows.any { it.rainProb >= 50 }
         val cold = c.windows.any { it.tempMin <= 1 }
-        val title = "Pendel-Wetter morgen: " + when {
-            rainy && cold -> "nass und kalt"
-            rainy -> "Regen wahrscheinlich"
-            cold -> "frostig"
-            c.windows.any { it.gustMax >= 40 } -> "windig"
-            else -> "trocken"
+        val title = t("Pendel-Wetter morgen: ", "Commute weather tomorrow: ") + when {
+            rainy && cold -> t("nass und kalt", "wet and cold")
+            rainy -> t("Regen wahrscheinlich", "rain likely")
+            cold -> t("frostig", "frosty")
+            c.windows.any { it.gustMax >= 40 } -> t("windig", "windy")
+            else -> t("trocken", "dry")
         }
         return Message(Channels.HINTS, 5000, title, lines.joinToString("\n"))
     }
@@ -155,11 +156,11 @@ object NotificationPlanner {
     fun recap(pages: List<health.athletedata.app.RecapPage>): Message? {
         val first = pages.firstOrNull() ?: return null
         val more = listOfNotNull(
-            pages.firstOrNull { it.kicker == "Highlight" }?.let { "${it.text.substringBefore(" am ")}: ${it.big} km" },
-            pages.firstOrNull { it.kicker == "Plan" }?.let { "Plan zu ${it.big} % erfüllt" },
+            pages.firstOrNull { it.key == "highlight" }?.let { "${it.text.substringBefore(t(" am ", " on "))}: ${it.big} km" },
+            pages.firstOrNull { it.key == "plan" }?.let { t("Plan zu ${it.big} % erfüllt", "Plan ${it.big} % completed") },
         )
-        return Message(Channels.HIGHLIGHTS, 6000, "📊 Dein Wochenrückblick",
-            (listOf("${first.big} h Training · ${first.text}") + more).joinToString("\n"), open = "recap")
+        return Message(Channels.HIGHLIGHTS, 6000, t("📊 Dein Wochenrückblick", "📊 Your weekly recap"),
+            (listOf(t("${first.big} h Training · ${first.text}", "${first.big} h training · ${first.text}")) + more).joinToString("\n"), open = "recap")
     }
 
     fun milestone(m: health.athletedata.app.Milestone) =
@@ -176,7 +177,7 @@ object NotificationPlanner {
         val events = health.athletedata.app.DayCheck.events(calendar, today)
         if (events.any { !it.plan }) {
             val free = health.athletedata.app.DayCheck.free(events, 30)
-            out += "📅 ${events.count { !it.plan }} Termin(e) · frei: " + (free.take(3).joinToString(", ") { it.text }.ifEmpty { "kaum" })
+            out += t("📅 ${events.count { !it.plan }} Termin(e) · frei: ", "📅 ${events.count { !it.plan }} appointment(s) · free: ") + (free.take(3).joinToString(", ") { it.text }.ifEmpty { t("kaum", "hardly any") })
         }
         open.filter { it.str("sport").equals("Swim", true) }.forEach { s ->
             health.athletedata.app.Pool.hint(pool, today, s.num("targetDurationMin"))?.let { out += "🏊 $it" }
@@ -184,7 +185,7 @@ object NotificationPlanner {
         open.forEach { s ->
             health.athletedata.app.Fueling.advice(s.str("sport"), s.str("title"), s.num("targetDurationMin"), products)
                 ?.takeIf { (s.num("targetDurationMin") ?: 0.0) >= 90 && !s.str("sport").equals("Swim", true) }
-                ?.let { out += "🍌 ${s.str("title")?.substringBefore(" – ") ?: "Lange Einheit"}: ${it.headline}" }
+                ?.let { out += t("🍌 ${s.str("title")?.substringBefore(" – ") ?: "Lange Einheit"}: ${it.headline}", "🍌 ${s.str("title")?.substringBefore(" – ") ?: "Long session"}: ${it.headline}") }
         }
         return out
     }

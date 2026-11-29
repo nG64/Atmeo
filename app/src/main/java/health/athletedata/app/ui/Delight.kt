@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,8 +56,10 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
 
-private val weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
-private val months = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+private val weekdays get() = if (health.athletedata.app.I18n.en) listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    else listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+private val months get() = if (health.athletedata.app.I18n.en) listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+    else listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
 
 /** „Guten Morgen, Stefan“ + Datum + ein Satz zum Tag. */
 @Composable
@@ -66,7 +69,8 @@ fun GreetingHeader(
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp)) {
         Text(
-            "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth}. ${months[today.monthValue - 1]}".uppercase(),
+            (if (health.athletedata.app.I18n.en) "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth} ${months[today.monthValue - 1]}"
+            else "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth}. ${months[today.monthValue - 1]}").uppercase(),
             color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
         )
         Text(
@@ -82,7 +86,7 @@ fun GreetingHeader(
 fun MilestonesCard(list: List<Milestone>) {
     if (list.isEmpty()) return
     DarkCard(padding = 14.dp) {
-        Caps("Meilensteine", info = Info.MILESTONES)
+        Caps(t("Meilensteine", "Milestones"), info = Info.MILESTONES)
         list.take(3).forEach { m ->
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
@@ -101,8 +105,8 @@ fun MilestonesCard(list: List<Milestone>) {
 /** Hinweis auf den Wochenrückblick (Sonntag ab 17 Uhr und Montag). */
 @Composable
 fun RecapTeaser(
-    title: String = "Dein Wochenrückblick ist da",
-    sub: String = "Wischen, staunen, teilen",
+    title: String = t("Dein Wochenrückblick ist da", "Your weekly recap is here"),
+    sub: String = t("Wischen, staunen, teilen", "Swipe, enjoy, share"),
     onOpen: () -> Unit,
 ) {
     Box(
@@ -136,7 +140,7 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
             RecapStory(r.pages, onClose, week = r.week)
         }
         if (state !is Load.Ok) {
-            Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) } }
+            Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) } }
         }
     }
 }
@@ -160,9 +164,9 @@ fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int 
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Wochenrückblick", Modifier.weight(1f))
-            IconButton(onClick = { choose = true }) { Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary) }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) }
+            Caps(t("Wochenrückblick", "Weekly recap"), Modifier.weight(1f))
+            IconButton(onClick = { choose = true }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
         }
         if (choose) ShareChooser(pages[pager.currentPage], week) { choose = false }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
@@ -171,7 +175,7 @@ fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int 
             })
         }
         Text(
-            if (pager.currentPage < pages.size - 1) "Tippen oder wischen für mehr" else "Tippen zum Schließen",
+            if (pager.currentPage < pages.size - 1) t("Tippen oder wischen für mehr", "Tap or swipe for more") else t("Tippen zum Schließen", "Tap to close"),
             color = TextSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
         )
     }
@@ -213,18 +217,18 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, onDis
     val haptic = LocalHapticFeedback.current
     data class Option(val title: String, val sub: String, val render: (android.content.Context) -> android.graphics.Bitmap)
     val options = buildList {
-        add(Option("Diese Karte", page.kicker) { Share.page(it, page, week) })
+        add(Option(t("Diese Karte", "This card"), page.kicker) { Share.page(it, page, week) })
         if (week != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
-            add(Option("Woche · ${st.title}", when (st) {
-                health.athletedata.app.WeekStyle.DASHBOARD -> "Tage, Sportarten, Plan"
-                health.athletedata.app.WeekStyle.POSTER -> "Groß und plakativ"
-                health.athletedata.app.WeekStyle.COMPACT -> "Sechs Kennzahlen"
+            add(Option(t("Woche · ${st.title}", "Week · ${st.title}"), when (st) {
+                health.athletedata.app.WeekStyle.DASHBOARD -> t("Tage, Sportarten, Plan", "Days, sports, plan")
+                health.athletedata.app.WeekStyle.POSTER -> t("Groß und plakativ", "Big and bold")
+                health.athletedata.app.WeekStyle.COMPACT -> t("Sechs Kennzahlen", "Six key figures")
             }) { Share.week(it, week, st) })
         }
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
-            Text("Was möchtest du teilen?", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(t("Was möchtest du teilen?", "What would you like to share?"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             options.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

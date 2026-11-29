@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         androidx.core.splashscreen.SplashScreen.Companion.run { installSplashScreen() }
         super.onCreate(savedInstanceState)
+        I18n.load(appPrefs(this))
         if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
         // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).
@@ -76,13 +77,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val title: String, val icon: ImageVector)
+private data class Tab(val de: String, val icon: ImageVector, val en: String = de) {
+    val title: String get() = t(de, en)
+}
 
 private val tabs = listOf(
-    Tab("Heute", Icons.Filled.FavoriteBorder),
+    Tab("Heute", Icons.Filled.FavoriteBorder, "Today"),
     Tab("Plan", Icons.Filled.CalendarMonth),
-    Tab("Schlaf", Icons.Filled.Bedtime),
-    Tab("Fortschritt", Icons.Filled.ShowChart),
+    Tab("Schlaf", Icons.Filled.Bedtime, "Sleep"),
+    Tab("Fortschritt", Icons.Filled.ShowChart, "Progress"),
     Tab("Tools", Icons.Filled.Apps),
 )
 
@@ -109,7 +112,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
                 title = { Text(tabs[tab].title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
                 actions = {
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, t("Einstellungen", "Settings")) }
                 },
             )
         },

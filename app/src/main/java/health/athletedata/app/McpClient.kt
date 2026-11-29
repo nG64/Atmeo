@@ -60,7 +60,7 @@ class McpClient(
 
     private suspend fun ensureInitialized() {
         val key = apiKeyProvider()
-        if (key.isBlank()) throw McpException("Kein API-Key hinterlegt. Bitte in den Einstellungen eintragen.")
+        if (key.isBlank()) throw McpException(t("Kein API-Key hinterlegt. Bitte in den Einstellungen eintragen.", "No API key set. Please enter it in the settings."))
         initLock.withLock {
             if (initialized && keyUsedForSession == key) return
             // Gespeicherte Sitzung wiederverwenden (spart zwei Anfragen beim Start).
@@ -151,8 +151,8 @@ class McpClient(
             ensureInitialized()
             return rpc(method, params, allowReinit = false)
         }
-        if (code == 401 || code == 403) throw McpException("Nicht autorisiert ($code). Bitte API-Key prüfen.")
-        if (code !in 200..299) throw McpException("Serverfehler $code: ${(message as String).take(300)}")
+        if (code == 401 || code == 403) throw McpException(t("Nicht autorisiert ($code). Bitte API-Key prüfen.", "Not authorised ($code). Please check your API key."))
+        if (code !in 200..299) throw McpException(t("Serverfehler $code: ${(message as String).take(300)}", "Server error $code: ${(message as String).take(300)}"))
         val msg = message as JSONObject
         msg.optJSONObject("error")?.let { throw McpException(it.optString("message", it.toString())) }
         return msg.optJSONObject("result") ?: JSONObject()
@@ -171,7 +171,7 @@ class McpClient(
 
     private fun parseResponse(resp: Response, id: Int): JSONObject {
         val type = resp.header("Content-Type").orEmpty()
-        val body = resp.body ?: throw McpException("Leere Antwort")
+        val body = resp.body ?: throw McpException(t("Leere Antwort", "Empty response"))
         if (!type.contains("text/event-stream")) {
             return JSONObject(body.string())
         }
@@ -190,6 +190,6 @@ class McpClient(
             }
         }
         if (data.isNotEmpty()) runCatching { JSONObject(data.toString()) }.getOrNull()?.let { return it }
-        throw McpException("Keine Antwort im Event-Stream erhalten")
+        throw McpException(t("Keine Antwort im Event-Stream erhalten", "No response received in the event stream"))
     }
 }

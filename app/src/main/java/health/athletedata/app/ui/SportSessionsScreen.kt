@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,8 +47,8 @@ fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: (
     val state by vm.sportSessions.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Übersicht")
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Übersicht", "Overview"))
         }
         LoadContent(state, Modifier, onRetry = { vm.loadSportSessions(sportKey, days) }) {
             SportSessionsContent(sportKey, days, Progress.sessions(it), onOpen)
@@ -69,18 +70,18 @@ fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Sessio
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(st.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Letzte ${days / 7} Wochen · ${list.size} Einheiten", color = TextSecondary, fontSize = 13.sp)
+                    Text(t("Letzte ${days / 7} Wochen · ${list.size} Einheiten", "Last ${days / 7} weeks · ${list.size} sessions"), color = TextSecondary, fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
             MetricRow(
-                { m -> Metric("Gesamt", list.mapNotNull { it.km }.sum().takeIf { it > 0 }?.let { "${it.fmt(if (it < 10) 1 else 0)} km" }
+                { m -> Metric(t("Gesamt", "Total"), list.mapNotNull { it.km }.sum().takeIf { it > 0 }?.let { "${it.fmt(if (it < 10) 1 else 0)} km" }
                     ?: prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
-                { m -> Metric("Zeit", prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
-                { m -> Metric("Längste", longest?.km?.let { "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
+                { m -> Metric(t("Zeit", "Time"), prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
+                { m -> Metric(t("Längste", "Longest"), longest?.km?.let { "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
             )
         }
-        if (list.isEmpty()) Text("Keine Einheiten im Zeitraum.", color = TextSecondary)
+        if (list.isEmpty()) Text(t("Keine Einheiten im Zeitraum.", "No sessions in this period."), color = TextSecondary)
         else DarkCard(padding = 6.dp) {
             list.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
@@ -90,7 +91,7 @@ fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Sessio
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(s.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (s == longest) { Spacer(Modifier.width(6.dp)); Pill("Längste", st.color) }
+                            if (s == longest) { Spacer(Modifier.width(6.dp)); Pill(t("Längste", "Longest"), st.color) }
                         }
                         Text(prettyDate(s.date), color = TextSecondary, fontSize = 12.sp)
                     }
@@ -115,8 +116,8 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
     val fb by vm.feedback.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Einheiten")
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Einheiten", "Sessions"))
         }
         LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
             ActivityContent(it, feedback = fb) { rpe, feel ->

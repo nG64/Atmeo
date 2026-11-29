@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,7 +134,7 @@ private fun groupByApp(tools: List<ToolInfo>, connected: Set<String>): List<Tool
     }.sortedWith(compareBy<ToolGroup>({ it.connected != true }, { it.title }))
     return listOfNotNull(
         general.takeIf { it.isNotEmpty() }?.let {
-            ToolGroup("a_general", "Alle Apps kombiniert", Look(Icons.Filled.Star, RecYellow), it.sortedBy { t -> ToolCatalog.title(t.name) })
+            ToolGroup("a_general", t("Alle Apps kombiniert", "All apps combined"), Look(Icons.Filled.Star, RecYellow), it.sortedBy { t -> ToolCatalog.title(t.name) })
         }
     ) + apps
 }
@@ -162,7 +163,7 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
     run {
         val filtered = data.tools.filter { t ->
             query.isBlank() || ToolCatalog.title(t.name).contains(query, true) ||
-                ToolCatalog.description(t.name).contains(query, true) ||
+                ToolCatalog.description(t.name, t.description).contains(query, true) ||
                 (ToolCatalog.appName(t.name)?.contains(query, true) ?: false)
         }
         val groups = if (byApp == 1) groupByApp(filtered, data.connected) else groupByFunction(filtered, data.connected)
@@ -171,9 +172,9 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                placeholder = { Text("Suchen, z. B. Schlaf oder Garmin", color = TextSecondary) },
+                placeholder = { Text(t("Suchen, z. B. Schlaf oder Garmin", "Search, e.g. sleep or Garmin"), color = TextSecondary) },
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = TextSecondary) },
-                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Leeren") } },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, t("Leeren", "Clear")) } },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -182,7 +183,7 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
                 ),
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp),
             )
-            ChipRow(listOf(0 to "Nach Thema", 1 to "Nach App"), byApp, { byApp = it })
+            ChipRow(listOf(0 to t("Nach Thema", "By topic"), 1 to t("Nach App", "By app")), byApp, { byApp = it })
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -192,7 +193,7 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
                 groups.forEach { g ->
                     if (byApp == 1 && g.connected == false && !shownUnconnectedHeader) {
                         shownUnconnectedHeader = true
-                        item(key = "hdr_unconnected") { Caps("Nicht verbunden", Modifier.padding(start = 4.dp, top = 14.dp)) }
+                        item(key = "hdr_unconnected") { Caps(t("Nicht verbunden", "Not connected"), Modifier.padding(start = 4.dp, top = 14.dp)) }
                     }
                     val open = searching || g.key in expanded
                     item(key = g.key) {
@@ -227,7 +228,7 @@ private fun GroupCard(g: ToolGroup, open: Boolean, connected: Set<String>, onTog
             Column(Modifier.weight(1f)) {
                 Text(g.title, color = if (dim) TextSecondary else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (g.connected == true) "Verbunden · ${g.tools.size} Funktionen" else "${g.tools.size} Funktionen",
+                    if (g.connected == true) t("Verbunden · ${g.tools.size} Funktionen", "Connected · ${g.tools.size} functions") else t("${g.tools.size} Funktionen", "${g.tools.size} functions"),
                     color = if (g.connected == true) RecGreen else TextSecondary, fontSize = 12.sp,
                 )
             }
@@ -246,7 +247,7 @@ private fun GroupCard(g: ToolGroup, open: Boolean, connected: Set<String>, onTog
 
 @Composable
 private fun ToolRow(t: ToolInfo, showApp: Boolean, dimmed: Boolean = false, onClick: () -> Unit) {
-    val desc = ToolCatalog.description(t.name)
+    val desc = ToolCatalog.description(t.name, t.description)
     val app = if (showApp) ToolCatalog.appName(t.name) else null
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 68.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -257,7 +258,7 @@ private fun ToolRow(t: ToolInfo, showApp: Boolean, dimmed: Boolean = false, onCl
                 Text(ToolCatalog.title(t.name), color = if (dimmed) TextSecondary else TextPrimary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (ToolCatalog.isWrite(t.name)) {
                     Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Filled.Edit, "ändert Daten", tint = RecYellow, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Filled.Edit, t("ändert Daten", "changes data"), tint = RecYellow, modifier = Modifier.size(14.dp))
                 }
             }
             if (desc.isNotEmpty()) Text(desc, color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -295,7 +296,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back")) }
             Caps(category.title)
         }
         DarkCard {
@@ -307,13 +308,13 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
                     if (provider != null) {
                         val conn = provider.id in connected
                         Text(
-                            provider.name + if (conn) " · verbunden" else if (connected.isNotEmpty()) " · nicht verbunden" else "",
+                            provider.name + if (conn) t(" · verbunden", " · connected") else if (connected.isNotEmpty()) t(" · nicht verbunden", " · not connected") else "",
                             color = if (conn) RecGreen else TextSecondary, fontSize = 13.sp,
                         )
                     }
                 }
             }
-            ToolCatalog.description(tool.name).takeIf { it.isNotEmpty() }?.let {
+            ToolCatalog.description(tool.name, tool.description).takeIf { it.isNotEmpty() }?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = TextPrimary, fontSize = 15.sp)
             }
@@ -322,16 +323,16 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Edit, null, tint = RecYellow, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Ändert Daten oder löst eine Aktion aus", color = RecYellow, fontSize = 13.sp)
+                    Text(t("Ändert Daten oder löst eine Aktion aus", "Changes data or triggers an action"), color = RecYellow, fontSize = 13.sp)
                 }
             }
         }
 
         if (hasParams) {
             DarkCard {
-                Caps("Eingaben (optional)")
+                Caps(t("Eingaben (optional)", "Inputs (optional)"))
                 Spacer(Modifier.height(4.dp))
-                Text("Leer lassen für Standardwerte. Beispiel: {\"days\": 14}", color = TextSecondary, fontSize = 12.sp)
+                Text(t("Leer lassen für Standardwerte. Beispiel: {\"days\": 14}", "Leave empty for defaults. Example: {\"days\": 14}"), color = TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = args, onValueChange = { args = it },
@@ -349,13 +350,13 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (writing) "Ausführen" else "Abrufen", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+        ) { Text(if (writing) t("Ausführen", "Run") else t("Abrufen", "Fetch"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 
         when (val r = result) {
             Load.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RecGreen) }
-            is Load.Error -> DarkCard { Caps("Fehler", color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = 13.sp) }
+            is Load.Error -> DarkCard { Caps(t("Fehler", "Error"), color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = 13.sp) }
             is Load.Ok -> DarkCard {
-                Caps("Ergebnis")
+                Caps(t("Ergebnis", "Result"))
                 Spacer(Modifier.height(8.dp))
                 SelectionContainer {
                     Text(
@@ -384,7 +385,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Caps("Beschreibung vom Server (Englisch)")
+                Caps(t("Beschreibung vom Server (Englisch)", "Description from the server (English)"))
                 Text(tool.description, color = TextSecondary, fontSize = 12.sp)
             }
         }

@@ -5,14 +5,16 @@ import java.time.LocalDate
 import java.util.Locale
 
 /** Wochenrückblick als Folge von Story-Karten. */
-data class RecapPage(val kicker: String, val big: String, val unit: String, val text: String, val lines: List<Pair<String, String>> = emptyList(), val color: Long)
+data class RecapPage(val kicker: String, val big: String, val unit: String, val text: String, val lines: List<Pair<String, String>> = emptyList(), val color: Long,
+    /** Stabiler Schlüssel (week, sports, highlight, plan, sleep, fitness) – unabhängig von der Sprache. */
+    val key: String = "")
 
 object WeekRecap {
     private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
-    private fun f1(d: Double) = String.format(Locale.GERMANY, "%.1f", d)
+    private fun f1(d: Double) = String.format(I18n.locale, "%.1f", d)
     private fun hm(h: Double): String { val m = Math.round(h * 60).toInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
 
-    private val sportDe = mapOf("Ride" to "Rad", "Run" to "Laufen", "Swim" to "Schwimmen", "Strength" to "Kraft", "Walk" to "Gehen", "Hike" to "Wandern")
+    private val sportDe get() = mapOf("Ride" to t("Rad", "Bike"), "Run" to t("Laufen", "Run"), "Swim" to t("Schwimmen", "Swim"), "Strength" to t("Kraft", "Strength"), "Walk" to t("Gehen", "Walk"), "Hike" to t("Wandern", "Hike"))
 
     /** Montag der Woche, auf die zurückgeblickt wird (ab Sonntag die laufende, sonst die vergangene). */
     fun weekStart(today: LocalDate): LocalDate {
@@ -26,8 +28,8 @@ object WeekRecap {
         val range = "${start.dayOfMonth}.${start.monthValue}. – ${end.dayOfMonth}.${end.monthValue}."
         val pages = mutableListOf<RecapPage>()
         val hours = t.d("hours") ?: 0.0
-        pages += RecapPage("Deine Woche · $range", hm(hours), "h",
-            "${t.optInt("sessions")} Einheiten · Belastung ${t.optInt("load")}", color = 0xFF1ED67A)
+        pages += RecapPage(t("Deine Woche · $range", "Your week · $range"), hm(hours), "h",
+            t("${t.optInt("sessions")} Einheiten · Belastung ${t.optInt("load")}", "${t.optInt("sessions")} sessions · load ${t.optInt("load")}"), color = 0xFF1ED67A, key = "week")
 
         val by = t.optJSONObject("by_sport")
         val dist = t.optJSONObject("by_sport_distance_display")
@@ -35,28 +37,29 @@ object WeekRecap {
             val lines = by.keys().asSequence().map { it to (by.d(it) ?: 0.0) }.sortedByDescending { it.second }.map { (s, h) ->
                 (sportDe[s] ?: s) to (hm(h) + " h" + (dist?.optString(s)?.takeIf { it.isNotBlank() }?.let { " · " + it.replace("km", " km").replace('.', ',') } ?: ""))
             }.toList()
-            pages += RecapPage("Sportarten", lines.size.toString(), if (lines.size == 1) "Sportart" else "Sportarten", "So hast du deine Zeit verteilt.", lines, 0xFF3D8BFF)
+            pages += RecapPage(t("Sportarten", "Sports"), lines.size.toString(), if (lines.size == 1) t("Sportart", "Sport") else t("Sportarten", "Sports"), t("So hast du deine Zeit verteilt.", "How you spent your time."), lines, 0xFF3D8BFF, key = "sports")
         }
 
         val best = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
-        val highlight = listOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen").mapNotNull { (k, l) ->
+        val highlight = listOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen").mapNotNull { (k, l0) ->
+            val l = when (k) { "ride" -> t(l0, "Longest ride"); "run" -> t(l0, "Longest run"); else -> t(l0, "Longest swim") }
             val b = best?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
             val km = Regex("([\\d.]+)\\s*km").find(b.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
-            Triple(l, km, b.optString("date"))
-        }.maxByOrNull { (l, km, _) -> if (l.contains("Rad")) km / 4 else if (l.contains("Schwimm")) km * 4 else km }
+            Triple(l, km, b.optString("date")) to k
+        }.maxByOrNull { (tr, k) -> if (k == "ride") tr.second / 4 else if (k == "swim") tr.second * 4 else tr.second }?.first
         if (highlight != null) {
             val d = runCatching { LocalDate.parse(highlight.third) }.getOrNull()
-            pages += RecapPage("Highlight", f1(highlight.second).removeSuffix(",0"), "km",
-                highlight.first + (d?.let { " am ${weekday(it)}" } ?: ""), color = 0xFFFFC53D)
+            pages += RecapPage("Highlight", f1(highlight.second).removeSuffix(",0").removeSuffix(".0"), "km",
+                highlight.first + (d?.let { t(" am ${weekday(it)}", " on ${weekday(it)}") } ?: ""), color = 0xFFFFC53D, key = "highlight")
         }
 
         summary.optJSONObject("plan_adherence")?.takeIf { it.optInt("planned_graded") > 0 }?.let { a ->
             val pct = a.optInt("completion_pct")
             pages += RecapPage("Plan", "$pct", "%", when {
-                pct >= 90 -> "Fast alles umgesetzt – top!"
-                pct >= 70 -> "Solide Woche, ein paar Einheiten sind ausgefallen."
-                else -> "Diese Woche lief anders als geplant – passiert."
-            }, listOf("Erledigt" to "${a.optInt("completed")} von ${a.optInt("planned_graded")}"), 0xFFFF8A3D)
+                pct >= 90 -> t("Fast alles umgesetzt – top!", "Almost everything done – great!")
+                pct >= 70 -> t("Solide Woche, ein paar Einheiten sind ausgefallen.", "Solid week, a few sessions were missed.")
+                else -> t("Diese Woche lief anders als geplant – passiert.", "This week didn't go to plan – it happens.")
+            }, listOf(t("Erledigt", "Done") to t("${a.optInt("completed")} von ${a.optInt("planned_graded")}", "${a.optInt("completed")} of ${a.optInt("planned_graded")}")), 0xFFFF8A3D, key = "plan")
         }
 
         val nights = sleep?.optJSONArray("nights")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
@@ -64,24 +67,25 @@ object WeekRecap {
         if (nights.isNotEmpty()) {
             fun avg(k: String) = nights.mapNotNull { it.d(k) }.takeIf { it.isNotEmpty() }?.average()
             val asleep = avg("asleep_min")
-            pages += RecapPage("Schlaf", asleep?.let { hm(it / 60) } ?: "–", "h pro Nacht", "Durchschnitt aus ${nights.size} Nächten",
-                listOfNotNull(avg("score")?.let { "Schlaf-Score" to "${Math.round(it)} %" }, avg("hrv_ms")?.let { "HRV" to "${Math.round(it)} ms" },
-                    avg("resting_hr")?.let { "Ruhepuls" to "${Math.round(it)}" }), 0xFF9D92FF)
+            pages += RecapPage(t("Schlaf", "Sleep"), asleep?.let { hm(it / 60) } ?: "–", t("h pro Nacht", "h per night"), t("Durchschnitt aus ${nights.size} Nächten", "Average of ${nights.size} nights"),
+                listOfNotNull(avg("score")?.let { t("Schlaf-Score", "Sleep score") to "${Math.round(it)} %" }, avg("hrv_ms")?.let { "HRV" to "${Math.round(it)} ms" },
+                    avg("resting_hr")?.let { t("Ruhepuls", "Resting HR") to "${Math.round(it)}" }), 0xFF9D92FF, key = "sleep")
         }
 
         pmc?.d("ctl")?.let { ctl ->
             val ramp = pmc.d("ramp_rate")
             pages += RecapPage("Fitness", Math.round(ctl).toString(), "CTL", when {
-                ramp == null -> "Deine aktuelle Fitness."
-                ramp > 0.3 -> "Steigend (+${f1(ramp)} pro Woche) – du wirst fitter."
-                ramp < -0.3 -> "Leicht fallend (${f1(ramp)} pro Woche) – Erholung zahlt sich aus."
-                else -> "Stabil – gute Basis für die nächste Woche."
-            }, listOfNotNull(pmc.d("tsb")?.let { "Form" to (if (it > 0) "+" else "") + Math.round(it) }), 0xFF3FC1E8)
+                ramp == null -> t("Deine aktuelle Fitness.", "Your current fitness.")
+                ramp > 0.3 -> t("Steigend (+${f1(ramp)} pro Woche) – du wirst fitter.", "Rising (+${f1(ramp)} per week) – you're getting fitter.")
+                ramp < -0.3 -> t("Leicht fallend (${f1(ramp)} pro Woche) – Erholung zahlt sich aus.", "Slightly falling (${f1(ramp)} per week) – recovery pays off.")
+                else -> t("Stabil – gute Basis für die nächste Woche.", "Stable – a good base for next week.")
+            }, listOfNotNull(pmc.d("tsb")?.let { "Form" to (if (it > 0) "+" else "") + Math.round(it) }), 0xFF3FC1E8, key = "fitness")
         }
         return pages
     }
 
-    private fun weekday(d: LocalDate) = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[d.dayOfWeek.value - 1]
+    private fun weekday(d: LocalDate) = (if (I18n.en) listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        else listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"))[d.dayOfWeek.value - 1]
 }
 
 /** Alles, was die Teilen-Karten der Woche brauchen. */
@@ -101,18 +105,18 @@ data class WeekShare(
     val raceName: String?, val daysToRace: Long?,
 ) {
     val motto: String get() = when {
-        hours >= 10 -> "VOLLGAS-\nWOCHE."
-        (planPct ?: 0) >= 90 && (planTotal ?: 0) >= 4 -> "PLAN\nDURCHGEZOGEN."
-        highlightSport == "ride" && (highlightKm ?: 0.0) >= 50 -> "KILOMETER\nSAMMELN."
-        highlightSport == "run" && (highlightKm ?: 0.0) >= 15 -> "LANGER\nATEM."
-        (sleepAvgMin ?: 0.0) >= 450 -> "GUT\nERHOLT."
-        hours < 3 -> "KRAFT\nTANKEN."
-        else -> "WEITER\nGEHT'S."
+        hours >= 10 -> t("VOLLGAS-\nWOCHE.", "FULL-GAS\nWEEK.")
+        (planPct ?: 0) >= 90 && (planTotal ?: 0) >= 4 -> t("PLAN\nDURCHGEZOGEN.", "PLAN\nNAILED.")
+        highlightSport == "ride" && (highlightKm ?: 0.0) >= 50 -> t("KILOMETER\nSAMMELN.", "COLLECTING\nKILOMETRES.")
+        highlightSport == "run" && (highlightKm ?: 0.0) >= 15 -> t("LANGER\nATEM.", "IN IT FOR\nTHE LONG RUN.")
+        (sleepAvgMin ?: 0.0) >= 450 -> t("GUT\nERHOLT.", "WELL\nRECOVERED.")
+        hours < 3 -> t("KRAFT\nTANKEN.", "RECHARGE\nTIME.")
+        else -> t("WEITER\nGEHT'S.", "ON WE\nGO.")
     }
 }
 
 object WeekShareBuilder {
-    private val dayNames = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+    private val dayNames get() = if (I18n.en) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
     fun sportKey(s: String?) = when (s?.lowercase()) {
         "ride", "cycling", "bike", "virtualride" -> "ride"

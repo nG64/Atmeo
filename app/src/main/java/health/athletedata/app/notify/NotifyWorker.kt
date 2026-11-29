@@ -19,6 +19,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     override suspend fun doWork(): Result {
         val prefs = appPrefs(applicationContext)
+        health.athletedata.app.I18n.load(prefs)
         val key = prefs.getString("api_key", "").orEmpty()
         if (key.isBlank()) return Result.success()
         val s = NotifySettings.load(prefs)

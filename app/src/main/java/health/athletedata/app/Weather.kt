@@ -28,16 +28,16 @@ object Weather {
         val date: String, val windows: List<Window>, val hints: List<String>, val location: String?,
         val sunrise: String? = null, val sunset: String? = null,
     ) {
-        /** Kleidungstipp je Fenster ("Morgens" → "Winterjacke, …"). */
+        /** Kleidungstipp je Fenster (t("Morgens", "Morning") → "Winterjacke, …"). */
         val clothing: List<Pair<String, String>> get() = windows.map { it.label to clothing(it) }
         /** Hinweis aufs Licht, wenn ein Pendelfenster im Dunkeln liegt. */
         val lightHint: String? get() {
             val rise = sunrise?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
             val set = sunset?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
             val parts = mutableListOf<String>()
-            if (rise != null && rise.isAfter(java.time.LocalTime.of(6, 30)) && windows.any { it.label == "Morgens" }) parts += "morgens bis ${Pool.fmt(rise)}"
-            if (set != null && set.isBefore(java.time.LocalTime.of(19, 0)) && windows.any { it.label == "Nachmittags" }) parts += "ab ${Pool.fmt(set)}"
-            return if (parts.isEmpty()) null else "🔦 Licht nicht vergessen – dunkel " + parts.joinToString(" und ")
+            if (rise != null && rise.isAfter(java.time.LocalTime.of(6, 30)) && windows.any { it.label == t("Morgens", "Morning") }) parts += t("morgens bis ${Pool.fmt(rise)}", "in the morning until ${Pool.fmt(rise)}")
+            if (set != null && set.isBefore(java.time.LocalTime.of(19, 0)) && windows.any { it.label == t("Nachmittags", "Afternoon") }) parts += t("ab ${Pool.fmt(set)}", "from ${Pool.fmt(set)}")
+            return if (parts.isEmpty()) null else t("🔦 Licht nicht vergessen – dunkel ", "🔦 Don't forget your lights – dark ") + parts.joinToString(t(" und ", " and "))
         }
     }
 
@@ -45,16 +45,16 @@ object Weather {
     fun clothing(w: Window): String {
         val f = w.feelsMin
         val base = when {
-            f <= -3 -> "Winterjacke, Thermohose, dicke Handschuhe, Überschuhe, Mütze & Buff"
-            f <= 2 -> "Winterjacke, lange Hose, dicke Handschuhe, Überschuhe, Mütze"
-            f <= 7 -> "Thermojacke, lange Hose, Handschuhe, Überschuhe"
-            f <= 12 -> "Langarm + Weste, Knielinge, dünne Handschuhe"
-            f <= 17 -> "Kurzarm + Armlinge, Weste dabei"
-            else -> "Kurz-kurz"
+            f <= -3 -> t("Winterjacke, Thermohose, dicke Handschuhe, Überschuhe, Mütze & Buff", "Winter jacket, thermal tights, thick gloves, overshoes, cap & buff")
+            f <= 2 -> t("Winterjacke, lange Hose, dicke Handschuhe, Überschuhe, Mütze", "Winter jacket, long tights, thick gloves, overshoes, cap")
+            f <= 7 -> t("Thermojacke, lange Hose, Handschuhe, Überschuhe", "Thermal jacket, long tights, gloves, overshoes")
+            f <= 12 -> t("Langarm + Weste, Knielinge, dünne Handschuhe", "Long sleeves + gilet, knee warmers, thin gloves")
+            f <= 17 -> t("Kurzarm + Armlinge, Weste dabei", "Short sleeves + arm warmers, gilet in the pocket")
+            else -> t("Kurz-kurz", "Shorts and short sleeves")
         }
         val extra = listOfNotNull(
-            if (w.rainProb >= 50 || w.rainMm >= 0.5) "Regenjacke" else null,
-            if (w.gustMax >= 40 && f > 7) "Windweste" else null,
+            if (w.rainProb >= 50 || w.rainMm >= 0.5) t("Regenjacke", "Rain jacket") else null,
+            if (w.gustMax >= 40 && f > 7) t("Windweste", "Wind gilet") else null,
         )
         return (listOf(base) + extra).joinToString(", ")
     }
@@ -82,12 +82,12 @@ object Weather {
             return Window(label, t.min(), t.max(), feels.at().minOrNull() ?: t.min(),
                 (prob.at().maxOrNull() ?: 0.0).toInt(), mm.at().sum(), wind.at().maxOrNull() ?: 0.0, gust.at().maxOrNull() ?: 0.0)
         }
-        val ws = listOfNotNull(window("Morgens", 5, 9), window("Nachmittags", 15, 19))
+        val ws = listOfNotNull(window(t("Morgens", "Morning"), 5, 9), window(t("Nachmittags", "Afternoon"), 15, 19))
         if (ws.isEmpty()) return null
         val hints = mutableListOf<String>()
-        if (ws.any { it.tempMin <= 1 }) hints += "Glätte möglich – vorsichtig in Kurven"
-        if (ws.any { it.rainProb >= 50 }) hints += "Regenjacke einpacken"
-        if (ws.any { it.gustMax >= 40 }) hints += "Kräftige Böen"
+        if (ws.any { it.tempMin <= 1 }) hints += t("Glätte möglich – vorsichtig in Kurven", "Possible ice – careful in corners")
+        if (ws.any { it.rainProb >= 50 }) hints += t("Regenjacke einpacken", "Pack a rain jacket")
+        if (ws.any { it.gustMax >= 40 }) hints += t("Kräftige Böen", "Strong gusts")
         val daily = forecast.optJSONObject("daily")
         val di = daily?.optJSONArray("time")?.let { t -> (0 until t.length()).firstOrNull { t.optString(it) == date } }
         fun dailyTime(k: String) = di?.let { daily.optJSONArray(k)?.optString(it) }?.takeIf { it.length >= 16 }?.substring(11, 16)
@@ -99,7 +99,7 @@ object Weather {
 
     data class Warning(val title: String, val text: String, val dates: List<String>)
 
-    private val metricDe = mapOf("hrv" to "HRV", "rhr" to "Ruhepuls", "sleep_score" to "Schlaf-Score", "sleepScore" to "Schlaf-Score")
+    private val metricDe get() = mapOf("hrv" to "HRV", "rhr" to t("Ruhepuls", "Resting HR"), "sleep_score" to t("Schlaf-Score", "Sleep score"), "sleepScore" to t("Schlaf-Score", "Sleep score"))
 
     /** Ungünstige Ausreißer der letzten [days] Tage: HRV runter, Ruhepuls rauf, Schlaf-Score runter. */
     fun warning(anomalies: JSONObject?, today: String, days: Int = 2): Warning? {
@@ -113,13 +113,13 @@ object Weather {
         if (bad.isEmpty()) return null
         val names = bad.map { metricDe[it.optString("metric")] ?: it.optString("metric") }.distinct()
         val strong = names.size >= 2
-        val title = if (strong) "Achtung: mehrere Werte auffällig" else "${names[0]} auffällig"
+        val title = if (strong) t("Achtung: mehrere Werte auffällig", "Heads up: several values unusual") else t("${names[0]} auffällig", "${names[0]} unusual")
         val text = buildString {
-            append(names.joinToString(" und "))
-            append(if (names.size > 1) " liegen" else " liegt")
-            append(" deutlich außerhalb deines Normalbereichs. ")
-            append(if (strong) "Das kann auf einen Infekt oder zu viel Belastung hindeuten – heute lieber Erholung."
-                   else "Achte auf Anzeichen wie Halskratzen oder Müdigkeit und trainiere heute eher locker.")
+            append(names.joinToString(t(" und ", " and ")))
+            append(if (names.size > 1) t(" liegen", " are") else t(" liegt", " is"))
+            append(t(" deutlich außerhalb deines Normalbereichs. ", " clearly outside your normal range. "))
+            append(if (strong) t("Das kann auf einen Infekt oder zu viel Belastung hindeuten – heute lieber Erholung.", "This can point to an infection or too much load – better recover today.")
+                   else t("Achte auf Anzeichen wie Halskratzen oder Müdigkeit und trainiere heute eher locker.", "Watch for signs like a scratchy throat or tiredness and keep training easy today."))
         }
         return Warning(title, text, bad.map { it.optString("date") }.distinct())
     }

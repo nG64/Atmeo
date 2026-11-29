@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,10 +75,10 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("A-Rennen", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            Text(t("A-Rennen", "A race"), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Lime).padding(horizontal = 8.dp, vertical = 3.dp))
             Spacer(Modifier.width(6.dp))
-            Text(season.raceType?.let { if (it.contains("Triathlon", true)) "Triathlon" else it } ?: "Wettkampf",
+            Text(season.raceType?.let { if (it.contains("Triathlon", true)) "Triathlon" else it } ?: t("Wettkampf", "Race"),
                 color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
             Spacer(Modifier.weight(1f))
@@ -85,16 +86,16 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Text(season.raceName, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", color = TextSecondary, fontSize = 13.sp)
+        Text(t("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", "${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · $days days to go"), color = TextSecondary, fontSize = 13.sp)
         season.otherRaces.minByOrNull { it.date }?.let { r ->
-            Text("Vorher: ${r.name} · ${prettyDate(r.date.toString())} · noch ${ChronoUnit.DAYS.between(today, r.date)} Tage",
+            Text(t("Vorher: ${r.name} · ${prettyDate(r.date.toString())} · noch ${ChronoUnit.DAYS.between(today, r.date)} Tage", "Before that: ${r.name} · ${prettyDate(r.date.toString())} · ${ChronoUnit.DAYS.between(today, r.date)} days to go"),
                 color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
             Metric("Fitness", cur.fmt(), Modifier.weight(1f), size = 20, color = LoadBlue, info = Info.FITNESS)
-            Metric("Soll heute", soll.fmt(), Modifier.weight(1f), size = 20, info = Info.SEASON)
-            Metric("Ziel", season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = Lime, info = Info.SEASON)
+            Metric(t("Soll heute", "Target today"), soll.fmt(), Modifier.weight(1f), size = 20, info = Info.SEASON)
+            Metric(t("Ziel", "Goal"), season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = Lime, info = Info.SEASON)
         }
         Spacer(Modifier.height(10.dp))
         // Fortschritt Richtung Ziel, mit Markierung für das heutige Soll
@@ -108,7 +109,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % der Ziel-Fitness erreicht", color = TextSecondary, fontSize = 11.sp)
+        Text(t("${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % der Ziel-Fitness erreicht", "${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % of target fitness reached"), color = TextSecondary, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (phase != null) Pill(phase.phase.title, phaseColor(phase.phase))
@@ -117,9 +118,9 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
                 val d = cur - soll
                 Text(
                     when {
-                        d >= 1 -> "${d.fmt()} über Soll"
-                        d <= -1 -> "${(-d).fmt()} unter Soll"
-                        else -> "genau im Soll"
+                        d >= 1 -> t("${d.fmt()} über Soll", "${d.fmt()} above target")
+                        d <= -1 -> t("${(-d).fmt()} unter Soll", "${(-d).fmt()} below target")
+                        else -> t("genau im Soll", "right on target")
                     },
                     color = if (d >= -1) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 )
@@ -137,8 +138,8 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
     val state by vm.season.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Saison")
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Saison", "Season"))
         }
         val prediction by vm.prediction.collectAsState()
         LoadContent(state, Modifier, onRetry = { vm.loadSeason(force = true) }) { season ->
@@ -198,14 +199,14 @@ fun SeasonContent(
     ) {
         SeasonCard(s) {}
         DarkCard(padding = 14.dp) {
-            Caps("Trainingsbogen", Modifier.padding(start = 4.dp), info = Info.ARC)
+            Caps(t("Trainingsbogen", "Training arc"), Modifier.padding(start = 4.dp), info = Info.ARC)
             Spacer(Modifier.height(10.dp))
             ArcChart(s, today)
             Spacer(Modifier.height(12.dp))
             Legend()
         }
         DarkCard {
-            Caps("Phasen", info = Info.PHASES)
+            Caps(t("Phasen", "Phases"), info = Info.PHASES)
             s.phases.forEach { p ->
                 val active = !today.isBefore(p.start) && !today.isAfter(p.end)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +218,7 @@ fun SeasonContent(
                 if (active) {
                     val total = ChronoUnit.DAYS.between(p.start, p.end) + 1
                     val done = ChronoUnit.DAYS.between(p.start, today) + 1
-                    Text("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", color = phaseColor(p.phase), fontSize = 12.sp, modifier = Modifier.padding(start = 22.dp))
+                    Text(t("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", "Week ${(done + 6) / 7} of ${(total + 6) / 7}"), color = phaseColor(p.phase), fontSize = 12.sp, modifier = Modifier.padding(start = 22.dp))
                 }
             }
         }
@@ -225,23 +226,23 @@ fun SeasonContent(
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
         PredictionCard(prediction, s.raceName)
         DarkCard {
-            Caps("Auf Kurs?", info = Info.ON_TRACK)
+            Caps(t("Auf Kurs?", "On track?"), info = Info.ON_TRACK)
             Spacer(Modifier.height(10.dp))
             val need = s.requiredRampPerWeek(today)
             val last4 = s.history.filter { it.ctl != null && !it.date.isBefore(today.minusDays(28)) }
             val actualRamp = if (last4.size >= 2) (last4.last().ctl!! - last4.first().ctl!!) /
                 (ChronoUnit.DAYS.between(last4.first().date, last4.last().date) / 7.0).coerceAtLeast(1.0) else null
             MetricRow(
-                { m -> Metric("Nötig", need?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = "CTL pro Woche") },
-                { m -> Metric("Zuletzt", actualRamp?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = "Ø letzte 4 Wochen",
+                { m -> Metric(t("Nötig", "Needed"), need?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = t("CTL pro Woche", "CTL per week")) },
+                { m -> Metric(t("Zuletzt", "Recently"), actualRamp?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = t("Ø letzte 4 Wochen", "Avg last 4 weeks"),
                     color = if (actualRamp != null && need != null && actualRamp >= need) RecGreen else RecYellow) },
-                { m -> Metric("Abstand", cur?.let { (if (it - s.targetAt(today) > 0) "+" else "") + (it - s.targetAt(today)).fmt() } ?: "–", m, size = 20, sub = "zum Soll") },
+                { m -> Metric(t("Abstand", "Gap"), cur?.let { (if (it - s.targetAt(today) > 0) "+" else "") + (it - s.targetAt(today)).fmt() } ?: "–", m, size = 20, sub = t("zum Soll", "to target")) },
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Die Soll-Kurve steigt gleichmäßig von deiner Fitness am Saisonstart (${prettyDate(s.seasonStart.toString())}: ${s.startCtl.fmt()}) " +
-                    "bis zum Ziel ${s.targetCtl.fmt()} am Ende der Spitze und fällt im Tapering leicht ab. Sie ist eine Orientierung, kein Muss – " +
-                    "Erholungswochen liegen bewusst darunter.",
+                t("Die Soll-Kurve steigt gleichmäßig von deiner Fitness am Saisonstart (${prettyDate(s.seasonStart.toString())}: ${s.startCtl.fmt()}) ", "The target curve rises evenly from your fitness at season start (${prettyDate(s.seasonStart.toString())}: ${s.startCtl.fmt()}) ") +
+                    t("bis zum Ziel ${s.targetCtl.fmt()} am Ende der Spitze und fällt im Tapering leicht ab. Sie ist eine Orientierung, kein Muss – ", "to the goal of ${s.targetCtl.fmt()} at the end of the peak phase and drops slightly during the taper. It is a guide, not a must – ") +
+                    t("Erholungswochen liegen bewusst darunter.", "recovery weeks are meant to sit below it."),
                 color = TextSecondary, fontSize = 12.sp,
             )
         }
@@ -266,10 +267,10 @@ private fun Legend() {
     }
     androidx.compose.foundation.layout.FlowRow {
         item(LoadBlue, "Fitness (CTL)")
-        item(LoadBlue.copy(alpha = 0.7f), "Soll-Kurve", dashed = true)
-        item(Lime, "Ziel", dashed = true)
-        item(TextPrimary, "Belastung/Woche", bar = true)
-        item(TextSecondary, "Geplant", bar = true)
+        item(LoadBlue.copy(alpha = 0.7f), t("Soll-Kurve", "Target curve"), dashed = true)
+        item(Lime, t("Ziel", "Goal"), dashed = true)
+        item(TextPrimary, t("Belastung/Woche", "Load/week"), bar = true)
+        item(TextSecondary, t("Geplant", "Planned"), bar = true)
     }
 }
 
@@ -355,10 +356,10 @@ private fun ArcChart(s: Season, today: LocalDate) {
         // Heute + Rennen
         val xt = x(today)
         drawLine(TextPrimary, Offset(xt, top), Offset(xt, bottom), strokeWidth = 2f)
-        drawContext.canvas.nativeCanvas.drawText("HEUTE", xt - boldPaint.measureText("HEUTE") / 2, top - 10f, boldPaint)
+        drawContext.canvas.nativeCanvas.drawText(t("HEUTE", "TODAY"), xt - boldPaint.measureText(t("HEUTE", "TODAY")) / 2, top - 10f, boldPaint)
         val xr = x(s.raceDate)
         drawLine(TextPrimary, Offset(xr, top), Offset(xr, bottom), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
-        val rl = "RENNEN"
+        val rl = t("RENNEN", "RACE")
         drawContext.canvas.nativeCanvas.drawText(rl, (xr - boldPaint.measureText(rl)).coerceAtLeast(left), top - 10f, boldPaint)
         s.otherRaces.forEach { r ->
             val xb = x(r.date)
@@ -371,7 +372,8 @@ private fun ArcChart(s: Season, today: LocalDate) {
 
         // Monatsbeschriftung
         var m = start.withDayOfMonth(1).plusMonths(1)
-        val months = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+        val months = if (health.athletedata.app.I18n.en) listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        else listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
         while (m.isBefore(end)) {
             val mx = x(m)
             drawLine(Track, Offset(mx, bottom), Offset(mx, bottom + 8f), strokeWidth = 2f)

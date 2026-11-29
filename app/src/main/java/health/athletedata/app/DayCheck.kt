@@ -24,7 +24,7 @@ object DayCheck {
             val a = runCatching { OffsetDateTime.parse(s).atZoneSameInstant(zone) }.getOrNull() ?: return@mapNotNull null
             val b = runCatching { OffsetDateTime.parse(en).atZoneSameInstant(zone) }.getOrNull() ?: return@mapNotNull null
             if (a.toLocalDate() != date) return@mapNotNull null
-            Event(e.optString("summary").ifBlank { "Termin" }, a.toLocalTime(),
+            Event(e.optString("summary").ifBlank { t("Termin", "Appointment") }, a.toLocalTime(),
                 if (b.toLocalDate() == date) b.toLocalTime() else LocalTime.of(23, 59), e.optBoolean("planMirror"))
         }.sortedBy { it.start }
     }

@@ -1,5 +1,6 @@
 package health.athletedata.app.widget
 
+import health.athletedata.app.t
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -47,9 +48,11 @@ data class CountdownData(
 )
 
 object CountdownDataSource {
-    private val months = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
+    private val months get() = if (health.athletedata.app.I18n.en) listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        else listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
 
-    fun dateText(d: LocalDate) = "${d.dayOfMonth}. ${months[d.monthValue - 1]} ${d.year}"
+    fun dateText(d: LocalDate) = if (health.athletedata.app.I18n.en) "${d.dayOfMonth} ${months[d.monthValue - 1]} ${d.year}"
+        else "${d.dayOfMonth}. ${months[d.monthValue - 1]} ${d.year}"
 
     fun read(context: Context, today: LocalDate = LocalDate.now()): CountdownData? {
         val prefs = appPrefs(context)
@@ -66,7 +69,7 @@ object CountdownDataSource {
             .filter { !it.isNull("ctl") }.maxByOrNull { it.optString("date") }?.optDouble("ctl")?.takeIf { !it.isNaN() }
         val start = prefs.getString("season_start", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: Season.monday(today)
         val phase = Season.phases(date, start).firstOrNull { !today.isBefore(it.start) && !today.isAfter(it.end) }?.phase?.title
-        return CountdownData(ovName.ifBlank { goal.name ?: "Zielrennen" }, date, ChronoUnit.DAYS.between(today, date),
+        return CountdownData(ovName.ifBlank { goal.name ?: t("Zielrennen", "Goal race") }, date, ChronoUnit.DAYS.between(today, date),
             phase, ctl, target, goal.type)
     }
 
@@ -83,6 +86,7 @@ class CountdownWidget : GlanceAppWidget() {
     override val sizeMode = androidx.glance.appwidget.SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        health.athletedata.app.I18n.load(appPrefs(context))
         val data = CountdownDataSource.read(context)
         val bg = runCatching {
             val f = backgroundFile(context)
@@ -135,7 +139,7 @@ private fun CountdownContent(d: CountdownData?, bg: android.graphics.Bitmap?) {
 @Composable
 private fun CountdownInner(d: CountdownData?) {
     if (d == null) {
-        Text("Öffne die App einmal, damit dein Zielrennen geladen wird.",
+        Text(t("Öffne die App einmal, damit dein Zielrennen geladen wird.", "Open the app once so your goal race is loaded."),
             style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
         return
     }
@@ -150,7 +154,7 @@ private fun CountdownInner(d: CountdownData?) {
                     style = TextStyle(color = ColorProvider(white), fontSize = 46.sp, fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    when { d.days == 0L -> "Renntag!"; d.days < 0 -> "geschafft"; d.days == 1L -> "Tag bis"; else -> "Tage bis" },
+                    when { d.days == 0L -> t("Renntag!", "Race day!"); d.days < 0 -> "geschafft"; d.days == 1L -> t("Tag bis", "day to"); else -> t("Tage bis", "days to") },
                     style = TextStyle(color = ColorProvider(white), fontSize = 14.sp),
                 )
             }

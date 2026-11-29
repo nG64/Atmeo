@@ -1,5 +1,6 @@
 package health.athletedata.app.widget
 
+import health.athletedata.app.t
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -39,8 +40,8 @@ data class WidgetData(
 )
 
 object WidgetDataSource {
-    private val verdicts = mapOf("go_hard" to "Hart trainieren", "steady" to "Normales Training", "easy" to "Eher locker", "rest" to "Erholung")
-    private val weekdays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+    private val verdicts get() = mapOf("go_hard" to t("Hart trainieren", "Train hard"), "steady" to t("Normales Training", "Normal training"), "easy" to t("Eher locker", "Take it easy"), "rest" to t("Erholung", "Recovery"))
+    private val weekdays get() = if (health.athletedata.app.I18n.en) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
     fun read(context: Context, today: LocalDate = LocalDate.now()): WidgetData {
         val cache = DiskCache(context)
@@ -55,7 +56,7 @@ object WidgetDataSource {
             .minByOrNull { it.optString("date") }
         val nextWhen = next?.optString("date")?.let { d ->
             val ld = runCatching { LocalDate.parse(d) }.getOrNull()
-            when (ld) { null -> d; today -> "heute"; today.plusDays(1) -> "morgen"; else -> weekdays[ld.dayOfWeek.value - 1] + ", ${ld.dayOfMonth}.${ld.monthValue}." }
+            when (ld) { null -> d; today -> t("heute", "today"); today.plusDays(1) -> t("morgen", "tomorrow"); else -> weekdays[ld.dayOfWeek.value - 1] + ", ${ld.dayOfMonth}.${ld.monthValue}." }
         }
         return WidgetData(
             r?.optDouble("readiness_score")?.takeIf { !it.isNaN() }?.toInt(),
@@ -69,6 +70,7 @@ object WidgetDataSource {
 
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        health.athletedata.app.I18n.load(health.athletedata.app.appPrefs(context))
         val data = WidgetDataSource.read(context)
         val px = (context.resources.displayMetrics.density * 64).toInt()
         val orbR = OrbBitmap.render(context, (data.readiness ?: 0) / 100f, readinessColor(data.readiness).toArgbInt(), px, data.readiness?.toString() ?: "–", "%")
@@ -105,25 +107,25 @@ private fun WidgetContent(d: WidgetData, orbReadiness: android.graphics.Bitmap? 
     ) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
             if (orbReadiness != null) {
-                androidx.glance.Image(androidx.glance.ImageProvider(orbReadiness), "Bereitschaft", GlanceModifier.width(58.dp).height(58.dp))
+                androidx.glance.Image(androidx.glance.ImageProvider(orbReadiness), t("Bereitschaft", "Readiness"), GlanceModifier.width(58.dp).height(58.dp))
                 Spacer(GlanceModifier.width(6.dp))
             }
             if (orbSleep != null) {
-                androidx.glance.Image(androidx.glance.ImageProvider(orbSleep), "Schlaf", GlanceModifier.width(44.dp).height(44.dp))
+                androidx.glance.Image(androidx.glance.ImageProvider(orbSleep), t("Schlaf", "Sleep"), GlanceModifier.width(44.dp).height(44.dp))
                 Spacer(GlanceModifier.width(10.dp))
             }
             Column {
-                Text(d.verdict ?: "Noch keine Daten", style = TextStyle(color = ColorProvider(white), fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                Text(listOfNotNull("Bereitschaft · Schlaf", d.hrv?.let { "HRV $it ms" }).joinToString(" · "),
+                Text(d.verdict ?: t("Noch keine Daten", "No data yet"), style = TextStyle(color = ColorProvider(white), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                Text(listOfNotNull(t("Bereitschaft · Schlaf", "Readiness · sleep"), d.hrv?.let { "HRV $it ms" }).joinToString(" · "),
                     style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp))
             }
         }
         Spacer(GlanceModifier.height(8.dp))
         if (d.nextTitle != null) {
-            Text("ALS NÄCHSTES · ${d.nextWhen?.uppercase() ?: ""}", style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+            Text(t("ALS NÄCHSTES · ${d.nextWhen?.uppercase() ?: ""}", "UP NEXT · ${d.nextWhen?.uppercase() ?: ""}"), style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
             Text(d.nextTitle, maxLines = 2, style = TextStyle(color = ColorProvider(white), fontSize = 13.sp))
         } else {
-            Text("Keine offene Einheit geplant", style = TextStyle(color = ColorProvider(grey), fontSize = 12.sp))
+            Text(t("Keine offene Einheit geplant", "No open session planned"), style = TextStyle(color = ColorProvider(grey), fontSize = 12.sp))
         }
     }
 }

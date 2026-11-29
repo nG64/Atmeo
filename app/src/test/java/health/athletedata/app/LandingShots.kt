@@ -44,17 +44,26 @@ import java.time.LocalDate
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h866dp-xxhdpi")
 class LandingShots {
-    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+    /** Beispieldaten neutral machen: keine echten Orte, Namen oder Rennen auf der öffentlichen Seite. */
+    private fun neutral(t: String) = t
+        .replace("Bottrop Gravel/Offroad-Radfahren", "Morgenrunde")
+        .replace("Bochum Gravel/Offroad-Radfahren", "Feierabendrunde")
+        .replace("Bottrop, North Rhine-Westphalia, Germany", "Musterstadt")
+        .replace("Bottrop", "Musterstadt").replace("Bochum", "Musterstadt")
+        .replace("Base Ladder | Team Visma | Lease a Bike", "Indoor-Intervalle")
+
+    private fun res(name: String) = neutral(javaClass.classLoader!!.getResource(name)!!.readText())
     private fun json(name: String) = JSONObject(res(name))
 
     @Before fun setup() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
         health.athletedata.app.ui.Motion.enabled = false
+        I18n.lang = "de"
     }
 
-    private val tabs = listOf(
-        "Heute" to Icons.Filled.FavoriteBorder, "Plan" to Icons.Filled.CalendarMonth, "Schlaf" to Icons.Filled.Bedtime,
-        "Fortschritt" to Icons.Filled.ShowChart, "Tools" to Icons.Filled.Apps,
+    private val tabs get() = listOf(
+        t("Heute", "Today") to Icons.Filled.FavoriteBorder, "Plan" to Icons.Filled.CalendarMonth, t("Schlaf", "Sleep") to Icons.Filled.Bedtime,
+        t("Fortschritt", "Progress") to Icons.Filled.ShowChart, "Tools" to Icons.Filled.Apps,
     )
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -94,11 +103,16 @@ class LandingShots {
 
     private fun season(): Season {
         val rows = json("history.json").getJSONArray("rows").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-        return Season("Challenge Roth", "Langdistanz-Triathlon", LocalDate.of(2027, 7, 4), 110.0,
+        return Season("Langdistanz Musterstadt", "Langdistanz-Triathlon", LocalDate.of(2027, 7, 4), 110.0,
             LocalDate.of(2026, 11, 23), 75.1, Season.dayPoints(rows), Season.plannedWeekly(json("plan120.json")))
     }
 
-    @Test fun heute() = phone("1_heute", 0) { m ->
+    @Test fun heute() = today("1_heute")
+
+    /** Dieselbe Startseite auf Englisch – zeigt die Sprachauswahl. */
+    @Test fun todayEnglish() { I18n.lang = "en"; try { today("1_today_en") } finally { I18n.lang = "de" } }
+
+    private fun today(file: String) = phone(file, 0) { m ->
         val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
             .put("recovery_components", JSONObject("{\"hrv\":12.9,\"rhr\":8.7,\"sleepContribution\":6.6,\"sleepDebt\":-7.3}"))
         val p = json("pmc.json").put("form_status", "slightly fresh").put("tsb", 10.9)
@@ -107,8 +121,8 @@ class LandingShots {
         val acts = JSONObject(res("activities.json").replace("TODAY", today))
         val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", LocalDate.now().plusDays(1).toString()))
         health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), m, onRetry = {}) {
-            health.athletedata.app.ui.TodayContent(it, name = "Stefan", now = Greeting.Now(2.0, 3), hour = 7,
-                season = season(), milestones = listOf(Milestone("a", "⏳", "Noch 217 Tage bis Challenge Roth", "Jede Einheit bringt dich näher ran.")))
+            health.athletedata.app.ui.TodayContent(it, name = "Alex", now = Greeting.Now(2.0, 3), hour = 7,
+                season = season(), milestones = listOf(Milestone("a", "⏳", t("Noch 217 Tage bis Langdistanz Musterstadt", "217 days to Langdistanz Musterstadt"), t("Jede Einheit bringt dich näher ran.", "Every session brings you closer."))))
         }
     }
 

@@ -44,7 +44,7 @@
   {
    "version": "3.4.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "e3f311071283cea23dd558d8c410f3e46d37261a",
    "apk": "dist/atmeo.apk",
    "title": "Zielzeit für jede Distanz",
    "changes": [
@@ -53,6 +53,20 @@
     "Schätzung passt sich der Distanz an: kürzere Rennen mit höherer Intensität und weniger Ermüdung",
     "Einstellungen: „Meine Verpflegung“ – eigene Produkte für die Verpflegungstipps eintragen",
     "Allgemeiner gehalten: keine persönlichen Angaben mehr fest im Code"
+   ]
+  },
+  {
+   "version": "3.5.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Deutsch & English",
+   "changes": [
+    "Sprachauswahl Deutsch / English in den Einstellungen – die ganze App wechselt sofort",
+    "Auch Benachrichtigungen, Widgets, Teilen-Karten und alle Erklärungen (ⓘ) auf Englisch",
+    "Tools: Kategorien und Namen auf Englisch, Beschreibungen kommen dann direkt vom Server",
+    "Neutrale Beispiel-Screenshots auf der GitHub-Seite, plus ein englischer Screenshot",
+    "Texte von athletedata selbst (z. B. Einheiten-Namen oder Coach-Plan) bleiben in ihrer Originalsprache"
    ]
   }
  ]

@@ -23,24 +23,24 @@ object Greeting {
     }
 
     fun salutation(hour: Int) = when (hour) {
-        in 5..10 -> "Guten Morgen"
-        in 11..17 -> "Hallo"
-        in 18..22 -> "Guten Abend"
-        else -> "Gute Nacht"
+        in 5..10 -> t("Guten Morgen", "Good morning")
+        in 11..17 -> t("Hallo", "Hello")
+        in 18..22 -> t("Guten Abend", "Good evening")
+        else -> t("Gute Nacht", "Good night")
     }
 
     /** WMO-Wettercode in Worten. */
     fun sky(code: Int) = when (code) {
-        0 -> "klar"
-        1, 2 -> "leicht bewölkt"
-        3 -> "bewölkt, trocken"
-        45, 48 -> "Nebel"
-        51, 53, 55, 56, 57 -> "Nieselregen"
-        61, 63, 66, 80, 81 -> "Regen"
-        65, 67, 82 -> "starker Regen"
-        71, 73, 75, 77, 85, 86 -> "Schnee"
-        95, 96, 99 -> "Gewitter"
-        else -> "trocken"
+        0 -> t("klar", "clear")
+        1, 2 -> t("leicht bewölkt", "partly cloudy")
+        3 -> t("bewölkt, trocken", "cloudy, dry")
+        45, 48 -> t("Nebel", "fog")
+        51, 53, 55, 56, 57 -> t("Nieselregen", "drizzle")
+        61, 63, 66, 80, 81 -> t("Regen", "rain")
+        65, 67, 82 -> t("starker Regen", "heavy rain")
+        71, 73, 75, 77, 85, 86 -> t("Schnee", "snow")
+        95, 96, 99 -> t("Gewitter", "thunderstorm")
+        else -> t("trocken", "dry")
     }
 
     fun weather(now: Now?) = now?.let { "${kotlin.math.round(it.temp).toInt()} °C, ${sky(it.code)}" }
@@ -60,11 +60,11 @@ object Greeting {
         val open = todays.filterNot { done(it) }
         val tomorrow = all.filter { it.optString("date") == today.plusDays(1).toString() && !isRest(it) }
         val day = when {
-            open.size == 1 -> "${short(open[0].optString("title"))} steht an"
-            open.size > 1 -> "${open.size} Einheiten stehen an"
-            todays.isNotEmpty() && hour >= 12 && tomorrow.isNotEmpty() -> "Heute alles erledigt 💪 Morgen: ${short(tomorrow[0].optString("title"))}"
-            todays.isNotEmpty() -> "Heute alles erledigt 💪"
-            else -> "Ruhetag – gönn dir Erholung"
+            open.size == 1 -> t("${short(open[0].optString("title"))} steht an", "${short(open[0].optString("title"))} is up next")
+            open.size > 1 -> t("${open.size} Einheiten stehen an", "${open.size} sessions planned")
+            todays.isNotEmpty() && hour >= 12 && tomorrow.isNotEmpty() -> t("Heute alles erledigt 💪 Morgen: ${short(tomorrow[0].optString("title"))}", "All done today 💪 Tomorrow: ${short(tomorrow[0].optString("title"))}")
+            todays.isNotEmpty() -> t("Heute alles erledigt 💪", "All done today 💪")
+            else -> t("Ruhetag – gönn dir Erholung", "Rest day – enjoy the recovery")
         }
         return listOfNotNull(day, weather(now)).joinToString(" · ")
     }

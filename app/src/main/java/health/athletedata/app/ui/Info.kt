@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
@@ -30,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Erklärungen, die per ⓘ bzw. Antippen als kleines Fenster aufgehen. */
-enum class Info(val title: String, val body: String) {
+enum class Info(val titleDe: String, val bodyDe: String) {
     SLEEP_SCORE("Schlaf-Score",
-        "Die Bewertung deiner Nacht von 0 bis 100, berechnet von deinem Gerät (hier meist Garmin). Sie fasst Dauer, Tief- und REM-Schlaf, Unterbrechungen und Stress in der Nacht zusammen.\n\n80–100: gut erholsam · 60–79: okay · unter 60: eher schlecht."),
+        "Die Bewertung deiner Nacht von 0 bis 100, berechnet von deinem Gerät (z. B. Garmin). Sie fasst Dauer, Tief- und REM-Schlaf, Unterbrechungen und Stress in der Nacht zusammen.\n\n80–100: gut erholsam · 60–79: okay · unter 60: eher schlecht."),
     READINESS("Bereitschaft",
         "athletedatas Antwort auf die Frage: Wie hart kannst du heute trainieren?\n\nSie startet bei deiner Erholung und zieht Punkte ab, wenn deine Trainingsbelastung zuletzt sehr hoch war.\n\n90+: hart trainieren · 57–89: normal · 50–56: locker · unter 50: Erholung priorisieren.\n\nWichtig: Die Skala ist auf dich zugeschnitten – etwa 65 ist dein Normalwert, nicht „halb fit“."),
     RECOVERY("Erholung",
@@ -54,7 +55,7 @@ enum class Info(val title: String, val body: String) {
     LOAD("Belastung",
         "Wie anstrengend eine Einheit für deinen Körper war, ähnlich dem TSS aus TrainingPeaks. Sie hängt von Dauer und Intensität ab: Eine Stunde genau an deiner Schwelle ergibt etwa 100.\n\nAus dieser Belastung werden Fitness, Ermüdung und Form berechnet. Garmin zeigt eine andere Skala (Trainingsbelastung) – beide sind richtig."),
     SESSIONS("Einheiten heute",
-        "Alle heute aufgezeichneten Einheiten aus deinen verbundenen Apps (Garmin, Rouvy, Hevy …), doppelte Aufzeichnungen werden zusammengefasst. Antippen öffnet die Details.\n\n„✓ Plan“ markiert die Einheit, die zu deinem Trainingsplan gehört."),
+        "Alle heute aufgezeichneten Einheiten aus deinen verbundenen Apps (z. B. Garmin, Rouvy, Hevy), doppelte Aufzeichnungen werden zusammengefasst. Antippen öffnet die Details.\n\n„✓ Plan“ markiert die Einheit, die zu deinem Trainingsplan gehört."),
     SEASON("Zielrennen",
         "Fitness: dein aktueller Wert.\nSoll heute: wo du laut Soll-Kurve heute stehen solltest.\nZiel: die Fitness, die du zum Rennen erreichen willst.\n\nDie Soll-Kurve steigt gleichmäßig vom Saisonstart bis zum Ziel am Ende der Spitzenphase. Ein paar Punkte darunter sind normal, z. B. nach Erholungswochen."),
     ARC("Trainingsbogen",
@@ -70,9 +71,9 @@ enum class Info(val title: String, val body: String) {
     SLEEP_RATING("Bewertung",
         "Die Einschätzung deines Geräts zu den einzelnen Teilen deiner Nacht – von „Schwach“ über „Mittel“ und „Gut“ bis „Sehr gut“."),
     HR_ZONES("Pulszonen",
-        "Wie viel Zeit du in welchem Pulsbereich verbracht hast.\n\nZone 1 Regeneration · Zone 2 Grundlage · Zone 3 Tempo · Zone 4 Schwelle · Zone 5 Maximal.\n\nFür die Langdistanz zählt vor allem viel Zeit in Zone 1–2."),
+        "Wie viel Zeit du in welchem Pulsbereich verbracht hast.\n\nZone 1 Regeneration · Zone 2 Grundlage · Zone 3 Tempo · Zone 4 Schwelle · Zone 5 Maximal.\n\nFür lange Rennen zählt vor allem viel Zeit in Zone 1–2."),
     POWER_ZONES("Leistungszonen",
-        "Wie viel Zeit du in welchem Wattbereich gefahren bist, berechnet aus deiner FTP (215 W).\n\nZone 2 ist dein Grundlagenbereich, Zone 4 rund um die Schwelle, ab Zone 5 wird es richtig hart."),
+        "Wie viel Zeit du in welchem Wattbereich gefahren bist, berechnet aus deiner FTP.\n\nZone 2 ist dein Grundlagenbereich, Zone 4 rund um die Schwelle, ab Zone 5 wird es richtig hart."),
     BEST_POWER("Beste Leistung",
         "Deine höchste Durchschnittsleistung über verschiedene Zeitspannen in dieser Einheit – z. B. die stärksten 5 Minuten. Persönliche Bestwerte siehst du erst im Vergleich mit allen Fahrten."),
     ACTIVITY_METRICS("Kennzahlen",
@@ -86,13 +87,13 @@ enum class Info(val title: String, val body: String) {
     STRENGTH("Kraft",
         "Aus deinen Hevy-Workouts. Pro Übung wird der beste Arbeitssatz jeder Einheit genommen und daraus ein geschätztes Maximalgewicht für eine Wiederholung (1RM) berechnet. Steigt es, wirst du stärker – auch wenn du mehr Wiederholungen statt mehr Gewicht machst.\n\nÜbungen ohne Gewicht (z. B. mit Band) zeigen die meisten Wiederholungen. Aufwärmsätze zählen nicht."),
     BODY("Körper",
-        "Wochenschnitte der letzten 13 Wochen. Gewicht kommt nur von deiner Waage (Withings), nicht aus Profilangaben. Ein sinkender Ruhepuls und eine steigende HRV über Wochen sind typische Zeichen wachsender Ausdauerfitness."),
+        "Wochenschnitte der letzten 13 Wochen. Gewicht kommt nur von einer verbundenen Waage, nicht aus Profilangaben. Ein sinkender Ruhepuls und eine steigende HRV über Wochen sind typische Zeichen wachsender Ausdauerfitness."),
     ROUTES("Strecken",
         "Fahrten und Läufe mit gleichem Namen in Garmin und ähnlicher Länge (±10 %) werden als eine Strecke erkannt – z. B. dein Arbeitsweg. So siehst du direkt, ob du auf derselben Strecke schneller oder effizienter wirst. Wind und Ampeln beeinflussen das Tempo natürlich mit."),
     EFFICIENCY("Effizienz",
         "Durchschnittliche Leistung geteilt durch den durchschnittlichen Puls. Trittst du bei gleichem Puls mehr Watt, steigt der Wert – ein gutes Zeichen für wachsende Grundlagenausdauer, weitgehend unabhängig vom Wind."),
     SLEEP_DEBT("Schlafschuld",
-        "Wie viel Schlaf dir gegenüber deinem persönlichen Schlafbedarf in den letzten Tagen gefehlt hat – berechnet von deinem Gerät (hier Garmin).\n\nKurze Nächte bauen Schlafschuld auf, längere Nächte und Nickerchen bauen sie wieder ab. Der Wert gilt jeweils für den Morgen nach der Nacht.\n\nunter 1 h: kaum Nachholbedarf · 1–3 h: etwas · über 3 h: deutlich – dann leiden Erholung und Leistung spürbar.\n\nDas Diagramm zeigt jede Nacht einzeln: wie viel du mehr (über der Null, grün) oder weniger (unter der Null, gelb) geschlafen hast als dein persönlicher Schlafbedarf. Rot wird es, wenn mehr als 1,5 Stunden gefehlt haben."),
+        "Wie viel Schlaf dir gegenüber deinem persönlichen Schlafbedarf in den letzten Tagen gefehlt hat – berechnet von deinem Gerät (z. B. Garmin).\n\nKurze Nächte bauen Schlafschuld auf, längere Nächte und Nickerchen bauen sie wieder ab. Der Wert gilt jeweils für den Morgen nach der Nacht.\n\nunter 1 h: kaum Nachholbedarf · 1–3 h: etwas · über 3 h: deutlich – dann leiden Erholung und Leistung spürbar.\n\nDas Diagramm zeigt jede Nacht einzeln: wie viel du mehr (über der Null, grün) oder weniger (unter der Null, gelb) geschlafen hast als dein persönlicher Schlafbedarf. Rot wird es, wenn mehr als 1,5 Stunden gefehlt haben."),
     POOL("Schwimmzeiten",
         "Wann du im Bad schwimmen kannst. Die App nutzt das bei geplanten Schwimmeinheiten: Sie zeigt die Öffnungszeiten an, warnt, wenn das Bad an dem Tag zu ist, und sucht auf „Heute“ ein Zeitfenster, das zu deinen Terminen passt.\n\nZeiten ändern sich? Einfach hier anpassen – sie werden nur auf deinem Handy gespeichert."),
     FUELING("Verpflegung",
@@ -102,7 +103,7 @@ enum class Info(val title: String, val body: String) {
     PREDICTION("Lauf-Prognose",
         "Die Zeitspanne, die athletedata dir für die Laufstrecke deines Zielrennens zutraut – gerechnet für einen frischen Lauf, aus deiner Schwellenpace und deinen langen Läufen. Im Triathlon läufst du nach dem Schwimmen und Radfahren deutlich langsamer.\n\nDie App merkt sich jeden Tag die Mitte der Spanne. So siehst du über die Monate, ob du schneller wirst."),
     TRI_ESTIMATE("Geschätzte Zielzeit",
-        "Eine eigene Schätzung von atmeo für die ganze Strecke – athletedata selbst liefert nur eine Prognose fürs Laufen.\n\nSchwimmen: deine Schwellen-Pace im Wasser plus etwas Zuschlag für die lange Strecke.\nRad: 62–70 % deiner FTP, umgerechnet in Geschwindigkeit über Luftwiderstand, Rollwiderstand, Gewicht und die Höhenmeter der Strecke.\nLaufen: die Marathon-Prognose von athletedata plus 12–25 % für die Ermüdung nach dem Rad.\nDazu die Wechselzeiten.\n\nDie Spanne ist bewusst breit. Pacing, Verpflegung, Wetter und Tagesform machen am Renntag Stunden aus. Die App merkt sich jeden Tag die Mitte – so siehst du, wie die Schätzung mit deinem Training sinkt."),
+        "Eine eigene Schätzung von atmeo für die ganze Strecke – athletedata selbst liefert nur eine Prognose fürs Laufen.\n\nSchwimmen: deine Schwellen-Pace im Wasser plus etwas Zuschlag für die lange Strecke.\nRad: ein Anteil deiner FTP, der von der Renndauer abhängt, umgerechnet in Geschwindigkeit über Luftwiderstand, Rollwiderstand, Gewicht und die Höhenmeter der Strecke.\nLaufen: die Lauf-Prognose plus ein Zuschlag für die Ermüdung nach dem Rad.\nDazu die Wechselzeiten.\n\nDie Spanne ist bewusst breit. Pacing, Verpflegung, Wetter und Tagesform machen am Renntag viel aus. Die App merkt sich jeden Tag die Mitte – so siehst du, wie die Schätzung mit deinem Training sinkt."),
     PREP_RACE("Vorbereitungsrennen",
         "Weitere Rennen vor deinem Hauptrennen, so wie du sie bei athletedata eingetragen hast (B- oder C-Priorität). Sie erscheinen auch als gelbe Markierung im Trainingsbogen.\n\nEin Vorbereitungsrennen ist ideal, um Wechsel, Verpflegung und Pacing unter Rennbedingungen zu testen."),
     MILESTONES("Meilensteine",
@@ -114,7 +115,10 @@ enum class Info(val title: String, val body: String) {
     WEATHER("Pendel-Wetter",
         "Die Vorhersage für deine Arbeitswege: morgens (5–9 Uhr) und nachmittags (15–19 Uhr). Vor 9 Uhr siehst du heute, danach morgen.\n\nDer Ort kommt aus deinem athletedata-Profil. „Gefühlt“ berücksichtigt Wind und Luftfeuchtigkeit – beim Radfahren fühlt es sich durch den Fahrtwind oft noch kälter an."),
     PLAN("Trainingsplan",
-        "Wie viele deiner geplanten Einheiten du im Zeitraum erledigt hast. Ab etwa 85 % gilt der Plan als eingehalten.\n\nSchlüsseleinheiten sind die wichtigsten Einheiten der Woche."),
+        "Wie viele deiner geplanten Einheiten du im Zeitraum erledigt hast. Ab etwa 85 % gilt der Plan als eingehalten.\n\nSchlüsseleinheiten sind die wichtigsten Einheiten der Woche."),;
+
+    val title: String get() = if (health.athletedata.app.I18n.en) InfoEn.map[this]?.first ?: titleDe else titleDe
+    val body: String get() = if (health.athletedata.app.I18n.en) InfoEn.map[this]?.second ?: bodyDe else bodyDe
 }
 
 /** Kleines Fenster mit der Erklärung, optional mit einem persönlichen Zusatz. */
@@ -126,7 +130,7 @@ fun InfoDialog(info: Info, extra: String? = null, onDismiss: () -> Unit) {
         shape = RoundedCornerShape(24.dp),
         title = { Text(info.title, color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { InfoContent(info, extra) } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Verstanden", color = TextPrimary) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Verstanden", "Got it"), color = TextPrimary) } },
     )
 }
 
@@ -135,7 +139,7 @@ fun InfoDialog(info: Info, extra: String? = null, onDismiss: () -> Unit) {
 fun InfoIcon(info: Info, extra: String? = null, color: Color = TextSecondary, size: Int = 14) {
     var show by remember { mutableStateOf(false) }
     Icon(
-        Icons.Outlined.Info, "Erklärung: ${info.title}", tint = color.copy(alpha = 0.8f),
+        Icons.Outlined.Info, t("Erklärung: ${info.title}", "Explanation: ${info.title}"), tint = color.copy(alpha = 0.8f),
         modifier = Modifier.size(size.dp + 10.dp).clickable { show = true }.padding(5.dp),
     )
     if (show) InfoDialog(info, extra) { show = false }
@@ -150,7 +154,7 @@ fun InfoContent(info: Info, extra: String?) {
             Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                 .background(CardBg2).padding(12.dp),
         ) {
-            Text("DEINE WERTE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(t("DEINE WERTE", "YOUR VALUES"), color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             Spacer(Modifier.height(4.dp))
             Text(extra, color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
         }

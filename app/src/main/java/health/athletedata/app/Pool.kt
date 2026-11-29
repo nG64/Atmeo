@@ -17,7 +17,8 @@ object Pool {
         val slots get() = if (on) parse(times) else emptyList()
     }
 
-    val dayNames = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+    val dayNames get() = if (I18n.en) listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        else listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
     private val shortDays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
     fun fmt(t: LocalTime) = "${t.hour}:${"%02d".format(t.minute)}"
@@ -67,10 +68,10 @@ object Pool {
     fun hint(days: Map<Int, Day>, date: LocalDate, durationMin: Double?): String? {
         if (days.values.none { it.on }) return null
         val slots = slotsOn(days, date)
-        if (slots.isEmpty()) return "Laut deinen Schwimmzeiten ist das Bad an diesem Tag zu"
+        if (slots.isEmpty()) return t("Laut deinen Schwimmzeiten ist das Bad an diesem Tag zu", "According to your swim times the pool is closed that day")
         val need = (durationMin ?: 0.0) + 10 // plus Umziehen
         val fitting = slots.filter { it.minutes >= need }
-        return "Bad offen: " + slots.joinToString(" · ") { it.text } +
-            if (durationMin != null && fitting.isEmpty()) " – knapp für ${Math.round(durationMin)} min" else ""
+        return t("Bad offen: ", "Pool open: ") + slots.joinToString(" · ") { it.text } +
+            if (durationMin != null && fitting.isEmpty()) t(" – knapp für ${Math.round(durationMin)} min", " – tight for ${Math.round(durationMin)} min") else ""
     }
 }

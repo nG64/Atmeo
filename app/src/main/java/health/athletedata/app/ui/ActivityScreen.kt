@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,12 +53,12 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     val state by vm.activity.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Einheit", Modifier.weight(1f))
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Einheit", "Session"), Modifier.weight(1f))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
                 IconButton(onClick = { runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, activityShareCard(json))) } }) {
-                    Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary)
+                    Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
             }
         }
@@ -84,32 +85,32 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         else -> "–" to ""
     }
     val stats = buildList {
-        if (km != null) add("Zeit" to prettyDuration(min).removeSuffix(" h"))
-        a.num("avgPower")?.let { add("Ø Watt" to it.fmt()) }
+        if (km != null) add(t("Zeit", "Time") to prettyDuration(min).removeSuffix(" h"))
+        a.num("avgPower")?.let { add(t("Ø Watt", "Avg watts") to it.fmt()) }
         a.num("normalizedPower")?.let { add("NP" to it.fmt()) }
-        a.num("avgHr")?.let { add("Ø Puls" to it.fmt()) }
-        if (key == "ride" && km != null && min != null && min > 0) add("Schnitt" to (km / (min / 60)).fmt(1).replace('.', ','))
+        a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to it.fmt()) }
+        if (key == "ride" && km != null && min != null && min > 0) add(t("Schnitt", "Speed") to (km / (min / 60)).fmt(1).replace('.', ','))
         if (key == "run" && km != null && min != null && km > 0) {
             val p = min / km; add("Pace" to "%d:%02d".format(p.toInt(), Math.round((p - p.toInt()) * 60).toInt()))
         }
-        a.num("elevationGainM")?.takeIf { it >= 20 }?.let { add("Höhenm." to it.fmt()) }
-        a.num("trainingLoad")?.let { add("Last" to it.fmt()) }
+        a.num("elevationGainM")?.takeIf { it >= 20 }?.let { add(t("Höhenm.", "Elev.") to it.fmt()) }
+        a.num("trainingLoad")?.let { add(t("Last", "Load") to it.fmt()) }
         json.num("energy_kcal")?.let { add("kcal" to it.fmt()) }
-        a.num("totalSets")?.let { add("Sätze" to it.fmt()) }
-        a.str("total_volume_display")?.let { add("Volumen" to it.replace(",", ".")) }
+        a.num("totalSets")?.let { add(t("Sätze", "Sets") to it.fmt()) }
+        a.str("total_volume_display")?.let { add(t("Volumen", "Volume") to it.replace(",", ".")) }
     }
     val hr = a.optJSONObject("hrZones")?.optJSONObject("zones")?.let { z -> (1..5).map { z.optJSONObject("z$it")?.num("pct") ?: 0.0 } }.orEmpty()
     val pw = a.optJSONObject("powerZones")?.let { z -> (1..7).map { z.num("z$it") ?: 0.0 } }.orEmpty()
     val feel = listOfNotNull(
         a.num("feel")?.toInt()?.let { f -> feelLabels.getOrNull(f - 1)?.let { "${it.first} ${it.second}" } },
-        a.num("rpe")?.let { "Anstrengung ${it.toInt()}/10" },
+        a.num("rpe")?.let { t("Anstrengung ${it.toInt()}/10", "Effort ${it.toInt()}/10") },
     ).joinToString(" · ").ifBlank { null }
     return health.athletedata.app.ActivityShare(
         sport = key,
         kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · ").uppercase(),
         title = a.str("name") ?: st.name, big = big, unit = unit, stats = stats.take(6),
         hrZones = hr, powerZones = pw, feel = feel,
-        footer = "getrackt mit atmeo" + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
+        footer = t("getrackt mit atmeo", "tracked with atmeo") + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
         extras = a.optJSONArray("strengthExercises")?.let { arr ->
             (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { e ->
                 val sets = e.optJSONArray("sets")?.let { s -> (0 until s.length()).map { s.getJSONObject(it) } }.orEmpty()
@@ -124,8 +125,8 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
     )
 }
 
-private val compassDe = mapOf("N" to "Nord", "NE" to "Nordost", "E" to "Ost", "SE" to "Südost", "S" to "Süd", "SW" to "Südwest", "W" to "West", "NW" to "Nordwest",
-    "NNE" to "Nordnordost", "ENE" to "Ostnordost", "ESE" to "Ostsüdost", "SSE" to "Südsüdost", "SSW" to "Südsüdwest", "WSW" to "Westsüdwest", "WNW" to "Westnordwest", "NNW" to "Nordnordwest")
+private val compassDe get() = mapOf("N" to t("Nord", "north"), "NE" to t("Nordost", "north-east"), "E" to t("Ost", "east"), "SE" to t("Südost", "south-east"), "S" to t("Süd", "south"), "SW" to t("Südwest", "south-west"), "W" to t("West", "west"), "NW" to t("Nordwest", "north-west"),
+    "NNE" to t("Nordnordost", "north-north-east"), "ENE" to t("Ostnordost", "east-north-east"), "ESE" to t("Ostsüdost", "east-south-east"), "SSE" to t("Südsüdost", "south-south-east"), "SSW" to t("Südsüdwest", "south-south-west"), "WSW" to t("Westsüdwest", "west-south-west"), "WNW" to t("Westnordwest", "west-north-west"), "NNW" to t("Nordnordwest", "north-north-west"))
 
 private fun durLabel(sec: Int) = when {
     sec < 60 -> "${sec} s"
@@ -163,7 +164,7 @@ fun ActivityContent(
                     Text(a.str("name") ?: st.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     val start = a.num("startTimeSec")?.let {
                         java.time.Instant.ofEpochSecond(it.toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                            .let { t -> "%02d:%02d Uhr".format(t.hour, t.minute) }
+                            .let { t -> t("%02d:%02d Uhr", "%02d:%02d").format(t.hour, t.minute) }
                     }
                     Text(listOfNotNull(st.name, prettyDate(a.str("date")), start, sourceLabel(a.str("source"))).joinToString(" · "),
                         color = TextSecondary, fontSize = 13.sp)
@@ -171,7 +172,7 @@ fun ActivityContent(
             }
             if (planTitle != null) {
                 Spacer(Modifier.height(12.dp))
-                Pill("✓ Geplant: $planTitle", RecGreen)
+                Pill(t("✓ Geplant: $planTitle", "✓ Planned: $planTitle"), RecGreen)
             }
         }
 
@@ -179,23 +180,23 @@ fun ActivityContent(
 
         // Kennzahlen
         val stats = buildList {
-            add("Dauer" to prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)))
-            a.str("distanceDisplay")?.let { add("Distanz" to it.replace(".", ",").replace("km", " km")) }
-            a.num("trainingLoad")?.let { add("Belastung" to it.fmt()) }
-            a.num("avgHr")?.let { add("Ø Puls" to "${it.fmt()} bpm") }
-            a.num("maxHr")?.let { add("Max. Puls" to "${it.fmt()} bpm") }
-            a.num("avgPower")?.let { add("Ø Leistung" to "${it.fmt()} W") }
+            add(t("Dauer", "Duration") to prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)))
+            a.str("distanceDisplay")?.let { add(t("Distanz", "Distance") to it.replace(".", ",").replace("km", " km")) }
+            a.num("trainingLoad")?.let { add(t("Belastung", "Load") to it.fmt()) }
+            a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to "${it.fmt()} bpm") }
+            a.num("maxHr")?.let { add(t("Max. Puls", "Max HR") to "${it.fmt()} bpm") }
+            a.num("avgPower")?.let { add(t("Ø Leistung", "Avg power") to "${it.fmt()} W") }
             a.num("normalizedPower")?.let { add("NP" to "${it.fmt()} W") }
-            a.num("maxPower")?.let { add("Max. Leistung" to "${it.fmt()} W") }
-            dm.num("intensity_factor")?.let { add("Intensität (IF)" to it.fmt(2)) }
-            a.num("elevationGainM")?.let { add("Höhenmeter" to "${it.fmt()} m") }
-            a.num("avgCadence")?.let { add("Ø Kadenz" to it.fmt()) }
-            json.num("energy_kcal")?.let { add("Kalorien" to "${it.fmt()} kcal") }
-            a.str("total_volume_display")?.let { add("Volumen" to it.replace(",", ".")) }
-            a.num("totalSets")?.let { add("Sätze" to it.fmt()) }
+            a.num("maxPower")?.let { add(t("Max. Leistung", "Max power") to "${it.fmt()} W") }
+            dm.num("intensity_factor")?.let { add(t("Intensität (IF)", "Intensity (IF)") to it.fmt(2)) }
+            a.num("elevationGainM")?.let { add(t("Höhenmeter", "Elevation") to "${it.fmt()} m") }
+            a.num("avgCadence")?.let { add(t("Ø Kadenz", "Avg cadence") to it.fmt()) }
+            json.num("energy_kcal")?.let { add(t("Kalorien", "Calories") to "${it.fmt()} kcal") }
+            a.str("total_volume_display")?.let { add(t("Volumen", "Volume") to it.replace(",", ".")) }
+            a.num("totalSets")?.let { add(t("Sätze", "Sets") to it.fmt()) }
         }
         DarkCard {
-            Caps("Kennzahlen", info = Info.ACTIVITY_METRICS)
+            Caps(t("Kennzahlen", "Key figures"), info = Info.ACTIVITY_METRICS)
             Spacer(Modifier.height(6.dp))
             stats.chunked(3).forEach { row ->
                 Spacer(Modifier.height(10.dp))
@@ -209,9 +210,9 @@ fun ActivityContent(
         // Pulszonen
         a.optJSONObject("hrZones")?.optJSONObject("zones")?.let { z ->
             val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
-            val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "Maximal")
+            val names = listOf(t("Regeneration", "Recovery"), t("Grundlage", "Endurance"), "Tempo", t("Schwelle", "Threshold"), "Maximal")
             DarkCard {
-                Caps("Pulszonen", info = Info.HR_ZONES)
+                Caps(t("Pulszonen", "HR zones"), info = Info.HR_ZONES)
                 Spacer(Modifier.height(8.dp))
                 (1..5).forEach { i ->
                     val zo = z.optJSONObject("z$i") ?: return@forEach
@@ -226,9 +227,9 @@ fun ActivityContent(
             val total = secs.sum()
             if (total > 0) {
                 val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
-                val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "VO₂max", "Anaerob", "Neuromuskulär")
+                val names = listOf(t("Regeneration", "Recovery"), t("Grundlage", "Endurance"), "Tempo", t("Schwelle", "Threshold"), "VO₂max", t("Anaerob", "Anaerobic"), t("Neuromuskulär", "Neuromuscular"))
                 DarkCard {
-                    Caps("Leistungszonen", info = Info.POWER_ZONES)
+                    Caps(t("Leistungszonen", "Power zones"), info = Info.POWER_ZONES)
                     Spacer(Modifier.height(8.dp))
                     secs.forEachIndexed { i, s ->
                         ZoneRow("Zone ${i + 1}", names[i], s / total * 100, prettyZoneTime(secToHms(s)), colors[i])
@@ -240,7 +241,7 @@ fun ActivityContent(
         // Bestwerte
         json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
             DarkCard {
-                Caps("Beste Leistung", info = Info.BEST_POWER)
+                Caps(t("Beste Leistung", "Best power"), info = Info.BEST_POWER)
                 Spacer(Modifier.height(10.dp))
                 val items = (0 until arr.length()).map { arr.getJSONObject(it) }
                 items.chunked(4).forEach { row ->
@@ -292,7 +293,7 @@ private fun ZoneRow(title: String, name: String, pct: Double, time: String, colo
 @Composable
 private fun StrengthCard(ex: JSONArray) {
     DarkCard {
-        Caps("Übungen")
+        Caps(t("Übungen", "Exercises"))
         for (i in 0 until ex.length()) {
             val e = ex.getJSONObject(i)
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 12.dp))
@@ -318,7 +319,7 @@ private fun StrengthCard(ex: JSONArray) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Graue Sätze = Aufwärmen", color = TextSecondary, fontSize = 11.sp)
+        Text(t("Graue Sätze = Aufwärmen", "Grey sets = warm-up"), color = TextSecondary, fontSize = 11.sp)
     }
 }
 
@@ -338,9 +339,9 @@ private fun WindCard(w: JSONObject) {
     val tail = share.num("tail")
     val cross = share.num("cross") ?: if (head != null && tail != null) (1 - head - tail).coerceAtLeast(0.0) else null
     val parts = listOfNotNull(
-        head?.let { Triple("Gegenwind", it, RecRed) to "von vorne" },
-        cross?.let { Triple("Seitenwind", it, TextSecondary) to "von der Seite" },
-        tail?.let { Triple("Rückenwind", it, RecGreen) to "von hinten" },
+        head?.let { Triple(t("Gegenwind", "Headwind"), it, RecRed) to t("von vorne", "from the front") },
+        cross?.let { Triple(t("Seitenwind", "Crosswind"), it, TextSecondary) to t("von der Seite", "from the side") },
+        tail?.let { Triple(t("Rückenwind", "Tailwind"), it, RecGreen) to t("von hinten", "from behind") },
     )
     val main = parts.maxByOrNull { it.first.second }?.first
 
@@ -348,18 +349,18 @@ private fun WindCard(w: JSONObject) {
         Caps("Wind", info = Info.WIND)
         Spacer(Modifier.height(10.dp))
         if (main != null) {
-            Caps("Vorwiegend")
+            Caps(t("Vorwiegend", "Mostly"))
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(main.first, color = main.third, fontSize = 26.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.width(8.dp))
-                Text("${(main.second * 100).fmt()} % der Strecke", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                Text(t("${(main.second * 100).fmt()} % der Strecke", "${(main.second * 100).fmt()} % of the route"), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             }
             Spacer(Modifier.height(14.dp))
         }
         MetricRow(
-            { m -> Metric("Ø Wind", "${w.num("mean_speed_kph").fmt()} km/h", m, size = 20, sub = w.str("from_compass")?.let { "aus ${compassDe[it] ?: it}" }) },
-            { m -> Metric("Böen", w.num("max_gust_kph")?.let { "${it.fmt()} km/h" } ?: "–", m, size = 20) },
+            { m -> Metric(t("Ø Wind", "Avg wind"), "${w.num("mean_speed_kph").fmt()} km/h", m, size = 20, sub = w.str("from_compass")?.let { t("aus ${compassDe[it] ?: it}", "from the ${compassDe[it] ?: it}") }) },
+            { m -> Metric(t("Böen", "Gusts"), w.num("max_gust_kph")?.let { "${it.fmt()} km/h" } ?: "–", m, size = 20) },
         )
         if (parts.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
@@ -377,12 +378,12 @@ private fun WindCard(w: JSONObject) {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Anteil der Strecke – aus den Winddaten am Ort und deiner Fahrtrichtung laut GPS.", color = TextSecondary, fontSize = 11.sp)
+            Text(t("Anteil der Strecke – aus den Winddaten am Ort und deiner Fahrtrichtung laut GPS.", "Share of the route – from local wind data and your GPS heading."), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
 
-private val feelLabels = listOf("😫" to "erschöpft", "😓" to "müde", "😐" to "okay", "🙂" to "gut", "😄" to "super")
+private val feelLabels get() = listOf("😫" to t("erschöpft", "exhausted"), "😓" to t("müde", "tired"), "😐" to "okay", "🙂" to t("gut", "good"), "😄" to t("super", "great"))
 
 /** „Wie war's?“ – Anstrengung (RPE 1–10) und Gefühl (1–5), wird bei athletedata gespeichert. */
 @Composable
@@ -392,7 +393,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
     val changed = rpe != rpe0 || feel != feel0
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     DarkCard {
-        Caps("Wie war's?", info = Info.RATING)
+        Caps(t("Wie war's?", "How was it?"), info = Info.RATING)
         Spacer(Modifier.height(10.dp))
         Text("Anstrengung", color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
@@ -413,7 +414,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
             Text("maximal", color = TextSecondary, fontSize = 10.sp)
         }
         Spacer(Modifier.height(12.dp))
-        Text("Gefühl danach", color = TextSecondary, fontSize = 12.sp)
+        Text(t("Gefühl danach", "How it felt"), color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             feelLabels.forEachIndexed { i, (emoji, label) ->

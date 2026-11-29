@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -45,10 +46,10 @@ import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
 private fun verdictLabel(v: String?) = when (v) {
-    "go_hard" -> "Bereit für hartes Training"
-    "steady" -> "Normales Training"
-    "easy" -> "Heute eher locker"
-    "rest" -> "Erholung priorisieren"
+    "go_hard" -> t("Bereit für hartes Training", "Ready for hard training")
+    "steady" -> t("Normales Training", "Normal training")
+    "easy" -> t("Heute eher locker", "Take it easy today")
+    "rest" -> t("Erholung priorisieren", "Prioritise recovery")
     else -> "–"
 }
 
@@ -62,24 +63,24 @@ private fun verdictColor(v: String?) = when (v) {
 private fun formLabel(s: String?): String {
     val k = s?.lowercase()?.replace(' ', '_')?.replace('-', '_') ?: return "–"
     return when (k) {
-        "very_fresh" -> "Sehr frisch"
-        "fresh" -> "Frisch"
-        "slightly_fresh" -> "Leicht frisch"
-        "neutral" -> "Neutral"
+        "very_fresh" -> t("Sehr frisch", "Very fresh")
+        "fresh" -> t("Frisch", "Fresh")
+        "slightly_fresh" -> t("Leicht frisch", "Slightly fresh")
+        t("neutral", "neutral") -> "Neutral"
         "optimal", "productive", "optimal_training" -> "Optimal"
-        "slightly_tired", "slightly_fatigued" -> "Leicht müde"
-        "tired", "fatigued" -> "Müde"
-        "very_tired", "very_fatigued" -> "Sehr müde"
-        "overreaching", "high_risk" -> "Überlastet"
-        "transition", "detraining" -> "Formverlust"
+        "slightly_tired", "slightly_fatigued" -> t("Leicht müde", "Slightly tired")
+        "tired", "fatigued" -> t("Müde", "Tired")
+        "very_tired", "very_fatigued" -> t("Sehr müde", "Very tired")
+        "overreaching", "high_risk" -> t("Überlastet", "Overreached")
+        "transition", "detraining" -> t("Formverlust", "Losing fitness")
         else -> k.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }
 
 private fun trendLabel(s: String?) = when (s) {
-    "rising", "increasing" -> "steigend"
-    "falling", "decreasing", "declining" -> "fallend"
-    "stable" -> "stabil"
+    "rising", "increasing" -> t("steigend", "rising")
+    "falling", "decreasing", "declining" -> t("fallend", "falling")
+    "stable" -> t("stabil", "stable")
     else -> s ?: "–"
 }
 
@@ -183,14 +184,14 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
     DarkCard(padding = 16.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             DialStat(
-                "Schlaf", sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 94.dp, orb = true,
+                t("Schlaf", "Sleep"), sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 94.dp, orb = true,
                 info = Info.SLEEP_SCORE,
-                infoExtra = sleepScore?.let { "Letzte Nacht: ${it.fmt()} – " + when { it >= 80 -> "gut erholsam"; it >= 60 -> "okay"; else -> "eher schlecht" } },
+                infoExtra = sleepScore?.let { t("Letzte Nacht: ${it.fmt()} – ", "Last night: ${it.fmt()} – ") + when { it >= 80 -> t("gut erholsam", "restful"); it >= 60 -> "okay"; else -> t("eher schlecht", "rather poor") } },
             )
             DialStat(
-                "Bereitschaft", readiness.fmt(), "%", ((readiness ?: 0.0) / 100).toFloat(), verdictColor(r.str("verdict")), 106.dp, orb = true,
+                t("Bereitschaft", "Readiness"), readiness.fmt(), "%", ((readiness ?: 0.0) / 100).toFloat(), verdictColor(r.str("verdict")), 106.dp, orb = true,
                 info = Info.READINESS,
-                infoExtra = readiness?.let { "Heute: ${it.fmt()} – ${verdictLabel(r.str("verdict"))}" },
+                infoExtra = readiness?.let { t("Heute: ${it.fmt()} – ${verdictLabel(r.str("verdict"))}", "Today: ${it.fmt()} – ${verdictLabel(r.str("verdict"))}") },
             )
             DialStat(
                 "Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(), null,
@@ -207,34 +208,34 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null) {
     val verdict = r.str("verdict")
     val call = r.optJSONObject("readiness_call")
     DarkCard {
-        Caps("Empfehlung", color = verdictColor(verdict), info = Info.RECOMMENDATION)
+        Caps(t("Empfehlung", "Recommendation"), color = verdictColor(verdict), info = Info.RECOMMENDATION)
         Spacer(Modifier.height(6.dp))
         Text(verdictLabel(verdict), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         val callText = when (call.str("call")) {
-            "train" -> "Dein Training kann wie geplant stattfinden."
-            "reduce" -> "Reduziere heute Umfang oder Intensität."
-            "rest" -> "Heute lieber pausieren."
+            "train" -> t("Dein Training kann wie geplant stattfinden.", "Your training can go ahead as planned.")
+            "reduce" -> t("Reduziere heute Umfang oder Intensität.", "Reduce volume or intensity today.")
+            "rest" -> t("Heute lieber pausieren.", "Better rest today.")
             else -> null
         }
         callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric("Erholung", "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = Info.RECOVERY)
-            Metric("Bereitschaft", "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict), info = Info.READINESS)
+            Metric(t("Erholung", "Recovery"), "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = Info.RECOVERY)
+            Metric(t("Bereitschaft", "Readiness"), "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict), info = Info.READINESS)
         }
         r.optJSONObject("recovery_components")?.let { comp ->
             Spacer(Modifier.height(14.dp))
-            Caps("Was deine Erholung beeinflusst · Punkte", info = Info.INFLUENCES)
+            Caps(t("Was deine Erholung beeinflusst · Punkte", "What affects your recovery · points"), info = Info.INFLUENCES)
             Spacer(Modifier.height(6.dp))
-            val names = mapOf("hrv" to "HRV", "rhr" to "Ruhepuls", "sleepContribution" to "Schlaf", "sleepDebt" to "Schlafschuld")
+            val names = mapOf("hrv" to "HRV", "rhr" to t("Ruhepuls", "Resting HR"), "sleepContribution" to t("Schlaf", "Sleep"), "sleepDebt" to t("Schlafschuld", "Sleep debt"))
             val scale = comp.keys().asSequence().mapNotNull { comp.num(it)?.let(Math::abs) }.maxOrNull()?.coerceAtLeast(1.0) ?: 10.0
             val ctx = r.optJSONObject("context")
             // Der tatsächliche Messwert hinter den Punkten, damit z. B. „−5,2“ nicht als Stunden gelesen wird
             val measured = mapOf(
                 "hrv" to ctx.num("hrv")?.let { "${it.fmt()} ms" + (ctx.num("hrv_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
                 "rhr" to ctx.num("resting_hr")?.let { "${it.fmt()} bpm" + (ctx.num("rhr_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
-                "sleepContribution" to sleep.num("asleep_min")?.let { minutesToHm(it) + " h geschlafen" },
+                "sleepContribution" to sleep.num("asleep_min")?.let { minutesToHm(it) + t(" h geschlafen", " h slept") },
                 "sleepDebt" to ctx.num("sleep_debt_min")?.let { minutesToHm(it) + " h" },
             )
             comp.keys().forEach { k ->
@@ -256,7 +257,7 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null) {
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text((if (v > 0) "+" else "") + v.fmt(1) + " P.", Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text((if (v > 0) "+" else "") + v.fmt(1) + t(" P.", " pts"), Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -268,26 +269,26 @@ private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -
     if (c == null && sleep == null) return
     DarkCard(padding = 14.dp) {
         Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Caps("Wichtige Werte", Modifier.weight(1f))
-            Caps("Antippen für Verlauf", color = TextSecondary.copy(alpha = 0.6f))
+            Caps(t("Wichtige Werte", "Key metrics"), Modifier.weight(1f))
+            Caps(t("Antippen für Verlauf", "Tap for history"), color = TextSecondary.copy(alpha = 0.6f))
         }
         val (hrvCmp, hrvCol) = compareText(c.num("hrv"), c.num("hrv_baseline_60d"), higherIsBetter = true)
         StatLine(Icons.Filled.MonitorHeart, "HRV", "${c.num("hrv").fmt()} ms", hrvCmp, hrvCol, iconColor = RecGreen) { onMetric(KeyMetric.HRV) }
         Divider()
         val (rhrCmp, rhrCol) = compareText(c.num("resting_hr"), c.num("rhr_baseline_60d"), higherIsBetter = false)
-        StatLine(Icons.Filled.Favorite, "Ruhepuls", "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed) { onMetric(KeyMetric.RHR) }
+        StatLine(Icons.Filled.Favorite, t("Ruhepuls", "Resting HR"), "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed) { onMetric(KeyMetric.RHR) }
         Divider()
-        StatLine(Icons.Filled.Air, "Atemfrequenz", "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal) { onMetric(KeyMetric.RESP) }
+        StatLine(Icons.Filled.Air, t("Atemfrequenz", "Breathing rate"), "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal) { onMetric(KeyMetric.RESP) }
         if (sleep != null) {
             Divider()
             StatLine(
-                Icons.Filled.Bedtime, "Schlafdauer", minutesToHm(sleep.num("asleep_min")) + " h",
+                Icons.Filled.Bedtime, t("Schlafdauer", "Sleep duration"), minutesToHm(sleep.num("asleep_min")) + " h",
                 "${sleep.str("bedtime") ?: "?"} – ${sleep.str("wake_time") ?: "?"}", iconColor = SleepPurple,
             ) { onMetric(KeyMetric.SLEEP) }
         }
         c.num("sleep_debt_min")?.let {
             Divider()
-            StatLine(Icons.Filled.HourglassBottom, "Schlafschuld", minutesToHm(it) + " h", "Nachholbedarf", iconColor = RecYellow) { onMetric(KeyMetric.DEBT) }
+            StatLine(Icons.Filled.HourglassBottom, t("Schlafschuld", "Sleep debt"), minutesToHm(it) + " h", t("Nachholbedarf", "to catch up"), iconColor = RecYellow) { onMetric(KeyMetric.DEBT) }
         }
     }
 }
@@ -299,18 +300,18 @@ private fun Divider() = HorizontalDivider(color = Track, thickness = 0.5.dp)
 private fun PmcCard(p: JSONObject) {
     val tsb = p.num("tsb")
     DarkCard {
-        Caps("Trainingszustand", info = Info.PMC)
+        Caps(t("Trainingszustand", "Training status"), info = Info.PMC)
         Spacer(Modifier.height(12.dp))
         MetricRow(
             { m -> Metric("Fitness", p.num("ctl").fmt(1), m, color = LoadBlue, info = Info.FITNESS) },
-            { m -> Metric("Ermüdung", p.num("atl").fmt(1), m, color = RecYellow, info = Info.FATIGUE) },
+            { m -> Metric(t("Ermüdung", "Fatigue"), p.num("atl").fmt(1), m, color = RecYellow, info = Info.FATIGUE) },
             { m -> Metric("Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(1), m, color = if ((tsb ?: 0.0) >= 0) RecGreen else RecRed, info = Info.FORM) },
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(formLabel(p.str("form_status")), Teal)
-            Pill("Trend " + trendLabel(p.str("fitness_trend")), LoadBlue)
-            Pill("Rampe ${p.num("ramp_rate").fmt(1)}/Wo", TextSecondary)
+            Pill(t("Trend ", "Trend ") + trendLabel(p.str("fitness_trend")), LoadBlue)
+            Pill(t("Rampe", "Ramp") + " ${p.num("ramp_rate").fmt(1)}/" + t("Wo", "wk"), TextSecondary)
         }
         p.optJSONObject("ctl_frame")?.let { f ->
             val lo = f.optJSONObject("low").num("ctl")
@@ -331,11 +332,11 @@ private fun PmcCard(p: JSONObject) {
 @Composable
 private fun ZonesCard(z: JSONObject) {
     DarkCard {
-        Caps("Deine Zonen heute", info = Info.ZONES)
+        Caps(t("Deine Zonen heute", "Your zones today"), info = Info.ZONES)
         Spacer(Modifier.height(4.dp))
-        Text("FTP ${z.num("ftp").fmt()} W · Schwelle Rad ${z.num("lthr").fmt()} · Lauf ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = 12.sp)
+        Text("FTP ${z.num("ftp").fmt()} W · " + t("Schwelle Rad", "Threshold bike") + " ${z.num("lthr").fmt()} · " + t("Lauf", "Run") + " ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = 12.sp)
         val zoneColors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
-        listOf("hr" to "Puls Rad", "hr_run" to "Puls Laufen", "power" to "Leistung (Watt)").forEach { (key, label) ->
+        listOf("hr" to t("Puls Rad", "HR cycling"), "hr_run" to t("Puls Laufen", "HR running"), "power" to t("Leistung (Watt)", "Power (watts)")).forEach { (key, label) ->
             val adj = z.optJSONObject(key)?.optJSONObject("adjusted") ?: return@forEach
             Spacer(Modifier.height(14.dp))
             Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -383,7 +384,7 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
         extra = listOfNotNull(
             a.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
             a.num("avgPower")?.let { "Ø ${it.fmt()} W" },
-            a.num("trainingLoad")?.let { "Last ${it.fmt()}" },
+            a.num("trainingLoad")?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
         ).joinToString(" · ").ifEmpty { null },
     )
     val others = json.optJSONArray("other_activities_on_date")
@@ -399,10 +400,10 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
 }
 
 private fun planStatus(p: JSONObject): Pair<String, Color> = when (p.str("status")) {
-    "completed" -> (if (p.str("sport") == "Rest") "Ruhetag ✓" else "Erledigt") to RecGreen
-    "skipped" -> "Ausgelassen" to RecRed
-    "moved" -> "Verschoben" to RecYellow
-    else -> "Offen" to TextSecondary
+    "completed" -> (if (p.str("sport") == "Rest") t("Ruhetag ✓", "Rest day ✓") else t("Erledigt", "Done")) to RecGreen
+    "skipped" -> t("Ausgelassen", "Skipped") to RecRed
+    "moved" -> t("Verschoben", "Moved") to RecYellow
+    else -> t("Offen", "Open") to TextSecondary
 }
 
 @Composable
@@ -419,7 +420,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
-            val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { "Ziel ${prettyDuration(it)}" }).joinToString(" · ")
+            val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { t("Ziel ${prettyDuration(it)}", "Target ${prettyDuration(it)}") }).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
             if (dateLabel != null) SwimHint(p, java.time.LocalDate.now())
         }
@@ -442,13 +443,13 @@ private fun SessionsCard(
 
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Einheiten heute", Modifier.weight(1f), info = Info.SESSIONS)
-            if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) "Einheit" else "Einheiten"}", color = TextPrimary)
+            Caps(t("Einheiten heute", "Sessions today"), Modifier.weight(1f), info = Info.SESSIONS)
+            if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) t("Einheit", "session") else t("Einheiten", "sessions")}", color = TextPrimary)
         }
         if (sessions.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                if (activities == null && refreshing) "Einheiten werden geladen …" else "Heute noch keine Einheit aufgezeichnet.",
+                if (activities == null && refreshing) t("Einheiten werden geladen …", "Loading sessions …") else t("Heute noch keine Einheit aufgezeichnet.", "No session recorded yet today."),
                 color = TextSecondary, fontSize = 14.sp,
             )
         } else {
@@ -456,9 +457,9 @@ private fun SessionsCard(
             val totalMin = sessions.mapNotNull { it.minutes }.sum()
             val totalKm = sessions.mapNotNull { s -> s.distance?.takeIf { it.endsWith("km") }?.removeSuffix(" km")?.replace(",", ".")?.toDoubleOrNull() }.sum()
             MetricRow(
-                { m -> Metric("Dauer", prettyDuration(totalMin), m) },
-                { m -> Metric("Distanz", if (totalKm > 0) "${totalKm.fmt(1)} km" else "–", m) },
-                { m -> Metric("Sportarten", sessions.map { sport(it.sport).name }.distinct().size.toString(), m) },
+                { m -> Metric(t("Dauer", "Duration"), prettyDuration(totalMin), m) },
+                { m -> Metric(t("Distanz", "Distance"), if (totalKm > 0) "${totalKm.fmt(1)} km" else "–", m) },
+                { m -> Metric(t("Sportarten", "Sports"), sessions.map { sport(it.sport).name }.distinct().size.toString(), m) },
             )
             Spacer(Modifier.height(8.dp))
             sessions.forEach { s ->
@@ -472,12 +473,12 @@ private fun SessionsCard(
             HorizontalDivider(color = Track, thickness = 0.5.dp)
             Spacer(Modifier.height(14.dp))
             if (todayPlan.isNotEmpty()) {
-                Caps("Plan für heute")
+                Caps(t("Plan für heute", "Today's plan"))
                 todayPlan.forEach { p -> PlanRow(p) { onPlan(p) } }
             }
             if (next != null) {
                 if (todayPlan.isNotEmpty()) Spacer(Modifier.height(14.dp))
-                Caps("Als Nächstes")
+                Caps(t("Als Nächstes", "Up next"))
                 PlanRow(next, dateLabel = prettyDate(next.str("date"))) { onPlan(next) }
             }
         } else if (plan == null && refreshing) {
@@ -517,13 +518,13 @@ internal fun formExtra(startOfDay: Double?, ctx: JSONObject?, trainedToday: Bool
     if (startOfDay == null) return null
     fun sign(v: Double) = (if (v > 0) "+" else "") + v.fmt()
     fun band(v: Double) = when {
-        v > 25 -> "sehr frisch"; v >= 5 -> "frisch"; v >= -10 -> "neutral"; v >= -30 -> "produktiver Trainingsbereich"; else -> "hohe Belastung"
+        v > 25 -> t("sehr frisch", "very fresh"); v >= 5 -> t("frisch", "fresh"); v >= -10 -> t("neutral", "neutral"); v >= -30 -> t("produktiver Trainingsbereich", "productive training zone"); else -> t("hohe Belastung", "high load")
     }
     val end = ctx.num("tsb")
-    val sb = StringBuilder("Heute früh: ${sign(startOfDay)} – ${band(startOfDay)}")
+    val sb = StringBuilder(t("Heute früh: ${sign(startOfDay)} – ${band(startOfDay)}", "This morning: ${sign(startOfDay)} – ${band(startOfDay)}"))
     if (end != null && Math.abs(end - startOfDay) >= 1) {
-        if (trainedToday) sb.append("\nMit dem Training von heute startest du morgen früh bei ${sign(end)} – ${band(end)}.")
-        else sb.append("\nOhne Training heute startest du morgen früh bei ${sign(end)} – ${band(end)}. Jede Einheit heute senkt den Wert.")
+        if (trainedToday) sb.append(t("\nMit dem Training von heute startest du morgen früh bei ${sign(end)} – ${band(end)}.", "\nWith today's training you'll start tomorrow morning at ${sign(end)} – ${band(end)}."))
+        else sb.append(t("\nOhne Training heute startest du morgen früh bei ${sign(end)} – ${band(end)}. Jede Einheit heute senkt den Wert.", "\nWithout training today you'll start tomorrow morning at ${sign(end)} – ${band(end)}. Every session today lowers it."))
     }
     return sb.toString()
 }

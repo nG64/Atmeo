@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import android.net.Uri
@@ -103,13 +104,38 @@ fun SettingsContent(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Einstellungen", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                        if (current.isNotBlank()) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Schließen", tint = TextSecondary) }
+                        if (current.isNotBlank()) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
                     }
 
                     DarkCard {
-                        Caps("athletedata verbinden")
+                        Caps(health.athletedata.app.t("Sprache", "Language"))
                         Spacer(Modifier.height(8.dp))
-                        Text("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", color = TextSecondary, fontSize = 13.sp)
+                        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("de" to "Deutsch", "en" to "English").forEach { (code, label) ->
+                                val sel = health.athletedata.app.I18n.lang == code
+                                androidx.compose.material3.FilterChip(
+                                    selected = sel,
+                                    onClick = {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        health.athletedata.app.I18n.save(health.athletedata.app.appPrefs(ctx), code)
+                                        health.athletedata.app.notify.Notifier.createChannels(ctx)
+                                    },
+                                    label = { Text(label) },
+                                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                        containerColor = CardBg2, labelColor = TextSecondary,
+                                        selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                                    ),
+                                    border = null,
+                                )
+                            }
+                        }
+                    }
+
+                    DarkCard {
+                        Caps(t("athletedata verbinden", "Connect athletedata"))
+                        Spacer(Modifier.height(8.dp))
+                        Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = key, onValueChange = { key = it }, label = { Text("API-Key") }, singleLine = true,
@@ -121,30 +147,30 @@ fun SettingsContent(
                         )
                         TextButton(onClick = {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.athletedata.health/dashboard/mcp")))
-                        }) { Text("Key im Dashboard öffnen") }
+                        }) { Text(t("Key im Dashboard öffnen", "Open key in dashboard")) }
                     }
 
                     DarkCard {
-                        Caps("Benachrichtigungen")
+                        Caps(t("Benachrichtigungen", "Notifications"))
                         Spacer(Modifier.height(4.dp))
-                        Text("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", "The app checks for new data about every 30 minutes (not at night)."), color = TextSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(6.dp))
-                        ToggleRow("Morgen-Briefing", "Bereitschaft, HRV und Plan, sobald deine Daten für heute da sind", ns.morning) { ns = ns.copy(morning = it) }
-                        if (ns.morning) HourChips("Frühestens ab", listOf(5, 6, 7, 8, 9), ns.morningHour) { ns = ns.copy(morningHour = it) }
+                        ToggleRow(t("Morgen-Briefing", "Morning briefing"), t("Bereitschaft, HRV und Plan, sobald deine Daten für heute da sind", "Readiness, HRV and plan as soon as today's data is in"), ns.morning) { ns = ns.copy(morning = it) }
+                        if (ns.morning) HourChips(t("Frühestens ab", "Not before"), listOf(5, 6, 7, 8, 9), ns.morningHour) { ns = ns.copy(morningHour = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Neue Einheiten", "Wenn eine Einheit synchronisiert wurde", ns.activities) { ns = ns.copy(activities = it) }
+                        ToggleRow(t("Neue Einheiten", "New sessions"), t("Wenn eine Einheit synchronisiert wurde", "When a session has synced"), ns.activities) { ns = ns.copy(activities = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Erinnerung", "Wenn eine geplante Einheit noch offen ist", ns.reminder) { ns = ns.copy(reminder = it) }
-                        if (ns.reminder) HourChips("Um", listOf(16, 17, 18, 19, 20), ns.reminderHour) { ns = ns.copy(reminderHour = it) }
+                        ToggleRow(t("Erinnerung", "Reminder"), t("Wenn eine geplante Einheit noch offen ist", "When a planned session is still open"), ns.reminder) { ns = ns.copy(reminder = it) }
+                        if (ns.reminder) HourChips(t("Um", "At"), listOf(16, 17, 18, 19, 20), ns.reminderHour) { ns = ns.copy(reminderHour = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Frühwarnung", "Wenn HRV, Ruhepuls oder Schlaf deutlich auffällig sind", ns.warning) { ns = ns.copy(warning = it) }
+                        ToggleRow(t("Frühwarnung", "Early warning"), t("Wenn HRV, Ruhepuls oder Schlaf deutlich auffällig sind", "When HRV, resting HR or sleep are clearly unusual"), ns.warning) { ns = ns.copy(warning = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Pendel-Wetter", "Abends das Wetter für deine Arbeitswege morgen", ns.weather) { ns = ns.copy(weather = it) }
-                        if (ns.weather) HourChips("Um", listOf(18, 19, 20, 21), ns.weatherHour) { ns = ns.copy(weatherHour = it) }
+                        ToggleRow(t("Pendel-Wetter", "Commute weather"), t("Abends das Wetter für deine Arbeitswege morgen", "In the evening: weather for tomorrow's commute"), ns.weather) { ns = ns.copy(weather = it) }
+                        if (ns.weather) HourChips(t("Um", "At"), listOf(18, 19, 20, 21), ns.weatherHour) { ns = ns.copy(weatherHour = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Wochenrückblick", "Sonntagabend deine Woche als Story", ns.recap) { ns = ns.copy(recap = it) }
+                        ToggleRow(t("Wochenrückblick", "Weekly recap"), t("Sonntagabend deine Woche als Story", "Sunday evening: your week as a story"), ns.recap) { ns = ns.copy(recap = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
-                        ToggleRow("Meilensteine", "Neue Bestwerte, Countdown-Marken, längste Einheiten", ns.milestones) { ns = ns.copy(milestones = it) }
+                        ToggleRow(t("Meilensteine", "Milestones"), t("Neue Bestwerte, Countdown-Marken, längste Einheiten", "New bests, countdown marks, longest sessions"), ns.milestones) { ns = ns.copy(milestones = it) }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text("Test-Benachrichtigung senden", color = TextPrimary)
@@ -152,29 +178,29 @@ fun SettingsContent(
                     }
 
                     DarkCard {
-                        Caps("Saisonziel")
+                        Caps(t("Saisonziel", "Season goal"))
                         Spacer(Modifier.height(4.dp))
-                        Text("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", "Leave empty to use the details from your athletedata profile."), color = TextSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
-                        SeasonField("Zielrennen", so.name, "Name deines Hauptrennens") { so = so.copy(name = it) }
-                        SeasonField("Datum", so.date, "TT.MM.JJJJ", KeyboardType.Number) { so = so.copy(date = it) }
-                        SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
+                        SeasonField(t("Zielrennen", "Goal race"), so.name, t("Name deines Hauptrennens", "Name of your main race")) { so = so.copy(name = it) }
+                        SeasonField(t("Datum", "Date"), so.date, t("TT.MM.JJJJ", "DD.MM.YYYY"), KeyboardType.Number) { so = so.copy(date = it) }
+                        SeasonField(t("Ziel-Fitness (CTL)", "Target fitness (CTL)"), so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
 
                     PoolSettingsCard(poolDays, { poolDays = it }, onImportPool)
 
                     DarkCard {
-                        Caps("Meine Verpflegung", info = Info.FUELING)
+                        Caps(t("Meine Verpflegung", "My fueling"), info = Info.FUELING)
                         Spacer(Modifier.height(4.dp))
-                        Text("Optional: Damit rechnet die App bei langen Einheiten aus, wie viele Portionen du brauchst.", color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Optional: Damit rechnet die App bei langen Einheiten aus, wie viele Portionen du brauchst.", "Optional: the app uses this to work out how many servings you need on long sessions."), color = TextSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(2f)) { SeasonField("Kohlenhydrat-Produkt", fu.carbName, "z. B. Maltodextrin") { fu = fu.copy(carbName = it) } }
-                            Box(Modifier.weight(1f)) { SeasonField("g pro Portion", fu.carbG, "z. B. 60", KeyboardType.Number) { fu = fu.copy(carbG = it) } }
+                            Box(Modifier.weight(2f)) { SeasonField(t("Kohlenhydrat-Produkt", "Carb product"), fu.carbName, t("z. B. Maltodextrin", "e.g. maltodextrin")) { fu = fu.copy(carbName = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField(t("g pro Portion", "g per serving"), fu.carbG, "z. B. 60", KeyboardType.Number) { fu = fu.copy(carbG = it) } }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(2f)) { SeasonField("Elektrolyt-Produkt", fu.saltName, "z. B. Salztablette") { fu = fu.copy(saltName = it) } }
-                            Box(Modifier.weight(1f)) { SeasonField("mg Natrium", fu.saltMg, "z. B. 300", KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
+                            Box(Modifier.weight(2f)) { SeasonField(t("Elektrolyt-Produkt", "Electrolyte product"), fu.saltName, t("z. B. Salztablette", "e.g. salt tablet")) { fu = fu.copy(saltName = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField(t("mg Natrium", "mg sodium"), fu.saltMg, "z. B. 300", KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
                         }
                     }
 
@@ -255,7 +281,7 @@ private fun AboutCard() {
     }
     var showLicenses by remember { mutableStateOf(false) }
     DarkCard {
-        Caps("Über die App")
+        Caps(t("Über die App", "About the app"))
         Spacer(Modifier.height(8.dp))
         Text("atmeo", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
         Text("ATHLETE METRICS", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
@@ -267,7 +293,7 @@ private fun AboutCard() {
         Spacer(Modifier.height(6.dp))
         Text(health.athletedata.app.AppInfo.DISCLAIMER, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         TextButton(onClick = { showLicenses = !showLicenses }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Text(if (showLicenses) "Open-Source-Lizenzen ausblenden" else "Open-Source-Lizenzen", color = TextPrimary, fontSize = 13.sp)
+            Text(if (showLicenses) t("Open-Source-Lizenzen ausblenden", "Hide open-source licences") else t("Open-Source-Lizenzen", "Open-source licences"), color = TextPrimary, fontSize = 13.sp)
         }
         if (showLicenses) {
             health.athletedata.app.AppInfo.licenses.forEach { (lib, lic) ->
@@ -300,20 +326,20 @@ private fun CountdownWidgetCard() {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 health.athletedata.app.widget.CountdownWidget.saveBackground(ctx, uri)
             }
-            status = if (ok) "Hintergrund gespeichert ✓" else "Bild konnte nicht geladen werden"
+            status = if (ok) t("Hintergrund gespeichert ✓", "Background saved ✓") else t("Bild konnte nicht geladen werden", "Image could not be loaded")
             version++
             health.athletedata.app.widget.CountdownWidget.refresh(ctx)
         }
     }
     DarkCard {
-        Caps("Countdown-Widget")
+        Caps(t("Countdown-Widget", "Countdown widget"))
         Spacer(Modifier.height(6.dp))
-        Text("Eigenes Foto als Hintergrund, z. B. von deinem Zielrennen. Es wird leicht abgedunkelt, damit die Schrift lesbar bleibt.",
+        Text(t("Eigenes Foto als Hintergrund, z. B. von deinem Zielrennen. Es wird leicht abgedunkelt, damit die Schrift lesbar bleibt.", "Your own photo as background, e.g. from your goal race. It is dimmed slightly so the text stays readable."),
             color = TextSecondary, fontSize = 12.sp)
         if (preview != null) {
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.Image(
-                preview, contentDescription = "Widget-Hintergrund",
+                preview, contentDescription = t("Widget-Hintergrund", "Widget background"),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)),
             )
@@ -323,10 +349,10 @@ private fun CountdownWidgetCard() {
             OutlinedButton(onClick = {
                 picker.launch(androidx.activity.result.PickVisualMediaRequest(
                     androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text(if (preview != null) "Anderes Bild" else "Bild wählen", color = TextPrimary) }
+            }) { Text(if (preview != null) t("Anderes Bild", "Different image") else t("Bild wählen", "Choose image"), color = TextPrimary) }
             if (preview != null) TextButton(onClick = {
                 health.athletedata.app.widget.CountdownWidget.removeBackground(ctx)
-                version++; status = "Standard-Hintergrund"
+                version++; status = t("Standard-Hintergrund", "Default background")
                 scope.launch { health.athletedata.app.widget.CountdownWidget.refresh(ctx) }
             }) { Text("Entfernen", color = RecRed) }
         }
