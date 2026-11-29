@@ -220,7 +220,7 @@ class ScreenshotTest {
     @Composable private fun withProfile(content: @Composable () -> Unit) =
         androidx.compose.runtime.CompositionLocalProvider(
             health.athletedata.app.ui.LocalPool provides pool(),
-            health.athletedata.app.ui.LocalProducts provides Fueling.products(json("profile_mem.json")),
+            health.athletedata.app.ui.LocalProducts provides Fueling.Settings("Maltodextrin", "60", "Salztablette", "300").products,
         ) { content() }
 
     @Test fun settingsPool() = shot("40_einstellungen_schwimmzeiten") {
@@ -260,7 +260,11 @@ class ScreenshotTest {
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
         val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
         val s = season().copy(otherRaces = listOf(Race("Enni-Triathlon", java.time.LocalDate.of(2027, 6, 6), "B", "Moers")), goalHours = 12.0 to 14.0)
-        health.athletedata.app.ui.SeasonContent(s, p, est, listOf("2026-11-15" to 46200.0, "2026-11-22" to 45600.0, "2026-11-29" to 45100.0))
+        val prepRace = s.otherRaces.first()
+        val run = RaceDistances.runFromPerf(json("perf.json"), 10.0)!!
+        val prepEst = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, run.first, run.second, 0.8, 40.0, 10.0, 200.0))
+        health.athletedata.app.ui.SeasonContent(s, p, est, listOf("2026-11-15" to 46200.0, "2026-11-22" to 45600.0, "2026-11-29" to 45100.0),
+            mapOf(prepRace to (Distances(0.8, 40.0, 10.0) to prepEst)))
     }
 
     @Test fun trends() = shot("46_trends") {

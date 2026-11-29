@@ -63,7 +63,7 @@ class LandingShots {
             AthleteTheme {
                 CompositionLocalProvider(
                     health.athletedata.app.ui.LocalPool provides Pool.fromMemory(json("profile_mem.json")),
-                    health.athletedata.app.ui.LocalProducts provides Fueling.products(json("profile_mem.json")),
+                    health.athletedata.app.ui.LocalProducts provides Fueling.Settings("Maltodextrin", "60", "Salztablette", "300").products,
                 ) {
                     Scaffold(
                         containerColor = Bg,

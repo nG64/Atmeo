@@ -58,4 +58,22 @@ class TriEstimateTest {
         val g = Season.parseGoal(json("goals.json"))
         assertTrue(g.name != null)
     }
+
+    @Test fun detectsDistances() {
+        assertEquals(Distances(0.8, 40.0, 10.0), RaceDistances.detect("Volkstriathlon", "Strecke 0,8/40/10 km"))
+        assertEquals(Distances(1.5, 40.0, 10.0), RaceDistances.detect("Stadttriathlon", "Olympische Distanz"))
+        assertEquals(Distances(3.8, 180.0, 42.2), RaceDistances.detect("Challenge Roth", null))
+        assertNull(RaceDistances.detect("Irgendein Triathlon", "in der Stadt"))
+        assertEquals("0,8 / 40 / 10 km", Distances(0.8, 40.0, 10.0).text)
+    }
+
+    @Test fun shortRaceEstimate() {
+        val run = RaceDistances.runFromPerf(json("perf.json"), 10.0)!!
+        assertEquals(2968.0 * 0.96, run.first, 1.0)
+        val r = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, run.first, run.second, 0.8, 40.0, 10.0, 200.0))!!
+        r.legs.forEach { println("${it.label}: ${TriEstimate.hm(it.time.low)}–${TriEstimate.hm(it.time.high)} · ${it.detail}") }
+        println("Gesamt: ${TriEstimate.hm(r.total.low)}–${TriEstimate.hm(r.total.high)}")
+        assertTrue(r.total.low / 3600 in 1.8..2.6)
+        assertTrue(r.assumptions[1], r.assumptions[1].startsWith("Rad: 80–88 %"))
+    }
 }

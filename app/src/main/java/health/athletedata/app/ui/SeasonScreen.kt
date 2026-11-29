@@ -147,25 +147,36 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             val dist = when { runKm == null -> null; runKm >= 40 -> "marathon"; runKm >= 20 -> "half"; runKm >= 9 -> "10k"; else -> "5k" }
             LaunchedEffect(dist) { dist?.let { vm.loadPrediction(it, season.raceName) }; vm.loadPerf() }
             val perf by vm.perf.collectAsState()
+            val dists by vm.raceDist.collectAsState()
             val pred = prediction?.takeIf { it.distance == dist }
-            val targets = health.athletedata.app.Progress.raceTargets(season.raceName, season.raceType)
-            val estimate = androidx.compose.runtime.remember(perf, pred, season) {
-                val swim = targets["swim"]?.raceKm; val ride = targets["ride"]?.raceKm; val run = targets["run"]?.raceKm
-                if (swim == null || ride == null || run == null) null
-                else health.athletedata.app.TriEstimate.estimate(health.athletedata.app.TriEstimate.Inputs(
-                    swimCssSecPer100 = health.athletedata.app.TriEstimate.swimCss(perf),
-                    ftpWatts = health.athletedata.app.TriEstimate.ftp(perf),
-                    weightKg = season.history.lastOrNull { it.weight != null }?.weight,
-                    runLowSec = health.athletedata.app.TriEstimate.parseHms(pred?.low),
-                    runHighSec = health.athletedata.app.TriEstimate.parseHms(pred?.high),
-                    swimKm = swim, bikeKm = ride, runKm = run,
-                    climbM = health.athletedata.app.TriEstimate.climbFor(season.raceName, ride),
-                ))
+            val main = health.athletedata.app.Race(season.raceName, season.raceDate, "A", season.raceType)
+            val weight = season.history.lastOrNull { it.weight != null }?.weight
+            fun estimateFor(r: health.athletedata.app.Race, d: health.athletedata.app.Distances?, runBand: Pair<Double, Double>?) =
+                d?.let {
+                    val run = runBand ?: health.athletedata.app.RaceDistances.runFromPerf(perf, it.runKm)
+                    health.athletedata.app.TriEstimate.estimate(health.athletedata.app.TriEstimate.Inputs(
+                        swimCssSecPer100 = health.athletedata.app.TriEstimate.swimCss(perf),
+                        ftpWatts = health.athletedata.app.TriEstimate.ftp(perf),
+                        weightKg = weight, runLowSec = run?.first, runHighSec = run?.second,
+                        swimKm = it.swimKm, bikeKm = it.bikeKm, runKm = it.runKm,
+                        climbM = it.climbM ?: health.athletedata.app.TriEstimate.climbFor(r.name, it.bikeKm),
+                    ))
+                }
+            val estimate = androidx.compose.runtime.remember(perf, pred, season, dists) {
+                val d = vm.distancesFor(main)
+                // Für die Laufstrecke des Hauptrennens die Prognose von athletedata nutzen, wenn sie zur Distanz passt
+                val band = health.athletedata.app.TriEstimate.parseHms(pred?.low)?.let { lo ->
+                    health.athletedata.app.TriEstimate.parseHms(pred?.high)?.let { hi -> lo to hi }
+                }?.takeIf { d != null && kotlin.math.abs(d.runKm - (targetsRunKm(pred?.distance) ?: 0.0)) < 1.0 }
+                estimateFor(main, d, band)
+            }
+            val prep = androidx.compose.runtime.remember(perf, season, dists) {
+                season.otherRaces.associateWith { r -> vm.distancesFor(r).let { d -> d to estimateFor(r, d, null) } }
             }
             val history = androidx.compose.runtime.remember(estimate) {
                 estimate?.let { vm.rememberEstimate(season.raceDate.toString(), it.total.mid) }.orEmpty()
             }
-            SeasonContent(season, pred, estimate, history)
+            SeasonContent(season, pred, estimate, history, prep) { r, d -> vm.setDistances(r, d) }
         }
     }
 }
@@ -176,6 +187,8 @@ fun SeasonContent(
     prediction: health.athletedata.app.AppViewModel.Prediction? = null,
     estimate: health.athletedata.app.TriEstimate.Result? = null,
     estimateHistory: List<Pair<String, Double>> = emptyList(),
+    prep: Map<health.athletedata.app.Race, Pair<health.athletedata.app.Distances?, health.athletedata.app.TriEstimate.Result?>> = emptyMap(),
+    onDistances: (health.athletedata.app.Race, health.athletedata.app.Distances?) -> Unit = { _, _ -> },
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -208,7 +221,7 @@ fun SeasonContent(
                 }
             }
         }
-        PrepRacesCard(s, today)
+        PrepRacesCard(s, today, prep, onDistances)
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
         PredictionCard(prediction, s.raceName)
         DarkCard {
@@ -368,4 +381,8 @@ private fun ArcChart(s: Season, today: LocalDate) {
         }
         drawLine(Track, Offset(left, bottom), Offset(left + w, bottom), strokeWidth = 2f)
     }
+}
+
+private fun targetsRunKm(distance: String?) = when (distance) {
+    "marathon" -> 42.2; "half" -> 21.1; "10k" -> 10.0; "5k" -> 5.0; else -> null
 }

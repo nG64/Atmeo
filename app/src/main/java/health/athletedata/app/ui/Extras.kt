@@ -1,6 +1,7 @@
 package health.athletedata.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,13 +281,19 @@ private fun TrendCard(s: TrendSeries) {
 // ---------- Vorbereitungsrennen ----------
 
 @Composable
-fun PrepRacesCard(s: health.athletedata.app.Season, today: LocalDate) {
+fun PrepRacesCard(
+    s: health.athletedata.app.Season, today: LocalDate,
+    prep: Map<health.athletedata.app.Race, Pair<health.athletedata.app.Distances?, health.athletedata.app.TriEstimate.Result?>> = emptyMap(),
+    onDistances: (health.athletedata.app.Race, health.athletedata.app.Distances?) -> Unit = { _, _ -> },
+) {
     if (s.otherRaces.isEmpty()) return
     DarkCard {
         Caps("Vorbereitungsrennen", info = Info.PREP_RACE)
         s.otherRaces.sortedBy { it.date }.forEach { r ->
             val days = java.time.temporal.ChronoUnit.DAYS.between(today, r.date)
             val before = java.time.temporal.ChronoUnit.DAYS.between(r.date, s.raceDate)
+            val (dist, est) = prep[r] ?: (null to null)
+            var edit by remember(r) { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(RecYellow.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                     Text(r.priority, color = RecYellow, fontSize = 18.sp, fontWeight = FontWeight.Black)
@@ -300,6 +307,61 @@ fun PrepRacesCard(s: health.athletedata.app.Season, today: LocalDate) {
                         color = TextSecondary, fontSize = 12.sp)
                 }
             }
+            if (dist != null && !edit) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(dist.text, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("ändern", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { edit = true }.padding(4.dp))
+                }
+                est?.let { e ->
+                    Column(Modifier.padding(start = 52.dp, top = 4.dp)) {
+                        Text("Geschätzt ${health.athletedata.app.TriEstimate.hm(e.total.low)}–${health.athletedata.app.TriEstimate.hm(e.total.high)} h",
+                            color = RecYellow, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                        Text(e.legs.filter { !it.key.startsWith("t") }.joinToString(" · ") { l ->
+                            l.label.substringBefore(" ") + " " + health.athletedata.app.TriEstimate.hm(l.time.low) + "–" + health.athletedata.app.TriEstimate.hm(l.time.high)
+                        }, color = TextSecondary, fontSize = 11.sp)
+                    }
+                }
+            } else {
+                DistancePicker(dist, Modifier.padding(start = 52.dp, top = 8.dp)) { d -> onDistances(r, d); edit = false }
+            }
+        }
+    }
+}
+
+/** Distanz wählen: Standard-Distanzen als Chips oder eigene Werte (Schwimmen / Rad / Laufen in km). */
+@Composable
+fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifier = Modifier, onPick: (health.athletedata.app.Distances?) -> Unit) {
+    var custom by remember { mutableStateOf(false) }
+    var sw by remember { mutableStateOf(current?.swimKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
+    var bi by remember { mutableStateOf(current?.bikeKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
+    var ru by remember { mutableStateOf(current?.runKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
+    Column(modifier) {
+        Text("Welche Distanz startest du?", color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (health.athletedata.app.RaceDistances.presets.map { it.first to it.second } + ("Eigene" to null)).forEach { (label, d) ->
+                Text(label, color = TextPrimary, fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { if (d == null) custom = true else onPick(d) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+        }
+        if (custom) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(Triple("Schwimmen", sw) { v: String -> sw = v }, Triple("Rad", bi) { v: String -> bi = v }, Triple("Laufen", ru) { v: String -> ru = v })
+                    .forEach { (label, v, set) ->
+                        OutlinedTextField(v, set, label = { Text(label, fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
+                            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
+                    }
+                Text("OK", color = RecGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                    val a = sw.replace(',', '.').toDoubleOrNull(); val b = bi.replace(',', '.').toDoubleOrNull(); val c = ru.replace(',', '.').toDoubleOrNull()
+                    if (a != null && b != null && c != null && a > 0 && b > 0 && c > 0) onPick(health.athletedata.app.Distances(a, b, c))
+                }.padding(8.dp))
+            }
+            Text("in km, z. B. 0,8 · 40 · 10", color = TextSecondary, fontSize = 11.sp)
         }
     }
 }

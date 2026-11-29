@@ -56,13 +56,14 @@ class ExtrasTest {
     }
 
     @Test fun fueling() {
-        val products = Fueling.products(json("profile_mem.json"))
-        assertEquals(listOf("ESN Cyclic Dextrin", "Hydration Helper"), products.map { it.name })
+        val products = Fueling.Settings("Maltodextrin", "60", "Salztablette", "300").products
+        assertEquals(listOf("Maltodextrin", "Salztablette"), products.map { it.name })
+        assertTrue(Fueling.Settings("", "60").products.isEmpty())
         assertNull(Fueling.advice("Run", "Lockerer Lauf", 40.0))
         assertNull(Fueling.advice("Strength", "Kraft", 120.0))
         val ride = Fueling.advice("Ride", "Lange Radgrundlage – 3:00 h", 180.0, products)!!
-        assertEquals("Ca. 230 g Kohlenhydrate · 1.9 l".replace("1.9", "1,9"), ride.headline)
-        assertTrue(ride.lines.any { it.contains("4 Portionen ESN Cyclic Dextrin") })
+        assertEquals("Ca. 230 g Kohlenhydrate · 1,9 l", ride.headline)
+        assertTrue(ride.lines.any { it.contains("4 Portionen Maltodextrin") })
         val indoor = Fueling.advice("Ride", "Rouvy indoor 1:30", 90.0)!!
         assertTrue(indoor.lines[1].contains("drinnen"))
     }
@@ -79,7 +80,7 @@ class ExtrasTest {
         val plan = JSONObject("""{"sessions":[{"date":"2026-11-29","sport":"Swim","title":"Lockeres Schwimmen – 1.500 m","targetDurationMin":35,"status":"planned"},
             {"date":"2026-11-29","sport":"Ride","title":"Lange Ausfahrt – 2:30 h","targetDurationMin":150,"status":"planned"}]}""")
         val lines = health.athletedata.app.notify.NotificationPlanner.morningExtras(plan, sunday, json("calendar.json"),
-            Pool.fromMemory(json("profile_mem.json")), Fueling.products(json("profile_mem.json")))
+            Pool.fromMemory(json("profile_mem.json")), Fueling.Settings("Maltodextrin", "60").products)
         assertEquals(3, lines.size)
         assertTrue(lines[0], lines[0].startsWith("📅 2 Termin(e) · frei: 6:00–9:30"))
         assertEquals("🏊 Bad offen: 12:00–14:00 · 18:00–19:00", lines[1])

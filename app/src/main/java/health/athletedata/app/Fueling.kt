@@ -1,6 +1,5 @@
 package health.athletedata.app
 
-import org.json.JSONObject
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -9,22 +8,22 @@ object Fueling {
     data class Product(val name: String, val carbsG: Double?, val sodiumMg: Double?)
     data class Advice(val headline: String, val lines: List<String>)
 
-    /** Produkte aus dem Ernährungs-Gedächtnis (z. B. „ESN Cyclic Dextrin … 58 g carbohydrate“). */
-    fun products(context: JSONObject?): List<Product> {
-        val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: return emptyList()
-        val text = (0 until files.length()).map { files.getJSONObject(it) }
-            .firstOrNull { it.optString("slug") == "nutrition" }?.optString("content") ?: return emptyList()
-        val out = mutableListOf<Product>()
-        if (text.contains("Cyclic Dextrin", true)) {
-            val g = Regex("(\\d+)\\s*g carbohydrate").find(text)?.groupValues?.get(1)?.toDoubleOrNull() ?: 58.0
-            out += Product("ESN Cyclic Dextrin", g, null)
-        }
-        if (text.contains("Hydration Helper", true)) {
-            val mg = Regex("(\\d+)\\s*mg sodium").find(text)?.groupValues?.get(1)?.toDoubleOrNull() ?: 115.0
-            out += Product("Hydration Helper", null, mg)
-        }
-        return out
+    /** Eigene Verpflegung aus den Einstellungen: ein Kohlenhydrat-Produkt und ein Elektrolyt-Produkt. */
+    data class Settings(val carbName: String = "", val carbG: String = "", val saltName: String = "", val saltMg: String = "") {
+        val products: List<Product> get() = listOfNotNull(
+            carbG.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && carbName.isNotBlank() }?.let { Product(carbName.trim(), it, null) },
+            saltMg.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && saltName.isNotBlank() }?.let { Product(saltName.trim(), null, it) },
+        )
     }
+
+    fun load(p: android.content.SharedPreferences) = Settings(
+        p.getString("fuel_carb_name", "").orEmpty(), p.getString("fuel_carb_g", "").orEmpty(),
+        p.getString("fuel_salt_name", "").orEmpty(), p.getString("fuel_salt_mg", "").orEmpty(),
+    )
+
+    fun save(p: android.content.SharedPreferences, s: Settings) = p.edit()
+        .putString("fuel_carb_name", s.carbName).putString("fuel_carb_g", s.carbG)
+        .putString("fuel_salt_name", s.saltName).putString("fuel_salt_mg", s.saltMg).apply()
 
     private fun round10(v: Double) = ((v / 10).roundToInt() * 10)
     private fun hm(min: Double): String { val m = min.roundToInt(); return if (m < 60) "$m min" else "${m / 60}:${"%02d".format(m % 60)} h" }
