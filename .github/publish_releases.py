@@ -37,6 +37,12 @@ for r in releases:
         + f"\n\n**Installation:** `{name}-{v}.apk` herunterladen und auf dem Handy öffnen "
         "(Installation aus unbekannten Quellen erlauben). Ein Update installiert sich über die vorherige Version."
     )
+    if r.get("changes_en"):
+        notes += (
+            f'\n\n---\n\n## 🇬🇧 {r.get("title_en", r["title"])}\n\n' + "\n".join("- " + c for c in r["changes_en"])
+            + f"\n\n**Install:** download `{name}-{v}.apk` and open it on your phone "
+            "(allow installs from unknown sources). An update installs over the previous version."
+        )
     if tag in existing:
         # Vorhandenes Release: nur Titel und Text aktualisieren
         subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--title", f"{name} {v}", "--notes", notes], check=True)

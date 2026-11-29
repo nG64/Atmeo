@@ -15,6 +15,16 @@
     "Plan mit Pendel-Wetter, Kleidungstipp, Verpflegung und Schwimmzeiten; Schlaf mit Schlafschuld und Bilanz pro Nacht",
     "Fortschritt mit Wochenrückblick, Sportarten, Bestwerten, Kraft, Körper, Strecken und Langzeit-Trends; Saison mit Trainingsbogen und Lauf-Prognose",
     "Benachrichtigungen, Widgets und Erklärungen zu jedem Wert"
+   ],
+   "title_en": "atmeo – Athlete Metrics",
+   "changes_en": [
+    "New name: atmeo – Athlete Metrics",
+    "Logo: triangle of swim, bike and run with a pulse – as app icon, themed icon, splash screen and notification icon",
+    "Story-format share cards: this card or the whole week (dashboard, poster, compact), sessions with key figures, zones, feel and strength exercises",
+    "Today: greeting, goal race, bubbling orbs for sleep, readiness and form, “Your day” with calendar and pool window",
+    "Plan with commute weather, clothing tip, fueling and swim times; sleep with sleep debt and nightly balance",
+    "Progress with weekly recap, sports, bests, strength, body, routes and long-term trends; season with training arc and run prediction",
+    "Notifications, widgets and explanations for every value"
    ]
   },
   {
@@ -27,6 +37,12 @@
     "Fortschritt → Trends: Die 12 Monate werden jetzt parallel in kleinen Stücken geladen statt nacheinander",
     "Die neuesten Wochen erscheinen sofort, ältere füllen sich im Hintergrund auf (mit Hinweis)",
     "Doppeltes Laden beim Öffnen des Tabs behoben"
+   ],
+   "title_en": "Trends load faster",
+   "changes_en": [
+    "Progress → Trends: the 12 months now load in parallel in small chunks",
+    "The latest weeks appear immediately, older ones fill in in the background",
+    "Fixed double loading when opening the tab"
    ]
   },
   {
@@ -39,6 +55,12 @@
     "Saison: geschätzte Zielzeit für die ganze Langdistanz – Schwimmen, Wechsel, Rad und Laufen einzeln, mit Vergleich zu deinem Ziel und Verlauf (eigene Schätzung, testweise)",
     "Vorbereitungsrennen aus athletedata: eigene Karte, gelbe Markierung im Trainingsbogen und Hinweis auf der Roth-Karte",
     "Zielrennen und Ziel-CTL kommen jetzt direkt aus den Zielen bei athletedata (Ziel-CTL 110 wie in der Web-App)"
+   ],
+   "title_en": "Finish-time estimate & preparation races",
+   "changes_en": [
+    "Season: estimated finish time for the whole long-distance race – swim, transitions, bike and run, compared with your goal (own estimate, experimental)",
+    "Preparation races from athletedata: own card, yellow marker in the training arc and a note on the goal-race card",
+    "Goal race and target CTL now come straight from your goals in athletedata"
    ]
   },
   {
@@ -53,6 +75,14 @@
     "Schätzung passt sich der Distanz an: kürzere Rennen mit höherer Intensität und weniger Ermüdung",
     "Einstellungen: „Meine Verpflegung“ – eigene Produkte für die Verpflegungstipps eintragen",
     "Allgemeiner gehalten: keine persönlichen Angaben mehr fest im Code"
+   ],
+   "title_en": "Finish time for every distance",
+   "changes_en": [
+    "Preparation races: choose the distance (sprint, Olympic, middle, long or custom) and see an estimated finish time",
+    "Distances are detected from the name or note, e.g. “0.8/40/10” or “Olympic”",
+    "The estimate adapts to the distance: shorter races at higher intensity with less fatigue",
+    "Settings: “My fueling” – enter your own products for the fueling tips",
+    "More generic: no personal details hard-coded any more"
    ]
   },
   {
@@ -67,6 +97,14 @@
     "Tools: Kategorien und Namen auf Englisch, Beschreibungen kommen dann direkt vom Server",
     "Neutrale Beispiel-Screenshots auf der GitHub-Seite, plus ein englischer Screenshot",
     "Texte von athletedata selbst (z. B. Einheiten-Namen oder Coach-Plan) bleiben in ihrer Originalsprache"
+   ],
+   "title_en": "German & English",
+   "changes_en": [
+    "Language selection German / English in Settings – the whole app switches instantly",
+    "Notifications, widgets, share cards and all explanations (ⓘ) in English too",
+    "Tools: categories and names in English, descriptions then come straight from the server",
+    "Neutral example screenshots on the GitHub page, plus an English screenshot",
+    "Texts from athletedata itself (e.g. session names or the coach plan) stay in their original language"
    ]
   },
   {
@@ -83,12 +121,22 @@
     "Vorbereitungsrennen mit Verpflegungs-Kurzfassung, antippen für den ganzen Plan",
     "Einstellungen: optional Natrium im Schweiß (mg/l) aus einem Labortest",
     "Ein paar vergessene englische Texte ergänzt"
+   ],
+   "title_en": "Race fueling",
+   "changes_en": [
+    "Season: collapsible “Race fueling” card – carbs, fluid and sodium for before, swim, bike and run, with a timeline",
+    "Calculated from your data: estimated bike power and FTP, weight, run pace and race-day temperature",
+    "Temperature selectable (10–30 °C), with a forecast for the race location from 16 days before",
+    "Sweat test: find a session with Withings weigh-ins before and after, or enter it yourself – makes fluid and sodium personal",
+    "Preparation races with a short fueling summary, tap for the full plan",
+    "Settings: optional sodium in sweat (mg/l) from a lab test",
+    "A few missing English texts added"
    ]
   },
   {
    "version": "3.7.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "aaefb00bbf06ba04838f8c365f7e371b994c2316",
    "apk": "dist/atmeo.apk",
    "title": "Schwimm-Bestzeiten",
    "changes": [
@@ -96,6 +144,43 @@
     "Berechnet aus den einzelnen Bahnen deiner Uhr: nur Kraul am Stück, Pausen, andere Lagen und Fehlmessungen unterbrechen",
     "Dazu längste Strecke am Stück, CSS aus deinen 200- und 400-m-Bestzeiten und die Schwimm-Schwelle von athletedata",
     "Einzelne Schwimmeinheiten werden dauerhaft zwischengespeichert – nach dem ersten Laden geht es schnell"
+   ],
+   "title_en": "Swim best times",
+   "changes_en": [
+    "Progress → Bests: new “Swim · best times” card over 100 m, 200 m, 400 m, 800 m and 1.5 km (90 days and 12 months)",
+    "Calculated from your watch's individual lengths: only continuous freestyle; rests, other strokes and watch errors break it",
+    "Plus longest non-stop distance, CSS from your 200 and 400 m bests and the swim threshold from athletedata",
+    "Individual swims are cached permanently – fast after the first load"
+   ]
+  },
+  {
+   "version": "3.8.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Jahresrückblick, Schlafenszeit & mehr",
+   "changes": [
+    "Jahresrückblick als Story: Stunden, Kilometer, längster Tag, stärkste Woche, Fitness, Bestwerte, Erholung und Ausblick – teilbar, ab Mitte November",
+    "Schlafenszeit-Tipp: wann ins Bett, damit es vor der ersten Einheit oder dem ersten Termin morgen reicht – im Schlaf-Tab und als Abend-Benachrichtigung",
+    "Plan: Einheit direkt auf die Uhr senden; ist die Uhr voll, räumt die App alte Workouts vorher ab",
+    "Notizen & Wehwehchen auf „Heute“ – mit Stärke und Verlauf, auf Wunsch als Coaching-Notiz an athletedata",
+    "Fortschritt: Sportarten-Verteilung mit Richtwerten für deine Renndistanz",
+    "Saison: Hitze-Vorbereitung vor Sommerrennen (10 Einheiten bei Wärme oder Sauna)",
+    "Einrichtungs-Assistent beim ersten Start: Sprache, API-Key mit Prüfung, verbundene Apps, Zielrennen, Benachrichtigungen",
+    "Optionale App-Sperre mit Fingerabdruck, Gesicht oder Geräte-PIN",
+    "Datenschutzerklärung in der App, optionale lokale Absturzberichte, Release-Texte auch auf Englisch"
+   ],
+   "title_en": "Year in review, bedtime & more",
+   "changes_en": [
+    "Year in review as a story: hours, kilometres, longest day, biggest week, fitness, bests, recovery and outlook – shareable, from mid-November",
+    "Bedtime tip: when to go to bed so you get enough sleep before tomorrow's first session or appointment – in the Sleep tab and as an evening notification",
+    "Plan: send a session straight to your watch; if the watch is full, the app clears old workouts first",
+    "Notes & niggles on “Today” – with severity and history, optionally as a coaching note to athletedata",
+    "Progress: sport split with guide values for your race distance",
+    "Season: heat preparation before summer races (10 sessions in the heat or sauna)",
+    "Setup assistant on first launch: language, API key check, connected apps, goal race, notifications",
+    "Optional app lock with fingerprint, face or device PIN",
+    "Privacy policy in the app, optional local crash reports, release notes in English too"
    ]
   }
  ]
