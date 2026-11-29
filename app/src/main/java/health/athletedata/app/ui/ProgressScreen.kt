@@ -68,7 +68,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     selected = section == i, onClick = { vm.progressSection.value = i }, label = { Text(t) },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = CardBg, labelColor = TextSecondary,
-                        selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                        selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
                     ),
                     border = null,
                 )

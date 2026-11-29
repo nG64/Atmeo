@@ -72,26 +72,39 @@ import androidx.compose.runtime.LaunchedEffect
 import health.athletedata.app.Load
 import org.json.JSONObject
 
-// ---------- Farben (dunkles Sport-Tracker-Design) ----------
-val Bg = Color(0xFF000000)
-val CardBg = Color(0xFF121418)
-val CardBg2 = Color(0xFF1B1E23)
-val Track = Color(0xFF262A30)
-val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFF8B929C)
+// ---------- Farben: dunkles und helles Design ----------
 
-val RecGreen = Color(0xFF1ED67A)
-val RecYellow = Color(0xFFFFC53D)
-val RecRed = Color(0xFFFF4D57)
-val SleepPurple = Color(0xFF8E7DFF)
-val LoadBlue = Color(0xFF3D8BFF)
-val Teal = Color(0xFF19C3B1)
+/** Gewähltes Design: "auto" folgt dem Handy, sonst "light" oder "dark". */
+object ThemeState {
+    var mode by mutableStateOf("auto")
+    var systemDark by mutableStateOf(true)
+    val light: Boolean get() = mode == "light" || (mode == "auto" && !systemDark)
+    fun load(p: android.content.SharedPreferences) { mode = p.getString("theme", "auto") ?: "auto" }
+    fun save(p: android.content.SharedPreferences, m: String) { p.edit().putString("theme", m).apply(); mode = m }
+}
+
+private fun pick(dark: Long, light: Long) = if (ThemeState.light) Color(light) else Color(dark)
+val Bg: Color get() = pick(0xFF000000, 0xFFF3F4F6)
+val CardBg: Color get() = pick(0xFF121418, 0xFFFFFFFF)
+val CardBg2: Color get() = pick(0xFF1B1E23, 0xFFECEEF2)
+val Track: Color get() = pick(0xFF262A30, 0xFFDFE2E7)
+val TextPrimary: Color get() = pick(0xFFFFFFFF, 0xFF12151A)
+val TextSecondary: Color get() = pick(0xFF8B929C, 0xFF6A717C)
+/** Schrift auf einer Fläche in TextPrimary (z. B. weiße Knöpfe im dunklen Design). */
+val OnText: Color get() = pick(0xFF000000, 0xFFFFFFFF)
+
+val RecGreen: Color get() = pick(0xFF1ED67A, 0xFF0EA85C)
+val RecYellow: Color get() = pick(0xFFFFC53D, 0xFFC98A00)
+val RecRed: Color get() = pick(0xFFFF4D57, 0xFFE5383B)
+val SleepPurple: Color get() = pick(0xFF8E7DFF, 0xFF6D5CE7)
+val LoadBlue: Color get() = pick(0xFF3D8BFF, 0xFF2563EB)
+val Teal: Color get() = pick(0xFF19C3B1, 0xFF0F9C8E)
 
 // Alte Namen, weiter genutzt
-val GoodGreen = RecGreen
-val WarnAmber = RecYellow
-val BadRed = RecRed
-val CalmBlue = LoadBlue
+val GoodGreen: Color get() = RecGreen
+val WarnAmber: Color get() = RecYellow
+val BadRed: Color get() = RecRed
+val CalmBlue: Color get() = LoadBlue
 
 fun recoveryColor(score: Double?) = when {
     score == null -> TextSecondary
@@ -102,12 +115,27 @@ fun recoveryColor(score: Double?) = when {
 
 @Composable
 fun AthleteTheme(content: @Composable () -> Unit) {
-    val scheme = darkColorScheme(
+    val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.SideEffect { ThemeState.systemDark = sysDark }
+    val light = ThemeState.light
+    val scheme = if (light) androidx.compose.material3.lightColorScheme(
+        primary = RecGreen, onPrimary = Color.White, secondary = LoadBlue,
+        background = Bg, surface = Bg, surfaceVariant = CardBg, onSurface = TextPrimary,
+        onSurfaceVariant = TextSecondary, outlineVariant = Track, secondaryContainer = CardBg2,
+        surfaceContainer = CardBg, surfaceContainerHigh = CardBg2, onBackground = TextPrimary,
+    ) else darkColorScheme(
         primary = RecGreen, onPrimary = Color.Black, secondary = LoadBlue,
         background = Bg, surface = Bg, surfaceVariant = CardBg, onSurface = TextPrimary,
         onSurfaceVariant = TextSecondary, outlineVariant = Track, secondaryContainer = CardBg2,
         surfaceContainer = CardBg, surfaceContainerHigh = CardBg2,
     )
+    // Statusleiste: dunkle Symbole im hellen Design
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+        }
+    }
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
@@ -318,7 +346,7 @@ fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> 
                 label = { Text(l) },
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = CardBg, labelColor = TextSecondary,
-                    selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                    selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
                 ),
                 border = null,
             )
@@ -339,7 +367,7 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
                 Spacer(Modifier.height(8.dp))
                 Text(state.message.take(600), color = TextPrimary)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) {
+                Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
                     Text("Erneut versuchen")
                 }
             }

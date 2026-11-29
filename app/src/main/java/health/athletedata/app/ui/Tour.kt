@@ -86,12 +86,12 @@ fun TourOverlay(startDelayMs: Long = 700, onDone: () -> Unit) {
         AnimatedContent(idx, Modifier.offset { IntOffset(0, y.roundToInt()) }.padding(horizontal = 16.dp),
             transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "tip") { _ ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TextPrimary).padding(14.dp)) {
-                Text("$title · ${idx + 1}/${visible.size}", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(body, color = Color.Black, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                Text("$title · ${idx + 1}/${visible.size}", color = OnText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(body, color = OnText, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
                 Button(onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     if (idx < visible.size - 1) i = idx + 1 else onDone()
-                }, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)) {
+                }, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = OnText, contentColor = TextPrimary)) {
                     Text(if (idx < visible.size - 1) t("Weiter", "Next") else t("Verstanden", "Got it"), fontWeight = FontWeight.SemiBold)
                 }
             }

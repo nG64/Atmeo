@@ -348,7 +348,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
             onClick = { vm.runTool(tool.name, args) },
             enabled = result !is Load.Loading,
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text(if (writing) t("Ausführen", "Run") else t("Abrufen", "Fetch"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 

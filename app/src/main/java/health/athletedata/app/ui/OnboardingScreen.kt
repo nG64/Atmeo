@@ -121,7 +121,7 @@ import kotlin.math.sin
 // Farben der Etappen: Start, Verbinden (Schwimmen), Apps (Rad), Rennen (Laufen), Ziel
 private val SwimC = Color(0xFF3FC1E8)
 private val RunC = Color(0xFFFF8A3D)
-private val stageColors = listOf(Color.White, SwimC, RecGreen, RunC, SleepPurple)
+private val stageColors get() = listOf(TextPrimary, SwimC, RecGreen, RunC, SleepPurple)
 
 /** Weniger Bewegung: Android-Einstellung „Animationen aus“ oder Tests. */
 @Composable
@@ -179,7 +179,7 @@ fun OnboardingScreen(
         onDone(ns.anyEnabled)
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             // Überspringen: überall außer beim Key (solange er fehlt) und im letzten Schritt
             Box(Modifier.fillMaxWidth().height(36.dp)) {
@@ -217,7 +217,7 @@ fun OnboardingScreen(
                         }
                     },
                     enabled = !checking, shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                 ) {
                     Text(when { step == 1 && apps == null -> t("Verbinden", "Connect"); step == steps - 1 -> t("Los geht's", "Let's go"); else -> t("Weiter", "Next") },
                         fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
@@ -307,8 +307,8 @@ private fun WelcomeStep(reduce: Boolean) {
             val pulse = Path().apply { moveTo(30 * s, 60 * s); lineTo(44 * s, 60 * s); lineTo(49 * s, 50 * s); lineTo(56 * s, 70 * s); lineTo(61 * s, 56 * s); lineTo(78 * s, 56 * s) }
             val pm = PathMeasure().apply { setPath(pulse, false) }
             val seg = Path(); pm.getSegment(0f, pm.length * parts[3].value, seg, true)
-            if (glow.value > 0) drawPath(seg, Color.White.copy(alpha = 0.35f * glow.value), style = Stroke(14f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(seg, Color.White, style = Stroke(6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (glow.value > 0) drawPath(seg, TextPrimary.copy(alpha = 0.35f * glow.value), style = Stroke(14f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(seg, TextPrimary, style = Stroke(6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         Spacer(Modifier.height(14.dp))
         @Composable fun fade(i: Int) = Modifier.graphicsLayer { alpha = fades[i].value; translationY = (1 - fades[i].value) * 14.dp.toPx() }
@@ -332,7 +332,7 @@ private fun WelcomeStep(reduce: Boolean) {
 
 @Composable
 private fun Chip(label: String, sel: Boolean, small: Boolean = false, onClick: () -> Unit) =
-    Text(label, color = if (sel) Color.Black else TextPrimary, fontSize = if (small) 12.sp else 15.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+    Text(label, color = if (sel) OnText else TextPrimary, fontSize = if (small) 12.sp else 15.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier.clip(RoundedCornerShape(if (small) 9.dp else 12.dp)).background(if (sel) TextPrimary else CardBg2).clickable(onClick = onClick)
             .padding(horizontal = if (small) 9.dp else 14.dp, vertical = if (small) 5.dp else 9.dp))
 
@@ -559,9 +559,9 @@ private fun RaceCard(s: Season, reduce: Boolean, onEdit: () -> Unit) {
                 }
                 if (flag.value > 0) {
                     val base = Offset(.93f * w, .20f * h); val sc = flag.value
-                    drawLine(Color.White, base, base + Offset(0f, -22.dp.toPx() * sc), 2.dp.toPx())
+                    drawLine(TextPrimary, base, base + Offset(0f, -22.dp.toPx() * sc), 2.dp.toPx())
                     val f = Path().apply { val o = base + Offset(0f, -22.dp.toPx() * sc); moveTo(o.x, o.y); lineTo(o.x + 16.dp.toPx() * sc, o.y + 5.dp.toPx() * sc); lineTo(o.x, o.y + 10.dp.toPx() * sc); close() }
-                    drawPath(f, Color.White)
+                    drawPath(f, TextPrimary)
                 }
             }
             Row(verticalAlignment = Alignment.Bottom) {
@@ -605,7 +605,7 @@ private fun RaceForm(vm: AppViewModel, current: Season?, onSaved: () -> Unit) {
             vm.saveSeasonOverrides(AppViewModel.SeasonOverrides(name.trim(), date.trim(), if (current == null) targets[dist].toString() else ""))
             onSaved()
         }, enabled = ok, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) { Text(t("Übernehmen", "Save"), fontWeight = FontWeight.Bold) }
+            colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(t("Übernehmen", "Save"), fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -701,7 +701,7 @@ internal fun FinishOverlay(reduce: Boolean, onContinue: () -> Unit) {
     }
     val fills = listOf(0.88f, 0.83f, 0.70f)
     val orbCols = listOf(listOf(Color(0xFFA69BFF), Color(0xFF7A6BF0)), listOf(Color(0xFF4BE39A), Color(0xFF16B866)), listOf(Color(0xFF5FA2FF), Color(0xFF2F6FE0)))
-    Box(Modifier.fillMaxSize().background(Color(0xF0000000)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.94f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(Brush.radialGradient(listOf(RecGreen.copy(alpha = .25f), Color.Transparent), center.copy(y = size.height * .42f), size.minDimension * .6f), size.minDimension * .6f, center.copy(y = size.height * .42f))
             // Zielband reißt in zwei Hälften
@@ -741,7 +741,7 @@ internal fun FinishOverlay(reduce: Boolean, onContinue: () -> Unit) {
                         "Sleep, readiness and form are on your home screen too: long-press an empty spot → Widgets → atmeo."),
                         color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
                     Button(onClick = onContinue, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) { Text(t("Weiter", "Next"), fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(t("Weiter", "Next"), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -757,7 +757,7 @@ fun LockScreen(onUnlock: () -> Unit) {
         Text("atmeo", color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         Text(t("Gesperrt", "Locked"), color = TextSecondary, fontSize = 15.sp)
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onUnlock, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) {
+        Button(onClick = onUnlock, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
             Text(t("Entsperren", "Unlock"), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
     }
