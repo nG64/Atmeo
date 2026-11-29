@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,7 +83,11 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     LoadContent(s, Modifier, { vm.loadProgress(true) }) { CurvesContent(it, sw, health.athletedata.app.TriEstimate.swimCss(perf)) }
                 }
                 2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
-                3 -> { val s by vm.season.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it) } }
+                3 -> {
+                    val s by vm.season.collectAsState(); val perf by vm.perf.collectAsState(); val target by vm.weightTarget.collectAsState()
+                    LaunchedEffect(Unit) { vm.loadPerf() }
+                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
+                }
                 4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
                 5 -> {
                     val s by vm.trends.collectAsState()
@@ -307,11 +312,12 @@ private fun ExerciseDetail(e: Progress.Exercise) = Scroll {
 private data class Weekly(val monday: LocalDate, val weight: Double?, val rhr: Double?, val hrv: Double?)
 
 @Composable
-fun BodyContent(s: Season) = Scroll {
+fun BodyContent(s: Season, ftp: Double? = null, target: Pair<Double, Double>? = null, onTarget: (Pair<Double, Double>?) -> Unit = {}) = Scroll {
     val weeks = s.history.groupBy { Season.monday(it.date) }.toSortedMap().map { (m, d) ->
         fun avg(f: (health.athletedata.app.DayPoint) -> Double?) = d.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
         Weekly(m, avg { it.weight }, avg { it.restingHr }, avg { it.hrv })
     }.takeLast(13)
+    PowerToWeightCard(weeks.map { it.weight }, s.history.lastOrNull { it.weight != null }?.weight, ftp, target, onTarget)
     // Nur jede vierte Woche beschriften, damit es lesbar bleibt
     val labels = weeks.mapIndexed { i, w -> if ((weeks.size - 1 - i) % 4 == 0) "${w.monday.dayOfMonth}.${w.monday.monthValue}." else "" }
     val lastWeight = s.history.lastOrNull { it.weight != null }
@@ -323,6 +329,66 @@ fun BodyContent(s: Season) = Scroll {
     BodyCard(t("Ruhepuls", "Resting HR"), null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
     BodyCard("HRV", null, RecGreen, weeks.map { it.hrv }, labels, unit = "ms", decimals = 0, higherIsBetter = true)
     Text(t("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", "Weekly averages of the last 13 weeks – this week on the right."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+}
+
+/** Gewicht und Watt pro kg (FTP ÷ Gewicht), optional mit Wunschgewicht-Bereich. */
+@Composable
+private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Double?, target: Pair<Double, Double>?, onTarget: (Pair<Double, Double>?) -> Unit) {
+    if (latest == null) return
+    var edit by remember { mutableStateOf(false) }
+    val first = weekly.firstOrNull { it != null }
+    DarkCard {
+        Caps(t("Gewicht & Watt pro kg", "Weight & watts per kg"), info = Info.POWER_WEIGHT)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(latest.fmt(1), color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(" kg", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                first?.let { f -> val d = latest - f
+                    Text((if (d > 0) "+" else if (d < 0) "−" else "±") + kotlin.math.abs(d).fmt(1) + t(" kg in ${weekly.size} Wochen", " kg in ${weekly.size} weeks"), color = TextSecondary, fontSize = 12.sp) }
+            }
+            ftp?.let { f ->
+                Column {
+                    Text(String.format(health.athletedata.app.I18n.locale, "%.2f", f / latest), color = LoadBlue, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(t("W/kg (FTP ${f.fmt()} W)", "W/kg (FTP ${f.fmt()} W)"), color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+        }
+        val vals = weekly.filterNotNull()
+        if (vals.size >= 2) {
+            Spacer(Modifier.height(10.dp))
+            val lo = minOf(vals.min(), target?.first ?: vals.min()) - 0.8; val hi = maxOf(vals.max(), target?.second ?: vals.max()) + 0.8
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+                fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
+                target?.let { (a, b) -> drawRect(RecGreen.copy(alpha = 0.13f), androidx.compose.ui.geometry.Offset(0f, y(b)), androidx.compose.ui.geometry.Size(size.width, y(a) - y(b))) }
+                val pts = weekly.mapIndexedNotNull { i, v -> v?.let { androidx.compose.ui.geometry.Offset(size.width * i / (weekly.size - 1).coerceAtLeast(1), y(it)) } }
+                for (k in 1 until pts.size) drawLine(TextPrimary, pts[k - 1], pts[k], 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                pts.lastOrNull()?.let { drawCircle(TextPrimary, 4.dp.toPx(), it) }
+            }
+            target?.let { (a, b) -> Text(t("Wunschgewicht ${a.fmt(1)}–${b.fmt(1)} kg", "Target weight ${a.fmt(1)}–${b.fmt(1)} kg"), color = RecGreen, fontSize = 11.sp) }
+        }
+        if (edit) {
+            var a by remember { mutableStateOf(target?.first?.fmt(1) ?: "") }; var b by remember { mutableStateOf(target?.second?.fmt(1) ?: "") }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(t("von kg", "from kg") to a, t("bis kg", "to kg") to b).forEachIndexed { i, (l, v) ->
+                    androidx.compose.material3.OutlinedTextField(v, { if (i == 0) a = it else b = it }, label = { Text(l) }, singleLine = true, modifier = Modifier.weight(1f),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                }
+                Text("OK", color = RecGreen, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                    val x = a.replace(',', '.').toDoubleOrNull(); val y = b.replace(',', '.').toDoubleOrNull()
+                    onTarget(if (x != null && y != null && x in 30.0..200.0 && y >= x) x to y else null); edit = false
+                }.padding(8.dp))
+            }
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(if (target == null) t("Wunschgewicht festlegen (optional)", "Set a target weight (optional)") else t("Wunschgewicht ändern", "Change target weight"),
+                color = LoadBlue, fontSize = 12.sp, modifier = Modifier.clickable { edit = !edit })
+            if (target != null) Text(t("entfernen", "remove"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.clickable { onTarget(null) })
+        }
+        Text(t("Eine Orientierung, kein Muss – die Leistung pro kg zählt mehr als die Waage.", "A guide, not a must – power per kg matters more than the scale."), color = TextSecondary, fontSize = 11.sp)
+    }
 }
 
 @Composable
