@@ -62,6 +62,12 @@ object Notifier {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .apply {
+                m.food?.let { f ->
+                    val i = Intent(ctx, FoodReceiver::class.java).putExtra("fav", f.json().toString()).putExtra("notif", m.id)
+                    addAction(0, t("${f.name} eintragen", "Log ${f.name}"), PendingIntent.getBroadcast(ctx, m.id * 10, i,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
+                if (m.open == "food") addAction(0, t("Anderes eintragen", "Log something else"), pi)
                 m.rate?.let { (src, id) ->
                     listOf(3 to t("😌 Locker", "😌 Easy"), 6 to t("💪 Mittel", "💪 Medium"), 8 to t("🥵 Hart", "🥵 Hard")).forEachIndexed { i, (rpe, label) ->
                         val intent = Intent(ctx, RateReceiver::class.java)
@@ -136,6 +142,43 @@ class RateWorker(ctx: Context, params: androidx.work.WorkerParameters) : android
             onFailure = {
                 if (runAttemptCount < 2) Result.retry() else {
                     Notifier.confirm(applicationContext, notif, t("Bewertung nicht gespeichert", "Rating not saved"), t("Bitte in der App bei der Einheit nachtragen.", "Please add it to the session in the app."))
+                    Result.failure()
+                }
+            },
+        )
+    }
+}
+
+/** „Favorit eintragen“ aus der Eiweiß-Erinnerung: trägt im Hintergrund ein, ohne die App zu öffnen. */
+class FoodReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val data = androidx.work.Data.Builder().putString("fav", intent.getStringExtra("fav")).putInt("notif", intent.getIntExtra("notif", 0)).build()
+        Notifier.confirm(ctx, intent.getIntExtra("notif", 0), t("Wird eingetragen …", "Logging …"), "")
+        WorkManager.getInstance(ctx).enqueue(
+            androidx.work.OneTimeWorkRequestBuilder<FoodWorker>().setInputData(data)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        )
+    }
+}
+
+class FoodWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val prefs = health.athletedata.app.appPrefs(applicationContext)
+        health.athletedata.app.I18n.load(prefs)
+        val key = prefs.getString("api_key", "").orEmpty()
+        val f = runCatching { health.athletedata.app.Nutrition.Favorite.from(org.json.JSONObject(inputData.getString("fav") ?: "")) }.getOrNull() ?: return Result.failure()
+        val notif = inputData.getInt("notif", 0)
+        val client = health.athletedata.app.McpClient({ key }, sessionStore = health.athletedata.app.PrefsSessionStore(prefs))
+        val meal = health.athletedata.app.Nutrition.mealFor(java.time.LocalTime.now())
+        return runCatching { client.callTool("food_log_entry", health.athletedata.app.Nutrition.entryArgs(f, meal)) }.fold(
+            onSuccess = {
+                Notifier.confirm(applicationContext, notif, t("✓ Eingetragen", "✓ Logged"),
+                    t("${f.name} · ${Math.round(f.protein)} g Eiweiß", "${f.name} · ${Math.round(f.protein)} g protein"))
+                Result.success()
+            },
+            onFailure = {
+                if (runAttemptCount < 2) Result.retry() else {
+                    Notifier.confirm(applicationContext, notif, t("Nicht eingetragen", "Not logged"), t("Bitte in der App eintragen.", "Please log it in the app."))
                     Result.failure()
                 }
             },

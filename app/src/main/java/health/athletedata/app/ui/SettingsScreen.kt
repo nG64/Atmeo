@@ -208,6 +208,9 @@ fun SettingsContent(
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow(t("Schlafenszeit", "Bedtime"), t("Abends: wann ins Bett, damit es vor der ersten Einheit morgen reicht", "Evenings: when to go to bed so you sleep enough before tomorrow's first session"), ns.bedtime) { ns = ns.copy(bedtime = it) }
                         if (ns.bedtime) WakeChips(wk) { wk = it; onWake(it) }
+                        HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow(t("Eiweiß-Erinnerung", "Protein reminder"), t("Abends, wenn noch mindestens 20 g fehlen – nur an Tagen mit Einträgen", "In the evening when at least 20 g are still missing – only on days with entries"), ns.protein) { ns = ns.copy(protein = it) }
+                        if (ns.protein) HourChips(t("Um", "At"), listOf(18, 19, 20, 21), ns.proteinHour) { ns = ns.copy(proteinHour = it) }
                         ToggleRow(t("Wochenrückblick", "Weekly recap"), t("Sonntagabend deine Woche als Story", "Sunday evening: your week as a story"), ns.recap) { ns = ns.copy(recap = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow(t("Meilensteine", "Milestones"), t("Neue Bestwerte, Countdown-Marken, längste Einheiten", "New bests, countdown marks, longest sessions"), ns.milestones) { ns = ns.copy(milestones = it) }
@@ -217,7 +220,7 @@ fun SettingsContent(
                             HourChips(t("Bis", "Until"), listOf(5, 6, 7, 8, 9), ns.quietTo) { ns = ns.copy(quietTo = it) }
                         }
                         val vacEnd = ns.vacationEnd()
-                        ToggleRow(t("Urlaubsmodus", "Holiday mode"), t("Pausiert Erinnerungen, Warnungen, Pendel-Wetter und Schlafenszeit", "Pauses reminders, warnings, commute weather and bedtime"), vacEnd != null) {
+                        ToggleRow(t("Urlaubsmodus", "Holiday mode"), t("Pausiert Erinnerungen, Warnungen, Pendel-Wetter, Schlafenszeit und Eiweiß-Erinnerung", "Pauses reminders, warnings, commute weather, bedtime and protein reminder"), vacEnd != null) {
                             ns = ns.copy(vacationUntil = if (it) java.time.LocalDate.now().plusDays(7).toString() else "")
                         }
                         if (vacEnd != null) Column(Modifier.padding(bottom = 10.dp)) {

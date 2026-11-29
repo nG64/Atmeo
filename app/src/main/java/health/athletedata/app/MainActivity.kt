@@ -153,6 +153,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "sleep") { tab = 2; onOpened() }
         if (openRequest == "plan") { tab = 1; onOpened() }
         if (openRequest == "season") { tab = 0; onOpened() }
+        if (openRequest == "food") { tab = 0; vm.foodOpen.value = true; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(

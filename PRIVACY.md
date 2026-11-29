@@ -10,12 +10,12 @@ atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.
 
 3. Welche Daten die App verarbeitet
 • Dein API-Key für athletedata – nur auf deinem Handy, im privaten App-Speicher, ohne Backup.
-• Trainings-, Gesundheits-, Schlaf- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
+• Trainings-, Gesundheits-, Schlaf-, Ernährungs- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
 • Deine Eingaben in der App (z. B. Schwimmzeiten, Verpflegung, Renndistanzen, Schweißtests, Notizen, Hitze-Einheiten, Weckzeit) – nur auf dem Handy.
 • Wetter: Die App fragt das Wetter für deinen bei athletedata hinterlegten Ort oder einen von dir eingegebenen Rennort über athletedata ab.
 
 4. Was die App an athletedata sendet
-Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Notizen mit aktivierter Option „An den athletedata-Coach senden“ und Workouts, die du auf deine Uhr schickst. Für die Verarbeitung bei athletedata gilt deren Datenschutzerklärung (athletedata.health).
+Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Notizen mit aktivierter Option „An den athletedata-Coach senden“, Mahlzeiten, die du einträgst, und Workouts, die du auf deine Uhr schickst. Für die Verarbeitung bei athletedata gilt deren Datenschutzerklärung (athletedata.health).
 
 5. Absturzberichte
 Nur wenn du sie in den Einstellungen einschaltest: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du den Bericht teilst.
@@ -46,12 +46,12 @@ atmeo has no server of its own. The app shows data you stored at athletedata.hea
 
 3. Data the app processes
 • Your athletedata API key – only on your phone, in private app storage, without backup.
-• Training, health, sleep and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
+• Training, health, sleep, nutrition and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
 • What you enter in the app (e.g. swim times, fueling, race distances, sweat tests, notes, heat sessions, wake-up time) – only on the phone.
 • Weather: the app asks athletedata for the weather at the place stored in athletedata or a race location you enter.
 
 4. What the app sends to athletedata
-Only when you trigger it: session ratings (feel, effort), notes with “Send to the athletedata coach” switched on, and workouts you send to your watch. Processing at athletedata is covered by their privacy policy (athletedata.health).
+Only when you trigger it: session ratings (feel, effort), notes with “Send to the athletedata coach” switched on, meals you log, and workouts you send to your watch. Processing at athletedata is covered by their privacy policy (athletedata.health).
 
 5. Crash reports
 Only if you switch them on in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone. Nothing is sent automatically – you decide whether and with whom to share it.

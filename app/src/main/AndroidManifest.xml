@@ -65,6 +65,7 @@
                 android:resource="@xml/mini_countdown_widget_info" />
         </receiver>
         <receiver android:name=".notify.RateReceiver" android:exported="false" />
+        <receiver android:name=".notify.FoodReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.share"

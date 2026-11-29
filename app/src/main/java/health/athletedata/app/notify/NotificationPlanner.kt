@@ -9,6 +9,8 @@ data class Message(
     val channel: String, val id: Int, val title: String, val text: String, val open: String? = null,
     /** Einheit, die direkt aus der Benachrichtigung bewertet werden kann: (Quelle, Quell-ID). */
     val rate: Pair<String?, String>? = null,
+    /** Favorit, der direkt aus der Benachrichtigung eingetragen werden kann (Eiweiß-Erinnerung). */
+    val food: health.athletedata.app.Nutrition.Favorite? = null,
 )
 
 object Channels {
@@ -21,6 +23,12 @@ object Channels {
 
 /** Erzeugt die Texte der Benachrichtigungen aus den Antworten des athletedata-Servers. */
 object NotificationPlanner {
+
+    /** Eiweiß-Erinnerung; null, wenn heute nichts eingetragen ist oder weniger als 20 g fehlen. */
+    fun protein(day: health.athletedata.app.Nutrition.Day?, favorites: List<health.athletedata.app.Nutrition.Favorite>): Message? {
+        val (title, text) = health.athletedata.app.Nutrition.proteinReminder(day, favorites) ?: return null
+        return Message(Channels.REMINDERS, 7300, title, text, open = "food", food = favorites.firstOrNull { it.protein >= 10 })
+    }
 
     private fun JSONObject?.num(k: String): Double? =
         this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }

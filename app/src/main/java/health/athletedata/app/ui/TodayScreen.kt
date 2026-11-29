@@ -125,11 +125,13 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
                 name = name, now = now, milestones = milestones, calendar = calendar, pool = pool,
-                showRecap = recapVisible(), onRecap = { open = "recap" },
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
                 onPlan = { open = "plan:${it.optString("session_id")}" },
+                nutrition = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
+                    onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
+                    openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false }),
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
                 recovery = (season as? health.athletedata.app.Load.Ok)?.value?.recentRaces?.takeIf { it.isNotEmpty() }?.let { races ->
@@ -153,8 +155,6 @@ fun TodayContent(
     milestones: List<health.athletedata.app.Milestone> = emptyList(),
     calendar: JSONObject? = null,
     pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
-    showRecap: Boolean = false,
-    onRecap: () -> Unit = {},
     today: java.time.LocalDate = java.time.LocalDate.now(),
     hour: Int = java.time.LocalTime.now().hour,
     onSeason: () -> Unit = {},
@@ -162,6 +162,7 @@ fun TodayContent(
     onPlan: (JSONObject) -> Unit = {},
     onMetric: (KeyMetric) -> Unit = {},
     notes: NotesUi? = null,
+    nutrition: NutritionUi? = null,
     vacationUntil: java.time.LocalDate? = null,
     recovery: health.athletedata.app.RaceReport.Recovery? = null,
 ) {
@@ -172,13 +173,13 @@ fun TodayContent(
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
             warning?.let { WarningBanner(it) }
-            if (showRecap) RecapTeaser(onOpen = onRecap)
             recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
             androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }
             data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             DayPlanCard(calendar, data.plan, pool, today)
+            NutritionCard(nutrition, today = today)
             NotesCard(notes, today)
             MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)

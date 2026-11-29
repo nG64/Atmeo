@@ -146,7 +146,7 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
-/** Jahresrückblick als Story (gleiche Karten, nur „Diese Karte“ teilen). */
+/** Jahresrückblick als Story; teilen als einzelne Karte oder als Jahreskarte in drei Stilen. */
 @Composable
 fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
@@ -154,7 +154,8 @@ fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     val state by vm.yearRecap.collectAsState()
     Column(Modifier.fillMaxSize()) {
         LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadYearRecap(force = true) }) { pages ->
-            RecapStory(pages, onClose, title = t("Jahresrückblick ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}", "Year in review ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}"))
+            RecapStory(pages, onClose, title = t("Jahresrückblick ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}", "Year in review ${health.athletedata.app.YearRecap.year(java.time.LocalDate.now())}"),
+                year = vm.yearShare.collectAsState().value)
         }
         if (state !is Load.Ok) {
             Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) } }
@@ -163,7 +164,8 @@ fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: health.athletedata.app.WeekShare? = null, title: String = t("Wochenrückblick", "Weekly recap")) {
+fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: health.athletedata.app.WeekShare? = null, title: String = t("Wochenrückblick", "Weekly recap"),
+               year: health.athletedata.app.YearShare? = null) {
     var choose by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val pager = rememberPagerState(startPage) { pages.size }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -185,7 +187,7 @@ fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int 
             IconButton(onClick = { choose = true }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
         }
-        if (choose) ShareChooser(pages[pager.currentPage], week) { choose = false }
+        if (choose) ShareChooser(pages[pager.currentPage], week, year) { choose = false }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
             RecapPageView(pages[i], Modifier.clickable {
                 scope.launch { if (i < pages.size - 1) pager.animateScrollToPage(i + 1) else onClose() }
@@ -229,7 +231,7 @@ private fun RecapPageView(p: RecapPage, modifier: Modifier = Modifier) {
 
 /** Auswahl beim Teilen: die gerade sichtbare Karte oder die ganze Woche in einem von drei Stilen – mit Vorschau. */
 @Composable
-fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, onDismiss: () -> Unit) {
+fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year: health.athletedata.app.YearShare? = null, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     data class Option(val title: String, val sub: String, val render: (android.content.Context) -> android.graphics.Bitmap)
@@ -241,6 +243,13 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, onDis
                 health.athletedata.app.WeekStyle.POSTER -> t("Groß und plakativ", "Big and bold")
                 health.athletedata.app.WeekStyle.COMPACT -> t("Sechs Kennzahlen", "Six key figures")
             }) { Share.week(it, week, st) })
+        }
+        if (year != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
+            add(Option(t("Jahr · ${st.title}", "Year · ${st.title}"), when (st) {
+                health.athletedata.app.WeekStyle.DASHBOARD -> t("Monate, Sportarten, Highlights", "Months, sports, highlights")
+                health.athletedata.app.WeekStyle.POSTER -> t("Groß und plakativ", "Big and bold")
+                health.athletedata.app.WeekStyle.COMPACT -> t("Sechs Kennzahlen", "Six key figures")
+            }) { Share.year(it, year, st) })
         }
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {

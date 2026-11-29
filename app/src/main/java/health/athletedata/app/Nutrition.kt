@@ -1,0 +1,215 @@
+package health.athletedata.app
+
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Ernährung des Tages: Verbrauch (Grundumsatz + Training + Alltag), Bedarf an Eiweiß, Kohlenhydraten und Fett,
+ * Mahlzeiten aus dem Ernährungsprotokoll (food_log_get) und ein Hinweis vor langen Einheiten.
+ * Eigene Ziele aus nutrition_targets_get haben Vorrang; sonst Richtwerte aus Gewicht und Training.
+ */
+object Nutrition {
+    data class Meal(val time: LocalTime?, val mealType: String, val description: String,
+                    val kcal: Double?, val protein: Double?, val carbs: Double?, val fat: Double?)
+
+    data class Favorite(val name: String, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double) {
+        fun json(): JSONObject = JSONObject().put("n", name).put("k", kcal).put("p", protein).put("c", carbs).put("f", fat)
+        companion object {
+            fun from(o: JSONObject) = Favorite(o.optString("n"), o.optDouble("k", 0.0), o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("f", 0.0))
+        }
+    }
+
+    data class Target(val grams: Double, val reason: String)
+
+    data class Day(
+        val bmr: Double?,
+        /** Aktive kcal der Einheiten (ohne den Grundumsatz während der Einheit). */
+        val training: Double?,
+        val everyday: Double?,
+        val trainingLabel: String?,
+        val partial: Boolean,
+        val eatenKcal: Double, val eatenProtein: Double, val eatenCarbs: Double, val eatenFat: Double,
+        val protein: Target?, val carbs: Target?, val fat: Target?,
+        /** Eigenes kcal-Ziel aus athletedata, sonst null (dann gilt der Verbrauch). */
+        val kcalGoal: Double?,
+        val meals: List<Meal>,
+        val tip: String?,
+        val ownTargets: Boolean,
+    ) {
+        val burn: Double? get() = bmr?.let { it + (training ?: 0.0) + (everyday ?: 0.0) }
+        val need: Double? get() = kcalGoal ?: burn
+        val open: Double? get() = need?.let { it - eatenKcal }
+        val hasMeals get() = meals.isNotEmpty()
+        /** Fehlendes Eiweiß in g (null ohne Ziel). */
+        val proteinOpen: Double? get() = protein?.let { max(0.0, it.grams - eatenProtein) }
+    }
+
+    private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
+    private fun rows(o: JSONObject?, k: String): List<JSONObject> = o?.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+
+    /** Mahlzeiten eines Tages, nach Uhrzeit sortiert. */
+    fun meals(log: JSONObject?, date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Meal> =
+        rows(log, "entries").filter { it.optString("date") == date.toString() && !it.optBoolean("whole_day_total") }.map { e ->
+            val time = runCatching { Instant.parse(e.optString("loggedAt")).atZone(zone).toLocalTime() }.getOrNull()
+            Meal(time, e.optString("mealType"), e.optString("description").ifBlank { t("Mahlzeit", "Meal") },
+                e.d("calories"), e.d("proteinGrams"), e.d("carbsGrams"), e.d("fatGrams"))
+        }.sortedBy { it.time ?: LocalTime.MIDNIGHT }
+
+    /** Zuletzt gegessene Mahlzeiten (ohne heute), je Beschreibung einmal, neueste zuerst. */
+    fun recent(log: JSONObject?, today: LocalDate, max: Int = 5): List<Pair<LocalDate, Favorite>> =
+        rows(log, "entries").mapNotNull { e ->
+            val d = runCatching { LocalDate.parse(e.optString("date")) }.getOrNull() ?: return@mapNotNull null
+            if (!d.isBefore(today) || e.optBoolean("whole_day_total")) return@mapNotNull null
+            val k = e.d("calories") ?: return@mapNotNull null
+            d to Favorite(e.optString("description").ifBlank { return@mapNotNull null }, k, e.d("proteinGrams") ?: 0.0, e.d("carbsGrams") ?: 0.0, e.d("fatGrams") ?: 0.0)
+        }.sortedByDescending { it.first }.distinctBy { it.second.name.lowercase() }.take(max)
+
+    /** Tagessummen aus daily_totals (falls vorhanden), sonst aus den Einträgen. */
+    private fun totals(log: JSONObject?, date: LocalDate, meals: List<Meal>): DoubleArray {
+        rows(log, "daily_totals").firstOrNull { it.optString("date") == date.toString() }?.let {
+            return doubleArrayOf(it.d("calories") ?: 0.0, it.d("protein") ?: 0.0, it.d("carbs") ?: 0.0, it.d("fat") ?: 0.0)
+        }
+        return doubleArrayOf(meals.sumOf { it.kcal ?: 0.0 }, meals.sumOf { it.protein ?: 0.0 }, meals.sumOf { it.carbs ?: 0.0 }, meals.sumOf { it.fat ?: 0.0 })
+    }
+
+    /** Einheit für die Energie: Minuten, Sportart und kcal der Einheit (inkl. Grundumsatz während der Einheit, wie die Uhr sie meldet). */
+    data class Session(val sport: String, val minutes: Double, val kcal: Double?)
+
+    /** Einheiten des Tages aus get_activity_detail(date); kcal der Haupteinheit steht in energy_kcal, für die anderen in [kcalById]. */
+    fun sessions(detail: JSONObject?, today: LocalDate, kcalById: Map<String, Double> = emptyMap()): List<Session> {
+        val a = detail?.optJSONObject("activity") ?: return emptyList()
+        if (a.optString("date").let { it.isNotBlank() && it != today.toString() }) return emptyList()
+        fun min(d: String?) = health.athletedata.app.ui.durationToMin(d)
+        val main = Session(a.optString("sportType"), min(a.optString("durationDisplay")) ?: (a.d("elapsedSec")?.div(60) ?: 0.0), detail.d("energy_kcal"))
+        return listOf(main) + rows(detail, "other_activities_on_date").map { o ->
+            Session(o.optString("sport_type"), min(o.optString("duration_display")) ?: 0.0, kcalById[o.optString("source_activity_id")])
+        }
+    }
+
+    /** Letztes Gewicht und Grundumsatz eines vollständigen Tages aus get_daily_metrics. */
+    fun weight(daily: JSONObject?) = rows(daily, "rows").sortedByDescending { it.optString("date") }.firstNotNullOfOrNull { it.d("weight") }
+
+    fun build(
+        log: JSONObject?, targets: JSONObject?, daily: JSONObject?, sessions: List<Session>, plan: JSONObject?,
+        today: LocalDate = LocalDate.now(), weightKg: Double? = weight(daily), zone: ZoneId = ZoneId.systemDefault(),
+    ): Day? {
+        val meals = meals(log, today, zone)
+        val (kcal, p, c, f) = totals(log, today, meals).toList()
+        val dRows = rows(daily, "rows").sortedByDescending { it.optString("date") }
+        val todayRow = dRows.firstOrNull { it.optString("date") == today.toString() }
+        // Grundumsatz: der letzte vollständige Tag (heute läuft er noch hoch)
+        val bmr = dRows.firstOrNull { it.optString("date") != today.toString() && !it.optBoolean("burnPartial") && it.d("bmrKcal") != null }?.d("bmrKcal")
+            ?: todayRow?.d("bmrKcal")
+        val active = todayRow?.d("activeKcal")
+        // Training: kcal der Einheiten minus Grundumsatz in der Zeit; fehlt der Wert, grob über die Dauer
+        val perMin = (bmr ?: 1800.0) / 1440
+        val trainingKcal = sessions.takeIf { it.isNotEmpty() }?.sumOf { s ->
+            s.kcal?.let { max(0.0, it - perMin * s.minutes) } ?: (s.minutes * when (s.sport.lowercase()) {
+                "ride", "cycling" -> 9.0; "run", "running" -> 11.0; "swim", "swimming" -> 9.0; "strength", "weighttraining" -> 5.0; else -> 6.0
+            })
+        }
+        val everyday = active?.let { max(0.0, it - (trainingKcal ?: 0.0)) }
+        val trainedMin = sessions.sumOf { it.minutes }
+        val label = sessions.takeIf { it.isNotEmpty() }?.let {
+            val names = it.groupBy { s -> WeekShareBuilder.sportKey(s.sport) }.map { (k, l) -> (Share.sportNames[k] ?: k) + " " + Share.hm(l.sumOf { s -> s.minutes }) + " h" }
+            names.joinToString(" · ")
+        }
+
+        // Plan: noch offene Einheiten heute und morgen
+        val planRows = rows(plan, "sessions")
+        val openToday = planRows.filter { it.optString("date") == today.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
+            .sumOf { it.d("targetDurationMin") ?: 0.0 }
+        val tomorrow = planRows.filter { it.optString("date") == today.plusDays(1).toString() && it.optString("sport") != "Rest" }
+        val tomorrowMin = tomorrow.sumOf { it.d("targetDurationMin") ?: 0.0 }
+        val hours = (trainedMin + openToday) / 60
+        val strength = sessions.any { WeekShareBuilder.sportKey(it.sport) == "strength" } ||
+            planRows.any { it.optString("date") == today.toString() && it.optString("sport").equals("Strength", true) }
+
+        val own = targets?.optJSONObject("today")?.optJSONObject("targets")
+        fun ownG(k: String) = own?.d("${k}_g") ?: own?.d(k)
+        val ownTargets = listOf("protein", "carbs", "fat", "kcal", "calories").any { ownG(it) != null }
+        val protein = ownG("protein")?.let { Target(it, t("Dein Ziel", "Your target")) } ?: weightKg?.let { w ->
+            val gkg = if (strength || hours >= 2) 1.8 else 1.6
+            Target((w * gkg).roundToInt().toDouble(), t("${fmt(gkg)} g pro kg × ${fmt(w)} kg" + if (strength) " · Krafttag" else "", "${fmt(gkg)} g per kg × ${fmt(w)} kg" + if (strength) " · strength day" else ""))
+        }
+        val carbs = ownG("carbs")?.let { Target(it, t("Dein Ziel", "Your target")) } ?: weightKg?.let { w ->
+            val (gkg, de, en) = when {
+                hours < 0.5 -> Triple(3.0, "Ruhetag", "rest day")
+                hours < 1.0 -> Triple(4.0, "leichter Trainingstag", "light training day")
+                hours < 2.0 -> Triple(5.0, "mittlerer Trainingstag", "moderate training day")
+                hours < 3.0 -> Triple(6.0, "langer Trainingstag", "long training day")
+                else -> Triple(7.0, "sehr langer Trainingstag", "very long training day")
+            }
+            val h = String.format(I18n.locale, "%.1f", hours)
+            Target((w * gkg / 5).roundToInt() * 5.0, t("${fmt(gkg)} g pro kg · $de ($h h)", "${fmt(gkg)} g per kg · $en ($h h)"))
+        }
+        val need = targets?.optJSONObject("today")?.optJSONObject("targets")?.let { it.d("kcal") ?: it.d("calories") }
+            ?: bmr?.let { it + (trainingKcal ?: 0.0) + (everyday ?: 0.0) }
+        val fat = ownG("fat")?.let { Target(it, t("Dein Ziel", "Your target")) } ?: weightKg?.let { w ->
+            val rest = need?.let { (it - (protein?.grams ?: 0.0) * 4 - (carbs?.grams ?: 0.0) * 4) / 9 }
+            Target(max(w, rest ?: w).roundToInt().toDouble(), t("Rest der Kalorien, mindestens 1 g pro kg", "Remaining calories, at least 1 g per kg"))
+        }
+
+        if (meals.isEmpty() && bmr == null && active == null) return null
+
+        // Hinweis: morgen lang → heute Kohlenhydrate auffüllen
+        val tip = if (tomorrowMin >= 150 && carbs != null) {
+            val missing = ((carbs.grams - c) / 10).roundToInt() * 10
+            val sport = tomorrow.maxByOrNull { it.d("targetDurationMin") ?: 0.0 }?.optString("sport")?.let { Share.sportNames[WeekShareBuilder.sportKey(it)] } ?: t("Training", "training")
+            val h = Share.hm(tomorrowMin)
+            if (missing >= 30) t("Morgen $h h $sport: Iss heute noch etwa $missing g Kohlenhydrate, zum Beispiel Reis, Nudeln oder Kartoffeln. Dann startest du mit vollen Speichern.",
+                "Tomorrow $h h $sport: eat about $missing g more carbs today, e.g. rice, pasta or potatoes, so you start with full stores.")
+            else t("Morgen $h h $sport: Deine Kohlenhydrate für heute passen.", "Tomorrow $h h $sport: your carbs for today are on track.")
+        } else null
+
+        return Day(bmr, trainingKcal, everyday, label, todayRow?.optBoolean("burnPartial") ?: true,
+            kcal, p, c, f, protein, carbs, fat,
+            targets?.optJSONObject("today")?.optJSONObject("targets")?.let { it.d("kcal") ?: it.d("calories") },
+            meals, tip, ownTargets)
+    }
+
+    private fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else String.format(I18n.locale, "%.1f", d)
+
+    /** Eiweiß-Erinnerung am Abend: nur mit Einträgen heute und mindestens 20 g offen. */
+    fun proteinReminder(d: Day?, favorites: List<Favorite>): Pair<String, String>? {
+        if (d == null || !d.hasMeals) return null
+        val target = d.protein ?: return null
+        val open = d.proteinOpen ?: return null
+        if (open < 20) return null
+        val ideas = favorites.filter { it.protein >= 10 }.sortedByDescending { it.protein }.take(2)
+            .joinToString(t(" oder ", " or ")) { "${it.name} (${it.protein.roundToInt()} g)" }
+        val title = t("Noch ${open.roundToInt()} g Eiweiß offen", "${open.roundToInt()} g protein still to go")
+        val text = t("${d.eatenProtein.roundToInt()} von ${target.grams.roundToInt()} g geschafft.", "${d.eatenProtein.roundToInt()} of ${target.grams.roundToInt()} g done.") +
+            if (ideas.isNotEmpty()) t(" Zum Beispiel: $ideas.", " For example: $ideas.") else t(" Zum Beispiel Quark, Joghurt oder ein Shake.", " For example quark, yoghurt or a shake.")
+        return title to text
+    }
+
+    fun mealLabel(type: String) = when (type) {
+        "breakfast" -> t("Frühstück", "Breakfast"); "lunch" -> t("Mittag", "Lunch"); "dinner" -> t("Abend", "Dinner"); else -> t("Snack", "Snack")
+    }
+
+    /** Mahlzeit nach Uhrzeit vorschlagen. */
+    fun mealFor(time: LocalTime) = when (time.hour) { in 4..9 -> "breakfast"; in 11..14 -> "lunch"; in 17..21 -> "dinner"; else -> "snack" }
+
+    /** Argumente für food_log_entry. */
+    fun entryArgs(f: Favorite, mealType: String, at: java.time.ZonedDateTime? = null): JSONObject = JSONObject()
+        .put("meal_type", mealType).put("description", f.name)
+        .put("calories", f.kcal).put("protein_grams", f.protein).put("carbs_grams", f.carbs).put("fat_grams", f.fat)
+        .apply { at?.let { put("logged_at", it.toOffsetDateTime().toString()) } }
+
+    // ---------- Favoriten ----------
+    fun loadFavorites(p: SharedPreferences): List<Favorite> = runCatching {
+        val a = JSONArray(p.getString("food_favorites", "[]")); (0 until a.length()).map { Favorite.from(a.getJSONObject(it)) }
+    }.getOrDefault(emptyList())
+
+    fun saveFavorites(p: SharedPreferences, list: List<Favorite>) {
+        p.edit().putString("food_favorites", JSONArray(list.map { it.json() }).toString()).apply()
+    }
+}

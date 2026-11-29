@@ -48,6 +48,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Empfehlung mit Punkten für jeden Erholungsfaktor
 - Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach)
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
+- Ernährung (einklappbar): Energiebilanz, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten eintragen
 - Meilensteine und Verläufe der wichtigsten Werte
 
 **Plan**
@@ -71,9 +72,9 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 **Rund um die App**
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
-  Pendel-Wetter, Wochenrückblick, Meilensteine
+  Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
-- Teilen-Karten für Einheiten und die Woche
+- Teilen-Karten für Einheiten, die Woche und das Jahr
 - Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
 - Sprache: Deutsch oder Englisch, Design: automatisch, hell oder dunkel
 - Ruhezeiten und Urlaubsmodus für Benachrichtigungen, Vorlesetexte für TalkBack

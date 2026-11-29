@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.12.0 – Ernährung & Jahr teilen
+
+- Ernährung auf „Heute“ (unter „Dein Tag“, einklappbar): Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten, Hinweis vor langen Einheiten
+- Mahlzeiten direkt in atmeo eintragen: Favoriten, zuletzt gegessen, selbst eintragen (gespeichert bei athletedata)
+- Eiweiß-Erinnerung am Abend mit „Favorit eintragen“ direkt aus der Benachrichtigung
+- Jahresrückblick teilen wie den Wochenrückblick: Jahreskarten Dashboard, Poster und Kompakt
+- Wochenrückblick-Karte nicht mehr auf „Heute“ (weiter unter Fortschritt)
+
 ## 3.11.0 – Rennbericht, Erkenntnisse, helles Design & mehr
 
 - Rennbericht mit Splits, Vergleich zur Schätzung und Teilen-Karte
