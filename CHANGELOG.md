@@ -1,6 +1,6 @@
 # Changelog
 
-Alle Versionen von Elevo (bis 2.6.0 unter dem Namen „Athletedata“). Die aktuelle APK liegt bei den GitHub-Releases.
+Alle Versionen von Elevo. Die aktuelle APK liegt bei den GitHub-Releases.
 
 ## 3.0.0 – Elevo
 
