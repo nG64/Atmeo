@@ -77,7 +77,7 @@ class ScreenshotTest {
 
     @org.junit.Before fun berlin() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
-        health.athletedata.app.ui.Motion.enabled = false
+        health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
     }
 
     @Test fun hrvTrend() = shot("7_verlauf_hrv") {
@@ -337,6 +337,29 @@ class ScreenshotTest {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         appPrefs(app).edit().clear().apply()
         AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app)) {} }
+    }
+
+    @Test fun newCards() {
+        val race = Race("Langdistanz Musterstadt", java.time.LocalDate.parse("2027-07-04"), "A", "Langdistanz-Triathlon")
+        val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 72.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
+        val report = RaceReport.build(race, RaceReportTest().sessions(), est, 12.0 to 14.0)!!
+        shot("55_rennbericht") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.RaceReportCard(report) } }
+        val rows = org.json.JSONArray()
+        listOf(52, 51, 50, 38, 42, 46).forEachIndexed { i, h -> rows.put(JSONObject().put("date", java.time.LocalDate.parse("2027-07-01").plusDays(i.toLong()).toString())
+            .put("hrv", h).put("hrvBaseline60d", 50).put("restingHr", if (i >= 3) 52 else 46).put("rhrBaseline60d", 46).put("sleepDurationMin", 492)) }
+        val rc = RaceReport.recovery(listOf(race), JSONObject().put("rows", rows), java.time.LocalDate.parse("2027-07-07"))!!
+        shot("56_erholung") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.RecoveryCard(rc) } }
+        val tr = org.json.JSONArray(); val st = java.time.LocalDate.parse("2026-06-01"); var next = 50.0
+        for (i in 0 until 160) {
+            val load = when { i % 7 == 0 -> 0.0; i % 7 == 3 -> 250.0; else -> 80.0 }; val sl = if (i % 5 == 0) 380.0 else 470.0
+            tr.put(JSONObject().put("date", st.plusDays(i.toLong()).toString()).put("hrv", next).put("rdy", if (sl < 420) 61.0 else 73.0).put("sleepDurationMin", sl).put("load", load))
+            next = when (load) { 250.0 -> 46.0; 0.0 -> 54.0; else -> 50.0 }
+        }
+        shot("57_erkenntnisse") { health.athletedata.app.ui.InsightsContent(Insights.all(JSONObject().put("rows", tr)), 160) }
+        shot("58_koerper") { health.athletedata.app.ui.BodyContent(season(), 215.0, 68.5 to 69.5) }
+        val hevy = JSONObject(javaClass.classLoader!!.getResource("hevy.json")!!.readText()).getJSONArray("workouts")
+        shot("59_kraft") { health.athletedata.app.ui.StrengthContent(Progress.strength(hevy)) }
+        shot("60_urlaub") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.VacationBanner(java.time.LocalDate.now().plusDays(10)) } }
     }
 
     @Test fun trends() = shot("46_trends") {

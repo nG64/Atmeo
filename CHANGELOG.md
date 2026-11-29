@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.11.0 – Rennbericht, Erkenntnisse, helles Design & mehr
+
+- Rennbericht mit Splits, Vergleich zur Schätzung und Teilen-Karte
+- Erholung nach dem Rennen auf „Heute“
+- Fortschritt → Erkenntnisse: Zusammenhänge aus den eigenen Tageswerten
+- Körper: Gewicht und Watt pro kg, optional Wunschgewicht
+- Kraft: Vorschläge fürs nächste Mal
+- Helles Design (Automatisch / Hell / Dunkel)
+- Widgets „Nächste Einheit“ und „Mini-Countdown“
+- Ruhezeiten und Urlaubsmodus für Benachrichtigungen
+- Barrierefreiheit: Vorlesetexte (TalkBack), große Schrift
+- Unter der Haube: R8 (APK 3,6 statt 14,8 MB), automatische Tests auf GitHub vor jedem Release
+
 ## 3.10.0 – Neue Einrichtung
 
 - Einrichtung als kleiner Triathlon mit Animationen: Logo, Pulslinie, Laufrad, Strecke, Zielband und Konfetti

@@ -25,7 +25,7 @@ class OnboardingShots {
 
     private fun step(i: Int, key: String = "", apps: List<String>? = null) = captureRoboImage("build/onboarding/${i + 1}.png") {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app), i, key, apps, Load.Ok(season())) {} }
     }
 
@@ -36,15 +36,15 @@ class OnboardingShots {
     @Test fun s5() = step(4, "sk_soma_beispiel1234567890", apps)
     @Test fun s4b() = captureRoboImage("build/onboarding/4b.png") {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app), 3, "sk_soma_x", apps, Load.Error("keins")) {} }
     }
     @Test fun s6() = captureRoboImage("build/onboarding/6.png") {
-        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         AthleteTheme { health.athletedata.app.ui.FinishOverlay(true) {} }
     }
     @Test fun s7() = captureRoboImage("build/onboarding/7.png") {
-        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         val r = JSONObject(javaClass.classLoader!!.getResource("readiness.json")!!.readText()).put("readiness_score", 83).put("recovery_score", 86)
         val p = JSONObject(javaClass.classLoader!!.getResource("pmc.json")!!.readText())
         val sl = JSONObject(javaClass.classLoader!!.getResource("sleep.json")!!.readText()).getJSONArray("nights").getJSONObject(1)

@@ -62,19 +62,21 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 **Fortschritt**
 - Wochen- und Jahresrückblick als Story
+- Erkenntnisse: Zusammenhänge aus deinen eigenen Daten
 - Sportarten-Verteilung mit Richtwerten für die Renndistanz
 - Sportarten mit Vergleich zur Renndistanz
-- Bestwerte für Rad, Laufen und Schwimmen (aus den einzelnen Bahnen), Kraft (Hevy), Körper, Strecken
+- Bestwerte für Rad, Laufen und Schwimmen (aus den einzelnen Bahnen), Kraft mit Vorschlägen fürs nächste Mal (Hevy), Körper mit Watt pro kg, Strecken
 - Langzeit-Trends über 3, 6 oder 12 Monate
-- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest) und Hitze-Vorbereitung
+- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest) und Hitze-Vorbereitung; nach dem Rennen Rennbericht und Erholung
 
 **Rund um die App**
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
   Pendel-Wetter, Wochenrückblick, Meilensteine
-- Widgets: „Heute“ mit Kugeln und „Countdown“ mit eigenem Foto
+- Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
 - Teilen-Karten für Einheiten und die Woche
 - Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
-- Sprache: Deutsch oder Englisch (Einstellungen → Sprache)
+- Sprache: Deutsch oder Englisch, Design: automatisch, hell oder dunkel
+- Ruhezeiten und Urlaubsmodus für Benachrichtigungen, Vorlesetexte für TalkBack
 - Einrichtungs-Assistent, optionale App-Sperre, Datenschutzerklärung in der App ([PRIVACY.md](PRIVACY.md))
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
 
