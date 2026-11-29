@@ -197,7 +197,15 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
             val heat by vm.heat.collectAsState()
             LaunchedEffect(main) { if (health.athletedata.app.HeatPrep.relevant(main.date, vm.weatherFor(main).tempC)) vm.loadHeat(main) }
-            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor)
+            LaunchedEffect(season.recentRaces) { vm.loadRaceSessions(season.recentRaces) }
+            val raceSessions by vm.raceSessions.collectAsState()
+            val reports = androidx.compose.runtime.remember(raceSessions, season, estimate) {
+                season.recentRaces.sortedByDescending { it.date }.mapNotNull { r ->
+                    val main = r.date == season.raceDate
+                    health.athletedata.app.RaceReport.build(r, raceSessions[r.date.toString()], if (main) estimate else prep[r]?.second, if (main) season.goalHours else null)
+                }
+            }
+            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports)
         }
     }
 }
@@ -213,6 +221,7 @@ fun SeasonContent(
     fuel: FuelUi? = null,
     heat: health.athletedata.app.AppViewModel.Heat? = null,
     onHeatAdd: (String) -> Unit = {}, onHeatIndoor: (Boolean) -> Unit = {},
+    reports: List<health.athletedata.app.RaceReport.Report> = emptyList(),
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -220,6 +229,7 @@ fun SeasonContent(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        reports.forEach { RaceReportCard(it) }
         SeasonCard(s) {}
         DarkCard(padding = 14.dp) {
             Caps(t("Trainingsbogen", "Training arc"), Modifier.padding(start = 4.dp), info = Info.ARC)

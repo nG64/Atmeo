@@ -346,6 +346,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setHeatIndoor(on: Boolean) { prefs.edit().putBoolean("heat_indoor", on).apply(); _heat.value?.race?.let { loadHeat(it) } }
 
+    // ---------- Rennbericht ----------
+
+    private val _raceSessions = MutableStateFlow<Map<String, JSONObject>>(emptyMap())
+    /** Einheiten am Renntag (analyze_pattern sessions), je Datum. */
+    val raceSessions: StateFlow<Map<String, JSONObject>> = _raceSessions
+
+    fun loadRaceSessions(races: List<Race>) {
+        races.forEach { r ->
+            val d = r.date.toString()
+            if (_raceSessions.value.containsKey(d)) return@forEach
+            viewModelScope.launch {
+                runCatching {
+                    cached("race_$d")?.first ?: fetch("race_$d", "analyze_pattern", JSONObject().put("view", "sessions").put("start", d).put("end", d))
+                }.onSuccess { _raceSessions.value = _raceSessions.value + (d to it) }
+            }
+        }
+    }
+
     // ---------- Wunschgewicht ----------
 
     /** Optionaler Bereich fürs Wunschgewicht (kg), lokal gespeichert. */
@@ -569,7 +587,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putString("season_start_ctl", it.toString()).apply()
             } ?: points.lastOrNull { it.ctl != null }?.ctl ?: return null
         return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan),
-            g.others.filter { it.date.isBefore(date) && !it.date.isBefore(today) }, g.goalHours)
+            g.others.filter { it.date.isBefore(date) && !it.date.isBefore(today) }, g.goalHours,
+            (g.others + Race(name, date, "A", g.type, target)).filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(30)) })
     }
 
     private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {

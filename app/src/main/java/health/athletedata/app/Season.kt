@@ -47,6 +47,8 @@ data class Season(
     val otherRaces: List<Race> = emptyList(),
     /** Zielzeit-Spanne in Stunden, z. B. 12–14. */
     val goalHours: Pair<Double, Double>? = null,
+    /** Rennen der letzten 30 Tage (für Rennbericht und Erholung). */
+    val recentRaces: List<Race> = emptyList(),
 ) {
     val phases: List<PhaseRange> get() = Season.phases(raceDate, seasonStart)
     val peakEnd: LocalDate get() = raceDate.minusDays(14)
