@@ -61,7 +61,7 @@ private val weekdays get() = if (health.athletedata.app.I18n.en) listOf("Monday"
 private val months get() = if (health.athletedata.app.I18n.en) listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     else listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
 
-/** „Guten Morgen, Stefan“ + Datum + ein Satz zum Tag. */
+/** „Guten Morgen, Alex“ + Datum + ein Satz zum Tag. */
 @Composable
 fun GreetingHeader(
     name: String?, now: Greeting.Now?, plan: JSONObject?,

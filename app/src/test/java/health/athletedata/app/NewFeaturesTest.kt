@@ -48,8 +48,8 @@ class NewFeaturesTest {
     }
 
     @Test fun raceTargetsByType() {
-        assertEquals(180.0, Progress.raceTargets("Challenge Roth", "Langdistanz-Triathlon")["ride"]!!.raceKm, 0.01)
-        assertEquals(30.0, Progress.raceTargets("Challenge Roth", "Langdistanz-Triathlon")["run"]!!.longestTargetKm, 0.01)
+        assertEquals(180.0, Progress.raceTargets("Langdistanz Musterstadt", "Langdistanz-Triathlon")["ride"]!!.raceKm, 0.01)
+        assertEquals(30.0, Progress.raceTargets("Langdistanz Musterstadt", "Langdistanz-Triathlon")["run"]!!.longestTargetKm, 0.01)
         assertEquals(90.0, Progress.raceTargets("IRONMAN 70.3 Duisburg", null)["ride"]!!.raceKm, 0.01)
         assertEquals(setOf("run"), Progress.raceTargets("Berlin-Marathon", null).keys)
         assertTrue(Progress.raceTargets("Stadtlauf", null).isEmpty())
@@ -91,8 +91,8 @@ class NewFeaturesTest {
 
     @Test fun placeFromMemory() {
         val ctx = JSONObject().put("memory", JSONObject().put("files", JSONArray().put(
-            JSONObject().put("slug", "location").put("content", "- City: Bottrop\n- Timezone: Europe/Berlin"))))
-        assertEquals("Bottrop", Weather.place(ctx)!!.city)
+            JSONObject().put("slug", "location").put("content", "- City: Musterstadt\n- Timezone: Europe/Berlin"))))
+        assertEquals("Musterstadt", Weather.place(ctx)!!.city)
     }
 
     @Test fun earlyWarning() {

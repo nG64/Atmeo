@@ -23,7 +23,7 @@ class CountdownTest {
         appPrefs(ctx).edit().putString("season_target", "110").putString("season_start", "2026-11-23").apply()
         val d = CountdownDataSource.read(ctx, LocalDate.of(2026, 11, 28))!!
         println(d)
-        assertEquals("Challenge Roth", d.name)
+        assertEquals("Langdistanz Musterstadt", d.name)
         assertEquals(218, d.days)
         assertEquals(110.0, d.target!!, 0.01)
         assertEquals(73.0, d.ctl!!, 0.01)

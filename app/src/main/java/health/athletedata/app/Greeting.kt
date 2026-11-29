@@ -8,7 +8,7 @@ object Greeting {
 
     data class Now(val temp: Double, val code: Int)
 
-    /** Vorname aus dem Coach-Gedächtnis ("- Name: Stefan"). */
+    /** Vorname aus dem Coach-Gedächtnis ("- Name: Alex"). */
     fun name(context: JSONObject?): String? {
         val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: return null
         val text = (0 until files.length()).map { files.getJSONObject(it) }

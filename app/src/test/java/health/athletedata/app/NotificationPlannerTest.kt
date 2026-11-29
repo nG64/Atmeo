@@ -34,7 +34,7 @@ class NotificationPlannerTest {
         assertEquals(4, list.size)
         val m = NotificationPlanner.newActivity(list[0])
         println("${m.title}\n${m.text}")
-        assertEquals("Neue Einheit: Bottrop Gravel/Offroad-Radfahren", m.title)
+        assertEquals("Neue Einheit: Morgenrunde", m.title)
         assertEquals("Radfahren · 1:19 h · 30,09 km · Last 99 · Garmin", m.text)
         println(NotificationPlanner.newActivity(list[3]).let { "${it.title}\n${it.text}" })
     }

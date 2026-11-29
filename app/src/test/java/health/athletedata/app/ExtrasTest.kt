@@ -89,7 +89,7 @@ class ExtrasTest {
 
     @Test fun activityNotificationCanBeRated() {
         val m = health.athletedata.app.notify.NotificationPlanner.newActivity(
-            health.athletedata.app.notify.NotificationPlanner.Activity("123", "garmin", "ride", "Bochum", "1h10m", "30.1km", 80.0))
+            health.athletedata.app.notify.NotificationPlanner.Activity("123", "garmin", "ride", "Nachbarstadt", "1h10m", "30.1km", 80.0))
         assertNotNull(m.rate)
         assertEquals("garmin" to "123", m.rate)
     }

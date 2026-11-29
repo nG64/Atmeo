@@ -54,9 +54,9 @@ class ScreenshotTest {
             val acts = JSONObject(res("activities.json").replace("TODAY", today))
             val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", java.time.LocalDate.now().plusDays(1).toString()))
             health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier.padding(pad), onRetry = {}) {
-                TodayContent(it, name = "Stefan", now = Greeting.Now(2.0, 3), hour = 7, showRecap = true,
+                TodayContent(it, name = "Alex", now = Greeting.Now(2.0, 3), hour = 7, showRecap = true,
                     milestones = listOf(
-                        Milestone("a", "⏳", "Noch 200 Tage bis Challenge Roth", "Jede Einheit bringt dich näher ran."),
+                        Milestone("a", "⏳", "Noch 200 Tage bis Langdistanz Musterstadt", "Jede Einheit bringt dich näher ran."),
                         Milestone("b", "🏅", "Längste Radfahrt seit 4 Wochen: 152,7 km", "Am 21.11. – stark!"),
                     ))
             }
@@ -99,7 +99,7 @@ class ScreenshotTest {
     private fun season(): Season {
         val rows = json("history.json").getJSONArray("rows").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
         // Ziel 110 wie in der athletedata-App, Saisonstart 23.11. mit echtem CTL 75,1
-        return Season("Challenge Roth", "Langdistanz-Triathlon", java.time.LocalDate.of(2027, 7, 4), 110.0,
+        return Season("Langdistanz Musterstadt", "Langdistanz-Triathlon", java.time.LocalDate.of(2027, 7, 4), 110.0,
             java.time.LocalDate.of(2026, 11, 23), 75.1, Season.dayPoints(rows), Season.plannedWeekly(json("plan120.json")))
     }
 
@@ -196,7 +196,7 @@ class ScreenshotTest {
     @Test fun shareWeek() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
-            java.time.LocalDate.parse("2026-11-16"), "Challenge Roth", java.time.LocalDate.now().plusDays(217))!!
+            java.time.LocalDate.parse("2026-11-16"), "Langdistanz Musterstadt", java.time.LocalDate.now().plusDays(217))!!
         saveBitmap("33_teilen_woche_dashboard", Share.week(ctx, w, WeekStyle.DASHBOARD))
         saveBitmap("33b_teilen_woche_poster", Share.week(ctx, w, WeekStyle.POSTER))
         saveBitmap("33c_teilen_woche_kompakt", Share.week(ctx, w, WeekStyle.COMPACT))
@@ -259,7 +259,7 @@ class ScreenshotTest {
             "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (20,5 km) noch kurz ist.",
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
         val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
-        val s = season().copy(otherRaces = listOf(Race("Enni-Triathlon", java.time.LocalDate.of(2027, 6, 6), "B", "Moers")), goalHours = 12.0 to 14.0)
+        val s = season().copy(otherRaces = listOf(Race("Volkstriathlon Musterstadt", java.time.LocalDate.of(2027, 6, 6), "B", "Moers")), goalHours = 12.0 to 14.0)
         val prepRace = s.otherRaces.first()
         val run = RaceDistances.runFromPerf(json("perf.json"), 10.0)!!
         val prepEst = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, run.first, run.second, 0.8, 40.0, 10.0, 200.0))

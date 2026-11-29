@@ -44,15 +44,7 @@ import java.time.LocalDate
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h866dp-xxhdpi")
 class LandingShots {
-    /** Beispieldaten neutral machen: keine echten Orte, Namen oder Rennen auf der öffentlichen Seite. */
-    private fun neutral(t: String) = t
-        .replace("Bottrop Gravel/Offroad-Radfahren", "Morgenrunde")
-        .replace("Bochum Gravel/Offroad-Radfahren", "Feierabendrunde")
-        .replace("Bottrop, North Rhine-Westphalia, Germany", "Musterstadt")
-        .replace("Bottrop", "Musterstadt").replace("Bochum", "Musterstadt")
-        .replace("Base Ladder | Team Visma | Lease a Bike", "Indoor-Intervalle")
-
-    private fun res(name: String) = neutral(javaClass.classLoader!!.getResource(name)!!.readText())
+    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private fun json(name: String) = JSONObject(res(name))
 
     @Before fun setup() {

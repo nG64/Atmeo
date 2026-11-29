@@ -15,7 +15,7 @@ class SeasonTest {
 
     @Test fun parsesGoalFromCoachMemory() {
         val g = Season.parseGoal(JSONObject(res("goals.json")))
-        assertEquals("Challenge Roth", g.name)
+        assertEquals("Langdistanz Musterstadt", g.name)
         assertEquals("Langdistanz-Triathlon", g.type)
         assertEquals(LocalDate.of(2027, 7, 4), g.date)
         assertEquals(100.0, g.targetCtl!!, 0.01)
@@ -32,7 +32,7 @@ class SeasonTest {
     }
 
     @Test fun targetCurve() {
-        val s = Season("Challenge Roth", null, LocalDate.of(2027, 7, 4), 110.0, LocalDate.of(2026, 11, 23), 75.1, emptyList(), emptyMap())
+        val s = Season("Langdistanz Musterstadt", null, LocalDate.of(2027, 7, 4), 110.0, LocalDate.of(2026, 11, 23), 75.1, emptyList(), emptyMap())
         assertEquals(75.1, s.targetAt(LocalDate.of(2026, 11, 23)), 0.01)
         assertEquals(110.0, s.targetAt(LocalDate.of(2027, 6, 20)), 0.01)
         assertEquals(110.0 * 0.88, s.targetAt(LocalDate.of(2027, 7, 4)), 0.01)

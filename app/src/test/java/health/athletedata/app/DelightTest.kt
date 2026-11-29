@@ -16,8 +16,8 @@ class DelightTest {
     private fun json(name: String) = JSONObject(javaClass.classLoader!!.getResource(name)!!.readText())
 
     @Test fun nameFromMemory() {
-        val ctx = JSONObject("""{"memory":{"files":[{"slug":"personal","content":"- Name: Stefan\n- Hat Hunde im Haushalt."}]}}""")
-        assertEquals("Stefan", Greeting.name(ctx))
+        val ctx = JSONObject("""{"memory":{"files":[{"slug":"personal","content":"- Name: Alex\n- Trainiert gern morgens."}]}}""")
+        assertEquals("Alex", Greeting.name(ctx))
         assertNull(Greeting.name(JSONObject()))
     }
 
@@ -44,11 +44,11 @@ class DelightTest {
 
     @Test fun countdownMarks() {
         val race = LocalDate.parse("2027-07-04")
-        assertEquals("Noch 100 Tage bis Roth", Milestones.countdown("Roth", race, race.minusDays(100))!!.title)
-        assertEquals("Noch 100 Tage bis Roth", Milestones.countdown("Roth", race, race.minusDays(98))!!.title)
-        assertNull(Milestones.countdown("Roth", race, race.minusDays(97)))
-        assertNull(Milestones.countdown("Roth", race, race.minusDays(120)))
-        assertEquals("Morgen: Roth", Milestones.countdown("Roth", race, race.minusDays(1))!!.title)
+        assertEquals("Noch 100 Tage bis Musterstadt", Milestones.countdown("Musterstadt", race, race.minusDays(100))!!.title)
+        assertEquals("Noch 100 Tage bis Musterstadt", Milestones.countdown("Musterstadt", race, race.minusDays(98))!!.title)
+        assertNull(Milestones.countdown("Musterstadt", race, race.minusDays(97)))
+        assertNull(Milestones.countdown("Musterstadt", race, race.minusDays(120)))
+        assertEquals("Morgen: Musterstadt", Milestones.countdown("Musterstadt", race, race.minusDays(1))!!.title)
     }
 
     @Test fun powerBests() {
@@ -92,7 +92,7 @@ class DelightTest {
 
     @Test fun weekShareData() {
         val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
-            LocalDate.parse("2026-11-16"), "Roth", LocalDate.now().plusDays(10))!!
+            LocalDate.parse("2026-11-16"), "Musterstadt", LocalDate.now().plusDays(10))!!
         assertEquals(listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"), w.days.map { it.first })
         assertEquals(147.0, w.days[0].second["ride"]!!, 0.01)
         assertEquals(setOf("ride", "strength"), w.days[2].second.keys)

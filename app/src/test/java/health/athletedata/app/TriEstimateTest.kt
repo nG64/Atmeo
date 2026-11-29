@@ -15,10 +15,10 @@ import java.time.LocalDate
 class TriEstimateTest {
     private fun json(name: String) = JSONObject(javaClass.classLoader!!.getResource(name)!!.readText())
 
-    private fun roth() = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))!!
+    private fun longDistance() = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))!!
 
     @Test fun plausibleLongDistance() {
-        val r = roth()
+        val r = longDistance()
         r.legs.forEach { println("${it.label}: ${TriEstimate.hm(it.time.low)}–${TriEstimate.hm(it.time.high)} · ${it.detail}") }
         println("Gesamt: ${TriEstimate.hm(r.total.low)}–${TriEstimate.hm(r.total.high)}")
         val swim = r.legs.first { it.key == "swim" }.time
@@ -46,11 +46,11 @@ class TriEstimateTest {
 
     @Test fun structuredGoalsWithPrepRace() {
         val g = Season.parseGoal(json("goals_structured.json"))
-        assertEquals("Challenge Roth", g.name)
+        assertEquals("Langdistanz Musterstadt", g.name)
         assertEquals(110.0, g.targetCtl!!, 0.01)
         assertEquals("Langdistanz-Triathlon", g.type)
         assertEquals(LocalDate.parse("2027-07-04"), g.date)
-        assertEquals(listOf("Enni-Triathlon"), g.others.map { it.name })
+        assertEquals(listOf("Volkstriathlon Musterstadt"), g.others.map { it.name })
         assertEquals(12.0 to 14.0, g.goalHours)
     }
 
@@ -62,7 +62,7 @@ class TriEstimateTest {
     @Test fun detectsDistances() {
         assertEquals(Distances(0.8, 40.0, 10.0), RaceDistances.detect("Volkstriathlon", "Strecke 0,8/40/10 km"))
         assertEquals(Distances(1.5, 40.0, 10.0), RaceDistances.detect("Stadttriathlon", "Olympische Distanz"))
-        assertEquals(Distances(3.8, 180.0, 42.2), RaceDistances.detect("Challenge Roth", null))
+        assertEquals(Distances(3.8, 180.0, 42.2), RaceDistances.detect("Langdistanz Musterstadt", null))
         assertNull(RaceDistances.detect("Irgendein Triathlon", "in der Stadt"))
         assertEquals("0,8 / 40 / 10 km", Distances(0.8, 40.0, 10.0).text)
     }
