@@ -27,7 +27,7 @@ class WatchPushTest {
         assertNull(WatchPush.args(swim, LocalDate.parse(swim.optString("date")).plusDays(1)))
         assertNull(WatchPush.args(JSONObject(swim.toString()).put("status", "completed"), LocalDate.parse(swim.optString("date"))))
         assertNull(WatchPush.args(JSONObject().put("date", "2026-12-01").put("sport", "Rest"), LocalDate.parse("2026-11-29")))
-        val strength = sessions.first { it.optString("sport") == "Strength" && it.has("workoutBlocks") }
+        val strength = sessions.first { it.optString("sport") == "Strength" && it.has("workoutBlocks") && it.optString("status") == "planned" }
         assertNotNull(WatchPush.args(strength, LocalDate.parse(strength.optString("date"))))
     }
 
