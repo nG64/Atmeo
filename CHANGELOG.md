@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.9.0 – Neue Paket-ID
+
+- Paket-ID `app.atmeo`, fester Signier-Schlüssel (neue Installation nötig, alte App danach deinstallieren)
+
 ## 3.8.0 – Jahresrückblick, Schlafenszeit & mehr
 
 - Jahresrückblick als Story (ab Mitte November, Benachrichtigung ab 28. Dezember)

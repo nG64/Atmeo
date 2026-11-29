@@ -156,7 +156,7 @@
   {
    "version": "3.8.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "6af4f5e6adf093a85602f3d0ebdba81ae60a0ac1",
    "apk": "dist/atmeo.apk",
    "title": "Jahresrückblick, Schlafenszeit & mehr",
    "changes": [
@@ -181,6 +181,24 @@
     "Setup assistant on first launch: language, API key check, connected apps, goal race, notifications",
     "Optional app lock with fingerprint, face or device PIN",
     "Privacy policy in the app, optional local crash reports, release notes in English too"
+   ]
+  },
+  {
+   "version": "3.9.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Neue Paket-ID für den Play Store",
+   "changes": [
+    "Neue Paket-ID app.atmeo und fester Signier-Schlüssel – Vorbereitung für Google Play",
+    "Wichtig: Diese Version wird als neue App installiert. Einmal einrichten (API-Key eintragen), danach die alte atmeo-App deinstallieren",
+    "Ab jetzt installieren sich alle Updates wieder über die vorherige Version – unabhängig davon, wo sie gebaut werden"
+   ],
+   "title_en": "New package ID for the Play Store",
+   "changes_en": [
+    "New package ID app.atmeo and a fixed signing key – preparation for Google Play",
+    "Important: this version installs as a new app. Set it up once (enter your API key), then uninstall the old atmeo app",
+    "From now on every update installs over the previous version again – wherever it is built"
    ]
   }
  ]

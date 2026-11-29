@@ -9,18 +9,30 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "health.athletedata.app"
+        // Paket-ID im Play Store (der Code-Namespace bleibt health.athletedata.app)
+        applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "3.8.0"
+        versionCode = 40
+        versionName = "3.9.0"
+    }
+
+    // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.
+    val keystore = System.getenv("ATMEO_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystore != null) create("atmeo") {
+            storeFile = keystore
+            storePassword = System.getenv("ATMEO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ATMEO_KEY_ALIAS") ?: "atmeo"
+            keyPassword = System.getenv("ATMEO_KEY_PASSWORD") ?: System.getenv("ATMEO_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Mit dem Debug-Key signiert, damit die APK direkt installierbar ist.
-            signingConfig = signingConfigs.getByName("debug")
+            // Mit dem atmeo-Schlüssel, falls vorhanden – sonst Debug-Key (nur für lokale Tests).
+            signingConfig = signingConfigs.findByName("atmeo") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

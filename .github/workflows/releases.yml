@@ -1,6 +1,8 @@
 name: Releases veröffentlichen
 
 # Legt für jede Version in releases/releases.json ein GitHub-Release mit Changelog und APK an.
+# Sind die Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD gesetzt, baut der Workflow die neueste Version
+# selbst und signiert APK und App-Bundle (.aab) mit dem festen atmeo-Schlüssel.
 on:
   workflow_dispatch:
   push:
@@ -17,7 +19,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Schlüssel bereitstellen
+        id: key
+        env:
+          KEY_B64: ${{ secrets.ATMEO_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/atmeo.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.signed == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Signiert bauen (APK und App-Bundle)
+        if: steps.key.outputs.signed == 'true'
+        env:
+          ATMEO_KEYSTORE: ${{ runner.temp }}/atmeo.jks
+          ATMEO_KEYSTORE_PASSWORD: ${{ secrets.ATMEO_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon -q
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/app.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/app.aab"
+          rm -f "$RUNNER_TEMP/atmeo.jks"
       - name: Releases mit Changelog und APK anlegen
         run: python3 .github/publish_releases.py
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}

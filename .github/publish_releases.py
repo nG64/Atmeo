@@ -7,6 +7,7 @@
 import json
 import os
 import subprocess
+import shutil
 import tempfile
 
 repo = os.environ["GITHUB_REPOSITORY"]
@@ -49,10 +50,19 @@ for r in releases:
         print("aktualisiert:", tag)
         continue
     apk = os.path.join(tmp, f"{name}-{v}.apk")
-    with open(apk, "wb") as f:
-        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
+    assets = [apk]
+    signed = os.environ.get("SIGNED_DIR")
+    if signed and r is releases[-1] and r.get("commit") is None:
+        # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert, dazu das App-Bundle für Google Play
+        shutil.copy(os.path.join(signed, "app.apk"), apk)
+        aab = os.path.join(tmp, f"{name}-{v}.aab")
+        shutil.copy(os.path.join(signed, "app.aab"), aab)
+        assets.append(aab)
+    else:
+        with open(apk, "wb") as f:
+            f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
     subprocess.run(
-        ["gh", "release", "create", tag, apk, "--repo", repo, "--target", commit,
+        ["gh", "release", "create", tag, *assets, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
         check=True,
     )
