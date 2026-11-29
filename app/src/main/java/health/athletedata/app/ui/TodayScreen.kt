@@ -159,7 +159,7 @@ fun TodayContent(
             if (showRecap) RecapTeaser(onOpen = onRecap)
             season?.let { SeasonCard(it, onSeason) }
             Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty())
-            data.readiness?.let { RecommendationCard(it) }
+            data.readiness?.let { RecommendationCard(it, data.sleep) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
@@ -198,7 +198,7 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
 }
 
 @Composable
-private fun RecommendationCard(r: JSONObject) {
+private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null) {
     val verdict = r.str("verdict")
     val call = r.optJSONObject("readiness_call")
     DarkCard {
@@ -220,14 +220,25 @@ private fun RecommendationCard(r: JSONObject) {
         }
         r.optJSONObject("recovery_components")?.let { comp ->
             Spacer(Modifier.height(14.dp))
-            Caps("Was deine Erholung beeinflusst", info = Info.INFLUENCES)
+            Caps("Was deine Erholung beeinflusst · Punkte", info = Info.INFLUENCES)
             Spacer(Modifier.height(6.dp))
             val names = mapOf("hrv" to "HRV", "rhr" to "Ruhepuls", "sleepContribution" to "Schlaf", "sleepDebt" to "Schlafschuld")
             val scale = comp.keys().asSequence().mapNotNull { comp.num(it)?.let(Math::abs) }.maxOrNull()?.coerceAtLeast(1.0) ?: 10.0
+            val ctx = r.optJSONObject("context")
+            // Der tatsächliche Messwert hinter den Punkten, damit z. B. „−5,2“ nicht als Stunden gelesen wird
+            val measured = mapOf(
+                "hrv" to ctx.num("hrv")?.let { "${it.fmt()} ms" + (ctx.num("hrv_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
+                "rhr" to ctx.num("resting_hr")?.let { "${it.fmt()} bpm" + (ctx.num("rhr_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
+                "sleepContribution" to sleep.num("asleep_min")?.let { minutesToHm(it) + " h geschlafen" },
+                "sleepDebt" to ctx.num("sleep_debt_min")?.let { minutesToHm(it) + " h" },
+            )
             comp.keys().forEach { k ->
                 val v = comp.num(k) ?: return@forEach
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(names[k] ?: k, Modifier.width(100.dp), color = TextPrimary, fontSize = 14.sp)
+                    Column(Modifier.width(110.dp)) {
+                        Text(names[k] ?: k, color = TextPrimary, fontSize = 14.sp)
+                        measured[k]?.let { Text(it, color = TextSecondary, fontSize = 11.sp, maxLines = 1) }
+                    }
                     // Balken: Mitte = 0, links negativ, rechts positiv
                     val f = (Math.abs(v) / scale).toFloat().coerceIn(0.03f, 1f)
                     Row(Modifier.weight(1f)) {
@@ -240,7 +251,7 @@ private fun RecommendationCard(r: JSONObject) {
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text((if (v > 0) "+" else "") + v.fmt(1), Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text((if (v > 0) "+" else "") + v.fmt(1) + " P.", Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
