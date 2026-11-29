@@ -83,7 +83,9 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                 5 -> {
                     val s by vm.trends.collectAsState()
                     var months by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
-                    LoadContent(s, Modifier, { vm.loadTrends(true) }) { TrendsContent(it, months, { m -> months = m }) }
+                    LoadContent(s, Modifier, { vm.loadTrends(true) }) {
+                        TrendsContent(it, months, { m -> months = m }, loading = (s as? health.athletedata.app.Load.Ok)?.refreshing == true)
+                    }
                 }
             }
         }

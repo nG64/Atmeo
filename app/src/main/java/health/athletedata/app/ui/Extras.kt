@@ -223,7 +223,7 @@ fun weekly(rows: List<JSONObject>, key: String, from: LocalDate, scale: Double =
     }.groupBy({ it.first }, { it.second }).map { (w, v) -> w to v.average() }.sortedBy { it.first }
 
 @Composable
-fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today: LocalDate = LocalDate.now()) {
+fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today: LocalDate = LocalDate.now(), loading: Boolean = false) {
     val arr = data.optJSONArray("rows")
     val rows = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
     val from = today.minusMonths(months.toLong())
@@ -236,6 +236,9 @@ fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today:
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChipRow(listOf(3 to "3 Monate", 6 to "6 Monate", 12 to "12 Monate"), months, onMonths, Modifier.padding(start = 0.dp))
         Text("Wochen-Durchschnitte – so siehst du, ob der Aufbau wirkt.", color = TextSecondary, fontSize = 12.sp)
+        val oldest = rows.firstOrNull()?.optString("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (loading && (oldest == null || oldest.isAfter(from.plusDays(7))))
+            Text("Ältere Wochen werden noch geladen …", color = RecYellow, fontSize = 12.sp)
         series.forEach { s -> TrendCard(s) }
         Spacer(Modifier.height(16.dp))
     }
