@@ -46,24 +46,27 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Zielrennen mit Countdown, Fitness, Soll und Phase
 - Schlaf, Bereitschaft und Form als sprudelnde Kugeln
 - Empfehlung mit Punkten für jeden Erholungsfaktor
+- Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach)
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
 - Meilensteine und Verläufe der wichtigsten Werte
 
 **Plan**
-- 14 Tage mit Intervall-Grafik, Schritten und Kraftübungen; Anzeige, ob die Einheit auf der Uhr liegt
+- 14 Tage mit Intervall-Grafik, Schritten und Kraftübungen; Anzeige, ob die Einheit auf der Uhr liegt, und Senden auf die Uhr
 - Pendel-Wetter mit Kleidungstipp und Licht-Hinweis
 - Verpflegung für lange Einheiten und Bad-Zeiten bei Schwimmeinheiten
 
 **Schlaf**
 - Letzte Nacht, Phasen, Dauer und jede Nacht im Detail mit Hypnogramm
 - Schlafschuld und Schlafbilanz pro Nacht (grün = mehr als nötig, gelb/rot = zu wenig)
+- Schlafenszeit-Tipp vor frühen Einheiten
 
 **Fortschritt**
-- Wochenrückblick als Story
+- Wochen- und Jahresrückblick als Story
+- Sportarten-Verteilung mit Richtwerten für die Renndistanz
 - Sportarten mit Vergleich zur Renndistanz
 - Bestwerte für Rad, Laufen und Schwimmen (aus den einzelnen Bahnen), Kraft (Hevy), Körper, Strecken
 - Langzeit-Trends über 3, 6 oder 12 Monate
-- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest)
+- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest) und Hitze-Vorbereitung
 
 **Rund um die App**
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
@@ -72,6 +75,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Teilen-Karten für Einheiten und die Woche
 - Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
 - Sprache: Deutsch oder Englisch (Einstellungen → Sprache)
+- Einrichtungs-Assistent, optionale App-Sperre, Datenschutzerklärung in der App ([PRIVACY.md](PRIVACY.md))
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
 
 ## Installation

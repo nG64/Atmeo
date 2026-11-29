@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.8.0 – Jahresrückblick, Schlafenszeit & mehr
+
+- Jahresrückblick als Story (ab Mitte November, Benachrichtigung ab 28. Dezember)
+- Schlafenszeit-Tipp im Schlaf-Tab und am Abend
+- Einheiten aus dem Plan auf die Uhr senden
+- Notizen & Wehwehchen, auf Wunsch als Coaching-Notiz an athletedata
+- Sportarten-Verteilung mit Richtwerten
+- Hitze-Vorbereitung vor Sommerrennen
+- Einrichtungs-Assistent, optionale App-Sperre
+- Datenschutzerklärung in der App, lokale Absturzberichte (optional), Release-Texte auf Englisch
+
 ## 3.7.0 – Schwimm-Bestzeiten
 
 - Bestwerte: Schwimmen über 100 m bis 1,5 km aus den einzelnen Bahnen (nur Kraul am Stück)

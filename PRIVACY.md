@@ -1,0 +1,69 @@
+# Datenschutzerklärung für atmeo (Android-App)
+
+Stand: November 2026
+
+1. Verantwortlich
+Stefan Kalnik (Entwickler der App). Kontakt: [E-Mail-Adresse ergänzen]
+
+2. Grundsatz
+atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.health gespeichert und dort mit anderen Apps verbunden hast. Es gibt keine Werbung, kein Tracking, keine Analyse-Dienste und keine Weitergabe an den Entwickler.
+
+3. Welche Daten die App verarbeitet
+• Dein API-Key für athletedata – nur auf deinem Handy, im privaten App-Speicher, ohne Backup.
+• Trainings-, Gesundheits-, Schlaf- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
+• Deine Eingaben in der App (z. B. Schwimmzeiten, Verpflegung, Renndistanzen, Schweißtests, Notizen, Hitze-Einheiten, Weckzeit) – nur auf dem Handy.
+• Wetter: Die App fragt das Wetter für deinen bei athletedata hinterlegten Ort oder einen von dir eingegebenen Rennort über athletedata ab.
+
+4. Was die App an athletedata sendet
+Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Notizen mit aktivierter Option „An den athletedata-Coach senden“ und Workouts, die du auf deine Uhr schickst. Für die Verarbeitung bei athletedata gilt deren Datenschutzerklärung (athletedata.health).
+
+5. Absturzberichte
+Nur wenn du sie in den Einstellungen einschaltest: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du den Bericht teilst.
+
+6. Berechtigungen
+Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy).
+
+7. Löschen
+Alle Daten der App löschst du, indem du die App deinstallierst oder in den Android-Einstellungen ihre Daten löschst. Daten bei athletedata verwaltest du dort.
+
+8. Deine Rechte
+Du hast nach DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Da der Entwickler keine Daten von dir erhält, betreffen diese Rechte in der Praxis vor allem athletedata.
+
+9. Keine medizinische Beratung
+Alle Werte und Empfehlungen dienen nur der Orientierung.
+
+---
+
+# Privacy policy for atmeo (Android app)
+
+Last updated: November 2026
+
+1. Controller
+Stefan Kalnik (developer of the app). Contact: [add e-mail address]
+
+2. Principle
+atmeo has no server of its own. The app shows data you stored at athletedata.health and connected there with other apps. There are no ads, no tracking, no analytics services and nothing is passed on to the developer.
+
+3. Data the app processes
+• Your athletedata API key – only on your phone, in private app storage, without backup.
+• Training, health, sleep and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
+• What you enter in the app (e.g. swim times, fueling, race distances, sweat tests, notes, heat sessions, wake-up time) – only on the phone.
+• Weather: the app asks athletedata for the weather at the place stored in athletedata or a race location you enter.
+
+4. What the app sends to athletedata
+Only when you trigger it: session ratings (feel, effort), notes with “Send to the athletedata coach” switched on, and workouts you send to your watch. Processing at athletedata is covered by their privacy policy (athletedata.health).
+
+5. Crash reports
+Only if you switch them on in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone. Nothing is sent automatically – you decide whether and with whom to share it.
+
+6. Permissions
+Internet (fetch data), notifications (if you switch them on), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone).
+
+7. Deletion
+You delete all app data by uninstalling the app or clearing its data in Android settings. You manage data at athletedata there.
+
+8. Your rights
+Under the GDPR you have the right of access, rectification, erasure, restriction, data portability and objection, and to lodge a complaint with a supervisory authority. As the developer receives no data from you, in practice these rights mainly concern athletedata.
+
+9. No medical advice
+All values and recommendations are for guidance only.

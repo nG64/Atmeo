@@ -12,8 +12,8 @@ android {
         applicationId = "health.athletedata.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "3.7.0"
+        versionCode = 39
+        versionName = "3.8.0"
     }
 
     buildTypes {

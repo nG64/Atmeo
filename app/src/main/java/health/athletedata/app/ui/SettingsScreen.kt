@@ -331,6 +331,24 @@ private fun AboutCard() {
         Text(health.athletedata.app.AppInfo.DATA_NOTICE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(6.dp))
         Text(health.athletedata.app.AppInfo.DISCLAIMER, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        var showPrivacy by remember { mutableStateOf(false) }
+        TextButton(onClick = { showPrivacy = !showPrivacy }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+            Text(if (showPrivacy) t("Datenschutzerklärung ausblenden", "Hide privacy policy") else t("Datenschutzerklärung", "Privacy policy"), color = TextPrimary, fontSize = 13.sp)
+        }
+        if (showPrivacy) Text(health.athletedata.app.AppInfo.PRIVACY, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        var crash by remember { mutableStateOf(health.athletedata.app.CrashLog.enabled(ctx)) }
+        var last by remember { mutableStateOf(health.athletedata.app.CrashLog.last(ctx)) }
+        ToggleRow(t("Absturzberichte", "Crash reports"), t("Bei einem Absturz den Fehler auf dem Handy speichern. Verschickt wird nichts automatisch – du entscheidest, ob du ihn teilst.",
+            "Save the error on your phone if the app crashes. Nothing is sent automatically – you decide whether to share it."), crash) {
+            crash = it; health.athletedata.app.CrashLog.setEnabled(ctx, it); if (!it) last = null
+        }
+        last?.let { report ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Ein Absturzbericht liegt vor.", "A crash report is available."), color = RecYellow, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { health.athletedata.app.CrashLog.share(ctx, report) }) { Text(t("Teilen", "Share"), color = TextPrimary, fontSize = 13.sp) }
+                TextButton(onClick = { health.athletedata.app.CrashLog.clear(ctx); last = null }) { Text(t("Löschen", "Delete"), color = TextSecondary, fontSize = 13.sp) }
+            }
+        }
         TextButton(onClick = { showLicenses = !showLicenses }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
             Text(if (showLicenses) t("Open-Source-Lizenzen ausblenden", "Hide open-source licences") else t("Open-Source-Lizenzen", "Open-source licences"), color = TextPrimary, fontSize = 13.sp)
         }
@@ -342,7 +360,7 @@ private fun AboutCard() {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text("Lizenztext: apache.org/licenses/LICENSE-2.0", color = TextSecondary, fontSize = 11.sp)
+            Text(t("Lizenztext: apache.org/licenses/LICENSE-2.0", "Licence text: apache.org/licenses/LICENSE-2.0"), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
