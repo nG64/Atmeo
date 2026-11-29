@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.layout.widthIn
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -180,22 +181,26 @@ fun Ring(
 @Composable
 fun DialStat(
     label: String, value: String, unit: String?, progress: Float, color: Color, size: Dp, modifier: Modifier = Modifier,
-    info: Info? = null, infoExtra: String? = null,
+    info: Info? = null, infoExtra: String? = null, orb: Boolean = false,
 ) {
     var show by remember { mutableStateOf(false) }
     if (show && info != null) InfoDialog(info, infoExtra) { show = false }
     Column(
-        modifier.then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier),
+        // breit genug für die Beschriftung (Sperrschrift + Info-Symbol), auch wenn sie breiter ist als der Kreis
+        modifier.widthIn(min = maxOf(size, (label.length * 8.6 + if (info != null) 20 else 4).dp))
+            .then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) {
+        val number: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.Bottom) {
                 AnimatedNumber(
-                    value, color = TextPrimary, fontSize = if (size > 120.dp) 50.sp else 30.sp,
+                    value, color = TextPrimary, fontSize = if (size > 120.dp) 50.sp else if (orb) (if (size > 100.dp) 40.sp else 32.sp) else 30.sp,
                 )
-                if (unit != null) Text(unit, color = TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
+                if (unit != null) Text(unit, color = if (orb) TextPrimary.copy(alpha = 0.75f) else TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
             }
         }
+        if (orb) LiquidOrb(progress, color, size) { number() }
+        else Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) { number() }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(label, color = color)
