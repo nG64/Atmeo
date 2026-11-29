@@ -179,7 +179,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                             tab = i
                         },
                         icon = { Icon(t.icon, t.title) },
-                        label = { Text(t.title) },
+                        label = { health.athletedata.app.ui.FitText(t.title, androidx.compose.material3.MaterialTheme.typography.labelMedium, androidx.compose.material3.LocalContentColor.current) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
                             unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,

@@ -38,6 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,6 +163,18 @@ fun Caps(
     }
 }
 
+/**
+ * Einzeilige Schrift, die bei großer Systemschrift schrittweise kleiner wird, statt umzubrechen
+ * oder mit Nachbarn zu überlappen (höchstens bis 70 %).
+ */
+@Composable
+fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    var scale by remember(text, style) { mutableStateOf(1f) }
+    Text(text, modifier = modifier, color = color, maxLines = 1, softWrap = false,
+        style = style.copy(fontSize = style.fontSize * scale, letterSpacing = style.letterSpacing * scale),
+        onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.7f) scale -= 0.06f })
+}
+
 @Composable
 fun DarkCard(modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -216,8 +230,16 @@ fun DialStat(
     if (show && info != null) InfoDialog(info, infoExtra) { show = false }
     Column(
         // breit genug für die Beschriftung (Sperrschrift + Info-Symbol), auch wenn sie breiter ist als der Kreis
-        modifier.widthIn(min = maxOf(size, (label.length * 8.6 + if (info != null) 20 else 4).dp))
-            .then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier),
+        modifier.widthIn(min = minOf(maxOf(size, (label.length * 8.6 + if (info != null) 20 else 4).dp), 132.dp))
+            .then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier)
+            // Vorlesetext für TalkBack: Wert, Einheit und eine kurze Einordnung
+            .semantics(mergeDescendants = true) {
+                val u = when (unit) { "%" -> t(" Prozent", " percent"); null -> ""; else -> " $unit" }
+                val rating = when {
+                    progress >= 0.67f -> t("gut", "good"); progress >= 0.34f -> t("mittel", "moderate"); else -> t("niedrig", "low")
+                }
+                contentDescription = "$label $value$u, $rating" + if (info != null) t(". Doppeltippen für eine Erklärung.", ". Double-tap for an explanation.") else ""
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val number: @Composable () -> Unit = {
@@ -232,7 +254,10 @@ fun DialStat(
         else Ring(progress, color, size, stroke = if (size > 120.dp) 12.dp else 8.dp) { number() }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(label, color = color)
+            // Kurze Beschriftung unter der Kugel: wächst mit der Systemschrift nur bis 110 %, damit sie neben die Nachbarn passt
+            val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val k = if (fs > 1.1f) 1.1f / fs else 1f
+            FitText(label.uppercase(), TextStyle(fontSize = 11.sp * k, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp * k), color, Modifier.weight(1f, fill = false))
             if (info != null) {
                 Spacer(Modifier.width(3.dp))
                 Icon(androidx.compose.material.icons.Icons.Outlined.Info, null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(12.dp))
@@ -569,8 +594,14 @@ fun LineChart(
     val pad = (hi - lo) * 0.18
     lo -= pad; hi += pad
     val n = values.size
+    // Vorlesetext: Verlauf in einem Satz statt einzelner Punkte
+    val desc = run {
+        val first = present.first(); val last = present.last()
+        t("Verlauf über ${n} Werte: von ${format(first)} auf ${format(last)}, höchster Wert ${format(present.max())}, niedrigster ${format(present.min())}.",
+            "Trend over ${n} values: from ${format(first)} to ${format(last)}, highest ${format(present.max())}, lowest ${format(present.min())}.")
+    }
 
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         // Werte über den Punkten
         Row(Modifier.fillMaxWidth()) {
             values.forEachIndexed { i, v ->
