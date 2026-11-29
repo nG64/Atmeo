@@ -732,6 +732,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Kalender-Termine von heute und morgen (alle Kalender). */
     val calendar: StateFlow<JSONObject?> = _calendar
 
+    fun ensureCalendar() { if (_calendar.value == null) loadCalendar() }
+
+    private val _wake = MutableStateFlow(Bedtime.loadWake(prefs))
+    /** Normale Weckzeit für den Schlafenszeit-Tipp. */
+    val wake: StateFlow<java.time.LocalTime> = _wake
+    fun saveWake(t: java.time.LocalTime) { Bedtime.saveWake(prefs, t); _wake.value = t }
+
     private fun loadCalendar() {
         viewModelScope.launch {
             cached("calendar")?.first?.let { _calendar.value = it }

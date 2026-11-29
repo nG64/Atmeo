@@ -112,6 +112,22 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_reminder", today).apply()
             }
         }
+        // 5b. Schlafenszeit: etwa 45 min vor der empfohlenen Bettzeit, frühestens um 19 Uhr
+        if (s.bedtime && now.hour >= 19 && prefs.getString("n_last_bedtime", null) != today) {
+            runCatching {
+                val z = java.time.ZoneId.systemDefault()
+                val cal = call("calendar", "google_calendar_get_events", JSONObject()
+                    .put("time_min", LocalDate.now().atStartOfDay(z).toOffsetDateTime().toString())
+                    .put("time_max", LocalDate.now().plusDays(2).atStartOfDay(z).toOffsetDateTime().toString()).put("max_results", 50))
+                val (need, debt) = health.athletedata.app.Bedtime.needAndDebt(call("daily7", "get_daily_metrics", JSONObject().put("days", 7)))
+                val tip = health.athletedata.app.Bedtime.tip(LocalDate.now().plusDays(1), plan(), cal, health.athletedata.app.Pool.load(prefs),
+                    need, debt, health.athletedata.app.Bedtime.loadWake(prefs))
+                if (!now.isBefore(tip.bed.minusMinutes(45)) || now.hour >= 22) {
+                    Notifier.show(applicationContext, NotificationPlanner.bedtime(tip))
+                    prefs.edit().putString("n_last_bedtime", today).apply()
+                }
+            }
+        }
         // 6. Wochenrückblick am Sonntagabend
         val date = LocalDate.now()
         if (s.recap && date.monthValue == 12 && date.dayOfMonth >= 28 && now.hour >= 18 && prefs.getString("n_last_year", null) != date.year.toString()) {

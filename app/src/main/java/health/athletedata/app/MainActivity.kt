@@ -103,6 +103,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     LaunchedEffect(openRequest) {
         if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
+        if (openRequest == "sleep") { tab = 2; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -192,6 +193,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             onImportPool = { vm.importPool() },
             fuel = fuel,
             onSaveFuel = { vm.saveFuel(it) },
+            wake = vm.wake.collectAsState().value,
+            onWake = { vm.saveWake(it) },
         )
     }
 }
