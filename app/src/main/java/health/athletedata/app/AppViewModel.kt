@@ -184,6 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             loadWarning()
             loadName()
+            loadCalendar()
             loadWeather(force)
             jobs.joinAll()
             loadMilestones()
@@ -340,6 +341,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
             }
             3 -> loadSeason(force)
+            5 -> loadTrends(force)
             4 -> loadCachedOnce(_routes, "routes", force) {
                 val today = java.time.LocalDate.now()
                 fetch("routes", "garmin_get_activities",
@@ -613,17 +615,143 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Aktuelles Wetter am Wohnort. */
     val weatherNow: StateFlow<Greeting.Now?> = _now
 
-    private fun loadName() {
-        if (_name.value != null && prefs.getLong("first_name_at", 0) > System.currentTimeMillis() - 7 * 86_400_000L) return
+    private val _products = MutableStateFlow<List<Fueling.Product>>(emptyList())
+    /** Verpflegungs-Produkte aus dem Profil (für Verpflegungstipps). */
+    val products: StateFlow<List<Fueling.Product>> = _products
+
+    private val _pool = MutableStateFlow(Pool.load(prefs))
+    /** Schwimmzeiten im Bad (Einstellungen). */
+    val pool: StateFlow<Map<Int, Pool.Day>> = _pool
+
+    fun savePool(days: Map<Int, Pool.Day>) {
+        Pool.save(prefs, days); _pool.value = days
+    }
+
+    /** Übernimmt die Schwimmzeiten aus dem athletedata-Profil (überschreibt die eigenen). */
+    fun importPool(onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            runCatching {
-                val ctx = fetch("personal", "get_athlete_context",
-                    JSONObject().put("include_metrics", false).put("topics", JSONArray().put("personal")))
-                Greeting.name(ctx)?.let {
-                    _name.value = it
-                    prefs.edit().putString("first_name", it).putLong("first_name_at", System.currentTimeMillis()).apply()
+            val ctx = runCatching { fetch("profile_mem", "get_athlete_context", profileArgs()) }.getOrNull() ?: cached("profile_mem")?.first
+            val days = Pool.fromMemory(ctx)
+            if (days.isNotEmpty()) savePool((1..7).associateWith { days[it] ?: Pool.Day(false, "") })
+            onDone(days.isNotEmpty())
+        }
+    }
+
+    private fun profileArgs() = JSONObject().put("include_metrics", false)
+        .put("topics", JSONArray().put("personal").put("nutrition").put("swim-pool-schedule"))
+
+    /** Name, Verpflegung und (beim ersten Mal) Schwimmzeiten aus dem Profil – höchstens einmal am Tag frisch. */
+    private fun loadName() {
+        viewModelScope.launch {
+            fun apply(ctx: JSONObject) {
+                Greeting.name(ctx)?.let { _name.value = it; prefs.edit().putString("first_name", it).apply() }
+                _products.value = Fueling.products(ctx)
+                if (!prefs.getBoolean("pool_imported", false)) {
+                    val days = Pool.fromMemory(ctx)
+                    if (days.isNotEmpty() && _pool.value.values.none { it.on }) savePool((1..7).associateWith { days[it] ?: Pool.Day(false, "") })
+                    prefs.edit().putBoolean("pool_imported", true).apply()
                 }
             }
+            val c = cached("profile_mem")
+            c?.first?.let(::apply)
+            if (c != null && c.second > System.currentTimeMillis() - 86_400_000L) return@launch
+            runCatching { apply(fetch("profile_mem", "get_athlete_context", profileArgs())) }
+        }
+    }
+
+    private val _calendar = MutableStateFlow<JSONObject?>(null)
+    /** Kalender-Termine von heute und morgen (alle Kalender). */
+    val calendar: StateFlow<JSONObject?> = _calendar
+
+    private fun loadCalendar() {
+        viewModelScope.launch {
+            cached("calendar")?.first?.let { _calendar.value = it }
+            runCatching {
+                val day = java.time.LocalDate.now()
+                val z = java.time.ZoneId.systemDefault()
+                _calendar.value = fetch("calendar", "google_calendar_get_events", JSONObject()
+                    .put("time_min", day.atStartOfDay(z).toOffsetDateTime().toString())
+                    .put("time_max", day.plusDays(2).atStartOfDay(z).toOffsetDateTime().toString())
+                    .put("max_results", 50))
+            }
+        }
+    }
+
+    // ---------- Prognose ----------
+
+    data class Prediction(val distance: String, val low: String, val high: String, val centre: String?, val note: String?,
+                          val history: List<Pair<String, Double>>)
+
+    private val _prediction = MutableStateFlow<Prediction?>(null)
+    val prediction: StateFlow<Prediction?> = _prediction
+
+    private fun hms(s: String?): Double? = s?.let { Regex("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?").matchEntire(it) }?.let { m ->
+        val (h, mi, se) = m.destructured; (h.toIntOrNull() ?: 0) * 3600.0 + (mi.toIntOrNull() ?: 0) * 60 + (se.toIntOrNull() ?: 0)
+    }
+
+    /** Lauf-Prognose für die Laufdistanz des Zielrennens; Verlauf wird lokal gemerkt (ein Wert pro Tag). */
+    fun loadPrediction(distance: String, race: String?) {
+        viewModelScope.launch {
+            fun build(o: JSONObject): Prediction? {
+                val band = o.optJSONObject("band") ?: return null
+                val hist = runCatching { JSONObject(prefs.getString("pred_hist_$distance", "{}")!!) }.getOrDefault(JSONObject())
+                val list = hist.keys().asSequence().map { it to hist.optDouble(it) }.sortedBy { it.first }.toList()
+                val note = when {
+                    o.optBoolean("durability_widened") -> "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (${o.optDouble("longest_run_km_90d").let { if (it.isNaN()) "?" else it.toString().replace('.', ',') }} km) noch kurz ist."
+                    else -> null
+                }
+                return Prediction(distance, band.optString("low"), band.optString("high"), o.optString("centre").takeIf { it.isNotBlank() }, note, list)
+            }
+            cached("pred_$distance")?.first?.let { c -> build(c)?.let { _prediction.value = it } }
+            runCatching {
+                val args = JSONObject().put("distance", distance); race?.let { args.put("race", it) }
+                val o = fetch("pred_$distance", "get_race_prediction", args)
+                hms(o.optString("centre"))?.let { sec ->
+                    val hist = runCatching { JSONObject(prefs.getString("pred_hist_$distance", "{}")!!) }.getOrDefault(JSONObject())
+                    hist.put(java.time.LocalDate.now().toString(), sec)
+                    prefs.edit().putString("pred_hist_$distance", hist.toString()).apply()
+                }
+                build(o)?.let { _prediction.value = it }
+            }
+        }
+    }
+
+    // ---------- Langzeit-Trends ----------
+
+    private val _trends = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val trends: StateFlow<Load<JSONObject>> = _trends
+
+    /** Tageswerte der letzten 12 Monate (in Seiten geladen, einmal am Tag frisch). */
+    fun loadTrends(force: Boolean = false) {
+        if (!force && _trends.value is Load.Ok && (_trends.value as Load.Ok).refreshing.not()) {
+            val c = (_trends.value as Load.Ok).savedAt
+            if (c == null || c > System.currentTimeMillis() - 86_400_000L) return
+        }
+        viewModelScope.launch {
+            val c = cached("trends365")
+            if (_trends.value !is Load.Ok) _trends.value = if (c != null) Load.Ok(c.first, refreshing = true, savedAt = c.second) else Load.Loading
+            if (!force && c != null && c.second > System.currentTimeMillis() - 86_400_000L) {
+                _trends.value = Load.Ok(c.first, savedAt = c.second); return@launch
+            }
+            runCatching {
+                val today = java.time.LocalDate.now()
+                val all = JSONArray()
+                var cursor: String? = null
+                var pages = 0
+                do {
+                    val args = JSONObject().put("start", today.minusDays(365).toString()).put("end", today.toString())
+                    cursor?.let { args.put("cursor", it) }
+                    val page = client.callTool("get_daily_metrics", args)
+                    rowsOf(page).forEach { r ->
+                        all.put(JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("hrv", r.opt("hrv"))
+                            .put("restingHr", r.opt("restingHr")).put("sleepDurationMin", r.opt("sleepDurationMin")))
+                    }
+                    cursor = page.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" }
+                    pages++
+                } while (cursor != null && pages < 30)
+                JSONObject().put("rows", all).also { withContext(Dispatchers.IO) { cache.put("trends365", it.toString()) } }
+            }.onSuccess { _trends.value = Load.Ok(it, savedAt = System.currentTimeMillis()) }
+                .onFailure { e -> val cur = _trends.value; _trends.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e)) }
         }
     }
 

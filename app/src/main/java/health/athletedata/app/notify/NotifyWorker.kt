@@ -43,7 +43,15 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         // 1. Morgen-Briefing
         if (s.morning && now.hour >= s.morningHour && prefs.getString("n_last_morning", null) != today) {
             val readiness = call("readiness", "get_readiness_today")
-            NotificationPlanner.morning(readiness, plan(), today)?.let {
+            val z = java.time.ZoneId.systemDefault()
+            val cal = call("calendar", "google_calendar_get_events", JSONObject()
+                .put("time_min", LocalDate.now().atStartOfDay(z).toOffsetDateTime().toString())
+                .put("time_max", LocalDate.now().plusDays(2).atStartOfDay(z).toOffsetDateTime().toString()).put("max_results", 50))
+            val products = health.athletedata.app.Fueling.products(cache.get("profile_mem")?.first?.let { runCatching { JSONObject(it) }.getOrNull() })
+            val extras = runCatching {
+                NotificationPlanner.morningExtras(plan(), LocalDate.now(), cal, health.athletedata.app.Pool.load(prefs), products)
+            }.getOrDefault(emptyList())
+            NotificationPlanner.morning(readiness, plan(), today, extras)?.let {
                 Notifier.show(applicationContext, it)
                 prefs.edit().putString("n_last_morning", today).apply()
             }

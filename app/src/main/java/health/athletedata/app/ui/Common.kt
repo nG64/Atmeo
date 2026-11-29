@@ -519,6 +519,8 @@ fun LineChart(
     modifier: Modifier = Modifier,
     reference: Double? = null,
     height: Dp = 170.dp,
+    /** Werte über den Punkten – bei vielen Punkten nur der letzte, sonst wird es unlesbar. */
+    showValues: Boolean = values.size <= 16,
 ) {
     val present = values.filterNotNull()
     if (present.isEmpty()) {
@@ -537,10 +539,11 @@ fun LineChart(
         Row(Modifier.fillMaxWidth()) {
             values.forEachIndexed { i, v ->
                 Text(
-                    v?.let(format) ?: "",
+                    if (showValues || i == n - 1) v?.let(format) ?: "" else "",
                     color = if (i == n - 1) TextPrimary else TextSecondary,
-                    fontSize = 11.sp, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
+                    fontSize = 11.sp, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                 )
             }
         }

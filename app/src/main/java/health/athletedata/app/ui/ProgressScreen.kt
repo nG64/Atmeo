@@ -51,7 +51,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections = listOf("Übersicht", "Bestwerte", "Kraft", "Körper", "Strecken")
+private val sections = listOf("Übersicht", "Bestwerte", "Kraft", "Körper", "Strecken", "Trends")
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
@@ -80,6 +80,11 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                 2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
                 3 -> { val s by vm.season.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it) } }
                 4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
+                5 -> {
+                    val s by vm.trends.collectAsState()
+                    var months by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
+                    LoadContent(s, Modifier, { vm.loadTrends(true) }) { TrendsContent(it, months, { m -> months = m }) }
+                }
             }
         }
     }

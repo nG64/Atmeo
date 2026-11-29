@@ -208,4 +208,71 @@ class ScreenshotTest {
         }
         saveBitmap("34_icon", b)
     }
+
+    private fun pool() = Pool.fromMemory(json("profile_mem.json"))
+
+    @Composable private fun withProfile(content: @Composable () -> Unit) =
+        androidx.compose.runtime.CompositionLocalProvider(
+            health.athletedata.app.ui.LocalPool provides pool(),
+            health.athletedata.app.ui.LocalProducts provides Fueling.products(json("profile_mem.json")),
+        ) { content() }
+
+    @Test fun settingsPool() = shot("40_einstellungen_schwimmzeiten") {
+        health.athletedata.app.ui.PoolSettingsCard((1..7).associateWith { pool()[it] ?: Pool.Day(false, "") } + (1 to Pool.Day(false, "")), {}, {})
+    }
+
+    @Test fun planSwimWithPool() = shot("41_plan_schwimmen_bad") {
+        withProfile {
+            val s = planData().sessions.first { it.optString("title") == "Lockeres Schwimmen – 1.500 m" }
+            health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, java.time.LocalDate.of(2026, 11, 28))
+        }
+    }
+
+    @Test fun planLongRideFueling() = shot("42_plan_verpflegung") {
+        withProfile {
+            val s = JSONObject("""{"date":"2026-12-05","sport":"Ride","title":"Lange Radgrundlage – 3:00 h","targetDurationMin":180,"targetLoad":160,"status":"planned"}""")
+            health.athletedata.app.ui.PlanSessionContent(s, emptySet(), java.time.LocalDate.of(2026, 11, 28))
+        }
+    }
+
+    @Test fun dayCard() = shot("43_dein_tag") {
+        val plan = JSONObject("""{"sessions":[{"date":"2026-11-29","sport":"Swim","title":"Lockeres Schwimmen – 1.500 m","targetDurationMin":35,"status":"planned"},
+            {"date":"2026-11-29","sport":"Run","title":"Lauf","targetDurationMin":35,"status":"planned"}]}""")
+        androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) {
+            health.athletedata.app.ui.DayPlanCard(json("calendar.json"), plan, pool(), java.time.LocalDate.of(2026, 11, 29), java.time.LocalTime.of(5, 30))
+        }
+    }
+
+    @Test fun weatherClothing() = shot("44_plan_wetter_kleidung") {
+        val w = Weather.commute(json("weather.json"), "2026-11-29")!!.copy(sunrise = "07:40", sunset = "16:24")
+        health.athletedata.app.ui.PlanContent(planData(), fixedToday, weather = w)
+    }
+
+    @Test fun seasonPrediction() = shot("45_saison_prognose") {
+        val p = health.athletedata.app.AppViewModel.Prediction("marathon", "3h36m12s", "4h15m43s", "3h52m28s",
+            "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (20,5 km) noch kurz ist.",
+            listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
+        health.athletedata.app.ui.SeasonContent(season(), p)
+    }
+
+    @Test fun trends() = shot("46_trends") {
+        val rows = org.json.JSONArray()
+        val start = java.time.LocalDate.now().minusDays(200)
+        for (i in 0 until 200) {
+            val r = JSONObject().put("date", start.plusDays(i.toLong()).toString())
+                .put("ctl", 30 + i * 0.2 + 3 * Math.sin(i / 9.0)).put("hrv", 46 + i * 0.02 + 2 * Math.sin(i / 3.0))
+                .put("restingHr", 49 - i * 0.015 + Math.sin(i / 4.0)).put("sleepDurationMin", 420 + 25 * Math.sin(i / 5.0))
+            rows.put(r)
+        }
+        health.athletedata.app.ui.TrendsContent(JSONObject().put("rows", rows), 6, {})
+    }
+
+    @Test fun widgetOrbs() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val b = android.graphics.Bitmap.createBitmap(420, 200, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b); c.drawColor(0xFF121418.toInt())
+        c.drawBitmap(health.athletedata.app.widget.OrbBitmap.render(ctx, 0.63f, 0xFF1ED67A.toInt(), 170, "63", "%"), 15f, 15f, null)
+        c.drawBitmap(health.athletedata.app.widget.OrbBitmap.render(ctx, 0.85f, 0xFF8E7DFF.toInt(), 130, "85", "%"), 200f, 35f, null)
+        saveBitmap("47_widget_kugeln", b)
+    }
 }

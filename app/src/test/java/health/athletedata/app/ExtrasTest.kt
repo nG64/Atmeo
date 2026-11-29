@@ -1,0 +1,101 @@
+package health.athletedata.app
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ExtrasTest {
+    private fun json(name: String) = JSONObject(javaClass.classLoader!!.getResource(name)!!.readText())
+    private val sunday = LocalDate.parse("2026-11-29")
+
+    @org.junit.Before fun berlin() { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin")) }
+
+    @Test fun parseTimes() {
+        assertEquals(listOf("6:00–7:00", "18:30–20:00"), Pool.parse("18:30 - 20:00, 6-7").map { it.text })
+        assertEquals(listOf("6:00–7:30"), Pool.parse("6.00 bis 7.30").map { it.text })
+        assertTrue(Pool.parse("abends").isEmpty())
+        assertTrue(Pool.parse("20:00-19:00").isEmpty())
+    }
+
+    @Test fun poolFromMemory() {
+        val days = Pool.fromMemory(json("profile_mem.json"))
+        assertEquals("6:00–7:00, 15:00–16:30, 18:30–20:00", days[2]!!.times)
+        assertEquals("12:00–14:00, 18:00–19:00", days[7]!!.times)
+        assertEquals(7, days.size)
+    }
+
+    @Test fun poolHint() {
+        val days = Pool.fromMemory(json("profile_mem.json"))
+        assertEquals("Bad offen: 12:00–14:00 · 18:00–19:00", Pool.hint(days, sunday, 35.0))
+        val noMonday = days + (1 to Pool.Day(false, ""))
+        assertEquals("Laut deinen Schwimmzeiten ist das Bad an diesem Tag zu", Pool.hint(noMonday, LocalDate.parse("2026-11-30"), 35.0))
+        assertNull(Pool.hint(emptyMap(), sunday, 35.0))
+        assertTrue(Pool.hint(days, LocalDate.parse("2026-12-04"), 60.0)!!.contains("knapp").not())
+    }
+
+    @Test fun calendarFreeAndPool() {
+        val ev = DayCheck.events(json("calendar.json"), sunday, java.time.ZoneId.of("Europe/Berlin"))
+        assertEquals(listOf("Zahnarzt", "Familienessen", "Lauf (35 min)"), ev.map { it.title })
+        val free = DayCheck.free(ev, 30)
+        assertEquals(listOf("6:00–9:30", "10:30–12:30", "15:00–21:30"), free.map { it.text })
+        val pool = Pool.fromMemory(json("profile_mem.json"))
+        val fit = DayCheck.intersect(DayCheck.free(ev, 0), Pool.slotsOn(pool, sunday), 45)
+        assertEquals(listOf("18:00–19:00"), fit.map { it.text })
+        assertEquals("Lauf (35 min)" to "Familienessen", DayCheck.conflicts(ev).single().let { it.first.title to it.second.title })
+        assertEquals(listOf("16:00–21:30"), DayCheck.free(ev, 30, after = LocalTime.of(16, 0)).map { it.text })
+    }
+
+    @Test fun fueling() {
+        val products = Fueling.products(json("profile_mem.json"))
+        assertEquals(listOf("ESN Cyclic Dextrin", "Hydration Helper"), products.map { it.name })
+        assertNull(Fueling.advice("Run", "Lockerer Lauf", 40.0))
+        assertNull(Fueling.advice("Strength", "Kraft", 120.0))
+        val ride = Fueling.advice("Ride", "Lange Radgrundlage – 3:00 h", 180.0, products)!!
+        assertEquals("Ca. 230 g Kohlenhydrate · 1.9 l".replace("1.9", "1,9"), ride.headline)
+        assertTrue(ride.lines.any { it.contains("4 Portionen ESN Cyclic Dextrin") })
+        val indoor = Fueling.advice("Ride", "Rouvy indoor 1:30", 90.0)!!
+        assertTrue(indoor.lines[1].contains("drinnen"))
+    }
+
+    @Test fun clothing() {
+        val w = Weather.Window("Morgens", -1.0, 1.0, -5.0, 10, 0.0, 15.0, 25.0)
+        assertTrue(Weather.clothing(w).startsWith("Winterjacke, Thermohose"))
+        assertTrue(Weather.clothing(w.copy(feelsMin = 10.0, rainProb = 70)).endsWith("Regenjacke"))
+        val c = Weather.Commute("2026-11-30", listOf(w, w.copy(label = "Nachmittags")), emptyList(), null, "07:40", "16:24")
+        assertEquals("🔦 Licht nicht vergessen – dunkel morgens bis 7:40 und ab 16:24", c.lightHint)
+    }
+
+    @Test fun morningExtras() {
+        val plan = JSONObject("""{"sessions":[{"date":"2026-11-29","sport":"Swim","title":"Lockeres Schwimmen – 1.500 m","targetDurationMin":35,"status":"planned"},
+            {"date":"2026-11-29","sport":"Ride","title":"Lange Ausfahrt – 2:30 h","targetDurationMin":150,"status":"planned"}]}""")
+        val lines = health.athletedata.app.notify.NotificationPlanner.morningExtras(plan, sunday, json("calendar.json"),
+            Pool.fromMemory(json("profile_mem.json")), Fueling.products(json("profile_mem.json")))
+        assertEquals(3, lines.size)
+        assertTrue(lines[0], lines[0].startsWith("📅 2 Termin(e) · frei: 6:00–9:30"))
+        assertEquals("🏊 Bad offen: 12:00–14:00 · 18:00–19:00", lines[1])
+        assertTrue(lines[2], lines[2].startsWith("🍌 Lange Ausfahrt:"))
+    }
+
+    @Test fun activityNotificationCanBeRated() {
+        val m = health.athletedata.app.notify.NotificationPlanner.newActivity(
+            health.athletedata.app.notify.NotificationPlanner.Activity("123", "garmin", "ride", "Bochum", "1h10m", "30.1km", 80.0))
+        assertNotNull(m.rate)
+        assertEquals("garmin" to "123", m.rate)
+    }
+
+    @Test fun weeklyTrend() {
+        val rows = (0 until 21).map { i -> JSONObject().put("date", LocalDate.parse("2026-11-02").plusDays(i.toLong()).toString()).put("hrv", 40 + i) }
+        val w = health.athletedata.app.ui.weekly(rows, "hrv", LocalDate.parse("2026-11-01"))
+        assertEquals(listOf(43.0, 50.0, 57.0), w.map { it.second })
+    }
+}

@@ -24,7 +24,40 @@ object Weather {
         val rainProb: Int, val rainMm: Double, val windMax: Double, val gustMax: Double,
     )
 
-    data class Commute(val date: String, val windows: List<Window>, val hints: List<String>, val location: String?)
+    data class Commute(
+        val date: String, val windows: List<Window>, val hints: List<String>, val location: String?,
+        val sunrise: String? = null, val sunset: String? = null,
+    ) {
+        /** Kleidungstipp je Fenster ("Morgens" → "Winterjacke, …"). */
+        val clothing: List<Pair<String, String>> get() = windows.map { it.label to clothing(it) }
+        /** Hinweis aufs Licht, wenn ein Pendelfenster im Dunkeln liegt. */
+        val lightHint: String? get() {
+            val rise = sunrise?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
+            val set = sunset?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
+            val parts = mutableListOf<String>()
+            if (rise != null && rise.isAfter(java.time.LocalTime.of(6, 30)) && windows.any { it.label == "Morgens" }) parts += "morgens bis ${Pool.fmt(rise)}"
+            if (set != null && set.isBefore(java.time.LocalTime.of(19, 0)) && windows.any { it.label == "Nachmittags" }) parts += "ab ${Pool.fmt(set)}"
+            return if (parts.isEmpty()) null else "🔦 Licht nicht vergessen – dunkel " + parts.joinToString(" und ")
+        }
+    }
+
+    /** Was man bei diesem Wetter auf dem Rad anzieht (nach gefühlter Temperatur, Regen und Wind). */
+    fun clothing(w: Window): String {
+        val f = w.feelsMin
+        val base = when {
+            f <= -3 -> "Winterjacke, Thermohose, dicke Handschuhe, Überschuhe, Mütze & Buff"
+            f <= 2 -> "Winterjacke, lange Hose, dicke Handschuhe, Überschuhe, Mütze"
+            f <= 7 -> "Thermojacke, lange Hose, Handschuhe, Überschuhe"
+            f <= 12 -> "Langarm + Weste, Knielinge, dünne Handschuhe"
+            f <= 17 -> "Kurzarm + Armlinge, Weste dabei"
+            else -> "Kurz-kurz"
+        }
+        val extra = listOfNotNull(
+            if (w.rainProb >= 50 || w.rainMm >= 0.5) "Regenjacke" else null,
+            if (w.gustMax >= 40 && f > 7) "Windweste" else null,
+        )
+        return (listOf(base) + extra).joinToString(", ")
+    }
 
     private fun arr(o: JSONObject?, k: String): List<Double> {
         val a = o?.optJSONArray(k) ?: JSONArray()
@@ -55,8 +88,11 @@ object Weather {
         if (ws.any { it.tempMin <= 1 }) hints += "Glätte möglich – vorsichtig in Kurven"
         if (ws.any { it.rainProb >= 50 }) hints += "Regenjacke einpacken"
         if (ws.any { it.gustMax >= 40 }) hints += "Kräftige Böen"
-        if (ws.any { it.feelsMin <= 0 }) hints += "Handschuhe und Überschuhe"
-        return Commute(date, ws, hints, forecast.optString("location").takeIf { it.isNotBlank() }?.substringBefore(","))
+        val daily = forecast.optJSONObject("daily")
+        val di = daily?.optJSONArray("time")?.let { t -> (0 until t.length()).firstOrNull { t.optString(it) == date } }
+        fun dailyTime(k: String) = di?.let { daily.optJSONArray(k)?.optString(it) }?.takeIf { it.length >= 16 }?.substring(11, 16)
+        return Commute(date, ws, hints, forecast.optString("location").takeIf { it.isNotBlank() }?.substringBefore(","),
+            dailyTime("sunrise"), dailyTime("sunset"))
     }
 
     // ---------- Frühwarnung ----------
