@@ -49,7 +49,7 @@ object Share {
         val left = 84f
         // Kopf
         p.color = c.accent; p.typeface = bold; p.textSize = 44f; p.letterSpacing = 0.12f
-        cv.drawText("ATHLETEDATA", left, 140f, p)
+        cv.drawText("ELEVO", left, 140f, p)
         p.color = 0xFF8B929C.toInt(); p.typeface = semi; p.textSize = 40f; p.letterSpacing = 0.08f
         cv.drawText(c.kicker.uppercase(), left, 200f, p)
 
@@ -109,7 +109,7 @@ object Share {
     /** Speichert die Karte und öffnet den Android-Teilen-Dialog. */
     fun share(ctx: Context, c: ShareCard) {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-        val f = File(dir, "athletedata.png")
+        val f = File(dir, "elevo.png")
         f.outputStream().use { render(ctx, c).compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png")

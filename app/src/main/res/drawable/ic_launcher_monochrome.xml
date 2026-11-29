@@ -1,19 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Elevo: einfarbiges Themen-Icon -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M30,40 Q36,34 42,40 T54,40 T66,40 T78,40" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.5"
-        android:pathData="M53,63 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M53,63 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M68,55 L77,63 L68,71" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.5" android:strokeLineCap="round"
-        android:pathData="M30,63 L37,63" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M54,28.38 L75.12,66.66" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M75.12,66.66 L32.88,66.66" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M32.88,66.66 L54,28.38" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M38.16,53.46 L47.4,53.46 L50.7,46.86 L55.32,60.06 L58.62,50.82 L69.84,50.82" />
 </vector>

@@ -215,6 +215,6 @@ fun recapShareCard(pages: List<RecapPage>): ShareCard {
     }
     return ShareCard(
         kicker = first.kicker, big = first.big, unit = first.unit, title = "Trainingszeit diese Woche",
-        stats = stats.take(6), accent = 0xFF1ED67A.toInt(), footer = "Getrackt mit Athletedata",
+        stats = stats.take(6), accent = 0xFF1ED67A.toInt(), footer = "Getrackt mit Elevo",
     )
 }
