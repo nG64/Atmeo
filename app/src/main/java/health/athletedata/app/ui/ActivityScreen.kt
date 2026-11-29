@@ -56,7 +56,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             Caps("Einheit", Modifier.weight(1f))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
-                IconButton(onClick = { runCatching { health.athletedata.app.Share.share(ctx, activityShareCard(json)) } }) {
+                IconButton(onClick = { runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, activityShareCard(json))) } }) {
                     Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary)
                 }
             }
@@ -72,9 +72,10 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
 }
 
 /** Teilen-Karte für eine Einheit. */
-fun activityShareCard(json: JSONObject): health.athletedata.app.ShareCard {
+fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
     val a = json.optJSONObject("activity") ?: JSONObject()
     val st = sport(a.str("sportType") ?: "")
+    val key = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType"))
     val min = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)
     val km = a.str("distanceDisplay")?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
     val (big, unit) = when {
@@ -83,22 +84,43 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ShareCard {
         else -> "–" to ""
     }
     val stats = buildList {
-        if (km != null) add("Dauer" to prettyDuration(min))
-        a.num("avgPower")?.let { add("Ø Leistung" to "${it.fmt()} W") }
-        a.num("normalizedPower")?.let { add("NP" to "${it.fmt()} W") }
-        if (st.name == "Laufen" && km != null && min != null && km > 0) {
-            val p = min / km; add("Ø Pace" to "%d:%02d /km".format(p.toInt(), Math.round((p - p.toInt()) * 60).toInt()))
+        if (km != null) add("Zeit" to prettyDuration(min).removeSuffix(" h"))
+        a.num("avgPower")?.let { add("Ø Watt" to it.fmt()) }
+        a.num("normalizedPower")?.let { add("NP" to it.fmt()) }
+        a.num("avgHr")?.let { add("Ø Puls" to it.fmt()) }
+        if (key == "ride" && km != null && min != null && min > 0) add("Schnitt" to (km / (min / 60)).fmt(1).replace('.', ','))
+        if (key == "run" && km != null && min != null && km > 0) {
+            val p = min / km; add("Pace" to "%d:%02d".format(p.toInt(), Math.round((p - p.toInt()) * 60).toInt()))
         }
-        a.num("avgHr")?.let { add("Ø Puls" to "${it.fmt()} bpm") }
-        a.num("elevationGainM")?.takeIf { it >= 20 }?.let { add("Höhenmeter" to "${it.fmt()} m") }
-        a.num("trainingLoad")?.let { add("Belastung" to it.fmt()) }
-        json.num("energy_kcal")?.let { add("Kalorien" to "${it.fmt()} kcal") }
+        a.num("elevationGainM")?.takeIf { it >= 20 }?.let { add("Höhenm." to it.fmt()) }
+        a.num("trainingLoad")?.let { add("Last" to it.fmt()) }
+        json.num("energy_kcal")?.let { add("kcal" to it.fmt()) }
+        a.num("totalSets")?.let { add("Sätze" to it.fmt()) }
         a.str("total_volume_display")?.let { add("Volumen" to it.replace(",", ".")) }
     }
-    return health.athletedata.app.ShareCard(
-        kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · "),
-        big = big, unit = unit, title = a.str("name") ?: st.name, stats = stats.take(6),
-        accent = st.color.toArgb(), footer = "Getrackt mit Elevo",
+    val hr = a.optJSONObject("hrZones")?.optJSONObject("zones")?.let { z -> (1..5).map { z.optJSONObject("z$it")?.num("pct") ?: 0.0 } }.orEmpty()
+    val pw = a.optJSONObject("powerZones")?.let { z -> (1..7).map { z.num("z$it") ?: 0.0 } }.orEmpty()
+    val feel = listOfNotNull(
+        a.num("feel")?.toInt()?.let { f -> feelLabels.getOrNull(f - 1)?.let { "${it.first} ${it.second}" } },
+        a.num("rpe")?.let { "Anstrengung ${it.toInt()}/10" },
+    ).joinToString(" · ").ifBlank { null }
+    return health.athletedata.app.ActivityShare(
+        sport = key,
+        kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · ").uppercase(),
+        title = a.str("name") ?: st.name, big = big, unit = unit, stats = stats.take(6),
+        hrZones = hr, powerZones = pw, feel = feel,
+        footer = "getrackt mit Elevo" + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
+        extras = a.optJSONArray("strengthExercises")?.let { arr ->
+            (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { e ->
+                val sets = e.optJSONArray("sets")?.let { s -> (0 until s.length()).map { s.getJSONObject(it) } }.orEmpty()
+                    .filter { it.optString("type") != "warmup" }
+                if (sets.isEmpty()) return@mapNotNull null
+                val reps = sets.map { it.optInt("reps") }.filter { it > 0 }
+                val kg = sets.mapNotNull { it.num("weightKg") }.maxOrNull()
+                val r = when { reps.isEmpty() -> ""; reps.min() == reps.max() -> "${reps.min()}"; else -> "${reps.min()}–${reps.max()}" }
+                e.optString("name") to ("${sets.size} × $r" + (kg?.takeIf { it > 0 }?.let { " · ${it.fmt()} kg" } ?: ""))
+            }
+        }.orEmpty(),
     )
 }
 

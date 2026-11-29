@@ -189,12 +189,18 @@ class ScreenshotTest {
 
     @Test fun shareActivity() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        saveBitmap("32_teilen_einheit", Share.render(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))))
+        saveBitmap("32_teilen_einheit", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))))
+        saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
     }
 
     @Test fun shareWeek() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        saveBitmap("33_teilen_woche", Share.render(ctx, health.athletedata.app.ui.recapShareCard(recapPages())))
+        val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
+            java.time.LocalDate.parse("2026-11-16"), "Challenge Roth", java.time.LocalDate.now().plusDays(217))!!
+        saveBitmap("33_teilen_woche_dashboard", Share.week(ctx, w, WeekStyle.DASHBOARD))
+        saveBitmap("33b_teilen_woche_poster", Share.week(ctx, w, WeekStyle.POSTER))
+        saveBitmap("33c_teilen_woche_kompakt", Share.week(ctx, w, WeekStyle.COMPACT))
+        saveBitmap("33d_teilen_karte", Share.page(ctx, recapPages().first { it.kicker == "Schlaf" }, w))
     }
 
     @Test fun launcherIcon() {

@@ -89,4 +89,16 @@ class DelightTest {
         assertEquals("recap", m.open)
         assertTrue(m.text, m.text.startsWith("22:36 h Training · 15 Einheiten"))
     }
+
+    @Test fun weekShareData() {
+        val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
+            LocalDate.parse("2026-11-16"), "Roth", LocalDate.now().plusDays(10))!!
+        assertEquals(listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"), w.days.map { it.first })
+        assertEquals(147.0, w.days[0].second["ride"]!!, 0.01)
+        assertEquals(setOf("ride", "strength"), w.days[2].second.keys)
+        assertEquals("ride", w.sports.first().first)
+        assertEquals("ride", w.highlightSport)
+        assertEquals(10L, w.daysToRace)
+        assertEquals("VOLLGAS-\nWOCHE.", w.motto)
+    }
 }

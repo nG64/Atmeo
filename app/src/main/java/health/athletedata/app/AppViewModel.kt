@@ -778,8 +778,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val _recap = MutableStateFlow<Load<List<RecapPage>>>(Load.Idle)
-    val recap: StateFlow<Load<List<RecapPage>>> = _recap
+    /** Wochenrückblick: Story-Seiten und die Daten für die Teilen-Karten. */
+    data class Recap(val pages: List<RecapPage>, val week: WeekShare?)
+
+    private val _recap = MutableStateFlow<Load<Recap>>(Load.Idle)
+    val recap: StateFlow<Load<Recap>> = _recap
+
+    private fun recapOf(summary: JSONObject?, sessions: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: java.time.LocalDate): Recap {
+        val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
+        return Recap(WeekRecap.pages(summary, sleep, pmc, start),
+            WeekShareBuilder.build(summary, sessions, sleep, pmc, start, cd?.name, cd?.date))
+    }
 
     fun loadRecap(force: Boolean = false) {
         if (!force && _recap.value is Load.Ok) return
@@ -789,13 +798,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (_recap.value !is Load.Ok) {
                 val s = cached("recap_week")?.first
                 _recap.value = if (s != null && s.optString("period").startsWith(start.toString()))
-                    Load.Ok(WeekRecap.pages(s, cached("sleep_8")?.first, cached("pmc")?.first, start), refreshing = true) else Load.Loading
+                    Load.Ok(recapOf(s, cached("recap_sessions")?.first, cached("sleep_8")?.first, cached("pmc")?.first, start), refreshing = true)
+                else Load.Loading
             }
             runCatching {
                 val summary = fetch("recap_week", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", end.toString()))
+                val sessions = runCatching {
+                    fetch("recap_sessions", "analyze_pattern", JSONObject().put("view", "sessions").put("start", start.toString()).put("end", end.toString()))
+                }.getOrNull()
                 val sleep = runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull()
                 val pmc = runCatching { fetch("pmc", "get_pmc_status") }.getOrNull()
-                WeekRecap.pages(summary, sleep, pmc, start).ifEmpty { throw McpException("Für diese Woche gibt es noch keine Daten.") }
+                recapOf(summary, sessions, sleep, pmc, start).also {
+                    if (it.pages.isEmpty()) throw McpException("Für diese Woche gibt es noch keine Daten.")
+                }
             }.onSuccess { _recap.value = Load.Ok(it) }
                 .onFailure { e -> val c = _recap.value; _recap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
         }

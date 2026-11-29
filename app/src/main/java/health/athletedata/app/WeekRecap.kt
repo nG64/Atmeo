@@ -83,3 +83,90 @@ object WeekRecap {
 
     private fun weekday(d: LocalDate) = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[d.dayOfWeek.value - 1]
 }
+
+/** Alles, was die Teilen-Karten der Woche brauchen. */
+data class WeekShare(
+    val range: String,
+    val weekNo: Int,
+    val hours: Double,
+    val sessions: Int,
+    /** Mo..So: Minuten je Sportart. */
+    val days: List<Pair<String, Map<String, Double>>>,
+    /** Sportart → Stunden, absteigend. */
+    val sports: List<Pair<String, Double>>,
+    val planDone: Int?, val planTotal: Int?, val planPct: Int?,
+    val highlightLabel: String?, val highlightKm: Double?, val highlightSport: String?,
+    val sleepAvgMin: Double?,
+    val ctl: Double?, val ramp: Double?,
+    val raceName: String?, val daysToRace: Long?,
+) {
+    val motto: String get() = when {
+        hours >= 10 -> "VOLLGAS-\nWOCHE."
+        (planPct ?: 0) >= 90 && (planTotal ?: 0) >= 4 -> "PLAN\nDURCHGEZOGEN."
+        highlightSport == "ride" && (highlightKm ?: 0.0) >= 50 -> "KILOMETER\nSAMMELN."
+        highlightSport == "run" && (highlightKm ?: 0.0) >= 15 -> "LANGER\nATEM."
+        (sleepAvgMin ?: 0.0) >= 450 -> "GUT\nERHOLT."
+        hours < 3 -> "KRAFT\nTANKEN."
+        else -> "WEITER\nGEHT'S."
+    }
+}
+
+object WeekShareBuilder {
+    private val dayNames = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+    fun sportKey(s: String?) = when (s?.lowercase()) {
+        "ride", "cycling", "bike", "virtualride" -> "ride"
+        "run", "running" -> "run"
+        "swim", "swimming" -> "swim"
+        "strength", "weighttraining" -> "strength"
+        else -> "other"
+    }
+
+    private fun minutes(d: String?): Double? {
+        val p = d?.split(":")?.mapNotNull { it.toIntOrNull() } ?: return null
+        return when (p.size) { 3 -> p[0] * 60 + p[1] + p[2] / 60.0; 2 -> p[0] + p[1] / 60.0; else -> null }
+    }
+
+    fun build(
+        summary: JSONObject?, sessions: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: LocalDate,
+        raceName: String? = null, raceDate: LocalDate? = null,
+    ): WeekShare? {
+        val t = summary?.optJSONObject("range_totals") ?: return null
+        val end = start.plusDays(6)
+        val arr = sessions?.optJSONArray("sessions")
+        val list = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+        val days = (0..6).map { i ->
+            val d = start.plusDays(i.toLong()).toString()
+            dayNames[i] to list.filter { it.optString("date") == d }
+                .groupBy { sportKey(it.optString("sport")) }
+                .mapValues { (_, v) -> v.sumOf { minutes(it.optString("duration")) ?: 0.0 } }
+        }
+        val by = t.optJSONObject("by_sport")
+        val sports = by?.keys()?.asSequence()?.map { sportKey(it) to (by.optDouble(it).takeIf { v -> !v.isNaN() } ?: 0.0) }
+            ?.groupBy({ it.first }, { it.second })?.map { (k, v) -> k to v.sum() }?.sortedByDescending { it.second }.orEmpty()
+        val plan = summary.optJSONObject("plan_adherence")?.takeIf { it.optInt("planned_graded") > 0 }
+        val best = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
+        val hl = listOf("ride", "run", "swim").mapNotNull { k ->
+            val b = best?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
+            val km = Regex("([\\d.]+)\\s*km").find(b.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            Triple(k, km, if (k == "ride") km / 4 else if (k == "swim") km * 4 else km)
+        }.maxByOrNull { it.third }
+        val labels = mapOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen")
+        val nights = sleep?.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+            .filter { n -> runCatching { LocalDate.parse(n.optString("date")) }.getOrNull()?.let { !it.isBefore(start) && !it.isAfter(end) } == true }
+        val sleepAvg = nights.mapNotNull { it.optDouble("asleep_min").takeIf { v -> !v.isNaN() } }.takeIf { it.isNotEmpty() }?.average()
+        val today = LocalDate.now()
+        return WeekShare(
+            range = "${start.dayOfMonth}.${start.monthValue}.–${end.dayOfMonth}.${end.monthValue}.",
+            weekNo = start.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR),
+            hours = t.optDouble("hours").takeIf { !it.isNaN() } ?: 0.0,
+            sessions = t.optInt("sessions"),
+            days = days, sports = sports,
+            planDone = plan?.optInt("completed"), planTotal = plan?.optInt("planned_graded"), planPct = plan?.optInt("completion_pct"),
+            highlightLabel = hl?.let { labels[it.first] }, highlightKm = hl?.second, highlightSport = hl?.first,
+            sleepAvgMin = sleepAvg,
+            ctl = pmc?.optDouble("ctl")?.takeIf { !it.isNaN() }, ramp = pmc?.optDouble("ramp_rate")?.takeIf { !it.isNaN() },
+            raceName = raceName, daysToRace = raceDate?.let { java.time.temporal.ChronoUnit.DAYS.between(today, it) }?.takeIf { it >= 0 },
+        )
+    }
+}
