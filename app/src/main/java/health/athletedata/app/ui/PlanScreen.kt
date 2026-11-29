@@ -200,6 +200,7 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
                 Spacer(Modifier.height(6.dp))
                 WorkoutGraph(segs, Modifier.fillMaxWidth().height(16.dp))
             }
+            SwimHint(s, today, Modifier.padding(top = 4.dp))
         }
         if (pill != null) { Spacer(Modifier.width(8.dp)); Pill(pill.first, pill.second) }
         if (!rest) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
@@ -268,7 +269,9 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 { m -> Metric("Dauer", s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) } ?: "–", m, size = 20) },
                 { m -> Metric("Belastung", s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
             )
+            SwimHint(s, today, Modifier.padding(top = 10.dp))
         }
+        if (s.optString("status") != "completed") SessionFueling(s)
 
         if (segs.size > 1) {
             DarkCard {
@@ -352,5 +355,13 @@ private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalD
             Spacer(Modifier.height(10.dp))
             Text(w.hints.joinToString(" · "), color = RecYellow, fontSize = 12.sp)
         }
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = Track, thickness = 0.5.dp)
+        Spacer(Modifier.height(8.dp))
+        Text("👕 Anziehen", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        val cl = w.clothing
+        if (cl.map { it.second }.distinct().size == 1) Text(cl.first().second, color = TextPrimary, fontSize = 13.sp)
+        else cl.forEach { (l, c) -> Text("$l: $c", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
+        w.lightHint?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
     }
 }

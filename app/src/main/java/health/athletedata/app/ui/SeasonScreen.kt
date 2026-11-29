@@ -136,12 +136,19 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
             Caps("Saison")
         }
-        LoadContent(state, Modifier, onRetry = { vm.loadSeason(force = true) }) { SeasonContent(it) }
+        val prediction by vm.prediction.collectAsState()
+        LoadContent(state, Modifier, onRetry = { vm.loadSeason(force = true) }) { season ->
+            // Lauf-Prognose für die Laufdistanz des Zielrennens
+            val runKm = health.athletedata.app.Progress.raceTargets(season.raceName, season.raceType)["run"]?.raceKm
+            val dist = when { runKm == null -> null; runKm >= 40 -> "marathon"; runKm >= 20 -> "half"; runKm >= 9 -> "10k"; else -> "5k" }
+            LaunchedEffect(dist) { dist?.let { vm.loadPrediction(it, season.raceName) } }
+            SeasonContent(season, prediction?.takeIf { it.distance == dist })
+        }
     }
 }
 
 @Composable
-fun SeasonContent(s: Season) {
+fun SeasonContent(s: Season, prediction: health.athletedata.app.AppViewModel.Prediction? = null) {
     val today = LocalDate.now()
     val cur = s.currentCtl
     Column(
@@ -173,6 +180,7 @@ fun SeasonContent(s: Season) {
                 }
             }
         }
+        PredictionCard(prediction, s.raceName)
         DarkCard {
             Caps("Auf Kurs?", info = Info.ON_TRACK)
             Spacer(Modifier.height(10.dp))

@@ -70,7 +70,10 @@ object WidgetDataSource {
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetDataSource.read(context)
-        provideContent { WidgetContent(data) }
+        val px = (context.resources.displayMetrics.density * 64).toInt()
+        val orbR = OrbBitmap.render(context, (data.readiness ?: 0) / 100f, readinessColor(data.readiness).toArgbInt(), px, data.readiness?.toString() ?: "–", "%")
+        val orbS = OrbBitmap.render(context, (data.sleepScore ?: 0) / 100f, 0xFF8E7DFF.toInt(), px, data.sleepScore?.toString() ?: "–", "%")
+        provideContent { WidgetContent(data, orbR, orbS) }
     }
 
     companion object {
@@ -92,22 +95,27 @@ private val red = Color(0xFFFF4D57)
 private val purple = Color(0xFF8E7DFF)
 
 private fun readinessColor(v: Int?) = when { v == null -> grey; v >= 57 -> green; v >= 50 -> yellow; else -> red }
+private fun Color.toArgbInt() = (0xFF shl 24) or ((red * 255).toInt() shl 16) or ((green * 255).toInt() shl 8) or (blue * 255).toInt()
 
 @Composable
-private fun WidgetContent(d: WidgetData) {
+private fun WidgetContent(d: WidgetData, orbReadiness: android.graphics.Bitmap? = null, orbSleep: android.graphics.Bitmap? = null) {
     Column(
-        GlanceModifier.fillMaxSize().background(bg).cornerRadius(20.dp).padding(14.dp)
+        GlanceModifier.fillMaxSize().background(bg).cornerRadius(20.dp).padding(12.dp)
             .clickable(actionStartActivity<MainActivity>()),
     ) {
-        Text("BEREITSCHAFT", style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
-        Row(verticalAlignment = Alignment.Vertical.Bottom) {
-            Text(d.readiness?.toString() ?: "–", style = TextStyle(color = ColorProvider(readinessColor(d.readiness)), fontSize = 34.sp, fontWeight = FontWeight.Bold))
-            Text(" %", style = TextStyle(color = ColorProvider(grey), fontSize = 14.sp))
-            Spacer(GlanceModifier.width(10.dp))
+        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+            if (orbReadiness != null) {
+                androidx.glance.Image(androidx.glance.ImageProvider(orbReadiness), "Bereitschaft", GlanceModifier.width(58.dp).height(58.dp))
+                Spacer(GlanceModifier.width(6.dp))
+            }
+            if (orbSleep != null) {
+                androidx.glance.Image(androidx.glance.ImageProvider(orbSleep), "Schlaf", GlanceModifier.width(44.dp).height(44.dp))
+                Spacer(GlanceModifier.width(10.dp))
+            }
             Column {
                 Text(d.verdict ?: "Noch keine Daten", style = TextStyle(color = ColorProvider(white), fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                Text(listOfNotNull(d.sleepScore?.let { "Schlaf $it" }, d.hrv?.let { "HRV $it ms" }).joinToString(" · "),
-                    style = TextStyle(color = ColorProvider(purple), fontSize = 11.sp))
+                Text(listOfNotNull("Bereitschaft · Schlaf", d.hrv?.let { "HRV $it ms" }).joinToString(" · "),
+                    style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp))
             }
         }
         Spacer(GlanceModifier.height(8.dp))

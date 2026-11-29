@@ -63,9 +63,12 @@ fun SettingsDialog(
     onTest: () -> Unit,
     season: health.athletedata.app.AppViewModel.SeasonOverrides = health.athletedata.app.AppViewModel.SeasonOverrides("", "", ""),
     onSaveSeason: (health.athletedata.app.AppViewModel.SeasonOverrides) -> Unit = {},
+    pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
+    onSavePool: (Map<Int, health.athletedata.app.Pool.Day>) -> Unit = {},
+    onImportPool: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool)
     }
 }
 
@@ -78,8 +81,13 @@ fun SettingsContent(
     onTest: () -> Unit,
     season: health.athletedata.app.AppViewModel.SeasonOverrides = health.athletedata.app.AppViewModel.SeasonOverrides("", "", ""),
     onSaveSeason: (health.athletedata.app.AppViewModel.SeasonOverrides) -> Unit = {},
+    pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
+    onSavePool: (Map<Int, health.athletedata.app.Pool.Day>) -> Unit = {},
+    onImportPool: (() -> Unit)? = null,
 ) {
     var so by remember { mutableStateOf(season) }
+    // Neu setzen, wenn die Zeiten aus dem Profil übernommen wurden
+    var poolDays by remember(pool) { mutableStateOf((1..7).associateWith { pool[it] ?: health.athletedata.app.Pool.Day(false, "") }) }
     var key by remember { mutableStateOf(current) }
     var ns by remember { mutableStateOf(notify) }
     val ctx = LocalContext.current
@@ -147,12 +155,14 @@ fun SettingsContent(
                         SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
 
+                    PoolSettingsCard(poolDays, { poolDays = it }, onImportPool)
+
                     CountdownWidgetCard()
 
                     AboutCard()
 
                     Button(
-                        onClick = { if (so != season) onSaveSeason(so); onSave(key, ns) }, enabled = key.isNotBlank(),
+                        onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); onSave(key, ns) }, enabled = key.isNotBlank(),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
                         modifier = Modifier.fillMaxWidth().height(52.dp),

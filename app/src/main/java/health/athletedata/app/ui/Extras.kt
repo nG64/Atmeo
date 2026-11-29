@@ -1,0 +1,273 @@
+package health.athletedata.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.DayCheck
+import health.athletedata.app.Fueling
+import health.athletedata.app.Pool
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Schwimmzeiten und Verpflegungs-Produkte, überall in der Oberfläche verfügbar. */
+val LocalPool = androidx.compose.runtime.staticCompositionLocalOf { emptyMap<Int, Pool.Day>() }
+val LocalProducts = androidx.compose.runtime.staticCompositionLocalOf { emptyList<Fueling.Product>() }
+
+private fun JSONObject.durMin() = optDouble("targetDurationMin").takeIf { !it.isNaN() }
+
+/** Bad-Hinweis für eine geplante Schwimmeinheit (nur heute oder später). */
+@Composable
+fun SwimHint(s: JSONObject, today: LocalDate, modifier: Modifier = Modifier) {
+    if (!s.optString("sport").equals("Swim", true)) return
+    val d = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull() ?: return
+    if (d.isBefore(today) || s.optString("status") == "completed") return
+    PoolHint(Pool.hint(LocalPool.current, d, s.durMin()), modifier)
+}
+
+/** Verpflegungs-Karte für eine geplante Einheit. */
+@Composable
+fun SessionFueling(s: JSONObject) {
+    FuelingCard(Fueling.advice(s.optString("sport"), s.optString("title"), s.durMin(), LocalProducts.current))
+}
+
+// ---------- Schwimmzeiten (Einstellungen) ----------
+
+/** Pro Wochentag: Haken setzen und Zeiten eintragen („6:00–7:00, 18:30–20:00“). */
+@Composable
+fun PoolSettingsCard(days: Map<Int, Pool.Day>, onChange: (Map<Int, Pool.Day>) -> Unit, onImport: (() -> Unit)? = null) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    DarkCard {
+        Caps("Schwimmzeiten im Bad", info = Info.POOL)
+        Spacer(Modifier.height(4.dp))
+        Text("Haken an den Tagen, an denen du schwimmen kannst, und die Zeiten eintragen – mehrere mit Komma trennen, z. B. „6:00–7:00, 18:30–20:00“.",
+            color = TextSecondary, fontSize = 12.sp)
+        (1..7).forEach { d ->
+            val day = days[d] ?: Pool.Day(false, "")
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = day.on,
+                    onCheckedChange = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onChange(days + (d to day.copy(on = it)))
+                    },
+                    colors = CheckboxDefaults.colors(checkedColor = RecGreen, checkmarkColor = androidx.compose.ui.graphics.Color.Black, uncheckedColor = TextSecondary),
+                )
+                Text(Pool.dayNames[d - 1], color = if (day.on) TextPrimary else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(92.dp))
+                if (day.on) {
+                    val bad = day.times.isNotBlank() && Pool.parse(day.times).isEmpty()
+                    OutlinedTextField(
+                        value = day.times, onValueChange = { onChange(days + (d to day.copy(times = it))) },
+                        placeholder = { Text("6:00–7:00", fontSize = 13.sp) }, singleLine = false, maxLines = 3, isError = bad,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = TextPrimary),
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        if (onImport != null) TextButton(onClick = onImport) { Text("Zeiten aus meinem athletedata-Profil übernehmen") }
+    }
+}
+
+// ---------- Schwimm-Hinweis ----------
+
+@Composable
+fun PoolHint(text: String?, modifier: Modifier = Modifier) {
+    if (text == null) return
+    val closed = text.contains("zu") && !text.startsWith("Bad offen")
+    Text("🏊 $text", color = if (closed || text.contains("knapp")) RecYellow else Teal, fontSize = 12.sp, modifier = modifier)
+}
+
+// ---------- Verpflegung ----------
+
+@Composable
+fun FuelingCard(a: Fueling.Advice?) {
+    if (a == null) return
+    DarkCard {
+        Caps("Verpflegung", info = Info.FUELING)
+        Spacer(Modifier.height(6.dp))
+        Text(a.headline, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        a.lines.forEach { Text("• $it", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+    }
+}
+
+// ---------- Kalender-Check auf Heute ----------
+
+/** Termine heute, freie Zeit und – wenn geschwommen wird – wann das ins Bad passt. */
+@Composable
+fun DayPlanCard(calendar: JSONObject?, plan: JSONObject?, pool: Map<Int, Pool.Day>, today: LocalDate = LocalDate.now(),
+                now: java.time.LocalTime = java.time.LocalTime.now()) {
+    val events = DayCheck.events(calendar, today)
+    val own = events.filterNot { it.plan }
+    val arr = plan?.optJSONArray("sessions")
+    val open = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+        .filter { it.optString("date") == today.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
+    if (open.isEmpty() || (own.isEmpty() && open.none { it.optString("sport").equals("Swim", true) })) return
+    val longest = open.maxOf { it.optDouble("targetDurationMin").takeIf { d -> !d.isNaN() } ?: 30.0 }.toLong()
+    val after = if (now.isAfter(java.time.LocalTime.of(6, 0))) now.withSecond(0).withNano(0) else null
+    val free = DayCheck.free(events, minMinutes = minOf(longest, 30L), after = after)
+    val conflicts = DayCheck.conflicts(events)
+    DarkCard {
+        Caps("Dein Tag", info = Info.DAY_CHECK)
+        if (own.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            own.forEach { e ->
+                Row(Modifier.padding(vertical = 2.dp)) {
+                    Text("${Pool.fmt(e.start)}–${Pool.fmt(e.end)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(96.dp))
+                    Text(e.title, color = TextPrimary, fontSize = 13.sp, maxLines = 1)
+                }
+            }
+        }
+        conflicts.forEach { (p, o) ->
+            Text("⚠️ „${p.title}“ (${Pool.fmt(p.start)}) kollidiert mit „${o.title}“", color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if (free.isEmpty()) "Heute ist kaum noch Zeit frei." else "Frei für Training: " + free.joinToString(" · ") { it.text },
+            color = if (free.isEmpty()) RecYellow else RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        open.filter { it.optString("sport").equals("Swim", true) }.forEach { s ->
+            val slots = Pool.slotsOn(pool, today)
+            if (pool.values.none { it.on }) return@forEach
+            val dur = s.optDouble("targetDurationMin").takeIf { !it.isNaN() } ?: 45.0
+            val fit = DayCheck.intersect(DayCheck.free(events, 0, after = after), slots, dur.toLong() + 10)
+            Text(
+                when {
+                    slots.isEmpty() -> "🏊 Heute ist laut deinen Zeiten kein Schwimmen möglich – Einheit verschieben?"
+                    fit.isEmpty() -> "🏊 Kein Bad-Fenster passt heute mehr zu deinen Terminen."
+                    else -> "🏊 Schwimmen passt: " + fit.joinToString(" · ") { it.text }
+                },
+                color = if (fit.isEmpty()) RecYellow else Teal, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+// ---------- Prognose ----------
+
+@Composable
+fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName: String?) {
+    if (p == null) return
+    val label = when (p.distance) { "marathon" -> "Marathon"; "half" -> "Halbmarathon"; "10k" -> "10 km"; "5k" -> "5 km"; else -> p.distance }
+    fun pretty(s: String) = s.replace(Regex("(\\d+)h(\\d+)m(\\d+)s")) { m ->
+        "${m.groupValues[1]}:${m.groupValues[2].padStart(2, '0')} h"
+    }.replace(Regex("^(\\d+)m(\\d+)s$")) { m -> "${m.groupValues[1]}:${m.groupValues[2].padStart(2, '0')} min" }
+    DarkCard {
+        Caps("Lauf-Prognose · $label", info = Info.PREDICTION)
+        Spacer(Modifier.height(8.dp))
+        Text("${pretty(p.low)} – ${pretty(p.high)}", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Text("So schnell könntest du $label heute frisch laufen" + (raceName?.let { " – in $it nach Schwimmen und Rad deutlich langsamer." } ?: "."),
+            color = TextSecondary, fontSize = 12.sp)
+        p.note?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+        if (p.history.size >= 2) {
+            Spacer(Modifier.height(12.dp))
+            Text("Verlauf (Mitte der Spanne)", color = TextSecondary, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            val pts = p.history.takeLast(30)
+            LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
+                LoadBlue, { v -> "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}" }, height = 130.dp)
+            val first = pts.first().second; val last = pts.last().second
+            val diff = (first - last) / 60
+            if (Math.abs(diff) >= 1) Text(if (diff > 0) "▼ ${diff.toInt()} min schneller seit ${prettyDate(pts.first().first)}" else "▲ ${(-diff).toInt()} min langsamer seit ${prettyDate(pts.first().first)}",
+                color = if (diff > 0) RecGreen else RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        } else {
+            Text("Der Verlauf füllt sich, sobald die App die Prognose an mehreren Tagen geladen hat.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+// ---------- Langzeit-Trends ----------
+
+data class TrendSeries(val title: String, val unit: String, val color: androidx.compose.ui.graphics.Color, val points: List<Pair<LocalDate, Double>>,
+                       val format: (Double) -> String, val higherIsBetter: Boolean)
+
+/** Wochen-Durchschnitte aus Tageswerten. */
+fun weekly(rows: List<JSONObject>, key: String, from: LocalDate, scale: Double = 1.0): List<Pair<LocalDate, Double>> =
+    rows.mapNotNull { r ->
+        val d = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return@mapNotNull null
+        val v = r.optDouble(key).takeIf { !it.isNaN() && !r.isNull(key) } ?: return@mapNotNull null
+        if (d.isBefore(from)) null else d.with(java.time.DayOfWeek.MONDAY) to v * scale
+    }.groupBy({ it.first }, { it.second }).map { (w, v) -> w to v.average() }.sortedBy { it.first }
+
+@Composable
+fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today: LocalDate = LocalDate.now()) {
+    val arr = data.optJSONArray("rows")
+    val rows = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+    val from = today.minusMonths(months.toLong())
+    val series = listOf(
+        TrendSeries("Fitness (CTL)", "", LoadBlue, weekly(rows, "ctl", from), { it.fmt() }, true),
+        TrendSeries("HRV", "ms", RecGreen, weekly(rows, "hrv", from), { it.fmt() }, true),
+        TrendSeries("Ruhepuls", "bpm", RecRed, weekly(rows, "restingHr", from), { it.fmt() }, false),
+        TrendSeries("Schlaf", "h", SleepPurple, weekly(rows, "sleepDurationMin", from, 1 / 60.0), { minutesToHm(it * 60) }, true),
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChipRow(listOf(3 to "3 Monate", 6 to "6 Monate", 12 to "12 Monate"), months, onMonths, Modifier.padding(start = 0.dp))
+        Text("Wochen-Durchschnitte – so siehst du, ob der Aufbau wirkt.", color = TextSecondary, fontSize = 12.sp)
+        series.forEach { s -> TrendCard(s) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun TrendCard(s: TrendSeries) {
+    if (s.points.size < 2) return
+    val first = s.points.take(3).map { it.second }.average()
+    val last = s.points.takeLast(3).map { it.second }.average()
+    val diff = last - first
+    val good = if (s.higherIsBetter) diff >= 0 else diff <= 0
+    DarkCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(s.color))
+            Spacer(Modifier.width(8.dp))
+            Caps(s.title, Modifier.weight(1f))
+            Text((if (diff >= 0) "▲ " else "▼ ") + s.format(Math.abs(diff)) + (if (s.unit.isNotEmpty() && s.unit != "h") " ${s.unit}" else if (s.unit == "h") " h" else ""),
+                color = if (Math.abs(diff) < 0.01) TextSecondary else if (good) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Jetzt ${s.format(last)}${if (s.unit.isNotEmpty() && s.unit != "h") " ${s.unit}" else if (s.unit == "h") " h" else ""} · am Anfang ${s.format(first)}",
+            color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        val n = s.points.size
+        LineChart(
+            s.points.map { it.second },
+            s.points.mapIndexed { i, (d, _) ->
+                val step = n / 5 + 1
+                if (n <= 10 || i == n - 1 || (i % step == 0 && n - 1 - i >= step / 2 + 1)) "${d.dayOfMonth}.${d.monthValue}." else ""
+            },
+            s.color, s.format, height = 140.dp,
+        )
+    }
+}

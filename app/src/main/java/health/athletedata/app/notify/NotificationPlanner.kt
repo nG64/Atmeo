@@ -4,7 +4,11 @@ import org.json.JSONObject
 import java.util.Locale
 
 /** Eine Benachrichtigung, unabhängig von Android – damit die Logik testbar bleibt. */
-data class Message(val channel: String, val id: Int, val title: String, val text: String, val open: String? = null)
+data class Message(
+    val channel: String, val id: Int, val title: String, val text: String, val open: String? = null,
+    /** Einheit, die direkt aus der Benachrichtigung bewertet werden kann: (Quelle, Quell-ID). */
+    val rate: Pair<String?, String>? = null,
+)
 
 object Channels {
     const val MORNING = "morning"
@@ -47,7 +51,7 @@ object NotificationPlanner {
     }
 
     /** Morgen-Briefing, sobald die Bereitschaft für [today] berechnet ist – sonst null. */
-    fun morning(readiness: JSONObject?, plan: JSONObject?, today: String): Message? {
+    fun morning(readiness: JSONObject?, plan: JSONObject?, today: String, extras: List<String> = emptyList()): Message? {
         if (readiness == null || readiness.str("as_of") != today) return null
         val score = readiness.num("readiness_score") ?: return null
         val c = readiness.optJSONObject("context")
@@ -66,6 +70,7 @@ object NotificationPlanner {
             todays.isNotEmpty() -> lines += "Geplant: " + todays.joinToString(", ") { it.str("title") ?: "Einheit" }
             plannedToday(plan, today).any { it.str("sport") == "Rest" } -> lines += "Heute ist Ruhetag."
         }
+        lines += extras
         return Message(Channels.MORNING, 1000, title, lines.filter { it.isNotBlank() }.joinToString("\n"))
     }
 
@@ -105,7 +110,8 @@ object NotificationPlanner {
             a.load?.let { "Last ${r(it)}" },
             a.source?.let { sources[it] ?: it.replaceFirstChar { c -> c.uppercase() } },
         ).joinToString(" · ")
-        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), "Neue Einheit: ${a.name ?: sport ?: "Training"}", text)
+        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), "Neue Einheit: ${a.name ?: sport ?: "Training"}",
+            text, rate = a.source to a.id)
     }
 
     /** Erinnerung an offene, geplante Einheiten von heute – sonst null. */
@@ -126,7 +132,13 @@ object NotificationPlanner {
     fun weather(c: health.athletedata.app.Weather.Commute): Message {
         val lines = c.windows.map { w ->
             "${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h"
-        } + listOfNotNull(c.hints.takeIf { it.isNotEmpty() }?.joinToString(" · "))
+        } + listOfNotNull(
+            c.hints.takeIf { it.isNotEmpty() }?.joinToString(" · "),
+            c.clothing.map { it.second }.distinct().let { cl ->
+                "👕 " + if (cl.size == 1) cl[0] else c.clothing.joinToString(" | ") { "${it.first}: ${it.second}" }
+            },
+            c.lightHint,
+        )
         val rainy = c.windows.any { it.rainProb >= 50 }
         val cold = c.windows.any { it.tempMin <= 1 }
         val title = "Pendel-Wetter morgen: " + when {
@@ -152,4 +164,28 @@ object NotificationPlanner {
 
     fun milestone(m: health.athletedata.app.Milestone) =
         Message(Channels.HIGHLIGHTS, 7000 + (m.id.hashCode() and 0xFFF), "${m.emoji} ${m.title}", m.text)
+
+    /** Zusatzzeilen fürs Morgen-Briefing: Termine/freie Zeit, Bad-Zeiten, Verpflegung bei langen Einheiten. */
+    fun morningExtras(
+        plan: JSONObject?, today: java.time.LocalDate, calendar: JSONObject?,
+        pool: Map<Int, health.athletedata.app.Pool.Day>, products: List<health.athletedata.app.Fueling.Product>,
+    ): List<String> {
+        val open = plannedToday(plan, today.toString()).filter { it.str("status") == "planned" && it.str("sport") != "Rest" }
+        if (open.isEmpty()) return emptyList()
+        val out = mutableListOf<String>()
+        val events = health.athletedata.app.DayCheck.events(calendar, today)
+        if (events.any { !it.plan }) {
+            val free = health.athletedata.app.DayCheck.free(events, 30)
+            out += "📅 ${events.count { !it.plan }} Termin(e) · frei: " + (free.take(3).joinToString(", ") { it.text }.ifEmpty { "kaum" })
+        }
+        open.filter { it.str("sport").equals("Swim", true) }.forEach { s ->
+            health.athletedata.app.Pool.hint(pool, today, s.num("targetDurationMin"))?.let { out += "🏊 $it" }
+        }
+        open.forEach { s ->
+            health.athletedata.app.Fueling.advice(s.str("sport"), s.str("title"), s.num("targetDurationMin"), products)
+                ?.takeIf { (s.num("targetDurationMin") ?: 0.0) >= 90 && !s.str("sport").equals("Swim", true) }
+                ?.let { out += "🍌 ${s.str("title")?.substringBefore(" – ") ?: "Lange Einheit"}: ${it.headline}" }
+        }
+        return out
+    }
 }

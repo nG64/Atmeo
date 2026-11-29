@@ -114,7 +114,7 @@ private fun LastNight(n: JSONObject, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp, info = Info.SLEEP_SCORE)
+            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 118.dp, info = Info.SLEEP_SCORE, orb = true)
             Spacer(Modifier.width(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")

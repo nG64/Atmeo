@@ -93,9 +93,15 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var showSettings by rememberSaveable { mutableStateOf(apiKey.isBlank()) }
+    val poolDays by vm.pool.collectAsState()
+    val products by vm.products.collectAsState()
     var showRecap by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openRequest) { if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() } }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        health.athletedata.app.ui.LocalPool provides poolDays,
+        health.athletedata.app.ui.LocalProducts provides products,
+    ) {
     Scaffold(
         containerColor = Bg,
         topBar = {
@@ -146,6 +152,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         } }
     }
 
+    }
+
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -157,6 +165,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     }
     if (showSettings) {
         val ns by vm.notifySettings.collectAsState()
+        val pool by vm.pool.collectAsState()
         SettingsDialog(
             current = apiKey,
             notify = ns,
@@ -169,6 +178,9 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             onTest = { askPermissionIfNeeded(); vm.sendTestNotification() },
             season = vm.seasonOverrides(),
             onSaveSeason = { vm.saveSeasonOverrides(it) },
+            pool = pool,
+            onSavePool = { vm.savePool(it) },
+            onImportPool = { vm.importPool() },
         )
     }
 }

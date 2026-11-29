@@ -93,6 +93,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
     val name by vm.name.collectAsState()
     val now by vm.weatherNow.collectAsState()
     val milestones by vm.milestones.collectAsState()
+    val calendar by vm.calendar.collectAsState()
+    val pool by vm.pool.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSeason() }
     LoadContent(state, modifier, onRetry = { vm.loadToday(force = true) }) { data -> SlideNav(open) { nav ->
         val sel = nav?.split("|")
@@ -121,7 +123,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 data, refreshing,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
-                name = name, now = now, milestones = milestones,
+                name = name, now = now, milestones = milestones, calendar = calendar, pool = pool,
                 showRecap = recapVisible(), onRecap = { open = "recap" },
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
@@ -141,6 +143,8 @@ fun TodayContent(
     name: String? = null,
     now: health.athletedata.app.Greeting.Now? = null,
     milestones: List<health.athletedata.app.Milestone> = emptyList(),
+    calendar: JSONObject? = null,
+    pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
     showRecap: Boolean = false,
     onRecap: () -> Unit = {},
     today: java.time.LocalDate = java.time.LocalDate.now(),
@@ -161,6 +165,7 @@ fun TodayContent(
             Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty())
             data.readiness?.let { RecommendationCard(it, data.sleep) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
+            DayPlanCard(calendar, data.plan, pool, today)
             MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
@@ -416,6 +421,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
             Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
             val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { "Ziel ${prettyDuration(it)}" }).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
+            if (dateLabel != null) SwimHint(p, java.time.LocalDate.now())
         }
         if (dateLabel == null) { Spacer(Modifier.width(8.dp)); Pill(label, color) }
         if (clickable) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))

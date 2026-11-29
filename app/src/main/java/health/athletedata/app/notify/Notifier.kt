@@ -60,6 +60,16 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(m.text))
             .setContentIntent(pi)
             .setAutoCancel(true)
+            .apply {
+                m.rate?.let { (src, id) ->
+                    listOf(3 to "😌 Locker", 6 to "💪 Mittel", 8 to "🥵 Hart").forEachIndexed { i, (rpe, label) ->
+                        val intent = Intent(ctx, RateReceiver::class.java)
+                            .putExtra("source", src).putExtra("id", id).putExtra("rpe", rpe).putExtra("notif", m.id).putExtra("label", label)
+                        addAction(0, label, PendingIntent.getBroadcast(ctx, m.id * 10 + i, intent,
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    }
+                }
+            }
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(m.id, n)
@@ -77,5 +87,57 @@ object Notifier {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    /** Ersetzt eine Benachrichtigung durch eine kurze Bestätigung. */
+    fun confirm(ctx: Context, id: Int, title: String, text: String) {
+        if (!canPost(ctx)) return
+        val n = NotificationCompat.Builder(ctx, Channels.ACTIVITIES)
+            .setSmallIcon(R.drawable.ic_stat_pulse).setColor(0xFF1ED67A.toInt())
+            .setContentTitle(title).setContentText(text).setAutoCancel(true).setTimeoutAfter(15_000).build()
+        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+    }
+}
+
+/** Nimmt „Locker / Mittel / Hart“ aus der Benachrichtigung entgegen und speichert es im Hintergrund. */
+class RateReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val data = androidx.work.Data.Builder()
+            .putString("source", intent.getStringExtra("source"))
+            .putString("id", intent.getStringExtra("id"))
+            .putInt("rpe", intent.getIntExtra("rpe", 0))
+            .putInt("notif", intent.getIntExtra("notif", 0))
+            .putString("label", intent.getStringExtra("label"))
+            .build()
+        Notifier.confirm(ctx, intent.getIntExtra("notif", 0), "Wird gespeichert …", intent.getStringExtra("label") ?: "")
+        WorkManager.getInstance(ctx).enqueue(
+            androidx.work.OneTimeWorkRequestBuilder<RateWorker>().setInputData(data)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        )
+    }
+}
+
+class RateWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val prefs = health.athletedata.app.appPrefs(applicationContext)
+        val key = prefs.getString("api_key", "").orEmpty()
+        val id = inputData.getString("id") ?: return Result.failure()
+        val rpe = inputData.getInt("rpe", 0)
+        val notif = inputData.getInt("notif", 0)
+        val client = health.athletedata.app.McpClient({ key }, sessionStore = health.athletedata.app.PrefsSessionStore(prefs))
+        val args = org.json.JSONObject().put("source_activity_id", id).put("rpe", rpe)
+        inputData.getString("source")?.let { args.put("source", it) }
+        return runCatching { client.callTool("set_activity_feedback", args) }.fold(
+            onSuccess = {
+                Notifier.confirm(applicationContext, notif, "✓ Bewertung gespeichert", "${inputData.getString("label")} (Anstrengung $rpe von 10)")
+                Result.success()
+            },
+            onFailure = {
+                if (runAttemptCount < 2) Result.retry() else {
+                    Notifier.confirm(applicationContext, notif, "Bewertung nicht gespeichert", "Bitte in der App bei der Einheit nachtragen.")
+                    Result.failure()
+                }
+            },
+        )
     }
 }
