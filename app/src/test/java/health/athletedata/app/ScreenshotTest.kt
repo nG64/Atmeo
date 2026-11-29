@@ -164,7 +164,7 @@ class ScreenshotTest {
             warning = Weather.warning(json("anomalies.json"), "2026-11-17"))
     }
 
-    @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json")) }
+    @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json"), 496.0) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }
 
