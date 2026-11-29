@@ -25,6 +25,8 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val s = NotifySettings.load(prefs)
         val now = LocalTime.now()
         if (now.hour < 5 || now.hour >= 23) return Result.success() // nachts Ruhe
+        if (s.inQuiet(now.hour)) return Result.success()            // eigene Ruhezeit: später nachholen
+        val vacation = s.vacationEnd() != null                       // Urlaub: Erinnerungen, Warnungen, Wetter und Schlafenszeit pausieren
 
         val today = LocalDate.now().toString()
         val client = McpClient({ key }, sessionStore = PrefsSessionStore(prefs))
@@ -77,7 +79,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
 
         // 3. Frühwarnung (höchstens einmal pro Tag)
-        if (s.warning && prefs.getString("n_last_warning", null) != today) {
+        if (!vacation && s.warning && prefs.getString("n_last_warning", null) != today) {
             val w = call("anomalies", "get_anomalies", JSONObject().put("days", 7))
                 ?.let { health.athletedata.app.Weather.warning(it, today) }
             if (w != null) {
@@ -87,7 +89,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
 
         // 4. Pendel-Wetter für morgen
-        if (s.weather && now.hour >= s.weatherHour && prefs.getString("n_last_weather", null) != today) {
+        if (!vacation && s.weather && now.hour >= s.weatherHour && prefs.getString("n_last_weather", null) != today) {
             val tomorrow = LocalDate.now().plusDays(1).toString()
             val ctxJson = cache.get("location")?.first?.let { JSONObject(it) }
                 ?: call("location", "get_athlete_context",
@@ -105,7 +107,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
 
         // 5. Erinnerung am Abend
-        if (s.reminder && now.hour >= s.reminderHour && prefs.getString("n_last_reminder", null) != today) {
+        if (!vacation && s.reminder && now.hour >= s.reminderHour && prefs.getString("n_last_reminder", null) != today) {
             val p = plan()
             if (p != null) {
                 NotificationPlanner.reminder(p, today)?.let { Notifier.show(applicationContext, it) }
@@ -113,7 +115,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
         }
         // 5b. Schlafenszeit: etwa 45 min vor der empfohlenen Bettzeit, frühestens um 19 Uhr
-        if (s.bedtime && now.hour >= 19 && prefs.getString("n_last_bedtime", null) != today) {
+        if (!vacation && s.bedtime && now.hour >= 19 && prefs.getString("n_last_bedtime", null) != today) {
             runCatching {
                 val z = java.time.ZoneId.systemDefault()
                 val cal = call("calendar", "google_calendar_get_events", JSONObject()

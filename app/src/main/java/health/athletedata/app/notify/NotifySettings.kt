@@ -15,7 +15,20 @@ data class NotifySettings(
     val recap: Boolean = true,
     val milestones: Boolean = true,
     val bedtime: Boolean = true,
+    /** Ruhezeit: keine Nachrichten von [quietFrom] bis [quietTo] Uhr. */
+    val quiet: Boolean = false,
+    val quietFrom: Int = 21,
+    val quietTo: Int = 6,
+    /** Urlaubsmodus bis einschließlich dieses Datums (ISO), leer = aus. */
+    val vacationUntil: String = "",
 ) {
+    /** Liegt [hour] in der Ruhezeit (auch über Mitternacht)? */
+    fun inQuiet(hour: Int) = quiet && if (quietFrom <= quietTo) hour in quietFrom until quietTo else hour >= quietFrom || hour < quietTo
+
+    /** Ende des Urlaubs, falls er heute noch läuft. */
+    fun vacationEnd(today: java.time.LocalDate = java.time.LocalDate.now()): java.time.LocalDate? =
+        runCatching { java.time.LocalDate.parse(vacationUntil) }.getOrNull()?.takeIf { !it.isBefore(today) }
+
     val anyEnabled get() = morning || activities || reminder || warning || weather || recap || milestones || bedtime
 
     fun save(p: SharedPreferences) = p.edit()
@@ -24,6 +37,7 @@ data class NotifySettings(
         .putBoolean("n_reminder", reminder).putInt("n_reminder_hour", reminderHour)
         .putBoolean("n_warning", warning).putBoolean("n_weather", weather).putInt("n_weather_hour", weatherHour)
         .putBoolean("n_recap", recap).putBoolean("n_milestones", milestones).putBoolean("n_bedtime", bedtime)
+        .putBoolean("n_quiet", quiet).putInt("n_quiet_from", quietFrom).putInt("n_quiet_to", quietTo).putString("n_vacation", vacationUntil)
         .apply()
 
     companion object {
@@ -39,6 +53,10 @@ data class NotifySettings(
             recap = p.getBoolean("n_recap", true),
             milestones = p.getBoolean("n_milestones", true),
             bedtime = p.getBoolean("n_bedtime", true),
+            quiet = p.getBoolean("n_quiet", false),
+            quietFrom = p.getInt("n_quiet_from", 21),
+            quietTo = p.getInt("n_quiet_to", 6),
+            vacationUntil = p.getString("n_vacation", "").orEmpty(),
         )
     }
 }

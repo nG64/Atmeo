@@ -131,6 +131,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 onMetric = { open = "metric:${it.name}" },
                 onPlan = { open = "plan:${it.optString("session_id")}" },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
+                vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
             )
         }
     } }
@@ -156,12 +157,14 @@ fun TodayContent(
     onPlan: (JSONObject) -> Unit = {},
     onMetric: (KeyMetric) -> Unit = {},
     notes: NotesUi? = null,
+    vacationUntil: java.time.LocalDate? = null,
 ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
+            vacationUntil?.let { VacationBanner(it) }
             warning?.let { WarningBanner(it) }
             if (showRecap) RecapTeaser(onOpen = onRecap)
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
@@ -547,5 +550,19 @@ private fun WarningBanner(w: health.athletedata.app.Weather.Warning) {
             Text(w.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
         }
         InfoIcon(Info.WARNING)
+    }
+}
+
+/** Hinweis, solange der Urlaubsmodus läuft. */
+@Composable
+fun VacationBanner(until: java.time.LocalDate) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LoadBlue.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("🏝️", fontSize = 18.sp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(t("Urlaubsmodus bis ${prettyDate(until.toString())}", "Holiday mode until ${prettyDate(until.toString())}"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Erinnerungen und Warnungen pausieren.", "Reminders and warnings are paused."), color = TextSecondary, fontSize = 12.sp)
+        }
     }
 }
