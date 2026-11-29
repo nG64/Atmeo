@@ -322,6 +322,17 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun heatCard() = shot("53_hitze") {
+        val today = java.time.LocalDate.now()
+        val race = Race("Langdistanz Musterstadt", today.plusDays(26), "A", null)
+        val (from, to) = HeatPrep.window(race.date)
+        val list = listOf(HeatPrep.Session(today.minusDays(1).toString(), "Lange Ausfahrt", "27 °C"), HeatPrep.Session(today.minusDays(3).toString(), "Sauna", "eingetragen"),
+            HeatPrep.Session(today.minusDays(5).toString(), "Lauf am Nachmittag", "29 °C"), HeatPrep.Session(today.minusDays(7).toString(), "Rouvy indoor", "Indoor"))
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            health.athletedata.app.ui.HeatCard(AppViewModel.Heat(race, from, to, list, true), today)
+        }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)
