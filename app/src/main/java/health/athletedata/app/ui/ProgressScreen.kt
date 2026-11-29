@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,7 +52,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections = listOf("Übersicht", "Bestwerte", "Kraft", "Körper", "Strecken", "Trends")
+private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends")
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
@@ -123,11 +124,11 @@ fun CurvesContent(c: JSONObject) = Scroll {
     val p90 = pointsOf(c.optJSONObject("power90")); val p365 = pointsOf(c.optJSONObject("power365"))
     if (p90.isNotEmpty() || p365.isNotEmpty()) {
         DarkCard {
-            Caps("Rad · beste Leistung", info = Info.BEST_POWER)
+            Caps(t("Rad · beste Leistung", "Bike · best power"), info = Info.BEST_POWER)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("", Modifier.weight(1f))
-                Text("90 Tage", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                Text(t("90 Tage", "90 days"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
                 Text("12 Monate", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
             }
             (p90.keys + p365.keys).toSortedSet().forEach { d ->
@@ -141,16 +142,16 @@ fun CurvesContent(c: JSONObject) = Scroll {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Grün = aktueller Wert ist auch dein bester der letzten 12 Monate.", color = TextSecondary, fontSize = 11.sp)
+            Text(t("Grün = aktueller Wert ist auch dein bester der letzten 12 Monate.", "Green = current value is also your best of the last 12 months."), color = TextSecondary, fontSize = 11.sp)
         }
     }
     val r90 = pointsOf(c.optJSONObject("pace90")); val r365 = pointsOf(c.optJSONObject("pace365"))
     if (r90.isNotEmpty() || r365.isNotEmpty()) {
         DarkCard {
-            Caps("Laufen · beste Pace", info = Info.BEST_PACE)
+            Caps(t("Laufen · beste Pace", "Run · best pace"), info = Info.BEST_PACE)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("", Modifier.weight(1f))
-                Text("90 Tage", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                Text(t("90 Tage", "90 days"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
                 Text("12 Monate", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
             }
             (r90.keys + r365.keys).toSortedSet().forEach { d ->
@@ -177,17 +178,17 @@ fun StrengthContent(list: List<Progress.Exercise>) {
         BackHandler { open = null }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-                Caps("Kraft")
+                IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+                Caps(t("Kraft", "Strength"))
             }
             ExerciseDetail(sel)
         }
         return
     }
     Scroll {
-        if (list.isEmpty()) Text("Keine Krafteinheiten aus Hevy gefunden.", color = TextSecondary)
+        if (list.isEmpty()) Text(t("Keine Krafteinheiten aus Hevy gefunden.", "No strength sessions found from Hevy."), color = TextSecondary)
         else DarkCard(padding = 6.dp) {
-            Caps("Übungen aus Hevy", Modifier.padding(start = 12.dp, top = 10.dp), info = Info.STRENGTH)
+            Caps(t("Übungen aus Hevy", "Exercises from Hevy"), Modifier.padding(start = 12.dp, top = 10.dp), info = Info.STRENGTH)
             list.take(20).forEachIndexed { i, e ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                 val last = e.points.last()
@@ -198,11 +199,11 @@ fun StrengthContent(list: List<Progress.Exercise>) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${e.points.size}× · zuletzt ${prettyDate(last.date.toString())} · " +
-                            (last.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${last.bestReps}" } ?: "${last.bestReps} Wdh."),
+                            (last.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${last.bestReps}" } ?: t("${last.bestReps} Wdh.", "${last.bestReps} reps")),
                             color = TextSecondary, fontSize = 12.sp)
                     }
                     if (trend != null && Math.abs(trend) >= 0.5) {
-                        Text((if (trend > 0) "▲ " else "▼ ") + if (e.weighted) "${Math.abs(trend).fmt(1)} kg 1RM" else "${Math.abs(trend).fmt()} Wdh.",
+                        Text((if (trend > 0) "▲ " else "▼ ") + if (e.weighted) "${Math.abs(trend).fmt(1)} kg 1RM" else t("${Math.abs(trend).fmt()} Wdh.", "${Math.abs(trend).fmt()} reps"),
                             color = if (trend > 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
@@ -217,18 +218,18 @@ private fun ExerciseDetail(e: Progress.Exercise) = Scroll {
     val pts = e.points.takeLast(10)
     DarkCard {
         Text(e.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(if (e.weighted) "Geschätztes Maximalgewicht (1 Wdh.)" else "Meiste Wiederholungen pro Satz", color = TextSecondary, fontSize = 13.sp)
+        Text(if (e.weighted) t("Geschätztes Maximalgewicht (1 Wdh.)", "Estimated one-rep max") else t("Meiste Wiederholungen pro Satz", "Most reps per set"), color = TextSecondary, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         LineChart(pts.map { e.metric(it) }, pts.map { "${it.date.dayOfMonth}.${it.date.monthValue}." }, Color(0xFFB07CFF),
             format = { if (e.weighted) it.fmt(1) else it.fmt() })
     }
     DarkCard(padding = 6.dp) {
-        Caps("Einheiten", Modifier.padding(start = 12.dp, top = 10.dp))
+        Caps(t("Einheiten", "Sessions"), Modifier.padding(start = 12.dp, top = 10.dp))
         e.points.reversed().forEachIndexed { i, p ->
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(prettyDate(p.date.toString()), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text(p.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${p.bestReps}" } ?: "${p.bestReps} Wdh.",
+                Text(p.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${p.bestReps}" } ?: t("${p.bestReps} Wdh.", "${p.bestReps} reps"),
                     color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (p.volume > 0) Text("  ${p.volume.fmt()} kg", color = TextSecondary, fontSize = 12.sp)
             }
@@ -250,24 +251,24 @@ fun BodyContent(s: Season) = Scroll {
     val labels = weeks.mapIndexed { i, w -> if ((weeks.size - 1 - i) % 4 == 0) "${w.monday.dayOfMonth}.${w.monday.monthValue}." else "" }
     val lastWeight = s.history.lastOrNull { it.weight != null }
     BodyCard(
-        "Gewicht", Info.BODY, Color(0xFF9BD34C), weeks.map { it.weight }, labels, unit = "kg", decimals = 1, higherIsBetter = null,
-        headline = lastWeight?.weight, headlineSub = lastWeight?.let { "zuletzt gewogen ${prettyDate(it.date.toString())}" },
-        empty = "Keine Waagen-Messungen in den letzten 13 Wochen.",
+        t("Gewicht", "Weight"), Info.BODY, Color(0xFF9BD34C), weeks.map { it.weight }, labels, unit = "kg", decimals = 1, higherIsBetter = null,
+        headline = lastWeight?.weight, headlineSub = lastWeight?.let { t("zuletzt gewogen ${prettyDate(it.date.toString())}", "last weighed ${prettyDate(it.date.toString())}") },
+        empty = t("Keine Waagen-Messungen in den letzten 13 Wochen.", "No scale readings in the last 13 weeks."),
     )
-    BodyCard("Ruhepuls", null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
+    BodyCard(t("Ruhepuls", "Resting HR"), null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
     BodyCard("HRV", null, RecGreen, weeks.map { it.hrv }, labels, unit = "ms", decimals = 0, higherIsBetter = true)
-    Text("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+    Text(t("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", "Weekly averages of the last 13 weeks – this week on the right."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
 }
 
 @Composable
 private fun BodyCard(
     title: String, info: Info?, color: Color, values: List<Double?>, labels: List<String>,
     unit: String, decimals: Int, higherIsBetter: Boolean?,
-    headline: Double? = null, headlineSub: String? = null, empty: String = "Keine Werte.",
+    headline: Double? = null, headlineSub: String? = null, empty: String = t("Keine Werte.", "No values."),
 ) {
     val present = values.filterNotNull()
     DarkCard {
-        Caps("$title · Wochenschnitt", info = info)
+        Caps(t("$title · Wochenschnitt", "$title · weekly average"), info = info)
         if (present.isEmpty()) {
             Spacer(Modifier.height(8.dp)); Text(empty, color = TextSecondary, fontSize = 13.sp); return@DarkCard
         }
@@ -279,8 +280,8 @@ private fun BodyCard(
             Spacer(Modifier.width(10.dp))
             val diff = if (now != null && first != null) now - first else null
             val sub = headlineSub ?: diff?.let { d ->
-                if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) "gleich wie vor 3 Monaten"
-                else (if (d > 0) "▲ " else "▼ ") + "${Math.abs(d).fmt(decimals)} ggü. vor 3 Monaten"
+                if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) t("gleich wie vor 3 Monaten", "same as 3 months ago")
+                else (if (d > 0) "▲ " else "▼ ") + t("${Math.abs(d).fmt(decimals)} ggü. vor 3 Monaten", "${Math.abs(d).fmt(decimals)} vs. 3 months ago")
             }
             val subColor = when {
                 headlineSub != null || diff == null || higherIsBetter == null -> TextSecondary
@@ -289,7 +290,7 @@ private fun BodyCard(
             }
             if (sub != null) Text(sub, color = subColor, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
-        if (headline == null) Text("Schnitt dieser Woche", color = TextSecondary, fontSize = 11.sp)
+        if (headline == null) Text(t("Schnitt dieser Woche", "This week's average"), color = TextSecondary, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         LineChart(values, labels, color, format = { it.fmt(decimals) })
     }
@@ -305,8 +306,8 @@ fun RoutesContent(routes: List<Progress.Route>) {
         BackHandler { open = null }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-                Caps("Strecken")
+                IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+                Caps(t("Strecken", "Routes"))
             }
             RouteDetail(sel)
         }
@@ -314,11 +315,11 @@ fun RoutesContent(routes: List<Progress.Route>) {
     }
     Scroll {
         DarkCard {
-            Caps("Deine Strecken · 4 Monate", info = Info.ROUTES)
+            Caps(t("Deine Strecken · 4 Monate", "Your routes · 4 months"), info = Info.ROUTES)
             Spacer(Modifier.height(6.dp))
-            Text("Einheiten mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen.", color = TextSecondary, fontSize = 13.sp)
+            Text(t("Einheiten mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen.", "Sessions with the same name and similar length, ridden or run at least 3 times."), color = TextSecondary, fontSize = 13.sp)
         }
-        if (routes.isEmpty()) Text("Noch keine wiederholten Strecken gefunden.", color = TextSecondary)
+        if (routes.isEmpty()) Text(t("Noch keine wiederholten Strecken gefunden.", "No repeated routes found yet."), color = TextSecondary)
         DarkCard(padding = 6.dp) {
             routes.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
@@ -332,7 +333,7 @@ fun RoutesContent(routes: List<Progress.Route>) {
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("${last.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text((if (d >= 0) "▲ " else "▼ ") + "${Math.abs(d).fmt(1)} ggü. Ø", color = if (d >= 0) RecGreen else RecYellow, fontSize = 11.sp)
+                        Text((if (d >= 0) "▲ " else "▼ ") + t("${Math.abs(d).fmt(1)} ggü. Ø", "${Math.abs(d).fmt(1)} vs. avg"), color = if (d >= 0) RecGreen else RecYellow, fontSize = 11.sp)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
@@ -347,21 +348,21 @@ private fun RouteDetail(r: Progress.Route) = Scroll {
     val labels = pts.map { "${it.date.dayOfMonth}.${it.date.monthValue}." }
     DarkCard {
         Text(r.name, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("~${kmText(r.km)} · ${r.rides.size} Einheiten", color = TextSecondary, fontSize = 13.sp)
+        Text(t("~${kmText(r.km)} · ${r.rides.size} Einheiten", "~${kmText(r.km)} · ${r.rides.size} sessions"), color = TextSecondary, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
-        Caps("Tempo (km/h)")
+        Caps(t("Tempo (km/h)", "Speed (km/h)"))
         Spacer(Modifier.height(8.dp))
         LineChart(pts.map { it.speedKmh }, labels, Teal, format = { it.fmt(1) })
     }
     if (pts.count { it.wattsPerBeat != null } >= 2) {
         DarkCard {
-            Caps("Effizienz (Watt pro Herzschlag)", info = Info.EFFICIENCY)
+            Caps(t("Effizienz (Watt pro Herzschlag)", "Efficiency (watts per heartbeat)"), info = Info.EFFICIENCY)
             Spacer(Modifier.height(8.dp))
             LineChart(pts.map { it.wattsPerBeat }, labels, LoadBlue, format = { it.fmt(2) })
         }
     }
     DarkCard(padding = 6.dp) {
-        Caps("Alle Einheiten", Modifier.padding(start = 12.dp, top = 10.dp))
+        Caps(t("Alle Einheiten", "All sessions"), Modifier.padding(start = 12.dp, top = 10.dp))
         r.rides.reversed().forEachIndexed { i, x ->
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

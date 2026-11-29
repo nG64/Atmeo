@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
@@ -62,7 +63,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
-            ChipRow(listOf(14 to "2 Wochen", 28 to "4 Wochen", 84 to "12 Wochen"), days, { vm.loadTraining(it) })
+            ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it) })
             LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" }) { openSport = it }
             }
@@ -80,14 +81,14 @@ fun TrainingContent(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                onRecap?.let { RecapTeaser("Wochenrückblick", "Deine letzte Woche als Story – zum Teilen", it) }
+                onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)
                 if (disc.isNotEmpty()) {
                     val targets = health.athletedata.app.Progress.raceTargets(season?.raceName, season?.raceType)
                     Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
-                        Caps("Sportarten", Modifier.weight(1f), info = Info.DISCIPLINES)
-                        Caps("Antippen für Einheiten", color = TextSecondary.copy(alpha = 0.6f))
+                        Caps(t("Sportarten", "Sports"), Modifier.weight(1f), info = Info.DISCIPLINES)
+                        Caps(t("Antippen für Einheiten", "Tap for sessions"), color = TextSecondary.copy(alpha = 0.6f))
                     }
                     disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
                 }
@@ -104,9 +105,9 @@ private fun TotalsCard(t: JSONObject) {
         Caps("${prettyDate(t.str("from"))} – ${prettyDate(t.str("to"))}")
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric("Stunden", t.num("hours").fmt(1), m, sub = "${t.num("hours_per_week").fmt(1)} pro Woche") },
-            { m -> Metric("Einheiten", t.num("sessions").fmt(), m) },
-            { m -> Metric("Belastung", t.num("load").fmt(), m, color = LoadBlue, info = Info.LOAD) },
+            { m -> Metric(t("Stunden", "Hours"), t.num("hours").fmt(1), m, sub = t("${t.num("hours_per_week").fmt(1)} pro Woche", "${t.num("hours_per_week").fmt(1)} per week")) },
+            { m -> Metric(t("Einheiten", "Sessions"), t.num("sessions").fmt(), m) },
+            { m -> Metric(t("Belastung", "Load"), t.num("load").fmt(), m, color = LoadBlue, info = Info.LOAD) },
         )
         val bySport = t.optJSONObject("by_sport")
         val dist = t.optJSONObject("by_sport_distance_display")
@@ -154,24 +155,24 @@ private fun DisciplineCard(
         }
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric("Pro Woche", if (d.kmPerWeek != null) kmTxt(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
+            { m -> Metric(t("Pro Woche", "Per week"), if (d.kmPerWeek != null) kmTxt(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
                 sub = if (d.kmPerWeek != null) "${d.hoursPerWeek.fmt(1)} h" else null) },
-            { m -> Metric("Längster Tag", kmTxt(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
-            { m -> Metric("Gesamt", if (d.totalKm != null) kmTxt(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
+            { m -> Metric(t("Längster Tag", "Longest day"), kmTxt(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
+            { m -> Metric(t("Gesamt", "Total"), if (d.totalKm != null) kmTxt(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
         )
         if (target != null && d.longestKm != null) {
             val pct = d.longestKm / target.longestTargetKm
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("Für ${raceName ?: "dein Zielrennen"}", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("${kmTxt(d.longestKm)} von ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %",
+                Text(t("Für ${raceName ?: "dein Zielrennen"}", "For ${raceName ?: "your goal race"}"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(t("${kmTxt(d.longestKm)} von ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %", "${kmTxt(d.longestKm)} of ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %"),
                     color = if (pct >= 1) RecGreen else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(pct.toFloat(), st.color, height = 6.dp)
             if (target.longestTargetKm < target.raceKm) {
                 Spacer(Modifier.height(4.dp))
-                Text("Richtwert ${kmTxt(target.longestTargetKm)} – die volle Renndistanz (${kmTxt(target.raceKm)}) läuft man im Training nicht.",
+                Text(t("Richtwert ${kmTxt(target.longestTargetKm)} – die volle Renndistanz (${kmTxt(target.raceKm)}) läuft man im Training nicht.", "Guide ${kmTxt(target.longestTargetKm)} – you don't run the full race distance (${kmTxt(target.raceKm)}) in training."),
                     color = TextSecondary, fontSize = 11.sp)
             }
         }
@@ -183,7 +184,7 @@ private fun WeeksCard(weeks: List<JSONObject>) {
     if (weeks.isEmpty()) return
     val maxH = weeks.maxOf { it.num("hours") ?: 0.0 }.coerceAtLeast(1.0)
     DarkCard {
-        Caps("Stunden pro Woche")
+        Caps(t("Stunden pro Woche", "Hours per week"))
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             weeks.forEach { w ->
@@ -210,7 +211,7 @@ private fun WeeksCard(weeks: List<JSONObject>) {
         }
         if (weeks.any { it.optBoolean("is_partial_week") }) {
             Spacer(Modifier.height(8.dp))
-            Text("Blasse Balken = Woche noch nicht vollständig", color = TextSecondary, fontSize = 11.sp)
+            Text(t("Blasse Balken = Woche noch nicht vollständig", "Faded bars = week not complete yet"), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
@@ -220,7 +221,7 @@ private fun PlanCard(p: JSONObject) {
     val pct = p.num("completion_pct")
     val color = if ((pct ?: 0.0) >= 85) RecGreen else RecYellow
     DarkCard {
-        Caps("Trainingsplan", info = Info.PLAN)
+        Caps(t("Trainingsplan", "Training plan"), info = Info.PLAN)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(((pct ?: 0.0) / 100).toFloat(), color, 84.dp, stroke = 8.dp) {
@@ -228,15 +229,15 @@ private fun PlanCard(p: JSONObject) {
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("${p.num("completed").fmt()} von ${p.num("planned_graded").fmt()} Einheiten", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(t("${p.num("completed").fmt()} von ${p.num("planned_graded").fmt()} Einheiten", "${p.num("completed").fmt()} of ${p.num("planned_graded").fmt()} sessions"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 p.optJSONObject("key_sessions")?.let {
-                    Text("Schlüsseleinheiten: ${it.num("completed").fmt()} erledigt, ${it.num("missed").fmt()} verpasst", color = TextSecondary, fontSize = 13.sp)
+                    Text(t("Schlüsseleinheiten: ${it.num("completed").fmt()} erledigt, ${it.num("missed").fmt()} verpasst", "Key sessions: ${it.num("completed").fmt()} done, ${it.num("missed").fmt()} missed"), color = TextSecondary, fontSize = 13.sp)
                 }
             }
         }
         p.optJSONArray("missed_sessions")?.takeIf { it.length() > 0 }?.let { arr ->
             Spacer(Modifier.height(14.dp))
-            Caps("Verpasst")
+            Caps(t("Verpasst", "Missed"))
             for (i in 0 until arr.length()) {
                 val s = arr.getJSONObject(i)
                 val st = sport(s.str("sport") ?: "")
@@ -255,9 +256,9 @@ private fun PlanCard(p: JSONObject) {
 private fun HrZonesCard(z: JSONObject) {
     val zones = z.optJSONObject("zones") ?: return
     val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
-    val names = listOf("Regeneration", "Grundlage", "Tempo", "Schwelle", "Maximal")
+    val names = listOf(t("Regeneration", "Recovery"), t("Grundlage", "Endurance"), t("Tempo", "Tempo"), t("Schwelle", "Threshold"), t("Maximal", "Maximal"))
     DarkCard {
-        Caps("Pulszonen · ${z.num("total_hours").fmt(1)} h", info = Info.HR_ZONES)
+        Caps(t("Pulszonen · ${z.num("total_hours").fmt(1)} h", "HR zones · ${z.num("total_hours").fmt(1)} h"), info = Info.HR_ZONES)
         Spacer(Modifier.height(10.dp))
         (1..5).forEach { i ->
             val zo = zones.optJSONObject("z$i") ?: return@forEach

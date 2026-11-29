@@ -35,8 +35,8 @@ object Fueling {
         val t = title?.lowercase().orEmpty()
         if (s.contains("strength") || s.contains("rest") || s.contains("mobil") || t.contains("mobilität")) return null
         if (s.contains("swim")) {
-            return if (min >= 75) Advice("Vorher gut essen",
-                listOf("1–2 h vorher eine kohlenhydratreiche Mahlzeit, eine Flasche am Beckenrand.")) else null
+            return if (min >= 75) Advice(t("Vorher gut essen", "Eat well beforehand"),
+                listOf(t("1–2 h vorher eine kohlenhydratreiche Mahlzeit, eine Flasche am Beckenrand.", "A carb-rich meal 1–2 h before, a bottle at the poolside."))) else null
         }
         if (min < 75) return null
         val h = min / 60
@@ -50,19 +50,19 @@ object Fueling {
         val (fLo, fHi) = if (indoor) 750 to 1000 else 500 to 750
         val totalCarbs = round10((lo + hi) / 2.0 * h)
         val lines = mutableListOf(
-            "Kohlenhydrate: $lo–$hi g pro Stunde → ca. $totalCarbs g für ${hm(min)}",
-            "Trinken: $fLo–$fHi ml pro Stunde → ca. ${String.format(java.util.Locale.GERMANY, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l" +
-                if (indoor) " (drinnen schwitzt man mehr)" else "",
+            t("Kohlenhydrate: $lo–$hi g pro Stunde → ca. $totalCarbs g für ${hm(min)}", "Carbs: $lo–$hi g per hour → about $totalCarbs g for ${hm(min)}"),
+            t("Trinken: $fLo–$fHi ml pro Stunde → ca. ${String.format(I18n.locale, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l", "Drink: $fLo–$fHi ml per hour → about ${String.format(I18n.locale, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l") +
+                if (indoor) t(" (drinnen schwitzt man mehr)", " (you sweat more indoors)") else "",
         )
-        if (min >= 90) lines += "Salz: ca. 300–600 mg Natrium pro Stunde, bei viel Schweiß mehr"
+        if (min >= 90) lines += t("Salz: ca. 300–600 mg Natrium pro Stunde, bei viel Schweiß mehr", "Salt: about 300–600 mg sodium per hour, more if you sweat a lot")
         products.firstOrNull { it.carbsG != null }?.let { p ->
             val n = ceil(totalCarbs / p.carbsG!!).toInt()
-            lines += "≈ $n Portionen ${p.name} (je ${p.carbsG.roundToInt()} g)"
+            lines += t("≈ $n Portionen ${p.name} (je ${p.carbsG.roundToInt()} g)", "≈ $n servings of ${p.name} (${p.carbsG.roundToInt()} g each)")
         }
         products.firstOrNull { it.sodiumMg != null }?.let { p ->
-            lines += "1 Stick ${p.name} = ${p.sodiumMg!!.roundToInt()} mg Natrium"
+            lines += t("1 Stick ${p.name} = ${p.sodiumMg!!.roundToInt()} mg Natrium", "1 serving of ${p.name} = ${p.sodiumMg!!.roundToInt()} mg sodium")
         }
-        lines += "Ab der ersten halben Stunde regelmäßig alle 15–20 min etwas nehmen."
-        return Advice("Ca. $totalCarbs g Kohlenhydrate · ${String.format(java.util.Locale.GERMANY, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l", lines)
+        lines += t("Ab der ersten halben Stunde regelmäßig alle 15–20 min etwas nehmen.", "From the first half hour on, take something every 15–20 min.")
+        return Advice(t("Ca. $totalCarbs g Kohlenhydrate · ${String.format(I18n.locale, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l", "About $totalCarbs g carbs · ${String.format(I18n.locale, "%.1f", (fLo + fHi) / 2.0 * h / 1000)} l"), lines)
     }
 }

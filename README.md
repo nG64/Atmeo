@@ -13,7 +13,9 @@
 **Athlete Metrics** – Android-App für dein Training mit Daten aus dem
 [athletedata-MCP-Server](https://github.com/athletedata-health/mcp). Sie bündelt Garmin, WHOOP, Hevy, Rouvy,
 Withings, Google Health und deinen athletedata-Trainingsplan in einer übersichtlichen, dunklen Oberfläche,
-komplett auf Deutsch und mit Erklärungen zu jedem Wert.
+auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
+
+*An Android app for your training with data from the athletedata MCP server – available in German and English (switch in Settings).*
 
 ## Screenshots
 
@@ -31,9 +33,11 @@ komplett auf Deutsch und mit Erklärungen zu jedem Wert.
   <tr>
     <td align="center"><img src="screenshots/landing/7_trends.png" width="240"><br><b>Trends</b><br><sub>Fitness, HRV, Ruhepuls, Schlaf</sub></td>
     <td align="center"><img src="screenshots/landing/8_rueckblick.png" width="240"><br><b>Wochenrückblick</b><br><sub>Als Story zum Wischen und Teilen</sub></td>
-    <td align="center"><img src="screenshots/landing/9_tools.png" width="240"><br><b>Tools</b><br><sub>Alle Server-Funktionen auf Deutsch</sub></td>
+    <td align="center"><img src="screenshots/landing/9_tools.png" width="240"><br><b>Tools</b><br><sub>Alle Server-Funktionen, verständlich benannt</sub></td>
   </tr>
 </table>
+
+<p align="center"><img src="screenshots/landing/1_today_en.png" width="240"><br><b>English</b><br><sub>Sprache in den Einstellungen umschalten</sub></p>
 
 ## Funktionen
 
@@ -66,7 +70,8 @@ komplett auf Deutsch und mit Erklärungen zu jedem Wert.
   Pendel-Wetter, Wochenrückblick, Meilensteine
 - Widgets: „Heute“ mit Kugeln und „Countdown“ mit eigenem Foto
 - Teilen-Karten für Einheiten und die Woche
-- Schwimmzeiten pro Wochentag in den Einstellungen
+- Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
+- Sprache: Deutsch oder Englisch (Einstellungen → Sprache)
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
 
 ## Installation

@@ -1,5 +1,6 @@
 package health.athletedata.app.notify
 
+import health.athletedata.app.t
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,20 +27,20 @@ object Notifier {
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(Channels.MORNING, "Morgen-Briefing", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Deine Bereitschaft, sobald sie für heute berechnet ist"
+        nm.createNotificationChannel(NotificationChannel(Channels.MORNING, t("Morgen-Briefing", "Morning briefing"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Deine Bereitschaft, sobald sie für heute berechnet ist", "Your readiness as soon as it has been calculated for today")
         })
-        nm.createNotificationChannel(NotificationChannel(Channels.ACTIVITIES, "Neue Einheiten", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Wenn eine neue Einheit synchronisiert wurde"
+        nm.createNotificationChannel(NotificationChannel(Channels.ACTIVITIES, t("Neue Einheiten", "New sessions"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Wenn eine neue Einheit synchronisiert wurde", "When a new session has synced")
         })
-        nm.createNotificationChannel(NotificationChannel(Channels.REMINDERS, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Geplante Einheiten, die heute noch offen sind"
+        nm.createNotificationChannel(NotificationChannel(Channels.REMINDERS, t("Erinnerungen", "Reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Geplante Einheiten, die heute noch offen sind", "Planned sessions still open today")
         })
-        nm.createNotificationChannel(NotificationChannel(Channels.HINTS, "Hinweise", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Frühwarnung bei auffälligen Werten und Pendel-Wetter"
+        nm.createNotificationChannel(NotificationChannel(Channels.HINTS, t("Hinweise", "Hints"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Frühwarnung bei auffälligen Werten und Pendel-Wetter", "Early warning for unusual values and commute weather")
         })
-        nm.createNotificationChannel(NotificationChannel(Channels.HIGHLIGHTS, "Erfolge & Rückblick", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Meilensteine, neue Bestwerte und der Wochenrückblick am Sonntagabend"
+        nm.createNotificationChannel(NotificationChannel(Channels.HIGHLIGHTS, t("Erfolge & Rückblick", "Achievements & recap"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Meilensteine, neue Bestwerte und der Wochenrückblick am Sonntagabend", "Milestones, new bests and the weekly recap on Sunday evening")
         })
     }
 
@@ -62,7 +63,7 @@ object Notifier {
             .setAutoCancel(true)
             .apply {
                 m.rate?.let { (src, id) ->
-                    listOf(3 to "😌 Locker", 6 to "💪 Mittel", 8 to "🥵 Hart").forEachIndexed { i, (rpe, label) ->
+                    listOf(3 to t("😌 Locker", "😌 Easy"), 6 to t("💪 Mittel", "💪 Medium"), 8 to t("🥵 Hart", "🥵 Hard")).forEachIndexed { i, (rpe, label) ->
                         val intent = Intent(ctx, RateReceiver::class.java)
                             .putExtra("source", src).putExtra("id", id).putExtra("rpe", rpe).putExtra("notif", m.id).putExtra("label", label)
                         addAction(0, label, PendingIntent.getBroadcast(ctx, m.id * 10 + i, intent,
@@ -109,7 +110,7 @@ class RateReceiver : android.content.BroadcastReceiver() {
             .putInt("notif", intent.getIntExtra("notif", 0))
             .putString("label", intent.getStringExtra("label"))
             .build()
-        Notifier.confirm(ctx, intent.getIntExtra("notif", 0), "Wird gespeichert …", intent.getStringExtra("label") ?: "")
+        Notifier.confirm(ctx, intent.getIntExtra("notif", 0), t("Wird gespeichert …", "Saving …"), intent.getStringExtra("label") ?: "")
         WorkManager.getInstance(ctx).enqueue(
             androidx.work.OneTimeWorkRequestBuilder<RateWorker>().setInputData(data)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
@@ -129,12 +130,12 @@ class RateWorker(ctx: Context, params: androidx.work.WorkerParameters) : android
         inputData.getString("source")?.let { args.put("source", it) }
         return runCatching { client.callTool("set_activity_feedback", args) }.fold(
             onSuccess = {
-                Notifier.confirm(applicationContext, notif, "✓ Bewertung gespeichert", "${inputData.getString("label")} (Anstrengung $rpe von 10)")
+                Notifier.confirm(applicationContext, notif, t("✓ Bewertung gespeichert", "✓ Rating saved"), t("${inputData.getString("label")} (Anstrengung $rpe von 10)", "${inputData.getString("label")} (effort $rpe of 10)"))
                 Result.success()
             },
             onFailure = {
                 if (runAttemptCount < 2) Result.retry() else {
-                    Notifier.confirm(applicationContext, notif, "Bewertung nicht gespeichert", "Bitte in der App bei der Einheit nachtragen.")
+                    Notifier.confirm(applicationContext, notif, t("Bewertung nicht gespeichert", "Rating not saved"), t("Bitte in der App bei der Einheit nachtragen.", "Please add it to the session in the app."))
                     Result.failure()
                 }
             },

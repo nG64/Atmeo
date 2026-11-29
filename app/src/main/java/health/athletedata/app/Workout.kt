@@ -96,18 +96,18 @@ object Workout {
     private fun pace(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(sec.toInt() % 60)}"
 
     private fun target(b: JSONObject): String? {
-        b.d("targetHrZone")?.let { return "Pulszone ${it.toInt()}" }
+        b.d("targetHrZone")?.let { return t("Pulszone ${it.toInt()}", "HR zone ${it.toInt()}") }
         b.band("targetRpe")?.let { (lo, hi) -> return if (lo == hi) "RPE ${lo.toInt()}" else "RPE ${lo.toInt()}–${hi.toInt()}" }
         b.band("targetFtpPct")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} % FTP" }
         b.band("targetPowerWatts")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} W" }
         b.band("targetPaceSecPerKm")?.let { (lo, hi) -> return "${pace(lo)}–${pace(hi)} /km" }
         b.band("targetHrBpm")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} bpm" }
-        if (b.optBoolean("freeEffort")) return "frei"
+        if (b.optBoolean("freeEffort")) return t("frei", "free")
         return null
     }
 
-    private val kindDe = mapOf("warmup" to "Einwärmen", "cooldown" to "Ausklang", "steady" to "Gleichmäßig", "rest" to "Pause", "ramp" to "Steigerung")
-    private val strokeDe = mapOf("freestyle" to "Kraul", "backstroke" to "Rücken", "breaststroke" to "Brust", "butterfly" to "Delfin", "drill" to "Technik", "mixed" to "gemischt", "im" to "Lagen")
+    private val kindDe get() = mapOf("warmup" to t("Einwärmen", "Warm-up"), "cooldown" to t("Ausklang", "Cool-down"), "steady" to t("Gleichmäßig", "Steady"), "rest" to t("Pause", "Rest"), "ramp" to t("Steigerung", "Build"))
+    private val strokeDe get() = mapOf("freestyle" to t("Kraul", "Freestyle"), "backstroke" to t("Rücken", "Backstroke"), "breaststroke" to t("Brust", "Breaststroke"), "butterfly" to t("Delfin", "Butterfly"), "drill" to t("Technik", "Drill"), "mixed" to t("gemischt", "mixed"), "im" to t("Lagen", "IM"))
 
     private fun stepText(b: JSONObject): String {
         val name = b.optString("label").takeIf { it.isNotBlank() }
@@ -123,7 +123,7 @@ object Workout {
                 "strength" -> {}
                 "interval" -> {
                     val label = b.optString("label").takeIf { it.isNotBlank() }
-                    out += Step("${b.optInt("repeats", 1)}× wiederholen" + (label?.let { " – $it" } ?: ""), -1)
+                    out += Step(t("${b.optInt("repeats", 1)}× wiederholen", "Repeat ${b.optInt("repeats", 1)}×") + (label?.let { " – $it" } ?: ""), -1)
                     b.optJSONObject("work")?.let { out += Step(stepText(it), intensity(it), indent = true) }
                     b.optJSONObject("rest")?.let { out += Step(stepText(it), 0, indent = true) }
                 }

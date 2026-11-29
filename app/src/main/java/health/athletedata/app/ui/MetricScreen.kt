@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,25 +43,36 @@ import org.json.JSONObject
 
 /** Beschreibung eines Werts aus get_daily_metrics. */
 enum class KeyMetric(
-    val title: String,
+    val titleDe: String,
     val icon: ImageVector,
     val color: Color,
     val field: String,
     val unit: String,
     val decimals: Int,
     val higherIsBetter: Boolean?,
-    val info: String,
+    val infoDe: String,
+    val titleEn: String,
+    val infoEn: String,
 ) {
+
     HRV("HRV", Icons.Filled.MonitorHeart, RecGreen, "hrv", "ms", 0, true,
-        "Die Herzfrequenzvariabilität misst die Schwankung zwischen deinen Herzschlägen in der Nacht. Höher als dein Durchschnitt heißt meist: gut erholt. Deutlich darunter kann auf Stress, Krankheit oder hohe Belastung hindeuten."),
+        "Die Herzfrequenzvariabilität misst die Schwankung zwischen deinen Herzschlägen in der Nacht. Höher als dein Durchschnitt heißt meist: gut erholt. Deutlich darunter kann auf Stress, Krankheit oder hohe Belastung hindeuten.",
+        "HRV", "Heart rate variability measures the variation between your heartbeats at night. Higher than your average usually means: well recovered. Clearly lower can point to stress, illness or high load."),
     RHR("Ruhepuls", Icons.Filled.Favorite, RecRed, "restingHr", "bpm", 0, false,
-        "Dein niedrigster Puls in Ruhe. Liegt er über deinem Durchschnitt, ist der Körper oft noch mit Erholung, Hitze, Alkohol oder einem Infekt beschäftigt."),
+        "Dein niedrigster Puls in Ruhe. Liegt er über deinem Durchschnitt, ist der Körper oft noch mit Erholung, Hitze, Alkohol oder einem Infekt beschäftigt.",
+        "Resting HR", "Your lowest heart rate at rest. If it is above your average, your body is often still busy with recovery, heat, alcohol or an infection."),
     RESP("Atemfrequenz", Icons.Filled.Air, Teal, "respiratoryRate", "/min", 1, null,
-        "Atemzüge pro Minute im Schlaf. Sie ist meist sehr stabil – ein deutlicher Anstieg kann ein frühes Zeichen für einen Infekt sein."),
+        "Atemzüge pro Minute im Schlaf. Sie ist meist sehr stabil – ein deutlicher Anstieg kann ein frühes Zeichen für einen Infekt sein.",
+        "Breathing rate", "Breaths per minute during sleep. It is usually very stable – a clear rise can be an early sign of an infection."),
     SLEEP("Schlafdauer", Icons.Filled.Bedtime, SleepPurple, "sleepDurationMin", "h", 0, true,
-        "Wie lange du tatsächlich geschlafen hast. Die gestrichelte Linie ist dein Schlafbedarf."),
+        "Wie lange du tatsächlich geschlafen hast. Die gestrichelte Linie ist dein Schlafbedarf.",
+        "Sleep duration", "How long you actually slept. The dashed line is your sleep need."),
     DEBT("Schlafschuld", Icons.Filled.HourglassBottom, RecYellow, "sleepDebtMin", "h", 0, false,
-        "Wie viel Schlaf du nachholen müsstest. Sie gewichtet die letzten Nächte am stärksten – eine lange Nacht baut sie nicht sofort komplett ab.");
+        "Wie viel Schlaf du nachholen müsstest. Sie gewichtet die letzten Nächte am stärksten – eine lange Nacht baut sie nicht sofort komplett ab.",
+        "Sleep debt", "How much sleep you would need to catch up on. It weighs the last nights most – one long night doesn't clear it completely right away.");
+
+    val title: String get() = t(titleDe, titleEn)
+    val info: String get() = t(infoDe, infoEn)
 
     fun format(v: Double): String = when (this) {
         SLEEP, DEBT -> minutesToHm(v)
@@ -95,8 +107,8 @@ fun MetricScreen(vm: AppViewModel, metric: KeyMetric, onBack: () -> Unit) {
     val state by vm.daily.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Wichtige Werte")
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Wichtige Werte", "Key metrics"))
         }
         LoadContent(state, Modifier, onRetry = { vm.loadDaily(force = true) }) { MetricContent(it, metric) }
     }
@@ -133,7 +145,7 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
                     val diff = latest - ref
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (diff >= 0) "${minutesToHm(diff)} h über deinem Bedarf" else "${minutesToHm(-diff)} h unter deinem Bedarf",
+                        if (diff >= 0) t("${minutesToHm(diff)} h über deinem Bedarf", "${minutesToHm(diff)} h above your need") else t("${minutesToHm(-diff)} h unter deinem Bedarf", "${minutesToHm(-diff)} h below your need"),
                         color = if (diff >= 0) RecGreen else RecYellow, fontSize = 13.sp,
                     )
                 } else if (txt != null) {
@@ -144,7 +156,7 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
         }
 
         DarkCard {
-            Caps("Letzte 7 Tage")
+            Caps(t("Letzte 7 Tage", "Last 7 days"))
             Spacer(Modifier.height(12.dp))
             LineChart(
                 values = values,
@@ -157,22 +169,22 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
 
         if (present.isNotEmpty()) {
             DarkCard {
-                Caps("Auswertung")
+                Caps(t("Auswertung", "Summary"))
                 Spacer(Modifier.height(12.dp))
                 MetricRow(
-                    { m -> Metric("Ø 7 Tage", metric.formatWithUnit(present.average()), m, size = 18) },
-                    { m -> Metric("Tiefster", metric.formatWithUnit(present.min()), m, size = 18) },
-                    { m -> Metric("Höchster", metric.formatWithUnit(present.max()), m, size = 18) },
+                    { m -> Metric(t("Ø 7 Tage", "Avg 7 days"), metric.formatWithUnit(present.average()), m, size = 18) },
+                    { m -> Metric(t("Tiefster", "Lowest"), metric.formatWithUnit(present.min()), m, size = 18) },
+                    { m -> Metric(t("Höchster", "Highest"), metric.formatWithUnit(present.max()), m, size = 18) },
                 )
                 if (ref != null) {
                     Spacer(Modifier.height(12.dp))
-                    Metric(if (metric == KeyMetric.SLEEP) "Dein Schlafbedarf" else "Dein Ø (60 Tage)", metric.formatWithUnit(ref), size = 18)
+                    Metric(if (metric == KeyMetric.SLEEP) t("Dein Schlafbedarf", "Your sleep need") else t("Dein Ø (60 Tage)", "Your avg (60 days)"), metric.formatWithUnit(ref), size = 18)
                 }
             }
         }
 
         DarkCard {
-            Caps("Was bedeutet das?")
+            Caps(t("Was bedeutet das?", "What does this mean?"))
             Spacer(Modifier.height(8.dp))
             Text(metric.info, color = TextSecondary, fontSize = 14.sp)
         }

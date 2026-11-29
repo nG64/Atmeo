@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,16 +60,16 @@ val ZoneColors = listOf(Color(0xFF3A3F47), Color(0xFF8B929C), LoadBlue, RecGreen
 private fun statusPill(s: JSONObject, today: LocalDate): Pair<String, Color>? {
     val date = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()
     return when (s.optString("status")) {
-        "completed" -> (if (s.optString("sport") == "Rest") "Ruhetag ✓" else "Erledigt") to RecGreen
-        "skipped" -> "Ausgelassen" to RecRed
-        "moved" -> "Verschoben" to RecYellow
-        else -> if (date != null && date.isBefore(today)) "Offen geblieben" to TextSecondary else null
+        "completed" -> (if (s.optString("sport") == "Rest") t("Ruhetag ✓", "Rest day ✓") else t("Erledigt", "Done")) to RecGreen
+        "skipped" -> t("Ausgelassen", "Skipped") to RecRed
+        "moved" -> t("Verschoben", "Moved") to RecYellow
+        else -> if (date != null && date.isBefore(today)) t("Offen geblieben", "Left open") to TextSecondary else null
     }
 }
 
 private fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
-    today -> "Heute"
-    today.plusDays(1) -> "Morgen"
+    today -> t("Heute", "Today")
+    today.plusDays(1) -> t("Morgen", "Tomorrow")
     else -> prettyDate(d.toString())
 }
 
@@ -110,13 +111,13 @@ fun PlanContent(
                     Row(Modifier.padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (d.dayOfWeek.value == 1 && d != start) {
-                            Caps("Nächste Woche", color = TextPrimary); Spacer(Modifier.width(8.dp))
+                            Caps(t("Nächste Woche", "Next week"), color = TextPrimary); Spacer(Modifier.width(8.dp))
                         }
                         Caps(dayLabel(d, today), color = if (d == today) RecGreen else TextSecondary)
                     }
                     DarkCard(padding = 4.dp) {
                         if (list.isEmpty()) {
-                            Text("Kein Training geplant", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+                            Text(t("Kein Training geplant", "No training planned"), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
                         } else list.forEachIndexed { i, s ->
                             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                             PlanRow(s, data.onWatch, today) { onOpen(s) }
@@ -137,12 +138,12 @@ private fun WeekSummary(data: PlanData, monday: LocalDate, today: LocalDate) {
     val minutes = week.sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
     val done = week.count { it.optString("status") == "completed" }
     DarkCard {
-        Caps("Diese Woche")
+        Caps(t("Diese Woche", "This week"))
         Spacer(Modifier.height(10.dp))
         MetricRow(
-            { m -> Metric("Geplant", prettyDuration(minutes), m, size = 20) },
-            { m -> Metric("Einheiten", "$done / ${week.size}", m, size = 20, sub = "erledigt") },
-            { m -> Metric("Belastung", week.sumOf { it.optDouble("targetLoad").takeIf { v -> !v.isNaN() } ?: 0.0 }.fmt(), m, size = 20, color = LoadBlue) },
+            { m -> Metric(t("Geplant", "Planned"), prettyDuration(minutes), m, size = 20) },
+            { m -> Metric(t("Einheiten", "Sessions"), "$done / ${week.size}", m, size = 20, sub = t("erledigt", "done")) },
+            { m -> Metric(t("Belastung", "Load"), week.sumOf { it.optDouble("targetLoad").takeIf { v -> !v.isNaN() } ?: 0.0 }.fmt(), m, size = 20, color = LoadBlue) },
         )
         Spacer(Modifier.height(14.dp))
         // Mini-Kalender: ein Punkt je Einheit, eingefärbt nach Sportart
@@ -187,13 +188,13 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) },
-                s.optDouble("targetLoad").takeIf { !it.isNaN() }?.let { "Last ${it.fmt()}" },
+                s.optDouble("targetLoad").takeIf { !it.isNaN() }?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
             ).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
                 if (watch && !rest) {
                     Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Filled.Watch, "Auf der Uhr", tint = TextSecondary, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Filled.Watch, t("Auf der Uhr", "On watch"), tint = TextSecondary, modifier = Modifier.size(13.dp))
                 }
             }
             if (segs.size > 1) {
@@ -229,7 +230,7 @@ fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps("Plan")
         }
         PlanSessionContent(s, onWatch)
@@ -259,15 +260,15 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 statusPill(s, today)?.let { Pill(it.first, it.second) }
-                if (watch) Pill("⌚ Auf der Uhr", LoadBlue)
+                if (watch) Pill(t("⌚ Auf der Uhr", "⌚ On watch"), LoadBlue)
                 s.optString("execution").takeIf { it.isNotBlank() && it != "null" }?.let {
-                    Pill(when (it) { "DONE" -> "Wie geplant"; "PARTIAL" -> "Teilweise"; "OVER" -> "Mehr als geplant"; "HARDER" -> "Härter"; "EASIER" -> "Lockerer"; else -> it }, TextSecondary)
+                    Pill(when (it) { "DONE" -> t("Wie geplant", "As planned"); "PARTIAL" -> t("Teilweise", "Partly"); "OVER" -> t("Mehr als geplant", "More than planned"); "HARDER" -> t("Härter", "Harder"); "EASIER" -> t("Lockerer", "Easier"); else -> it }, TextSecondary)
                 }
             }
             Spacer(Modifier.height(12.dp))
             MetricRow(
-                { m -> Metric("Dauer", s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) } ?: "–", m, size = 20) },
-                { m -> Metric("Belastung", s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
+                { m -> Metric(t("Dauer", "Duration"), s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) } ?: "–", m, size = 20) },
+                { m -> Metric(t("Belastung", "Load"), s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
             )
             SwimHint(s, today, Modifier.padding(top = 10.dp))
         }
@@ -275,12 +276,12 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
 
         if (segs.size > 1) {
             DarkCard {
-                Caps("Ablauf")
+                Caps(t("Ablauf", "Structure"))
                 Spacer(Modifier.height(12.dp))
                 WorkoutGraph(segs, Modifier.fillMaxWidth().height(90.dp))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(1 to "locker", 2 to "Grundlage", 3 to "Tempo", 4 to "Schwelle", 5 to "hart").forEach { (z, l) ->
+                    listOf(1 to t("locker", "easy"), 2 to t("Grundlage", "Endurance"), 3 to t("Tempo", "Tempo"), 4 to t("Schwelle", "Threshold"), 5 to t("hart", "hard")).forEach { (z, l) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(ZoneColors[z]))
                             Spacer(Modifier.width(3.dp))
@@ -293,7 +294,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
 
         if (steps.isNotEmpty()) {
             DarkCard {
-                Caps("Schritte")
+                Caps(t("Schritte", "Steps"))
                 steps.forEach { step ->
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = if (step.indent) 18.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (step.intensity >= 0) {
@@ -309,11 +310,11 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
 
         if (ex.isNotEmpty()) {
             DarkCard {
-                Caps("Übungen")
+                Caps(t("Übungen", "Exercises"))
                 ex.forEachIndexed { i, e ->
                     if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 10.dp))
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Text(e.name + if (e.warmup) " (inkl. Aufwärmsätze)" else "", color = TextPrimary, fontSize = 14.sp,
+                        Text(e.name + if (e.warmup) t(" (inkl. Aufwärmsätze)", " (incl. warm-up sets)") else "", color = TextPrimary, fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     }
                     Text(e.sets, color = TextSecondary, fontSize = 13.sp)
@@ -323,7 +324,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
 
         s.optString("description").takeIf { it.isNotBlank() && it != "null" }?.let {
             DarkCard {
-                Caps("Beschreibung")
+                Caps(t("Beschreibung", "Description"))
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
             }
@@ -336,18 +337,18 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
 private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalDate) {
     val d = runCatching { LocalDate.parse(w.date) }.getOrNull()
     DarkCard {
-        Caps("Pendel-Wetter · " + (d?.let { dayLabel(it, today) } ?: w.date) + (w.location?.let { " · $it" } ?: ""), info = Info.WEATHER)
+        Caps(t("Pendel-Wetter · ", "Commute weather · ") + (d?.let { dayLabel(it, today) } ?: w.date) + (w.location?.let { " · $it" } ?: ""), info = Info.WEATHER)
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             w.windows.forEach { x ->
                 Column(Modifier.weight(1f)) {
                     Text(x.label, color = TextSecondary, fontSize = 12.sp)
                     Text("${x.tempMin.fmt()}…${x.tempMax.fmt()} °C", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("gefühlt ${x.feelsMin.fmt()} °C", color = TextSecondary, fontSize = 12.sp)
+                    Text(t("gefühlt ${x.feelsMin.fmt()} °C", "feels like ${x.feelsMin.fmt()} °C"), color = TextSecondary, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("💧 ${x.rainProb} %" + (if (x.rainMm >= 0.1) " · ${x.rainMm.fmt(1)} mm" else ""),
                         color = if (x.rainProb >= 50) LoadBlue else TextPrimary, fontSize = 13.sp)
-                    Text("💨 ${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", color = TextPrimary, fontSize = 13.sp)
+                    Text(t("💨 ${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", "💨 ${x.windMax.fmt()} km/h · gusts ${x.gustMax.fmt()}"), color = TextPrimary, fontSize = 13.sp)
                 }
             }
         }

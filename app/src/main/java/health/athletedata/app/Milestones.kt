@@ -11,7 +11,7 @@ data class Milestone(val id: String, val emoji: String, val title: String, val t
 object Milestones {
     val countdownMarks = listOf(365, 300, 200, 150, 100, 75, 50, 30, 21, 14, 7, 3, 1)
 
-    private fun fmt(d: Double) = String.format(Locale.GERMANY, "%.1f", d)
+    private fun fmt(d: Double) = String.format(I18n.locale, "%.1f", d)
 
     private fun dur(sec: Int) = when {
         sec < 60 -> "$sec s"; sec < 3600 -> "${sec / 60} min"; sec % 3600 == 0 -> "${sec / 3600} h"
@@ -24,12 +24,12 @@ object Milestones {
         if (left < 0) return null
         val mark = countdownMarks.filter { it >= left && it - left < withinDays }.minOrNull() ?: return null
         val text = when {
-            mark == 1 -> "Morgen ist es so weit – viel Erfolg!"
-            mark <= 7 -> "Die letzte Woche – jetzt zählt Frische, nicht Umfang."
-            mark <= 30 -> "Der Endspurt beginnt."
-            else -> "Jede Einheit bringt dich näher ran."
+            mark == 1 -> t("Morgen ist es so weit – viel Erfolg!", "Tomorrow's the day – good luck!")
+            mark <= 7 -> t("Die letzte Woche – jetzt zählt Frische, nicht Umfang.", "The final week – freshness counts now, not volume.")
+            mark <= 30 -> t("Der Endspurt beginnt.", "The final push begins.")
+            else -> t("Jede Einheit bringt dich näher ran.", "Every session brings you closer.")
         }
-        val title = if (mark == 1) "Morgen: $race" else "Noch $mark Tage bis $race"
+        val title = if (mark == 1) t("Morgen: $race", "Tomorrow: $race") else t("Noch $mark Tage bis $race", "$mark days to $race")
         return Milestone("countdown:${raceDate}:$mark", "⏳", title, text)
     }
 
@@ -44,12 +44,12 @@ object Milestones {
             val v = p90[s]?.takeIf { !it.isNaN() && it > 0 } ?: return@mapNotNull null
             val y = p365[s] ?: return@mapNotNull null
             if (v + 0.5 < y) return@mapNotNull null
-            Milestone("power:$s:${Math.round(v)}", "⚡", "Jahresbestwert ${dur(s)}: ${Math.round(v)} W",
-                "Deine beste Leistung über ${dur(s)} in den letzten 12 Monaten.")
+            Milestone("power:$s:${Math.round(v)}", "⚡", t("Jahresbestwert ${dur(s)}: ${Math.round(v)} W", "Year's best ${dur(s)}: ${Math.round(v)} W"),
+                t("Deine beste Leistung über ${dur(s)} in den letzten 12 Monaten.", "Your best power over ${dur(s)} in the last 12 months."))
         }
     }
 
-    private val sportNames = mapOf("ride" to "Radfahrt", "run" to "Lauf", "swim" to "Schwimmeinheit")
+    private val sportNames get() = mapOf("ride" to t("Radfahrt", "ride"), "run" to t("Lauf", "run"), "swim" to t("Schwimmeinheit", "swim"))
 
     /** Längste Tagesdistanz je Sportart im Zeitraum der Übersicht, wenn sie in den letzten 7 Tagen war. */
     fun longest(summary: JSONObject?, today: LocalDate): List<Milestone> {
@@ -60,8 +60,8 @@ object Milestones {
             val d = runCatching { LocalDate.parse(best.optString("date")) }.getOrNull() ?: return@mapNotNull null
             if (ChronoUnit.DAYS.between(d, today) !in 0..6) return@mapNotNull null
             val km = Regex("([\\d.]+)\\s*km").find(best.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
-            Milestone("longest:$k:$d", "🏅", "Längste $label seit $weeks Wochen: ${fmt(km)} km",
-                "Am ${d.dayOfMonth}.${d.monthValue}. – stark!")
+            Milestone("longest:$k:$d", "🏅", t("Längste $label seit $weeks Wochen: ${fmt(km)} km", "Longest $label in $weeks weeks: ${fmt(km)} km"),
+                t("Am ${d.dayOfMonth}.${d.monthValue}. – stark!", "On ${d.dayOfMonth}/${d.monthValue} – strong!"))
         }
     }
 
@@ -71,8 +71,8 @@ object Milestones {
         val pct = a.optInt("completion_pct", -1)
         if (pct < 90 || a.optInt("planned_graded") < 8) return null
         val week = today.with(java.time.DayOfWeek.MONDAY)
-        return Milestone("plan:$week", "🎯", "Plan zu $pct % erfüllt",
-            "${a.optInt("completed")} von ${a.optInt("planned_graded")} Einheiten in den letzten 4 Wochen – richtig konsequent.")
+        return Milestone("plan:$week", "🎯", t("Plan zu $pct % erfüllt", "Plan $pct % completed"),
+            t("${a.optInt("completed")} von ${a.optInt("planned_graded")} Einheiten in den letzten 4 Wochen – richtig konsequent.", "${a.optInt("completed")} of ${a.optInt("planned_graded")} sessions in the last 4 weeks – really consistent."))
     }
 
     fun all(race: String?, raceDate: LocalDate?, curves: JSONObject?, summary28: JSONObject?, today: LocalDate): List<Milestone> =

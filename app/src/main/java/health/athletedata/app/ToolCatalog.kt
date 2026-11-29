@@ -3,7 +3,9 @@ package health.athletedata.app
 /** Ordnet die MCP-Tools des athletedata-Servers in verständliche Kategorien ein. */
 object ToolCatalog {
 
-    data class Provider(val id: String, val name: String)
+    data class Provider(val id: String, val nameDe: String, val nameEn: String = nameDe) {
+        val name: String get() = if (I18n.en) nameEn else nameDe
+    }
 
     /** App-spezifische Tools (Präfix → Anzeigename). Längere Präfixe zuerst prüfen. */
     val providers = listOf(
@@ -11,7 +13,7 @@ object ToolCatalog {
         Provider("whoop", "WHOOP"),
         Provider("withings", "Withings"),
         Provider("hevy", "Hevy"),
-        Provider("google_health", "Google Health (Fitbit/Pixel)"),
+        Provider("google_health", "Google Health (Fitbit/Pixel)", "Google Health (Fitbit/Pixel)"),
         Provider("oura", "Oura"),
         Provider("apple_health", "Apple Health"),
         Provider("intervals", "Intervals.icu"),
@@ -24,30 +26,31 @@ object ToolCatalog {
         Provider("xiaomi", "Xiaomi / Zepp"),
         Provider("bodyspec", "BodySpec"),
         Provider("mywhoosh", "MyWhoosh"),
-        Provider("terra", "Weitere Apps (Terra, z. B. Rouvy)"),
-        Provider("google_calendar", "Google Kalender"),
+        Provider("terra", "Weitere Apps (Terra, z. B. Rouvy)", "More apps (Terra, e.g. Rouvy)"),
+        Provider("google_calendar", "Google Kalender", "Google Calendar"),
         Provider("google_sheets", "Google Sheets"),
-        Provider("apple_calendar", "Apple Kalender"),
-        Provider("outlook_calendar", "Outlook Kalender"),
+        Provider("apple_calendar", "Apple Kalender", "Apple Calendar"),
+        Provider("outlook_calendar", "Outlook Kalender", "Outlook Calendar"),
         Provider("classpass", "ClassPass"),
         Provider("urban_sports_club", "Urban Sports Club"),
     ).sortedByDescending { it.id.length }
 
-    enum class Category(val title: String, val emoji: String) {
-        TODAY("Heute & Erholung", "❤️"),
-        SLEEP("Schlaf", "🌙"),
-        FITNESS("Fitness & Leistung", "📈"),
-        TRAINING("Training & Aktivitäten", "🚴"),
-        ANALYSIS("Analysen & Ziele", "🔍"),
-        WATCH("Workouts auf Uhr & Trainer", "⌚"),
-        NUTRITION("Ernährung & Körper", "🥗"),
-        CALENDAR("Kalender & Dokumente", "📅"),
-        CLASSES("Kurse buchen", "🏋️"),
-        RACES("Wettkämpfe", "🏁"),
-        WEATHER("Wetter & Orte", "🌦️"),
-        SETTINGS("Coaching & Einstellungen", "⚙️"),
-        DEVICE_DATA("Rohdaten einzelner Apps", "📱"),
-        OTHER("Sonstiges", "🧩"),
+    enum class Category(val titleDe: String, val emoji: String, val titleEn: String) {
+        TODAY("Heute & Erholung", "❤️", "Today & recovery"),
+        SLEEP("Schlaf", "🌙", "Sleep"),
+        FITNESS("Fitness & Leistung", "📈", "Fitness & performance"),
+        TRAINING("Training & Aktivitäten", "🚴", "Training & activities"),
+        ANALYSIS("Analysen & Ziele", "🔍", "Analysis & goals"),
+        WATCH("Workouts auf Uhr & Trainer", "⌚", "Workouts on watch & trainer"),
+        NUTRITION("Ernährung & Körper", "🥗", "Nutrition & body"),
+        CALENDAR("Kalender & Dokumente", "📅", "Calendar & documents"),
+        CLASSES("Kurse buchen", "🏋️", "Book classes"),
+        RACES("Wettkämpfe", "🏁", "Races"),
+        WEATHER("Wetter & Orte", "🌦️", "Weather & places"),
+        SETTINGS("Coaching & Einstellungen", "⚙️", "Coaching & settings"),
+        DEVICE_DATA("Rohdaten einzelner Apps", "📱", "Raw data per app"),
+        OTHER("Sonstiges", "🧩", "Other"),;
+        val title: String get() = if (I18n.en) titleEn else titleDe
     }
 
     fun providerOf(name: String): Provider? =
@@ -114,7 +117,9 @@ object ToolCatalog {
     fun title(name: String): String = ToolTexts.of(name, providerOf(name)?.id).title
 
     /** Deutsche Kurzbeschreibung (leer, wenn keine Übersetzung vorliegt). */
-    fun description(name: String): String = ToolTexts.of(name, providerOf(name)?.id).desc
+    fun description(name: String, server: String = ""): String =
+        if (I18n.en) server.split(Regex("(?<=[.!?])\\s")).firstOrNull()?.trim().orEmpty()
+        else ToolTexts.of(name, providerOf(name)?.id).desc
 
     /** Kurzer App-Name, z. B. "Garmin". */
     fun appName(name: String): String? = providerOf(name)?.name?.substringBefore(" (")

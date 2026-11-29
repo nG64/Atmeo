@@ -8,12 +8,14 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /** Trainingsphasen, rückwärts vom Renntag berechnet. */
-enum class Phase(val title: String, val color: Long) {
-    BASE("Grundlage", 0xFF3D8BFF),
-    BUILD("Aufbau", 0xFF1ED67A),
-    PEAK("Spitze", 0xFFFFC53D),
-    TAPER("Tapering", 0xFFFF8A3D),
-    RACE("Rennwoche", 0xFF8B929C),
+enum class Phase(val titleDe: String, val color: Long, val titleEn: String) {
+    BASE("Grundlage", 0xFF3D8BFF, "Base"),
+    BUILD("Aufbau", 0xFF1ED67A, "Build"),
+    PEAK("Spitze", 0xFFFFC53D, "Peak"),
+    TAPER("Tapering", 0xFFFF8A3D, "Taper"),
+    RACE("Rennwoche", 0xFF8B929C, "Race week");
+
+    val title: String get() = t(titleDe, titleEn)
 }
 
 data class PhaseRange(val phase: Phase, val start: LocalDate, val end: LocalDate)

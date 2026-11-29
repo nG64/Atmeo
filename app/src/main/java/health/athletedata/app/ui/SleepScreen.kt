@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
             .firstNotNullOfOrNull { it.num("sleepNeedMin") }
     }
     Column(modifier.fillMaxSize()) {
-        ChipRow(listOf(7 to "7 Nächte", 14 to "14 Nächte", 30 to "30 Nächte"), days, { vm.loadSleep(it) })
+        ChipRow(listOf(7 to t("7 Nächte", "7 nights"), 14 to t("14 Nächte", "14 nights"), 30 to t("30 Nächte", "30 nights")), days, { vm.loadSleep(it) })
         LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SlideNav(open) { nav ->
             val night = nav?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
             if (night != null) NightScreen(vm, night) { open = null }
@@ -83,14 +84,14 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, onOpen: (String
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (list.isEmpty()) item { Text("Keine Nächte im Zeitraum.", color = TextSecondary) }
+                if (list.isEmpty()) item { Text(t("Keine Nächte im Zeitraum.", "No nights in this period."), color = TextSecondary) }
                 else {
                     item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
                     item { Stages(list.first()) }
                     item { SleepChart(list.reversed()) }
                     item { SleepDebtCard(list.reversed(), sleepNeedMin) }
                     item { Averages(list) }
-                    item { Caps("Alle Nächte", Modifier.padding(start = 4.dp, top = 8.dp)) }
+                    item { Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp)) }
                     item {
                         DarkCard(padding = 6.dp) {
                             list.forEachIndexed { i, n ->
@@ -108,27 +109,27 @@ private fun LastNight(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
     DarkCard(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Letzte Nacht · ${prettyDate(n.str("date"))}", Modifier.weight(1f))
+            Caps(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), Modifier.weight(1f))
             Caps("Details", color = SleepPurple)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SleepPurple, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 118.dp, info = Info.SLEEP_SCORE, orb = true)
+            DialStat(t("Schlaf", "Sleep"), score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 118.dp, info = Info.SLEEP_SCORE, orb = true)
             Spacer(Modifier.width(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")
-                Metric("Im Bett", "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}")
+                Metric(t("Geschlafen", "Asleep"), minutesToHm(n.num("asleep_min")) + " h")
+                Metric(t("Im Bett", "In bed"), "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}")
             }
         }
         Spacer(Modifier.height(14.dp))
         MetricRow(
             { m -> Metric("HRV", "${n.num("hrv_ms").fmt()} ms", m) },
-            { m -> Metric("Ruhepuls", n.num("resting_hr").fmt(), m) },
+            { m -> Metric(t("Ruhepuls", "Resting HR"), n.num("resting_hr").fmt(), m) },
             { m -> Metric("SpO₂", n.num("spo2_avg")?.let { "${it.fmt()} %" } ?: "–", m) },
         )
         if (n.optBoolean("still_syncing")) {
-            Spacer(Modifier.height(8.dp)); Pill("wird noch synchronisiert", RecYellow)
+            Spacer(Modifier.height(8.dp)); Pill(t("wird noch synchronisiert", "still syncing"), RecYellow)
         }
     }
 }
@@ -136,15 +137,15 @@ private fun LastNight(n: JSONObject, onClick: () -> Unit) {
 @Composable
 private fun Stages(n: JSONObject) {
     val stages = listOf(
-        Triple("Tiefschlaf", n.num("deep_min") ?: 0.0, DeepC),
-        Triple("Leichtschlaf", n.num("light_min") ?: 0.0, LightC),
+        Triple(t("Tiefschlaf", "Deep"), n.num("deep_min") ?: 0.0, DeepC),
+        Triple(t("Leichtschlaf", "Light"), n.num("light_min") ?: 0.0, LightC),
         Triple("REM", n.num("rem_min") ?: 0.0, RemC),
-        Triple("Wach", n.num("awake_min") ?: 0.0, AwakeC),
+        Triple(t("Wach", "Awake"), n.num("awake_min") ?: 0.0, AwakeC),
     )
     val total = stages.sumOf { it.second }
     if (total <= 0) return
     DarkCard {
-        Caps("Schlafphasen", info = Info.STAGES)
+        Caps(t("Schlafphasen", "Sleep stages"), info = Info.STAGES)
         Spacer(Modifier.height(12.dp))
         StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
         Spacer(Modifier.height(12.dp))
@@ -164,7 +165,7 @@ private fun Stages(n: JSONObject) {
 private fun SleepChart(nights: List<JSONObject>) {
     val maxMin = nights.maxOf { (it.num("asleep_min") ?: 0.0) + (it.num("awake_min") ?: 0.0) }.coerceAtLeast(60.0)
     DarkCard {
-        Caps("Schlafdauer")
+        Caps(t("Schlafdauer", "Sleep duration"))
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(if (nights.size > 14) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
             nights.forEach { n ->
@@ -216,7 +217,7 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
     val pts = nights.filter { it.num("asleep_min") != null }
     if (pts.size < 2) return
     DarkCard {
-        Caps("Schlafschuld", info = Info.SLEEP_DEBT)
+        Caps(t("Schlafschuld", "Sleep debt"), info = Info.SLEEP_DEBT)
         if (debts.isNotEmpty()) {
             val now = debts.last().num("sleep_debt_min")!!
             val diff = debts.getOrNull(debts.size - 2)?.num("sleep_debt_min")?.let { now - it }
@@ -226,23 +227,23 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
                 Spacer(Modifier.width(10.dp))
                 if (diff != null && Math.abs(diff) >= 5) {
                     Text(
-                        if (diff < 0) "▼ ${minutesToHm(-diff)} h abgebaut" else "▲ ${minutesToHm(diff)} h dazu",
+                        if (diff < 0) t("▼ ${minutesToHm(-diff)} h abgebaut", "▼ ${minutesToHm(-diff)} h paid back") else t("▲ ${minutesToHm(diff)} h dazu", "▲ ${minutesToHm(diff)} h added"),
                         color = if (diff < 0) RecGreen else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
             }
             Text(
                 when {
-                    now < 60 -> "Kaum Nachholbedarf – gut ausgeschlafen."
-                    now < 180 -> "Etwas Nachholbedarf – eine frühere Nacht hilft."
-                    else -> "Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein."
+                    now < 60 -> t("Kaum Nachholbedarf – gut ausgeschlafen.", "Hardly any catching up needed – well rested.")
+                    now < 180 -> t("Etwas Nachholbedarf – eine frühere Nacht hilft.", "Some catching up needed – an earlier night helps.")
+                    else -> t("Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein.", "Clear sleep deficit – plan one or two longer nights.")
                 },
                 color = TextSecondary, fontSize = 13.sp,
             )
         }
         Spacer(Modifier.height(16.dp))
         Text("Bilanz pro Nacht", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text("Geschlafen im Vergleich zu deinem Bedarf von ${minutesToHm(need)} h" + if (needMin == null) " (Richtwert)" else "",
+        Text(t("Geschlafen im Vergleich zu deinem Bedarf von ${minutesToHm(need)} h", "Slept compared with your need of ${minutesToHm(need)} h") + if (needMin == null) t(" (Richtwert)", " (guide value)") else "",
             color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         BalanceChart(
@@ -251,9 +252,9 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendDot(DeepGreen, "mehr als nötig")
-            LegendDot(RecYellow, "zu wenig")
-            LegendDot(RecRed, "über 1:30 h zu wenig")
+            LegendDot(DeepGreen, t("mehr als nötig", "more than needed"))
+            LegendDot(RecYellow, t("zu wenig", "too little"))
+            LegendDot(RecRed, t("über 1:30 h zu wenig", "over 1:30 h short"))
         }
     }
 }
@@ -329,10 +330,10 @@ private fun BalanceChart(values: List<Double>, labels: List<String>, height: and
 private fun Averages(list: List<JSONObject>) {
     fun avg(k: String) = list.mapNotNull { it.num(k) }.takeIf { it.isNotEmpty() }?.average()
     DarkCard {
-        Caps("Durchschnitt · ${list.size} Nächte")
+        Caps(t("Durchschnitt · ${list.size} Nächte", "Average · ${list.size} nights"))
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric("Schlaf", minutesToHm(avg("asleep_min")) + " h", m) },
+            { m -> Metric(t("Schlaf", "Sleep"), minutesToHm(avg("asleep_min")) + " h", m) },
             { m -> Metric("Score", avg("score").fmt(), m, color = scoreColor(avg("score"))) },
             { m -> Metric("HRV", avg("hrv_ms").fmt(), m) },
         )

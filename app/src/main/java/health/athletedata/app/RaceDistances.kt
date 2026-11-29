@@ -13,17 +13,17 @@ data class Distances(val swimKm: Double, val bikeKm: Double, val runKm: Double, 
 
     companion object {
         fun fmt(v: Double) = if (abs(v - Math.round(v)) < 0.01) Math.round(v).toString()
-        else String.format(Locale.GERMANY, "%.2f", v).trimEnd('0').trimEnd(',')
+        else String.format(I18n.locale, "%.2f", v).trimEnd('0').trimEnd(',').trimEnd('.')
     }
 }
 
 /** Distanzen der Rennen: erkannt aus Name/Notiz oder vom Nutzer gewählt (nur lokal gespeichert). */
 object RaceDistances {
-    val presets = listOf(
+    val presets get() = listOf(
         "Sprint" to Distances(0.75, 20.0, 5.0),
-        "Kurzdistanz" to Distances(1.5, 40.0, 10.0),
-        "Mitteldistanz" to Distances(1.9, 90.0, 21.1),
-        "Langdistanz" to Distances(3.8, 180.0, 42.2),
+        t("Kurzdistanz", "Olympic") to Distances(1.5, 40.0, 10.0),
+        t("Mitteldistanz", "Middle distance") to Distances(1.9, 90.0, 21.1),
+        t("Langdistanz", "Long distance") to Distances(3.8, 180.0, 42.2),
     )
 
     private fun num(s: String) = s.replace(',', '.').toDoubleOrNull()

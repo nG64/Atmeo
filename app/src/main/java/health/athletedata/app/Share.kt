@@ -32,7 +32,10 @@ data class ActivityShare(
 )
 
 /** Stil der Wochen-Zusammenfassung. */
-enum class WeekStyle(val title: String) { DASHBOARD("Dashboard"), POSTER("Poster"), COMPACT("Kompakt") }
+enum class WeekStyle(private val de: String, private val en: String) {
+    DASHBOARD("Dashboard", "Dashboard"), POSTER("Poster", "Poster"), COMPACT("Kompakt", "Compact");
+    val title: String get() = t(de, en)
+}
 
 /** Zeichnet die Teilen-Karten im Story-Format (1080 × 1920) und teilt sie. */
 object Share {
@@ -43,7 +46,7 @@ object Share {
         "ride" to 0xFF1ED67A.toInt(), "run" to 0xFFFF8A3D.toInt(), "swim" to 0xFF3FC1E8.toInt(),
         "strength" to 0xFFB07CFF.toInt(), "other" to 0xFF8B929C.toInt(),
     )
-    val sportNames = mapOf("ride" to "Rad", "run" to "Laufen", "swim" to "Schwimmen", "strength" to "Kraft", "other" to "Sonstiges")
+    val sportNames get() = mapOf("ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"), "swim" to t("Schwimmen", "Swim"), "strength" to t("Kraft", "Strength"), "other" to t("Sonstiges", "Other"))
     private val emojis = mapOf("ride" to "🚴", "run" to "🏃", "swim" to "🏊", "strength" to "🏋️")
 
     private const val GREEN = 0xFF1ED67A.toInt()
@@ -51,7 +54,7 @@ object Share {
     private const val WHITE = 0xFFFFFFFF.toInt()
 
     fun hm(min: Double): String { val m = Math.round(min).toInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
-    private fun f1(v: Double) = String.format(Locale.GERMANY, "%.1f", v)
+    private fun f1(v: Double) = String.format(I18n.locale, "%.1f", v).removeSuffix(".0")
 
     // ---------- Zeichen-Helfer ----------
 
@@ -130,7 +133,7 @@ object Share {
     }
 
     private fun countdown(w: WeekShare) =
-        if (w.daysToRace != null && w.raceName != null) "noch ${w.daysToRace} Tage bis ${w.raceName}" else "getrackt mit atmeo"
+        if (w.daysToRace != null && w.raceName != null) t("noch ${w.daysToRace} Tage bis ${w.raceName}", "${w.daysToRace} days to ${w.raceName}") else t("getrackt mit atmeo", "tracked with atmeo")
 
     // ---------- Woche: Dashboard ----------
 
@@ -146,13 +149,13 @@ object Share {
         g.text("MEINE WOCHE · ${w.range}", l, 236f, 34f, GREY, g.semi, 0.15f)
         val hw = g.text(hm(w.hours * 60), l - 6f, 520f, 300f)
         g.text("h", l + hw + 14f, 510f, 90f, GREEN)
-        g.text("${w.sessions} Einheiten" + (w.daysToRace?.let { " · noch $it Tage bis ${w.raceName ?: "zum Rennen"} 🏁" } ?: ""),
+        g.text(t("${w.sessions} Einheiten", "${w.sessions} sessions") + (w.daysToRace?.let { t(" · noch $it Tage bis ${w.raceName ?: "zum Rennen"} 🏁", " · $it days to ${w.raceName ?: "race day"} 🏁") } ?: ""),
             l, 600f, 42f, 0xFFCFD6DD.toInt(), g.semi, maxW = r - l)
 
         // Tag für Tag
         var top = 650f
         g.tile(l, top, r, top + 320f)
-        g.text("TAG FÜR TAG", l + 36f, top + 58f, 28f, GREY, g.semi, 0.15f)
+        g.text(t("TAG FÜR TAG", "DAY BY DAY"), l + 36f, top + 58f, 28f, GREY, g.semi, 0.15f)
         val maxMin = w.days.maxOf { it.second.values.sum() }.coerceAtLeast(30.0)
         val colW = (r - l - 72f) / 7f
         val base = top + 250f; val maxH = 160f
@@ -198,7 +201,7 @@ object Share {
         drawOrb(g, ox, oy, or, ((w.planPct ?: 0) / 100f), 0xFFFF8A3D.toInt())
         g.text(w.planPct?.let { "$it%" } ?: "–", ox, oy + 16f, 46f, WHITE, align = Paint.Align.CENTER)
         g.text("PLAN", mid + 200f, top + 92f, 26f, GREY, g.semi, 0.12f)
-        g.text(if (w.planTotal != null) "${w.planDone} von ${w.planTotal}" else "kein Plan", mid + 200f, top + 152f, 58f)
+        g.text(if (w.planTotal != null) t("${w.planDone} von ${w.planTotal}", "${w.planDone} of ${w.planTotal}") else t("kein Plan", "no plan"), mid + 200f, top + 152f, 58f)
 
         // Highlight
         top += 244f
@@ -206,7 +209,7 @@ object Share {
             g.tile(l, top, r, top + 150f, shader = LinearGradient(l, 0f, r, 0f, 0x3A1ED67A, 0x0A1ED67A, Shader.TileMode.CLAMP))
             g.text("🏅", l + 34f, top + 104f, 74f, font = Typeface.DEFAULT)
             g.text("HIGHLIGHT", l + 140f, top + 56f, 26f, GREY, g.semi, 0.12f)
-            g.text("${w.highlightLabel} · ${f1(w.highlightKm).removeSuffix(",0")} km", l + 140f, top + 116f, 58f, maxW = r - l - 170f)
+            g.text("${w.highlightLabel} · ${f1(w.highlightKm)} km", l + 140f, top + 116f, 58f, maxW = r - l - 170f)
             top += 174f
         }
 
@@ -278,7 +281,7 @@ object Share {
         val l = 80f; val r = W - 80f
         g.text("atmeo · WOCHE ${w.weekNo}", l, 190f, 34f, GREEN, g.semi, 0.15f)
         w.motto.split("\n").forEachIndexed { i, line -> g.text(line, l, 400f + i * 170f, 196f, maxW = r - l) }
-        val stats = listOf(hm(w.hours * 60) to "TRAINING", w.sessions.toString() to "EINHEITEN", (w.ctl?.let { Math.round(it).toString() } ?: "–") to "FITNESS")
+        val stats = listOf(hm(w.hours * 60) to t("TRAINING", "TRAINING"), w.sessions.toString() to t("EINHEITEN", "SESSIONS"), (w.ctl?.let { Math.round(it).toString() } ?: "–") to t("FITNESS", "FITNESS"))
         var x = l
         stats.forEach { (v, lab) ->
             val vw = g.text(v, x, 790f, 128f)
@@ -289,7 +292,7 @@ object Share {
         val hlSport = w.highlightSport
         if (w.highlightKm != null && hlSport != null) {
             g.text("${emojis[hlSport] ?: ""} ${w.highlightLabel?.uppercase()}", l, 1290f, 32f, GREY, g.semi, 0.12f)
-            val kw = g.text(f1(w.highlightKm).removeSuffix(",0"), l - 4f, 1520f, 250f, sportColors.getValue(hlSport))
+            val kw = g.text(f1(w.highlightKm), l - 4f, 1520f, 250f, sportColors.getValue(hlSport))
             g.text("km", l + kw + 16f, 1510f, 84f)
         } else {
             g.text("TRAININGSZEIT", l, 1290f, 32f, GREY, g.semi, 0.12f)
@@ -307,7 +310,7 @@ object Share {
         g.text(legend, l, 1656f, 32f, GREY, g.semi, maxW = r - l)
 
         g.logo(l, H - 112f, 56f)
-        g.text(countdown(w) + " · getrackt mit atmeo", l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
+        g.text(countdown(w) + t(" · getrackt mit atmeo", " · tracked with atmeo"), l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
         return bmp
     }
 
@@ -323,13 +326,13 @@ object Share {
         g.text("DEINE WOCHE · ${w.range}", l, 290f, 40f, GREY, g.semi, 0.08f)
         val hw = g.text(hm(w.hours * 60), l - 8f, 640f, 320f)
         g.text("h", l + hw + 18f, 640f, 90f, GREEN, g.semi)
-        g.text("Trainingszeit diese Woche", l, 760f, 64f, WHITE, g.semi)
+        g.text(t("Trainingszeit diese Woche", "Training time this week"), l, 760f, 64f, WHITE, g.semi)
         val stats = buildList {
-            add("EINHEITEN" to w.sessions.toString())
-            if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to "${f1(w.highlightKm).removeSuffix(",0")} km")
-            if (w.planPct != null) add("PLAN ERFÜLLT" to "${w.planPct} %")
-            w.sleepAvgMin?.let { add("Ø SCHLAF" to hm(it) + " h") }
-            w.ctl?.let { add("FITNESS" to "${Math.round(it)} CTL") }
+            add(t("EINHEITEN", "SESSIONS") to w.sessions.toString())
+            if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to "${f1(w.highlightKm)} km")
+            if (w.planPct != null) add(t("PLAN ERFÜLLT", "PLAN DONE") to "${w.planPct} %")
+            w.sleepAvgMin?.let { add(t("Ø SCHLAF", "AVG SLEEP") to hm(it) + " h") }
+            w.ctl?.let { add(t("FITNESS", "FITNESS") to "${Math.round(it)} CTL") }
             w.sports.firstOrNull()?.let { add((sportNames[it.first] ?: "").uppercase() to hm(it.second * 60) + " h") }
         }.take(6)
         val colW = (r - l - 30f) / 2
@@ -341,7 +344,7 @@ object Share {
         }
         g.round(l, H - 230f, l + 90f, H - 222f, GREEN, 4f)
         g.text(countdown(w), l, H - 160f, 38f, GREY, g.semi, 0.04f)
-        g.text("getrackt mit atmeo", l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
+        g.text(t("getrackt mit atmeo", "tracked with atmeo"), l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
         return bmp
     }
 
@@ -377,7 +380,7 @@ object Share {
             g.text(v, r - 36f, y + 86f, 60f, align = Paint.Align.RIGHT)
             y += 150f
         }
-        g.text(w?.let { "Woche ${it.range} · " + countdown(it) } ?: "getrackt mit atmeo", l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
+        g.text(w?.let { t("Woche ${it.range} · ", "Week ${it.range} · ") + countdown(it) } ?: t("getrackt mit atmeo", "tracked with atmeo"), l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
         return bmp
     }
 
@@ -420,13 +423,13 @@ object Share {
             g.text("Meiste Zeit in Zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %", l + 36f, y + 178f, 34f, colors[top.index % colors.size], g.semi)
             y += 234f
         }
-        zoneTile("PULSZONEN", a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
-        zoneTile("LEISTUNGSZONEN", a.powerZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt()))
+        zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
+        zoneTile(t("LEISTUNGSZONEN", "POWER ZONES"), a.powerZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt()))
         if (a.extras.isNotEmpty()) {
             val n = a.extras.size.coerceAtMost(((H - 300f - y - 90f) / 80f).toInt()).coerceAtLeast(0)
             if (n > 0) {
                 g.tile(l, y, r, y + 90f + n * 80f)
-                g.text("ÜBUNGEN", l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+                g.text(t("ÜBUNGEN", "EXERCISES"), l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
                 a.extras.take(n).forEachIndexed { i, (name, v) ->
                     val ly = y + 128f + i * 80f
                     val vw = g.measure(v, 40f)
@@ -438,7 +441,7 @@ object Share {
         }
         if (a.feel != null && y < H - 340f) {
             g.tile(l, y, r, y + 140f)
-            g.text("GEFÜHL", l + 36f, y + 56f, 28f, GREY, g.semi, 0.12f)
+            g.text(t("GEFÜHL", "FEEL"), l + 36f, y + 56f, 28f, GREY, g.semi, 0.12f)
             g.text(a.feel, l + 36f, y + 112f, 44f, WHITE, g.semi, maxW = r - l - 72f)
         }
         g.text(a.footer, l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
@@ -464,6 +467,6 @@ object Share {
         val send = Intent(Intent.ACTION_SEND).setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, "Teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

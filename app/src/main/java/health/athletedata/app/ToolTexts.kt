@@ -258,9 +258,13 @@ object ToolTexts {
 
     /** Text für ein Tool – bekannte Tools übersetzt, neue Tools mit automatisch gebautem deutschen Titel. */
     fun of(name: String, providerId: String?): Text {
-        de[name]?.let { return it }
+        if (!I18n.en) de[name]?.let { return it }
         val rest = if (providerId != null) name.removePrefix(providerId + "_") else name
         val tokens = rest.split('_').filter { it !in setOf("get", "list") }
+        if (I18n.en) {
+            val en = tokens.joinToString(" ").replace("hrv", "HRV").replace("vo2", "VO2").replace("ftp", "FTP")
+            return Text(en.replaceFirstChar { it.uppercase() }, "")
+        }
         val verb = tokens.firstOrNull { it in verbs }?.let { verbs[it] }
         val words = tokens.filter { it !in verbs }.map { nouns[it] ?: it }
         val base = words.joinToString(" ").replaceFirstChar { it.uppercase() }

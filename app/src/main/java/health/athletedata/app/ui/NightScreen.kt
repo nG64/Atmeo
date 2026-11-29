@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,8 +58,8 @@ fun NightScreen(vm: AppViewModel, night: JSONObject, onBack: () -> Unit) {
     val timeline by vm.night.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = TextPrimary) }
-            Caps("Schlaf")
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Schlaf", "Sleep"))
         }
         NightContent(night, if (isGarmin) timeline else null)
     }
@@ -68,14 +69,14 @@ private fun nightTitle(n: JSONObject): String {
     val d = n.str("date") ?: return ""
     return runCatching {
         val wake = java.time.LocalDate.parse(d)
-        "Nacht ${shortWeekday(wake.minusDays(1).toString())} → ${prettyDate(d)}"
+        t("Nacht ${shortWeekday(wake.minusDays(1).toString())} → ${prettyDate(d)}", "Night ${shortWeekday(wake.minusDays(1).toString())} → ${prettyDate(d)}")
     }.getOrDefault(prettyDate(d))
 }
 
-private val ratingDe = mapOf("excellent" to ("Sehr gut" to RecGreen), "good" to ("Gut" to RecGreen), "fair" to ("Mittel" to RecYellow), "poor" to ("Schwach" to RecRed))
-private val factorDe = listOf(
-    "duration" to "Dauer", "deep" to "Tiefschlaf", "light" to "Leichtschlaf", "rem" to "REM",
-    "awakenings" to "Aufwachen", "restlessness" to "Unruhe", "stress" to "Stress",
+private val ratingDe get() = mapOf("excellent" to (t("Sehr gut", "Excellent") to RecGreen), "good" to (t("Gut", "Good") to RecGreen), "fair" to (t("Mittel", "Fair") to RecYellow), "poor" to (t("Schwach", "Poor") to RecRed))
+private val factorDe get() = listOf(
+    "duration" to t("Dauer", "Duration"), "deep" to t("Tiefschlaf", "Deep sleep"), "light" to t("Leichtschlaf", "Light sleep"), "rem" to "REM",
+    "awakenings" to t("Aufwachen", "Awakenings"), "restlessness" to t("Unruhe", "Restlessness"), "stress" to "Stress",
 )
 
 @Composable
@@ -90,25 +91,25 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
             Caps(nightTitle(n))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DialStat("Schlaf", score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp, info = Info.SLEEP_SCORE)
+                DialStat(t("Schlaf", "Sleep"), score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 130.dp, info = Info.SLEEP_SCORE)
                 Spacer(Modifier.width(18.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Metric("Geschlafen", minutesToHm(n.num("asleep_min")) + " h")
-                    Metric("Im Bett", "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", size = 20)
+                    Metric(t("Geschlafen", "Asleep"), minutesToHm(n.num("asleep_min")) + " h")
+                    Metric(t("Im Bett", "In bed"), "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", size = 20)
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Gemessen mit ${sourceLabel(n.str("source")) ?: "–"}", color = TextSecondary, fontSize = 12.sp)
+            Text(t("Gemessen mit ${sourceLabel(n.str("source")) ?: "–"}", "Measured with ${sourceLabel(n.str("source")) ?: "–"}"), color = TextSecondary, fontSize = 12.sp)
         }
 
         // Schlafverlauf
         if (timeline != null) {
             DarkCard {
-                Caps("Schlafverlauf", info = Info.HYPNOGRAM)
+                Caps(t("Schlafverlauf", "Sleep timeline"), info = Info.HYPNOGRAM)
                 Spacer(Modifier.height(12.dp))
                 when (timeline) {
                     is Load.Ok -> Hypnogram(timeline.value)
-                    is Load.Error -> Text("Verlauf nicht verfügbar.", color = TextSecondary, fontSize = 13.sp)
+                    is Load.Error -> Text(t("Verlauf nicht verfügbar.", "History not available."), color = TextSecondary, fontSize = 13.sp)
                     else -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = SleepPurple, modifier = Modifier.size(28.dp))
                     }
@@ -118,15 +119,15 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
 
         // Phasen
         val stages = listOf(
-            Triple("Tiefschlaf", n.num("deep_min") ?: 0.0, StageDeep),
-            Triple("Leichtschlaf", n.num("light_min") ?: 0.0, StageLight),
+            Triple(t("Tiefschlaf", "Deep sleep"), n.num("deep_min") ?: 0.0, StageDeep),
+            Triple(t("Leichtschlaf", "Light sleep"), n.num("light_min") ?: 0.0, StageLight),
             Triple("REM", n.num("rem_min") ?: 0.0, StageRem),
-            Triple("Wach", n.num("awake_min") ?: 0.0, StageAwake),
+            Triple(t("Wach", "Awake"), n.num("awake_min") ?: 0.0, StageAwake),
         )
         val total = stages.sumOf { it.second }
         if (total > 0) {
             DarkCard {
-                Caps("Schlafphasen", info = Info.STAGES)
+                Caps(t("Schlafphasen", "Sleep stages"), info = Info.STAGES)
                 Spacer(Modifier.height(12.dp))
                 StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
                 Spacer(Modifier.height(8.dp))
@@ -147,7 +148,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
             val items = factorDe.mapNotNull { (k, l) -> f.str(k)?.let { l to (ratingDe[it.lowercase()] ?: (it to TextSecondary)) } }
             if (items.isNotEmpty()) {
                 DarkCard {
-                    Caps("Bewertung", info = Info.SLEEP_RATING)
+                    Caps(t("Bewertung", "Rating"), info = Info.SLEEP_RATING)
                     Spacer(Modifier.height(4.dp))
                     items.forEachIndexed { i, (label, r) ->
                         if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp)
@@ -163,20 +164,20 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
         // Werte in der Nacht
         val vit = buildList {
             (n.num("sleep_hrv_ms") ?: n.num("hrv_ms"))?.let { add("HRV" to "${it.fmt()} ms") }
-            n.num("resting_hr")?.let { add("Ruhepuls" to "${it.fmt()} bpm") }
-            n.num("lowest_hr")?.let { add("Tiefster Puls" to "${it.fmt()} bpm") }
-            n.num("avg_sleep_hr")?.let { add("Ø Puls" to "${it.fmt()} bpm") }
-            n.num("spo2_avg")?.let { add("Ø SpO₂" to "${it.fmt()} %") }
-            n.num("spo2_min")?.let { add("Min. SpO₂" to "${it.fmt()} %") }
-            n.num("respiratory_rate")?.let { add("Atmung" to "${it.fmt(1)} /min") }
-            n.num("latency_min")?.let { add("Einschlafzeit" to "${it.fmt()} min") }
-            n.num("awakenings")?.let { add("Aufgewacht" to "${it.fmt()}×") }
-            n.num("efficiency_pct")?.let { add("Effizienz" to "${it.fmt()} %") }
-            n.num("sleep_debt_min")?.let { add("Schlafschuld" to minutesToHm(it) + " h") }
+            n.num("resting_hr")?.let { add(t("Ruhepuls", "Resting HR") to "${it.fmt()} bpm") }
+            n.num("lowest_hr")?.let { add(t("Tiefster Puls", "Lowest HR") to "${it.fmt()} bpm") }
+            n.num("avg_sleep_hr")?.let { add(t("Ø Puls", "Avg HR") to "${it.fmt()} bpm") }
+            n.num("spo2_avg")?.let { add(t("Ø SpO₂", "Avg SpO₂") to "${it.fmt()} %") }
+            n.num("spo2_min")?.let { add(t("Min. SpO₂", "Min SpO₂") to "${it.fmt()} %") }
+            n.num("respiratory_rate")?.let { add(t("Atmung", "Breathing") to "${it.fmt(1)} /min") }
+            n.num("latency_min")?.let { add(t("Einschlafzeit", "Time to fall asleep") to "${it.fmt()} min") }
+            n.num("awakenings")?.let { add(t("Aufgewacht", "Awakenings") to "${it.fmt()}×") }
+            n.num("efficiency_pct")?.let { add(t("Effizienz", "Efficiency") to "${it.fmt()} %") }
+            n.num("sleep_debt_min")?.let { add(t("Schlafschuld", "Sleep debt") to minutesToHm(it) + " h") }
         }
         if (vit.isNotEmpty()) {
             DarkCard {
-                Caps("Werte in der Nacht")
+                Caps(t("Werte in der Nacht", "Values during the night"))
                 vit.chunked(3).forEach { row ->
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -194,7 +195,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
 @Composable
 private fun Hypnogram(rec: JSONObject) {
     val map = rec.optJSONObject("sleepLevelsMap") ?: run {
-        Text("Kein Verlauf gespeichert.", color = TextSecondary, fontSize = 13.sp); return
+        Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = 13.sp); return
     }
     data class Seg(val level: Int, val start: Long, val end: Long)
     val levels = listOf("awake" to 0, "rem" to 1, "light" to 2, "deep" to 3)
@@ -206,7 +207,7 @@ private fun Hypnogram(rec: JSONObject) {
             Seg(lvl, o.optLong("startTimeInSeconds"), o.optLong("endTimeInSeconds"))
         }
     }.sortedBy { it.start }
-    if (segs.isEmpty()) { Text("Kein Verlauf gespeichert.", color = TextSecondary, fontSize = 13.sp); return }
+    if (segs.isEmpty()) { Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = 13.sp); return }
     val t0 = segs.minOf { it.start }; val t1 = segs.maxOf { it.end }
     val span = (t1 - t0).coerceAtLeast(1).toFloat()
     val zone = java.time.ZoneId.systemDefault()
@@ -214,7 +215,7 @@ private fun Hypnogram(rec: JSONObject) {
 
     Row {
         Column(Modifier.width(62.dp).height(160.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-            listOf("Wach", "REM", "Leicht", "Tief").forEachIndexed { i, l -> Text(l, color = colors[i], fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+            listOf(t("Wach", "Awake"), "REM", t("Leicht", "Light"), t("Tief", "Deep")).forEachIndexed { i, l -> Text(l, color = colors[i], fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
         }
         Canvas(Modifier.weight(1f).height(160.dp)) {
             val rowH = size.height / 4

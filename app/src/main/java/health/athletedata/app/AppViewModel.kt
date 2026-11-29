@@ -97,8 +97,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrNull()
             val msg = health.athletedata.app.notify.NotificationPlanner.morning(r, p, today)
                 ?: health.athletedata.app.notify.Message(
-                    health.athletedata.app.notify.Channels.MORNING, 999, "Benachrichtigungen funktionieren ✓",
-                    "Deine Bereitschaft für heute ist noch nicht berechnet.",
+                    health.athletedata.app.notify.Channels.MORNING, 999, t("Benachrichtigungen funktionieren ✓", "Notifications are working ✓"),
+                    t("Deine Bereitschaft für heute ist noch nicht berechnet.", "Your readiness for today hasn't been calculated yet."),
                 )
             health.athletedata.app.notify.Notifier.show(getApplication(), msg)
         }
@@ -190,7 +190,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loadMilestones()
             val cur = (_today.value as? Load.Ok)?.value
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
-                _today.value = Load.Error(errors.firstOrNull() ?: "Keine Daten")
+                _today.value = Load.Error(errors.firstOrNull() ?: t("Keine Daten", "No data"))
             } else {
                 _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false, savedAt = null)
                 prefetch()
@@ -325,7 +325,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { o.put("power365", client.callTool("get_power_curve", JSONObject().put("window_days", 365))) }
                 runCatching { o.put("pace90", client.callTool("get_pace_curve", JSONObject().put("window_days", 90))) }
                 runCatching { o.put("pace365", client.callTool("get_pace_curve", JSONObject().put("window_days", 365))) }
-                if (o.length() == 0) throw McpException("Keine Bestwerte verfügbar")
+                if (o.length() == 0) throw McpException(t("Keine Bestwerte verfügbar", "No bests available"))
                 withContext(Dispatchers.IO) { cache.put("curves", o.toString()) }
                 o
             }
@@ -376,7 +376,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val g = Season.parseGoal(goals)
         val o = seasonOverrides()
         val date = o.date.takeIf { it.isNotBlank() }?.let { parseUserDate(it) } ?: g.date ?: return null
-        val name = o.name.ifBlank { g.name ?: "Zielrennen" }
+        val name = o.name.ifBlank { g.name ?: t("Zielrennen", "Goal race") }
         val target = o.targetCtl.replace(',', '.').toDoubleOrNull() ?: g.targetCtl ?: return null
         val points = Season.dayPoints(history)
         val today = java.time.LocalDate.now()
@@ -440,7 +440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }))
                 withContext(Dispatchers.IO) { cache.put("history", histJson.toString()) }
                 buildSeason(goals, rowsOf(histJson), plan)
-                    ?: throw McpException("Kein Zielrennen gefunden. Du kannst es in den Einstellungen eintragen.")
+                    ?: throw McpException(t("Kein Zielrennen gefunden. Du kannst es in den Einstellungen eintragen.", "No goal race found. You can enter one in the settings."))
             }.onSuccess {
                 _season.value = Load.Ok(it)
                 health.athletedata.app.widget.TodayWidget.refresh(getApplication())
@@ -471,7 +471,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 val rec = res.optJSONArray("records")?.let { arr ->
                     (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("calendarDate") == date }
-                } ?: throw McpException("Kein Garmin-Schlafverlauf für diese Nacht")
+                } ?: throw McpException(t("Kein Garmin-Schlafverlauf für diese Nacht", "No Garmin sleep timeline for this night"))
                 rec.also { nightCache[date] = it }
             }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
         }
@@ -497,7 +497,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         rpe?.let { put("rpe", it) }; feel?.let { put("feel", it) }
                     }
                 }
-                "Gespeichert"
+                t("Gespeichert", "Saved")
             }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
         }
     }
@@ -737,7 +737,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val hist = runCatching { JSONObject(prefs.getString("pred_hist_$distance", "{}")!!) }.getOrDefault(JSONObject())
                 val list = hist.keys().asSequence().map { it to hist.optDouble(it) }.sortedBy { it.first }.toList()
                 val note = when {
-                    o.optBoolean("durability_widened") -> "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (${o.optDouble("longest_run_km_90d").let { if (it.isNaN()) "?" else it.toString().replace('.', ',') }} km) noch kurz ist."
+                    o.optBoolean("durability_widened") -> t("Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (${o.optDouble("longest_run_km_90d").let { if (it.isNaN()) "?" else it.toString().replace('.', ',') }} km) noch kurz ist.", "The slow end is wide because your longest run in 90 days (${o.optDouble("longest_run_km_90d").let { if (it.isNaN()) "?" else it.toString() }} km) is still short.")
                     else -> null
                 }
                 return Prediction(distance, band.optString("low"), band.optString("high"), o.optString("centre").takeIf { it.isNotBlank() }, note, list)
@@ -813,7 +813,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (results.isEmpty()) {
                 val cur = _trends.value
-                _trends.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error("Trends konnten nicht geladen werden.")
+                _trends.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(t("Trends konnten nicht geladen werden.", "Trends could not be loaded."))
                 return@launch
             }
             val all = merged()
@@ -876,7 +876,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val sleep = runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull()
                 val pmc = runCatching { fetch("pmc", "get_pmc_status") }.getOrNull()
                 recapOf(summary, sessions, sleep, pmc, start).also {
-                    if (it.pages.isEmpty()) throw McpException("Für diese Woche gibt es noch keine Daten.")
+                    if (it.pages.isEmpty()) throw McpException(t("Für diese Woche gibt es noch keine Daten.", "There is no data for this week yet."))
                 }
             }.onSuccess { _recap.value = Load.Ok(it) }
                 .onFailure { e -> val c = _recap.value; _recap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }

@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.t
 import androidx.compose.foundation.layout.widthIn
 import android.content.Intent
 import android.net.Uri
@@ -272,10 +273,10 @@ fun StatLine(
 fun compareText(value: Double?, baseline: Double?, higherIsBetter: Boolean, decimals: Int = 0): Pair<String?, Color> {
     if (value == null || baseline == null) return null to TextSecondary
     val d = value - baseline
-    if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) return "= Ø ${baseline.fmt(decimals)}" to TextSecondary
+    if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) return t("= Ø ${baseline.fmt(decimals)}", "= avg ${baseline.fmt(decimals)}") to TextSecondary
     val good = (d > 0) == higherIsBetter
     val arrow = if (d > 0) "▲" else "▼"
-    return "$arrow ${Math.abs(d).fmt(decimals)} ggü. Ø ${baseline.fmt(decimals)}" to (if (good) RecGreen else RecRed)
+    return t("$arrow ${Math.abs(d).fmt(decimals)} ggü. Ø ${baseline.fmt(decimals)}", "$arrow ${Math.abs(d).fmt(decimals)} vs. avg ${baseline.fmt(decimals)}") to (if (good) RecGreen else RecRed)
 }
 
 /** Horizontaler Balken aus mehreren gewichteten Segmenten. */
@@ -334,7 +335,7 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
         Load.Loading -> Skeleton(modifier)
         is Load.Error -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Caps("Fehler", color = RecRed)
+                Caps(t("Fehler", "Error"), color = RecRed)
                 Spacer(Modifier.height(8.dp))
                 Text(state.message.take(600), color = TextPrimary)
                 Spacer(Modifier.height(16.dp))
@@ -446,7 +447,7 @@ fun JSONObject?.str(key: String): String? =
 fun Double?.fmt(decimals: Int = 0): String = when {
     this == null -> "–"
     decimals == 0 -> Math.round(this).toString()
-    else -> String.format(java.util.Locale.GERMANY, "%.${decimals}f", this)
+    else -> String.format(health.athletedata.app.I18n.locale, "%.${decimals}f", this)
 }
 
 fun minutesToHm(min: Double?): String {
@@ -455,15 +456,20 @@ fun minutesToHm(min: Double?): String {
     return "${m / 60}:${"%02d".format(m % 60)}"
 }
 
-private val weekdays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-private val months = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+private val weekdaysDe = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+private val weekdaysEn = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val monthsDe = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+private val monthsEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val weekdays get() = if (health.athletedata.app.I18n.en) weekdaysEn else weekdaysDe
+private val months get() = if (health.athletedata.app.I18n.en) monthsEn else monthsDe
 
 /** "2026-11-27" → "Fr, 27. Nov" */
 fun prettyDate(iso: String?): String {
     if (iso == null) return ""
     return runCatching {
         val d = java.time.LocalDate.parse(iso.take(10))
-        "${weekdays[d.dayOfWeek.value - 1]}, ${d.dayOfMonth}. ${months[d.monthValue - 1]}"
+        if (health.athletedata.app.I18n.en) "${weekdays[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${months[d.monthValue - 1]}"
+        else "${weekdays[d.dayOfWeek.value - 1]}, ${d.dayOfMonth}. ${months[d.monthValue - 1]}"
     }.getOrDefault(iso)
 }
 
@@ -473,17 +479,19 @@ fun shortWeekday(iso: String?): String = runCatching {
 
 // ---------- Sportarten ----------
 
-data class SportStyle(val name: String, val color: Color, val icon: ImageVector)
+data class SportStyle(val nameDe: String, val color: Color, val icon: ImageVector, val nameEn: String = nameDe) {
+    val name: String get() = health.athletedata.app.t(nameDe, nameEn)
+}
 
 private val sportStyles = mapOf(
-    "ride" to SportStyle("Radfahren", Teal, Icons.Filled.DirectionsBike),
-    "run" to SportStyle("Laufen", Color(0xFFFF8A3D), Icons.Filled.DirectionsRun),
-    "swim" to SportStyle("Schwimmen", LoadBlue, Icons.Filled.Pool),
-    "strength" to SportStyle("Kraft", Color(0xFFB07CFF), Icons.Filled.FitnessCenter),
-    "walk" to SportStyle("Gehen", Color(0xFF9BD34C), Icons.Filled.DirectionsWalk),
-    "hike" to SportStyle("Wandern", Color(0xFF9BD34C), Icons.Filled.DirectionsWalk),
-    "row" to SportStyle("Rudern", Color(0xFFFF5CA8), Icons.Filled.Rowing),
-    "rest" to SportStyle("Ruhetag", TextSecondary, Icons.Filled.Hotel),
+    "ride" to SportStyle("Radfahren", nameEn = "Cycling", color = Teal, icon = Icons.Filled.DirectionsBike),
+    "run" to SportStyle("Laufen", nameEn = "Running", color = Color(0xFFFF8A3D), icon = Icons.Filled.DirectionsRun),
+    "swim" to SportStyle("Schwimmen", nameEn = "Swimming", color = LoadBlue, icon = Icons.Filled.Pool),
+    "strength" to SportStyle("Kraft", nameEn = "Strength", color = Color(0xFFB07CFF), icon = Icons.Filled.FitnessCenter),
+    "walk" to SportStyle("Gehen", nameEn = "Walking", color = Color(0xFF9BD34C), icon = Icons.Filled.DirectionsWalk),
+    "hike" to SportStyle("Wandern", nameEn = "Hiking", color = Color(0xFF9BD34C), icon = Icons.Filled.DirectionsWalk),
+    "row" to SportStyle("Rudern", nameEn = "Rowing", color = Color(0xFFFF5CA8), icon = Icons.Filled.Rowing),
+    "rest" to SportStyle("Ruhetag", nameEn = "Rest day", color = TextSecondary, icon = Icons.Filled.Hotel),
 )
 
 fun sport(s: String): SportStyle = sportStyles[s.lowercase()] ?: SportStyle(s, TextSecondary, Icons.Filled.SportsScore)
@@ -524,7 +532,7 @@ fun LineChart(
 ) {
     val present = values.filterNotNull()
     if (present.isEmpty()) {
-        Text("Keine Werte im Zeitraum.", color = TextSecondary, fontSize = 13.sp)
+        Text(t("Keine Werte im Zeitraum.", "No values in this period."), color = TextSecondary, fontSize = 13.sp)
         return
     }
     val all = present + listOfNotNull(reference)
@@ -608,7 +616,7 @@ fun LineChart(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("- - -", color = TextSecondary, fontSize = 11.sp)
                 Spacer(Modifier.width(6.dp))
-                Text("Dein Durchschnitt (${format(reference)})", color = TextSecondary, fontSize = 11.sp)
+                Text(t("Dein Durchschnitt (${format(reference)})", "Your average (${format(reference)})"), color = TextSecondary, fontSize = 11.sp)
             }
         }
     }

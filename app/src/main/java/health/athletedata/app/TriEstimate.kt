@@ -75,25 +75,25 @@ object TriEstimate {
         fun pace(sec: Double) = "${(sec / 60).toInt()}:${"%02d".format((sec % 60).toInt())}"
         fun pct(v: Double) = Math.round(v * 100)
         val legs = listOf(
-            Leg("swim", "Schwimmen ${fmtKm(i.swimKm)}", swim, "${pace(swimPace.low)}–${pace(swimPace.high)} /100 m"),
-            Leg("t1", "Wechsel 1", t1, if (long) "Zelt, Neo aus, Radschuhe" else "Neo aus, Helm auf"),
-            Leg("ride", "Rad ${fmtKm(i.bikeKm)}", bike,
+            Leg("swim", t("Schwimmen ${fmtKm(i.swimKm)}", "Swim ${fmtKm(i.swimKm)}"), swim, "${pace(swimPace.low)}–${pace(swimPace.high)} /100 m"),
+            Leg("t1", t("Wechsel 1", "Transition 1"), t1, if (long) t("Zelt, Neo aus, Radschuhe", "Tent, wetsuit off, bike shoes") else t("Neo aus, Helm auf", "Wetsuit off, helmet on")),
+            Leg("ride", t("Rad ${fmtKm(i.bikeKm)}", "Bike ${fmtKm(i.bikeKm)}"), bike,
                 "${Math.round(pLow)}–${Math.round(pHigh)} W · ${f1(i.bikeKm / (bike.high / 3600))}–${f1(i.bikeKm / (bike.low / 3600))} km/h"),
-            Leg("t2", "Wechsel 2", t2, "Rad abstellen, Laufschuhe"),
-            Leg("run", "Laufen ${fmtKm(i.runKm)}", run, "${pace(run.low / i.runKm)}–${pace(run.high / i.runKm)} /km"),
+            Leg("t2", t("Wechsel 2", "Transition 2"), t2, t("Rad abstellen, Laufschuhe", "Rack the bike, running shoes")),
+            Leg("run", t("Laufen ${fmtKm(i.runKm)}", "Run ${fmtKm(i.runKm)}"), run, "${pace(run.low / i.runKm)}–${pace(run.high / i.runKm)} /km"),
         )
         val total = legs.map { it.time }.reduce { a, b -> a + b }
         val assumptions = listOf(
-            "Schwimmen: Schwellen-Pace ${pace(css)} /100 m plus ${sa.toInt()}–${sb.toInt()} s",
-            "Rad: ${pct(fa)}–${pct(fb)} % der FTP (${Math.round(ftp)} W → ${Math.round(pLow)}–${Math.round(pHigh)} W), " +
-                (if (i.weightKg == null) "75 kg angenommen" else "${Math.round(mass - 10)} kg") + " + 10 kg Rad, ${Math.round(i.climbM)} Höhenmeter",
-            "Laufen: Prognose für einen frischen Lauf plus ${pct(ra - 1)}–${pct(rb - 1)} % für die Ermüdung nach dem Rad",
-            "Wechsel: ${hm(t1.low + t2.low).removePrefix("0:")}–${hm(t1.high + t2.high).removePrefix("0:")} Minuten zusammen",
+            t("Schwimmen: Schwellen-Pace ${pace(css)} /100 m plus ${sa.toInt()}–${sb.toInt()} s", "Swim: threshold pace ${pace(css)} /100 m plus ${sa.toInt()}–${sb.toInt()} s"),
+            t("Rad: ${pct(fa)}–${pct(fb)} % der FTP (${Math.round(ftp)} W → ${Math.round(pLow)}–${Math.round(pHigh)} W), ", "Bike: ${pct(fa)}–${pct(fb)} % of FTP (${Math.round(ftp)} W → ${Math.round(pLow)}–${Math.round(pHigh)} W), ") +
+                (if (i.weightKg == null) t("75 kg angenommen", "75 kg assumed") else "${Math.round(mass - 10)} kg") + t(" + 10 kg Rad, ${Math.round(i.climbM)} Höhenmeter", " + 10 kg bike, ${Math.round(i.climbM)} m elevation"),
+            t("Laufen: Prognose für einen frischen Lauf plus ${pct(ra - 1)}–${pct(rb - 1)} % für die Ermüdung nach dem Rad", "Run: prediction for a fresh run plus ${pct(ra - 1)}–${pct(rb - 1)} % for fatigue after the bike"),
+            t("Wechsel: ${hm(t1.low + t2.low).removePrefix("0:")}–${hm(t1.high + t2.high).removePrefix("0:")} Minuten zusammen", "Transitions: ${hm(t1.low + t2.low).removePrefix("0:")}–${hm(t1.high + t2.high).removePrefix("0:")} minutes in total"),
         )
         return Result(legs, total, assumptions)
     }
 
-    private fun f1(v: Double) = String.format(java.util.Locale.GERMANY, "%.1f", v)
+    private fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
     private fun fmtKm(km: Double) = (if (abs(km - Math.round(km)) < 0.05) Math.round(km).toString() else f1(km)) + " km"
 
     fun hm(sec: Double): String {

@@ -1,0 +1,91 @@
+package health.athletedata.app.ui
+
+/** Englische Fassung der Erklärtexte (Titel to Text). */
+object InfoEn {
+    val map: Map<Info, Pair<String, String>> = mapOf(
+        Info.SLEEP_SCORE to ("Sleep score" to
+            "The rating of your night from 0 to 100, calculated by your device (e.g. Garmin). It sums up duration, deep and REM sleep, interruptions and stress during the night.\n\n80–100: restful · 60–79: okay · below 60: rather poor."),
+        Info.READINESS to ("Readiness" to
+            "athletedata's answer to the question: how hard can you train today?\n\nIt starts from your recovery and deducts points if your training load has been very high recently.\n\n90+: train hard · 57–89: normal · 50–56: easy · below 50: prioritise recovery.\n\nImportant: the scale is tailored to you – around 65 is your normal, not “half fit”."),
+        Info.RECOVERY to ("Recovery" to
+            "How well your body has recovered – from body signals only: HRV and resting heart rate compared with your 60-day average, plus sleep and sleep debt. Recent training is not included here; readiness adds that."),
+        Info.INFLUENCES to ("What affects your recovery" to
+            "How many points (pts) each factor contributes to your recovery. Green bars raise it, red bars pull it down. The numbers on the right are points, not hours – the actual measurement is shown in small print under the name.\n\nExample: an HRV clearly above your average adds points, a high sleep debt costs points."),
+        Info.RECOMMENDATION to ("Recommendation" to
+            "athletedata's daily recommendation based on HRV, resting heart rate and sleep. It tells you whether you can do your plan as written or should rather scale back.\n\nHow you feel matters more than the number – it is a guide."),
+        Info.FITNESS to ("Fitness (CTL)" to
+            "Your average training over roughly the last 6 weeks. It rises slowly when you train regularly and falls slowly during breaks – the size of your “engine”, so to speak.\n\nThe number has no maximum and can only be compared with your own values."),
+        Info.FATIGUE to ("Fatigue (ATL)" to
+            "Your average training over roughly the last 7 days. It reacts quickly: it rises sharply after hard days and drops quickly after easy ones."),
+        Info.FORM to ("Form (TSB)" to
+            "Form = fitness − fatigue. It shows how fresh or tired you are right now.\n\nabove +25: very fresh (losing fitness over time)\n+5 to +25: fresh, ideal for racing\n−10 to +5: neutral\n−30 to −10: productive training zone\nbelow −30: high load, risk of overreaching\n\nThe orb shows your form at the start of the day – today's training is not included yet."),
+        Info.PMC to ("Training status" to
+            "Fitness, fatigue and form together describe your training status.\n\n“Ramp” is how much your fitness rises per week. Up to about +5 per week is considered well tolerated; much more raises the risk of injury.\n\n“Fitness compared to the year” shows where you are today between your lowest and highest value of the last 12 months."),
+        Info.ZONES to ("Your zones today" to
+            "Your heart rate and power ranges for today. If you are well recovered they are shifted up slightly (max. 5 %), if you are tired a little down.\n\nZ1 recovery · Z2 endurance · Z3 tempo · Z4 threshold · Z5+ hard.\nIf your planned session has its own targets, those apply."),
+        Info.LOAD to ("Load" to
+            "How demanding a session was for your body, similar to TSS in TrainingPeaks. It depends on duration and intensity: one hour right at your threshold gives about 100.\n\nFitness, fatigue and form are calculated from this load. Garmin uses a different scale (training load) – both are correct."),
+        Info.SESSIONS to ("Sessions today" to
+            "All sessions recorded today from your connected apps (e.g. Garmin, Rouvy, Hevy); duplicate recordings are merged. Tap to open the details.\n\n“✓ Plan” marks the session that belongs to your training plan."),
+        Info.SEASON to ("Goal race" to
+            "Fitness: your current value.\nTarget today: where you should be today according to the target curve.\nGoal: the fitness you want to reach by race day.\n\nThe target curve rises evenly from the start of the season to the goal at the end of the peak phase. Being a few points below is normal, e.g. after recovery weeks."),
+        Info.ARC to ("Training arc" to
+            "Solid line: your actual fitness.\nDashed: the target curve up to the race.\nGreen line: your goal.\nBars: load per week – white done, grey planned.\nColoured areas: training phases."),
+        Info.PHASES to ("Training phases" to
+            "Base: lots of easy training to build the engine.\nBuild: more race-like, intense sessions.\nPeak: highest load, race-specific.\nTaper: less volume so you get fresh.\nRace week: just short activations."),
+        Info.ON_TRACK to ("On track?" to
+            "Needed: how much your fitness has to rise per week from now on to reach the goal in time.\nRecently: how much it actually rose over the last 4 weeks.\nGap: how far you are currently above (+) or below (−) the target curve."),
+        Info.STAGES to ("Sleep stages" to
+            "Deep sleep: physical recovery, muscle repair.\nLight sleep: the largest share, transition between stages.\nREM: dream sleep, important for the mind and learning.\nAwake: short wake phases are completely normal.\n\nTypical: 15–25 % deep, 20–25 % REM."),
+        Info.HYPNOGRAM to ("Sleep timeline" to
+            "Shows which stage you were in during the night. 4–6 cycles per night are normal: deep sleep mainly in the first half of the night, REM phases get longer towards the morning."),
+        Info.SLEEP_RATING to ("Rating" to
+            "Your device's assessment of the individual parts of your night – from “Poor” through “Fair” and “Good” to “Excellent”."),
+        Info.HR_ZONES to ("Heart rate zones" to
+            "How much time you spent in each heart rate range.\n\nZone 1 recovery · Zone 2 endurance · Zone 3 tempo · Zone 4 threshold · Zone 5 maximal.\n\nFor long races, lots of time in zones 1–2 matters most."),
+        Info.POWER_ZONES to ("Power zones" to
+            "How much time you rode in each power range, calculated from your FTP.\n\nZone 2 is your endurance range, zone 4 is around threshold, from zone 5 it gets really hard."),
+        Info.BEST_POWER to ("Best power" to
+            "Your highest average power over different time spans in this session – e.g. the strongest 5 minutes. You only see personal bests when compared with all rides."),
+        Info.ACTIVITY_METRICS to ("Key figures" to
+            "NP (normalised power): watts that reflect the load better than the average, because hard sections count more.\n\nIntensity (IF): NP divided by your FTP. 0.75 is easy, 0.85–0.95 brisk, 1.0 equals one hour flat out.\n\nLoad: see ⓘ at “Sessions today”."),
+        Info.WIND to ("Wind" to
+            "Where the wind came from relative to your direction of travel, as a share of the route – calculated from local wind data and your GPS direction. Headwind = within 60° from the front, tailwind = within 60° from behind."),
+        Info.DISCIPLINES to ("Sports" to
+            "Per sport in the selected period: volume per week, your longest training day and the total.\n\n“Longest day” adds up all sessions of a day – two commutes on one day count as one day.\n\nIf you have a goal race, you also see how close your longest day already is to the race distance. For running a shorter guide value applies, because you usually don't run the full race distance in training.\n\nTap to see all sessions of this sport."),
+        Info.BEST_PACE to ("Best pace" to
+            "Your fastest average pace over different time spans when running – even if the section was part of a longer run. A slow value doesn't mean you can't go faster, only that you didn't in this period."),
+        Info.STRENGTH to ("Strength" to
+            "From your Hevy workouts. For each exercise the best working set of every session is taken, and an estimated one-rep max (1RM) is calculated from it. If it rises, you are getting stronger – even if you do more reps instead of more weight.\n\nExercises without weight (e.g. with a band) show the most reps. Warm-up sets don't count."),
+        Info.BODY to ("Body" to
+            "Weekly averages of the last 13 weeks. Weight only comes from a connected scale, not from profile entries. A falling resting heart rate and a rising HRV over weeks are typical signs of growing endurance fitness."),
+        Info.ROUTES to ("Routes" to
+            "Rides and runs with the same name and similar length (±10 %) are recognised as one route – e.g. your commute. That way you can see directly whether you are getting faster or more efficient on the same route. Wind and traffic lights affect the speed too, of course."),
+        Info.EFFICIENCY to ("Efficiency" to
+            "Average power divided by average heart rate. If you push more watts at the same heart rate, the value rises – a good sign of growing aerobic endurance, largely independent of the wind."),
+        Info.SLEEP_DEBT to ("Sleep debt" to
+            "How much sleep you have been missing compared with your personal sleep need over the last few days – calculated by your device (e.g. Garmin).\n\nShort nights build up sleep debt, longer nights and naps reduce it again. The value applies to the morning after each night.\n\nbelow 1 h: hardly any catching up · 1–3 h: some · over 3 h: clear – then recovery and performance noticeably suffer.\n\nThe chart shows each night individually: how much more (above zero, green) or less (below zero, yellow) you slept than your personal sleep need. It turns red when more than 1.5 hours were missing."),
+        Info.POOL to ("Swim times" to
+            "When you can swim at the pool. The app uses this for planned swim sessions: it shows the opening hours, warns you if the pool is closed that day and finds a slot on “Today” that fits your appointments.\n\nTimes change? Just adjust them here – they are only stored on your phone."),
+        Info.FUELING to ("Fueling" to
+            "Guide values for long sessions based on common sports-science recommendations: up to 2 hours 30–60 g carbs per hour, beyond that 60–90 g (a bit less when running, because the stomach gets shaken more). Plus 500–750 ml fluid per hour, more indoors.\n\nYou can enter your own products (e.g. carb powder or electrolyte tablets) in the settings under “My fueling”. Test new amounts in training, not on race day – your stomach needs to get used to them."),
+        Info.DAY_CHECK to ("Your day" to
+            "Today's appointments from your Google Calendar (athletedata's plan entries don't count as appointments). From these the app calculates free time slots between 6:00 and 21:30 – and for swim sessions, which pool slot still fits (including 10 minutes to change)."),
+        Info.PREDICTION to ("Run prediction" to
+            "The time range athletedata expects for the run distance of your goal race – calculated for a fresh run from your threshold pace and your long runs. In a triathlon you run noticeably slower after the swim and bike.\n\nThe app remembers the middle of the range every day, so over the months you can see whether you are getting faster."),
+        Info.TRI_ESTIMATE to ("Estimated finish time" to
+            "atmeo's own estimate for the whole race – athletedata itself only provides a prediction for the run.\n\nSwim: your threshold pace in the water plus a margin for the distance.\nBike: a share of your FTP that depends on the race length, converted into speed using air resistance, rolling resistance, weight and the course elevation.\nRun: the run prediction plus a margin for fatigue after the bike.\nPlus the transition times.\n\nThe range is deliberately wide. Pacing, fueling, weather and how you feel on the day make a big difference. The app remembers the middle every day – so you can see the estimate drop as you train."),
+        Info.PREP_RACE to ("Preparation races" to
+            "Other races before your main race, as you entered them in athletedata (B or C priority). They also appear as a yellow marker in the training arc.\n\nA preparation race is ideal for testing transitions, fueling and pacing under race conditions."),
+        Info.MILESTONES to ("Milestones" to
+            "Small achievements the app detects automatically:\n\n⏳ Countdown marks to your goal race (e.g. 100 days to go)\n⚡ Power values from the last 90 days that are as good as the best of the whole year\n🏅 Your longest ride, run or swim of the last 4 weeks – if it was this week\n🎯 When you completed at least 90 % of your plan over the last 4 weeks\n\nYou also get new milestones as a notification."),
+        Info.RATING to ("How was it?" to
+            "Your own assessment of the session. Effort (RPE): 1–3 easy, 4–6 medium, 7–8 hard, 9–10 maximal. Plus how you felt afterwards.\n\nThe rating is saved to athletedata. Your athletedata coach reads it, and it feeds into the assessment of your readiness."),
+        Info.WARNING to ("Early warning" to
+            "Only appears if your HRV is clearly below or your resting heart rate clearly above your 60-day normal range (or the sleep score clearly below it) – within the last two days.\n\nThis is often the first sign of an infection or too much load, sometimes just alcohol, heat or a short night. How you feel matters more than the number."),
+        Info.WEATHER to ("Commute weather" to
+            "The forecast for your commutes: morning (5–9) and afternoon (15–19). Before 9:00 you see today, after that tomorrow.\n\nThe location comes from your athletedata profile. “Feels like” takes wind and humidity into account – on the bike it often feels even colder because of the headwind from riding."),
+        Info.PLAN to ("Training plan" to
+            "How many of your planned sessions you completed in the period. From about 85 % the plan counts as followed.\n\nKey sessions are the most important sessions of the week."),
+    )
+}
