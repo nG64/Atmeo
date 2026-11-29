@@ -14,15 +14,16 @@ data class NotifySettings(
     val weatherHour: Int = 20,
     val recap: Boolean = true,
     val milestones: Boolean = true,
+    val bedtime: Boolean = true,
 ) {
-    val anyEnabled get() = morning || activities || reminder || warning || weather || recap || milestones
+    val anyEnabled get() = morning || activities || reminder || warning || weather || recap || milestones || bedtime
 
     fun save(p: SharedPreferences) = p.edit()
         .putBoolean("n_morning", morning).putInt("n_morning_hour", morningHour)
         .putBoolean("n_activities", activities)
         .putBoolean("n_reminder", reminder).putInt("n_reminder_hour", reminderHour)
         .putBoolean("n_warning", warning).putBoolean("n_weather", weather).putInt("n_weather_hour", weatherHour)
-        .putBoolean("n_recap", recap).putBoolean("n_milestones", milestones)
+        .putBoolean("n_recap", recap).putBoolean("n_milestones", milestones).putBoolean("n_bedtime", bedtime)
         .apply()
 
     companion object {
@@ -37,6 +38,7 @@ data class NotifySettings(
             weatherHour = p.getInt("n_weather_hour", 20),
             recap = p.getBoolean("n_recap", true),
             milestones = p.getBoolean("n_milestones", true),
+            bedtime = p.getBoolean("n_bedtime", true),
         )
     }
 }

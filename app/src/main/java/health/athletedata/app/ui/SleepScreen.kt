@@ -65,13 +65,40 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
         (0 until a.length()).map { a.getJSONObject(it) }.sortedByDescending { it.optString("date") }
             .firstNotNullOfOrNull { it.num("sleepNeedMin") }
     }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan(); vm.ensureCalendar() }
+    val planState by vm.plan.collectAsState()
+    val cal by vm.calendar.collectAsState()
+    val pool by vm.pool.collectAsState()
+    val wake by vm.wake.collectAsState()
+    val tip = androidx.compose.runtime.remember(planState, cal, pool, wake, daily) {
+        val plan = (planState as? health.athletedata.app.Load.Ok)?.value?.let { JSONObject().put("sessions", org.json.JSONArray(it.sessions)) }
+        val (n, d) = health.athletedata.app.Bedtime.needAndDebt((daily as? health.athletedata.app.Load.Ok)?.value)
+        health.athletedata.app.Bedtime.tip(java.time.LocalDate.now().plusDays(1), plan, cal, pool, n, d, wake)
+    }
     Column(modifier.fillMaxSize()) {
+        BedtimeCard(tip)
         ChipRow(listOf(7 to t("7 Nächte", "7 nights"), 14 to t("14 Nächte", "14 nights"), 30 to t("30 Nächte", "30 nights")), days, { vm.loadSleep(it) })
         LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SlideNav(open) { nav ->
             val night = nav?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
             if (night != null) NightScreen(vm, night) { open = null }
             else SleepContent(data, need) { open = it }
         } }
+    }
+}
+
+/** Schlafenszeit für heute Abend – kompakt über der Liste. */
+@Composable
+fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp))
+        .background(SleepPurple.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🌙", fontSize = 22.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t("Heute ins Bett bis ${health.athletedata.app.Pool.fmt(tip.bed)}", "Bed tonight by ${health.athletedata.app.Pool.fmt(tip.bed)}"),
+                color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(listOfNotNull(tip.text.substringBefore(" – "), tip.debtNote).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+        }
+        InfoIcon(Info.BEDTIME, color = SleepPurple)
     }
 }
 

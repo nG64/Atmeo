@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -70,9 +71,11 @@ fun SettingsDialog(
     onImportPool: (() -> Unit)? = null,
     fuel: health.athletedata.app.Fueling.Settings = health.athletedata.app.Fueling.Settings(),
     onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
+    wake: java.time.LocalTime = java.time.LocalTime.of(6, 30),
+    onWake: (java.time.LocalTime) -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake)
     }
 }
 
@@ -90,9 +93,12 @@ fun SettingsContent(
     onImportPool: (() -> Unit)? = null,
     fuel: health.athletedata.app.Fueling.Settings = health.athletedata.app.Fueling.Settings(),
     onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
+    wake: java.time.LocalTime = java.time.LocalTime.of(6, 30),
+    onWake: (java.time.LocalTime) -> Unit = {},
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
+    var wk by remember { mutableStateOf(wake) }
     // Neu setzen, wenn die Zeiten aus dem Profil übernommen wurden
     var poolDays by remember(pool) { mutableStateOf((1..7).associateWith { pool[it] ?: health.athletedata.app.Pool.Day(false, "") }) }
     var key by remember { mutableStateOf(current) }
@@ -168,6 +174,8 @@ fun SettingsContent(
                         ToggleRow(t("Pendel-Wetter", "Commute weather"), t("Abends das Wetter für deine Arbeitswege morgen", "In the evening: weather for tomorrow's commute"), ns.weather) { ns = ns.copy(weather = it) }
                         if (ns.weather) HourChips(t("Um", "At"), listOf(18, 19, 20, 21), ns.weatherHour) { ns = ns.copy(weatherHour = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
+                        ToggleRow(t("Schlafenszeit", "Bedtime"), t("Abends: wann ins Bett, damit es vor der ersten Einheit morgen reicht", "Evenings: when to go to bed so you sleep enough before tomorrow's first session"), ns.bedtime) { ns = ns.copy(bedtime = it) }
+                        if (ns.bedtime) WakeChips(wk) { wk = it; onWake(it) }
                         ToggleRow(t("Wochenrückblick", "Weekly recap"), t("Sonntagabend deine Woche als Story", "Sunday evening: your week as a story"), ns.recap) { ns = ns.copy(recap = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow(t("Meilensteine", "Milestones"), t("Neue Bestwerte, Countdown-Marken, längste Einheiten", "New bests, countdown marks, longest sessions"), ns.milestones) { ns = ns.copy(milestones = it) }
@@ -255,6 +263,21 @@ private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: 
                     ),
                     border = null,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WakeChips(wake: java.time.LocalTime, onWake: (java.time.LocalTime) -> Unit) {
+    Column(Modifier.padding(start = 4.dp, bottom = 6.dp)) {
+        Text(t("Normale Weckzeit", "Usual wake-up time"), color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(5 to 30, 6 to 0, 6 to 30, 7 to 0, 7 to 30).forEach { (h, m) ->
+                val t0 = java.time.LocalTime.of(h, m); val sel = t0 == wake
+                Text("$h:${"%02d".format(m)}", color = if (sel) Color.Black else TextPrimary, fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) TextPrimary else CardBg2).clickable { onWake(t0) }.padding(horizontal = 10.dp, vertical = 6.dp))
             }
         }
     }

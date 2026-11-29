@@ -153,6 +153,11 @@ object NotificationPlanner {
     }
 
     /** Sonntagabend: Wochenrückblick mit den wichtigsten Zahlen. */
+    /** Schlafenszeit-Tipp am Abend. */
+    fun bedtime(tip: health.athletedata.app.Bedtime.Tip): Message =
+        Message(Channels.REMINDERS, 6100, t("🌙 Schlafenszeit ${health.athletedata.app.Pool.fmt(tip.bed)}", "🌙 Bedtime ${health.athletedata.app.Pool.fmt(tip.bed)}"),
+            listOfNotNull(tip.text, tip.debtNote).joinToString("\n"), open = "sleep")
+
     /** Jahresrückblick (einmal ab dem 28. Dezember). */
     fun yearRecap(pages: List<health.athletedata.app.RecapPage>, year: Int): Message? {
         val first = pages.firstOrNull() ?: return null
