@@ -8,7 +8,7 @@
    "apk": "dist/Elevo.apk",
    "title": "Elevo",
    "changes": [
-    "Neuer Name: Elevo (vorher „Athletedata“)",
+    "Neuer Name: Elevo",
     "Neues Logo: Dreieck aus Schwimmen, Rad und Laufen mit Puls – als App-Icon, Themen-Icon, Startbild und Benachrichtigungs-Symbol",
     "Widgets heißen „Elevo – Heute“ und „Elevo – Countdown“, Teilen-Karten tragen den neuen Namen",
     "Enthält alle Funktionen bis 2.6.0: Schwimmzeiten, Kalender-Check, Kleidungstipp, Verpflegung, Lauf-Prognose, Bewertung aus der Benachrichtigung, Kugeln, Langzeit-Trends"

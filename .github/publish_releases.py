@@ -30,19 +30,21 @@ latest = releases[-1]["version"]
 tmp = tempfile.mkdtemp()
 for r in releases:
     v, tag = r["version"], "v" + r["version"]
-    if tag in existing:
-        print("vorhanden:", tag)
-        continue
     commit = r.get("commit") or head
     name = r.get("name", "Elevo")
-    apk = os.path.join(tmp, f"{name}-{v}.apk")
-    with open(apk, "wb") as f:
-        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/Elevo.apk")}']))
     notes = (
         f'## {r["title"]}\n\n' + "\n".join("- " + c for c in r["changes"])
         + f"\n\n**Installation:** `{name}-{v}.apk` herunterladen und auf dem Handy öffnen "
         "(Installation aus unbekannten Quellen erlauben). Ein Update installiert sich über die vorherige Version."
     )
+    if tag in existing:
+        # Vorhandenes Release: nur Titel und Text aktualisieren
+        subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--title", f"{name} {v}", "--notes", notes], check=True)
+        print("aktualisiert:", tag)
+        continue
+    apk = os.path.join(tmp, f"{name}-{v}.apk")
+    with open(apk, "wb") as f:
+        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/Elevo.apk")}']))
     subprocess.run(
         ["gh", "release", "create", tag, apk, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
