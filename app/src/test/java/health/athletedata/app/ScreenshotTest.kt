@@ -54,7 +54,7 @@ class ScreenshotTest {
             val acts = JSONObject(res("activities.json").replace("TODAY", today))
             val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", java.time.LocalDate.now().plusDays(1).toString()))
             health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier.padding(pad), onRetry = {}) {
-                TodayContent(it, name = "Alex", now = Greeting.Now(2.0, 3), hour = 7, showRecap = true,
+                TodayContent(it, name = "Alex", now = Greeting.Now(2.0, 3), hour = 7,
                     milestones = listOf(
                         Milestone("a", "⏳", "Noch 200 Tage bis Langdistanz Musterstadt", "Jede Einheit bringt dich näher ran."),
                         Milestone("b", "🏅", "Längste Radfahrt seit 4 Wochen: 152,7 km", "Am 21.11. – stark!"),
@@ -360,6 +360,20 @@ class ScreenshotTest {
         val hevy = JSONObject(javaClass.classLoader!!.getResource("hevy.json")!!.readText()).getJSONArray("workouts")
         shot("59_kraft") { health.athletedata.app.ui.StrengthContent(Progress.strength(hevy)) }
         shot("60_urlaub") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.VacationBanner(java.time.LocalDate.now().plusDays(10)) } }
+    }
+
+    @Test fun nutritionAndYearShare() {
+        val day = NutritionTest.day()
+        val favs = listOf(Nutrition.Favorite("Proteinshake", 120.0, 23.0, 2.0, 2.0), Nutrition.Favorite("Haferflocken mit Banane", 620.0, 24.0, 98.0, 14.0), Nutrition.Favorite("Riegel", 220.0, 4.0, 30.0, 8.0))
+        val ui = health.athletedata.app.ui.NutritionUi(day, Nutrition.recent(NutritionTest.log(), NutritionTest.today), favs)
+        shot("61_ernaehrung_zu") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionCard(ui, today = NutritionTest.today) } }
+        shot("62_ernaehrung_auf") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionCard(ui, startExpanded = true, today = NutritionTest.today) } }
+        shot("63_mahlzeit_eintragen") { health.athletedata.app.ui.FoodSheetContent(ui, NutritionTest.today) }
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val y = YearRecap.share(json("year.json"), json("year_older.json"), 2026, json("curves.json"))!!
+        saveBitmap("64_teilen_jahr_dashboard", Share.year(ctx, y, WeekStyle.DASHBOARD))
+        saveBitmap("64b_teilen_jahr_poster", Share.year(ctx, y, WeekStyle.POSTER))
+        saveBitmap("64c_teilen_jahr_kompakt", Share.year(ctx, y, WeekStyle.COMPACT))
     }
 
     @Test fun trends() = shot("46_trends") {

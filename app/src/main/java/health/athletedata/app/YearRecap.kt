@@ -140,6 +140,57 @@ object YearRecap {
         return pages
     }
 
+    /** Kennzahlen für die drei Jahres-Teilen-Karten (Dashboard, Poster, Kompakt). */
+    fun share(summary: JSONObject?, older: JSONObject?, year: Int, curves: JSONObject? = null): YearShare? {
+        val tot = summary?.optJSONObject("range_totals") ?: return null
+        val by = tot.optJSONObject("by_sport")
+        val dist = tot.optJSONObject("by_sport_distance_display")
+        val sports = by?.keys()?.asSequence()?.map { WeekShareBuilder.sportKey(it) to (by.d(it) ?: 0.0) }?.toList().orEmpty()
+            .groupBy({ it.first }, { it.second }).map { (k, v) -> k to v.sum() }.filter { it.second >= 0.5 }
+            // Schwimmen, Rad und Laufen zuerst, dann der Rest
+            .sortedWith(compareBy<Pair<String, Double>> { if (it.first in setOf("ride", "run", "swim")) 0 else 1 }.thenByDescending { it.second })
+        val km = listOf("Ride", "Run", "Swim").mapNotNull { s -> km(dist?.optString(s))?.let { WeekShareBuilder.sportKey(s) to it } }
+        // Monate: Wochenstunden dem Monat des Wochenbeginns zuordnen
+        val months = List(12) { mutableMapOf<String, Double>() }
+        weeks(older, summary).forEach { w ->
+            val d = date(w.optString("week")) ?: return@forEach
+            if (d.year != year) return@forEach
+            val bs = w.optJSONObject("by_sport") ?: return@forEach
+            bs.keys().forEach { k -> val key = WeekShareBuilder.sportKey(k); months[d.monthValue - 1][key] = (months[d.monthValue - 1][key] ?: 0.0) + (bs.d(k) ?: 0.0) }
+        }
+        val rec = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
+        val longest = listOf("ride", "run", "swim").mapNotNull { k ->
+            val b = rec?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
+            km(b.optString("distance_display"))?.let { k to it }
+        }.firstOrNull()
+        val best = weeks(older, summary).maxByOrNull { it.d("hours") ?: 0.0 }?.d("hours")
+        val win = summary.optJSONObject("pmc")?.optJSONObject("window")
+        val p20 = curves?.optJSONObject("power365")?.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            ?.firstOrNull { it.optInt("durationSec") == 1200 }?.d("bestValue")
+        val w = summary.optJSONObject("wellness")
+        return YearShare(year, tot.d("hours") ?: 0.0, tot.optInt("sessions"), tot.d("hours_per_week"), sports, km, months,
+            longest?.first, longest?.second, best, win?.optJSONObject("start").d("ctl"), win?.optJSONObject("end").d("ctl"), p20,
+            w.d("sleep_avg_hours")?.times(60), w.d("hrv_avg"))
+    }
+
     /** Liste der Wochen für Tests/Cache. */
     fun weeksJson(list: List<JSONObject>) = JSONObject().put("weekly_volume", JSONArray(list))
+}
+
+/** Inhalt der Jahres-Teilen-Karten. */
+data class YearShare(
+    val year: Int, val hours: Double, val sessions: Int, val hoursPerWeek: Double?,
+    /** Sportart → Stunden, absteigend. */
+    val sports: List<Pair<String, Double>>,
+    /** Sportart → km (Rad, Laufen, Schwimmen). */
+    val km: List<Pair<String, Double>>,
+    /** Jan..Dez: Stunden je Sportart. */
+    val months: List<Map<String, Double>>,
+    val longestSport: String?, val longestKm: Double?,
+    val bestWeekHours: Double?,
+    val ctlStart: Double?, val ctlEnd: Double?,
+    val best20W: Double?,
+    val sleepAvgMin: Double?, val hrvAvg: Double?,
+) {
+    val totalKm get() = km.sumOf { it.second }
 }

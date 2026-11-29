@@ -130,6 +130,21 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 }
             }
         }
+        // 5c. Eiweiß-Erinnerung (einmal am Abend, nur mit Einträgen heute)
+        if (!vacation && s.protein && now.hour >= s.proteinHour && prefs.getString("n_last_protein", null) != today) {
+            runCatching {
+                val day = LocalDate.now()
+                val zone = java.time.ZoneId.systemDefault()
+                val log = call("food", "food_log_get", JSONObject().put("start_date", day.minusDays(14).toString()).put("end_date", today)
+                    .put("timezone", zone.id).put("limit", 250))
+                val targets = call("food_targets", "nutrition_targets_get")
+                val daily = call("daily30", "get_daily_metrics", JSONObject().put("days", 30))
+                val acts = call("activities", "get_activity_detail", JSONObject().put("date", today))
+                val n = health.athletedata.app.Nutrition.build(log, targets, daily, health.athletedata.app.Nutrition.sessions(acts, day), plan(), day, zone = zone)
+                NotificationPlanner.protein(n, health.athletedata.app.Nutrition.loadFavorites(prefs))?.let { Notifier.show(applicationContext, it) }
+                prefs.edit().putString("n_last_protein", today).apply()
+            }
+        }
         // 6. Wochenrückblick am Sonntagabend
         val date = LocalDate.now()
         if (s.recap && date.monthValue == 12 && date.dayOfMonth >= 28 && now.hour >= 18 && prefs.getString("n_last_year", null) != date.year.toString()) {

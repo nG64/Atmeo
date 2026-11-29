@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -209,6 +211,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loadCalendar()
             loadWeather(force)
             jobs.joinAll()
+            loadNutrition()
             loadMilestones()
             val cur = (_today.value as? Load.Ok)?.value
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
@@ -1170,6 +1173,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _yearRecap = MutableStateFlow<Load<List<RecapPage>>>(Load.Idle)
     val yearRecap: StateFlow<Load<List<RecapPage>>> = _yearRecap
 
+    private val _yearShare = MutableStateFlow<YearShare?>(null)
+    val yearShare: StateFlow<YearShare?> = _yearShare
+
     fun loadYearRecap(force: Boolean = false) {
         if (!force && _yearRecap.value is Load.Ok) return
         viewModelScope.launch {
@@ -1179,6 +1185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             fun build(summary: JSONObject?, older: JSONObject?): List<RecapPage> {
                 val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
                 val swim = _swimBests.value
+                _yearShare.value = runCatching { YearRecap.share(summary, older, year, _curves.value.let { (it as? Load.Ok)?.value }) }.getOrNull()
                 return YearRecap.pages(summary, older, year, _curves.value.let { (it as? Load.Ok)?.value }, swim, cd?.name, cd?.date, today)
             }
             if (_yearRecap.value !is Load.Ok) {
@@ -1244,6 +1251,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             (0 until (conn?.length() ?: 0)).map { conn!!.getString(it) }.toSet(),
         )
     }.getOrNull()
+
+    // ---------- Ernährung ----------
+
+    private val _nutrition = MutableStateFlow<Nutrition.Day?>(null)
+    val nutrition: StateFlow<Nutrition.Day?> = _nutrition
+    private val _recentFood = MutableStateFlow<List<Pair<java.time.LocalDate, Nutrition.Favorite>>>(emptyList())
+    val recentFood: StateFlow<List<Pair<java.time.LocalDate, Nutrition.Favorite>>> = _recentFood
+    val favorites = MutableStateFlow(Nutrition.loadFavorites(prefs))
+    val foodOpen = MutableStateFlow(false)
+    private var nutritionJob: Job? = null
+
+    fun loadNutrition() {
+        if (nutritionJob?.isActive == true) return
+        nutritionJob = viewModelScope.launch {
+            val day = java.time.LocalDate.now()
+            val zone = java.time.ZoneId.systemDefault()
+            fun build(log: JSONObject?, targets: JSONObject?, daily: JSONObject?, kcal: Map<String, Double>) {
+                val td = (_today.value as? Load.Ok)?.value
+                _nutrition.value = runCatching {
+                    Nutrition.build(log, targets, daily, Nutrition.sessions(td?.activities, day, kcal), td?.plan, day, zone = zone)
+                }.getOrNull()
+                _recentFood.value = Nutrition.recent(log, day)
+            }
+            // Zuerst den Zwischenspeicher zeigen
+            build(cached("food")?.first, cached("food_targets")?.first, cached("daily30")?.first, emptyMap())
+            val log = async { runCatching { fetch("food", "food_log_get", JSONObject().put("start_date", day.minusDays(14).toString())
+                .put("end_date", day.toString()).put("timezone", zone.id).put("limit", 250)) }.getOrNull() }
+            val targets = async { runCatching { fetch("food_targets", "nutrition_targets_get") }.getOrNull() }
+            val daily = async { runCatching { fetch("daily30", "get_daily_metrics", JSONObject().put("days", 30)) }.getOrNull() }
+            // kcal der weiteren Einheiten des Tages (die Haupteinheit liefert sie schon mit)
+            val others = (_today.value as? Load.Ok)?.value?.activities?.optJSONArray("other_activities_on_date")
+            val ids = (0 until (others?.length() ?: 0)).mapNotNull { others!!.optJSONObject(it)?.optString("source_activity_id")?.takeIf { s -> s.isNotBlank() } }.take(4)
+            val kcal = ids.map { id -> async { id to runCatching {
+                (cached("kcal_$id")?.first ?: fetch("kcal_$id", "get_activity_detail", JSONObject().put("source_activity_id", id))).optDouble("energy_kcal")
+            }.getOrNull()?.takeIf { !it.isNaN() } } }.awaitAll().mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+            build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily.await() ?: cached("daily30")?.first, kcal)
+        }
+    }
+
+    /** Trägt eine Mahlzeit in athletedata ein; optional als Favorit merken. */
+    fun logFood(f: Nutrition.Favorite, mealType: String, favorite: Boolean, onDone: (Boolean) -> Unit = {}) {
+        if (favorite && favorites.value.none { it.name.equals(f.name, true) }) {
+            favorites.value = favorites.value + f; Nutrition.saveFavorites(prefs, favorites.value)
+        }
+        viewModelScope.launch {
+            val ok = runCatching { client.callTool("food_log_entry", Nutrition.entryArgs(f, mealType)) }.isSuccess
+            onDone(ok)
+            if (ok) { nutritionJob?.cancel(); loadNutrition() }
+        }
+    }
+
+    fun removeFavorite(f: Nutrition.Favorite) { favorites.value = favorites.value - f; Nutrition.saveFavorites(prefs, favorites.value) }
 
     fun runTool(name: String, argsJson: String) {
         _toolResult.value = Load.Loading

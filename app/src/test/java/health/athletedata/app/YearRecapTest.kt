@@ -30,6 +30,18 @@ class YearRecapTest {
         assertEquals("217", p.first { it.key == "ahead" }.big)
     }
 
+    @Test fun shareFigures() {
+        val y = YearRecap.share(json("year.json"), json("year_older.json"), 2026, json("curves.json"))!!
+        assertEquals(311.3, y.hours, 0.01)
+        assertEquals(231, y.sessions)
+        assertEquals("ride", y.sports.first().first)
+        assertEquals(5490.0, y.totalKm, 1.0)
+        assertEquals(12, y.months.size)
+        assertTrue(y.months[10].values.sum() > 0)       // November hat Wochen
+        assertEquals(17.2, y.bestWeekHours!!, 0.01)
+        assertEquals(177.9, y.longestKm!!, 0.01)
+    }
+
     @Test fun whenToShow() {
         assertEquals(2026, YearRecap.year(LocalDate.parse("2026-12-30")))
         assertEquals(2026, YearRecap.year(LocalDate.parse("2027-01-10")))

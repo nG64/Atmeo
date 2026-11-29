@@ -354,6 +354,159 @@ object Share {
         WeekStyle.COMPACT -> weekCompact(ctx, w)
     }
 
+    // ---------- Jahr ----------
+
+    private fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
+
+    fun yearDashboard(ctx: Context, y: YearShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        c.drawColor(0xFF06080B.toInt())
+        g.radial(W * 0.85f, 0f, W * 1.1f, 0x991D6B4A.toInt())
+        g.radial(0f, H.toFloat(), W * 1.0f, 0x991B3A6B.toInt())
+        val l = 76f; val r = W - 76f
+        g.brand(l, 136f)
+        g.text(t("MEIN JAHR · ${y.year}", "MY YEAR · ${y.year}"), l, 236f, 34f, GREY, g.semi, 0.15f)
+        val hw = g.text(int(y.hours), l - 6f, 500f, 280f)
+        g.text("h", l + hw + 14f, 490f, 90f, GREEN)
+        g.text(listOfNotNull(t("${y.sessions} Einheiten", "${y.sessions} sessions"), y.totalKm.takeIf { it > 0 }?.let { "${int(it)} km" },
+            y.hoursPerWeek?.let { t("${f1(it)} h pro Woche", "${f1(it)} h per week") }).joinToString(" · "), l, 580f, 42f, 0xFFCFD6DD.toInt(), g.semi, maxW = r - l)
+
+        // Monat für Monat
+        var top = 630f
+        g.tile(l, top, r, top + 360f)
+        g.text(t("MONAT FÜR MONAT", "MONTH BY MONTH"), l + 36f, top + 58f, 28f, GREY, g.semi, 0.15f)
+        val maxH = y.months.maxOf { it.values.sum() }.coerceAtLeast(1.0)
+        val colW = (r - l - 72f) / 12f
+        val base = top + 300f; val barMax = 200f
+        val letters = if (I18n.en) "JFMAMJJASOND" else "JFMAMJJASOND"
+        y.months.forEachIndexed { i, m ->
+            val cx = l + 36f + colW * i + colW / 2; val bw = colW * 0.66f
+            var yy = base
+            if (m.values.sum() <= 0) g.round(cx - bw / 2, base - 8f, cx + bw / 2, base, 0xFF2A2F37.toInt(), 4f)
+            listOf("ride", "swim", "run", "strength", "other").forEach { k ->
+                val v = m[k] ?: return@forEach
+                val h = (v / maxH * barMax).toFloat().coerceAtLeast(4f)
+                g.round(cx - bw / 2, yy - h, cx + bw / 2, yy, sportColors.getValue(k), 6f)
+                yy -= h + 3f
+            }
+            g.text(letters[i].toString(), cx, base + 40f, 26f, GREY, g.semi, align = Paint.Align.CENTER)
+        }
+
+        // Sportarten und Fitness
+        top += 384f
+        val mid = (l + r) / 2
+        g.tile(l, top, mid - 12f, top + 260f)
+        g.tile(mid + 12f, top, r, top + 260f)
+        g.text(t("SPORTARTEN", "SPORTS"), l + 32f, top + 58f, 26f, GREY, g.semi, 0.12f)
+        y.sports.take(4).forEachIndexed { i, (k, h) ->
+            val yy = top + 110f + i * 40f
+            g.round(l + 32f, yy - 18f, l + 48f, yy - 2f, sportColors.getValue(k), 8f)
+            g.text("${sportNames[k]} ${int(h)} h", l + 62f, yy, 32f, WHITE, g.semi, maxW = mid - l - 90f)
+        }
+        g.text("FITNESS", mid + 44f, top + 58f, 26f, GREY, g.semi, 0.12f)
+        if (y.ctlStart != null && y.ctlEnd != null) {
+            g.text("${Math.round(y.ctlStart)} → ${Math.round(y.ctlEnd)}", mid + 44f, top + 140f, 64f)
+            val up = y.ctlEnd >= y.ctlStart
+            val sx = mid + 44f; val sw = r - 40f - sx
+            val y0 = top + (if (up) 230f else 180f); val y1 = top + (if (up) 180f else 230f)
+            g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 6f; g.p.strokeCap = Paint.Cap.ROUND
+            g.p.color = if (up) 0xFF3D8BFF.toInt() else 0xFFFFC53D.toInt()
+            c.drawPath(Path().apply { moveTo(sx, y0); cubicTo(sx + sw * 0.35f, y0, sx + sw * 0.55f, (y0 + y1) / 2, sx + sw, y1) }, g.p)
+            g.p.style = Paint.Style.FILL; c.drawCircle(sx + sw, y1, 9f, g.p)
+        } else g.text("–", mid + 44f, top + 140f, 64f)
+
+        // Längster Tag und stärkste Woche
+        top += 284f
+        g.tile(l, top, mid - 12f, top + 176f)
+        g.tile(mid + 12f, top, r, top + 176f)
+        g.text(t("LÄNGSTER TAG", "LONGEST DAY"), l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
+        val lw = g.text(y.longestKm?.let { f1(it) } ?: "–", l + 32f, top + 136f, 68f)
+        y.longestSport?.let { g.text(t("km ${sportNames[it]}", "km ${sportNames[it]}"), l + 44f + lw, top + 136f, 32f, GREY, g.semi, maxW = mid - l - lw - 70f) }
+        g.text(t("STÄRKSTE WOCHE", "BIGGEST WEEK"), mid + 44f, top + 56f, 26f, GREY, g.semi, 0.12f)
+        val bw = g.text(y.bestWeekHours?.let { f1(it) } ?: "–", mid + 44f, top + 136f, 68f)
+        g.text("h", mid + 56f + bw, top + 136f, 32f, GREY, g.semi)
+
+        // Erholung
+        if (y.sleepAvgMin != null) {
+            top += 200f
+            g.tile(l, top, r, top + 176f)
+            g.text(t("ERHOLUNG", "RECOVERY"), l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
+            val sw = g.text(hm(y.sleepAvgMin) + " h", l + 32f, top + 136f, 68f)
+            g.text(t("pro Nacht", "per night") + (y.hrvAvg?.let { " · HRV ${Math.round(it)} ms" } ?: ""), l + 56f + sw, top + 132f, 36f, GREY, g.semi, maxW = r - l - sw - 90f)
+        }
+
+        val foot = y.best20W?.let { t("Bestwert 20 min · ${Math.round(it)} W", "Best 20 min · ${Math.round(it)} W") } ?: t("getrackt mit atmeo", "tracked with atmeo")
+        g.text(foot, l, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
+        g.text("atmeo", r, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
+        return bmp
+    }
+
+    fun yearPoster(ctx: Context, y: YearShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        g.p.shader = LinearGradient(0f, 0f, W * 0.4f, H.toFloat(), intArrayOf(GREEN, 0xFF0F6B40.toInt(), 0xFF06080B.toInt()),
+            floatArrayOf(0f, 0.38f, 0.75f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), g.p); g.p.shader = null
+        val l = 80f; val r = W - 80f
+        g.brand(l, 150f)
+        g.text(t("MEIN JAHR ${y.year}", "MY YEAR ${y.year}"), l, 260f, 40f, 0xFFE6FFF1.toInt(), g.semi, 0.15f)
+        g.text(int(y.hours), l - 12f, 760f, 470f)
+        g.text(t("Stunden Sport", "hours of sport"), l, 870f, 90f)
+        var top = 1000f
+        y.km.sortedByDescending { it.second }.forEach { (k, v) ->
+            g.round(l, top, r, top + 8f, sportColors.getValue(k), 4f)
+            g.text(sportNames[k] ?: k, l, top + 80f, 58f)
+            g.text("${int(v)} km", r, top + 80f, 58f, align = Paint.Align.RIGHT)
+            top += 130f
+        }
+        if (y.totalKm > 0) g.text(t("Das sind ${f1(y.totalKm / 40075 * 100)} % einmal um die Erde.", "That's ${f1(y.totalKm / 40075 * 100)} % of the way around the Earth."),
+            l, top + 40f, 44f, 0xFFDFE3E8.toInt(), g.semi, maxW = r - l)
+        g.text(t("${y.sessions} Einheiten", "${y.sessions} sessions"), l, H - 70f, 32f, GREY, g.semi)
+        g.text("atmeo", r, H - 70f, 32f, GREY, g.semi, 0.06f, Paint.Align.RIGHT)
+        return bmp
+    }
+
+    fun yearCompact(ctx: Context, y: YearShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        c.drawColor(0xFF000000.toInt())
+        g.p.shader = LinearGradient(0f, 0f, W.toFloat(), H * 0.7f, 0x8C1ED67A.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), g.p); g.p.shader = null
+        val l = 84f; val r = W - 84f
+        g.brand(l, 200f)
+        g.text(t("MEIN JAHR · ${y.year}", "MY YEAR · ${y.year}"), l, 290f, 40f, GREY, g.semi, 0.08f)
+        val stats = buildList {
+            add(t("STUNDEN", "HOURS") to int(y.hours))
+            add(t("EINHEITEN", "SESSIONS") to y.sessions.toString())
+            if (y.totalKm > 0) add(t("KILOMETER", "KILOMETRES") to int(y.totalKm))
+            if (y.longestKm != null) add(t("LÄNGSTER TAG", "LONGEST DAY") to "${f1(y.longestKm)} km")
+            y.bestWeekHours?.let { add(t("STÄRKSTE WOCHE", "BIGGEST WEEK") to "${f1(it)} h") }
+            if (y.ctlStart != null && y.ctlEnd != null) add("FITNESS" to (if (y.ctlEnd >= y.ctlStart) "+" else "") + Math.round(y.ctlEnd - y.ctlStart))
+        }.take(6)
+        val colW = (r - l - 30f) / 2
+        stats.forEachIndexed { i, (lab, v) ->
+            val x = l + (i % 2) * (colW + 30f); val yy = 380f + (i / 2) * 290f
+            g.tile(x, yy, x + colW, yy + 260f, fill = 0xFF121418.toInt(), stroke = 0x00000000)
+            g.text(lab, x + 36f, yy + 66f, 32f, GREY, g.semi, 0.08f, maxW = colW - 50f)
+            g.text(v, x + 36f, yy + 200f, 110f, if (lab == "FITNESS") GREEN else WHITE, maxW = colW - 60f)
+        }
+        val ry = 380f + 3 * 290f
+        if (y.sleepAvgMin != null) {
+            g.tile(l, ry, r, ry + 200f, fill = 0xFF121418.toInt(), stroke = 0x00000000)
+            g.text(t("ERHOLUNG", "RECOVERY"), l + 36f, ry + 64f, 32f, GREY, g.semi, 0.08f)
+            val sw = g.text(hm(y.sleepAvgMin) + " h", l + 36f, ry + 160f, 84f)
+            g.text(t("pro Nacht", "per night") + (y.hrvAvg?.let { " · HRV ${Math.round(it)} ms" } ?: ""), l + 60f + sw, ry + 156f, 40f, GREY, g.semi, maxW = r - l - sw - 90f)
+        }
+        g.round(l, H - 230f, l + 90f, H - 222f, GREEN, 4f)
+        g.text(t("Jahresrückblick ${y.year}", "Year in review ${y.year}"), l, H - 160f, 38f, GREY, g.semi, 0.04f)
+        g.text(t("getrackt mit atmeo", "tracked with atmeo"), l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
+        return bmp
+    }
+
+    fun year(ctx: Context, y: YearShare, style: WeekStyle) = when (style) {
+        WeekStyle.DASHBOARD -> yearDashboard(ctx, y)
+        WeekStyle.POSTER -> yearPoster(ctx, y)
+        WeekStyle.COMPACT -> yearCompact(ctx, y)
+    }
+
     // ---------- Einzelne Story-Karte ----------
 
     fun page(ctx: Context, page: RecapPage, w: WeekShare?): Bitmap {
