@@ -53,7 +53,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends")
+private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends", t("Erkenntnisse", "Insights"))
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
@@ -89,6 +89,10 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
                 }
                 4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
+                6 -> {
+                    val s by vm.trends.collectAsState()
+                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { InsightsContent(health.athletedata.app.Insights.all(it), it.optJSONArray("rows")?.length() ?: 0) }
+                }
                 5 -> {
                     val s by vm.trends.collectAsState()
                     var months by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
@@ -389,6 +393,45 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
         }
         Text(t("Eine Orientierung, kein Muss – die Leistung pro kg zählt mehr als die Waage.", "A guide, not a must – power per kg matters more than the scale."), color = TextSecondary, fontSize = 11.sp)
     }
+}
+
+/** Erkenntnisse aus den eigenen Daten. */
+@Composable
+fun InsightsContent(list: List<health.athletedata.app.Insights.Insight>, days: Int) = Scroll {
+    DarkCard {
+        Caps(t("Das zeigen deine Daten", "What your data shows"), info = Info.INSIGHTS)
+        if (list.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(t("Noch keine deutlichen Zusammenhänge – sie erscheinen, sobald genug Tage zusammenkommen (aktuell $days).",
+                "No clear patterns yet – they appear once enough days have come together (currently $days)."), color = TextSecondary, fontSize = 13.sp)
+        }
+    }
+    list.forEach { ins ->
+        val good = ins.better
+        DarkCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(ins.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(t("${ins.metric} · ${ins.n} Mal", "${ins.metric} · ${ins.n} times"), color = TextSecondary, fontSize = 12.sp)
+                }
+                Text((if (ins.diff > 0) "+" else "−") + health.athletedata.app.Insights.fmt(kotlin.math.abs(ins.diff)) + " " + ins.unit,
+                    color = if (good) RecGreen else RecYellow, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            val mx = maxOf(ins.a, ins.b).coerceAtLeast(1.0)
+            listOf(Triple(ins.a, ins.aLabel, if (good) RecYellow else RecGreen), Triple(ins.b, ins.bLabel, if (good) RecGreen else RecYellow)).forEach { (v, l, c) ->
+                Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Track)) {
+                        Box(Modifier.fillMaxWidth((v / mx).toFloat().coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("${health.athletedata.app.Insights.fmt(v)} ${ins.unit} $l", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(150.dp))
+                }
+            }
+        }
+    }
+    Text(t("Beobachtungen aus deinen eigenen Daten, kein Beweis. Grundlage: die letzten 12 Monate.", "Observations from your own data, not proof. Based on the last 12 months."),
+        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
 }
 
 @Composable
