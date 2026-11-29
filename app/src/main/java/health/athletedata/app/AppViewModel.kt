@@ -92,6 +92,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank())
     fun finishOnboarding() { prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
 
+    /** Kurze Tour auf „Heute“ nach der Einrichtung – einmalig. */
+    val tourPending = MutableStateFlow(prefs.getBoolean("tour_pending", false))
+    fun startTour() { prefs.edit().putBoolean("tour_pending", true).apply(); tourPending.value = true }
+    fun finishTour() { prefs.edit().putBoolean("tour_pending", false).apply(); tourPending.value = false }
+
     /** Prüft einen API-Key, ohne ihn zu speichern: verbundene Apps oder Fehlermeldung. */
     fun checkKey(key: String, onResult: (Result<List<String>>) -> Unit) {
         viewModelScope.launch {

@@ -164,9 +164,9 @@ fun TodayContent(
             GreetingHeader(name, now, data.plan, today, hour)
             warning?.let { WarningBanner(it) }
             if (showRecap) RecapTeaser(onOpen = onRecap)
-            season?.let { SeasonCard(it, onSeason) }
-            Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty())
-            data.readiness?.let { RecommendationCard(it, data.sleep) }
+            season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
+            androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }
+            data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             DayPlanCard(calendar, data.plan, pool, today)
             NotesCard(notes, today)

@@ -1,5 +1,6 @@
 package health.athletedata.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -153,6 +154,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         health.athletedata.app.ui.LocalPool provides poolDays,
         health.athletedata.app.ui.LocalProducts provides products,
     ) {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Bg,
         topBar = {
@@ -202,6 +204,10 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             3 -> ProgressScreen(vm, mod)
             4 -> ToolsScreen(vm, mod)
         } }
+    }
+    // Kurze Tour auf „Heute“ direkt nach der Einrichtung
+    val tour by vm.tourPending.collectAsState()
+    if (tour && tab == 0 && !showRecap && !showYear && !showSettings) health.athletedata.app.ui.TourOverlay { vm.finishTour() }
     }
 
     }

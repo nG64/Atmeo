@@ -3,6 +3,8 @@ package health.athletedata.app
 import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
 import org.json.JSONObject
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,7 +25,7 @@ class OnboardingShots {
 
     private fun step(i: Int, key: String = "", apps: List<String>? = null) = captureRoboImage("build/onboarding/${i + 1}.png") {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        appPrefs(app).edit().clear().apply(); I18n.lang = "de"
+        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
         AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app), i, key, apps, Load.Ok(season())) {} }
     }
 
@@ -32,4 +34,25 @@ class OnboardingShots {
     @Test fun s3() = step(2, "sk_soma_beispiel1234567890", apps)
     @Test fun s4() = step(3, "sk_soma_beispiel1234567890", apps)
     @Test fun s5() = step(4, "sk_soma_beispiel1234567890", apps)
+    @Test fun s4b() = captureRoboImage("build/onboarding/4b.png") {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        appPrefs(app).edit().clear().apply(); I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app), 3, "sk_soma_x", apps, Load.Error("keins")) {} }
+    }
+    @Test fun s6() = captureRoboImage("build/onboarding/6.png") {
+        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        AthleteTheme { health.athletedata.app.ui.FinishOverlay(true) {} }
+    }
+    @Test fun s7() = captureRoboImage("build/onboarding/7.png") {
+        I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false
+        val r = JSONObject(javaClass.classLoader!!.getResource("readiness.json")!!.readText()).put("readiness_score", 83).put("recovery_score", 86)
+        val p = JSONObject(javaClass.classLoader!!.getResource("pmc.json")!!.readText())
+        val sl = JSONObject(javaClass.classLoader!!.getResource("sleep.json")!!.readText()).getJSONArray("nights").getJSONObject(1)
+        AthleteTheme {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 30.dp)) {
+                health.athletedata.app.ui.TodayContent(TodayData(r, p, sl, emptyList(), null, null), name = "Alex", season = season(), hour = 7)
+                health.athletedata.app.ui.TourOverlay(0) {}
+            }
+        }
+    }
 }
