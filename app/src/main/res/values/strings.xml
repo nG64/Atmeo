@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Elevo</string>
+    <string name="app_name">atmeo</string>
     <string name="widget_description">Bereitschaft, Schlaf und nächste Einheit</string>
     <string name="countdown_widget_description">Countdown bis zu deinem Zielrennen</string>
 </resources>

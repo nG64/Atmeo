@@ -119,7 +119,8 @@ object Share {
 
         fun brand(x: Float, y: Float) {
             logo(x, y - 54f, 68f)
-            text("ELEVO", x + 82f, y, 60f, spacing = 0.12f)
+            text("atmeo", x + 82f, y - 6f, 64f)
+            text("ATHLETE METRICS", x + 84f, y + 26f, 20f, GREY, semi, 0.3f)
         }
     }
 
@@ -129,7 +130,7 @@ object Share {
     }
 
     private fun countdown(w: WeekShare) =
-        if (w.daysToRace != null && w.raceName != null) "noch ${w.daysToRace} Tage bis ${w.raceName}" else "getrackt mit Elevo"
+        if (w.daysToRace != null && w.raceName != null) "noch ${w.daysToRace} Tage bis ${w.raceName}" else "getrackt mit atmeo"
 
     // ---------- Woche: Dashboard ----------
 
@@ -227,7 +228,7 @@ object Share {
         g.p.style = Paint.Style.FILL; c.drawCircle(sx + sw2, top + (if (up) 80f else 140f), 9f, g.p)
 
         g.text(countdown(w), l, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
-        g.text("elevo", r, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
+        g.text("atmeo", r, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
         return bmp
     }
 
@@ -275,7 +276,7 @@ object Share {
         g.p.reset()
 
         val l = 80f; val r = W - 80f
-        g.text("ELEVO · WOCHE ${w.weekNo}", l, 190f, 34f, GREEN, g.semi, 0.15f)
+        g.text("atmeo · WOCHE ${w.weekNo}", l, 190f, 34f, GREEN, g.semi, 0.15f)
         w.motto.split("\n").forEachIndexed { i, line -> g.text(line, l, 400f + i * 170f, 196f, maxW = r - l) }
         val stats = listOf(hm(w.hours * 60) to "TRAINING", w.sessions.toString() to "EINHEITEN", (w.ctl?.let { Math.round(it).toString() } ?: "–") to "FITNESS")
         var x = l
@@ -306,7 +307,7 @@ object Share {
         g.text(legend, l, 1656f, 32f, GREY, g.semi, maxW = r - l)
 
         g.logo(l, H - 112f, 56f)
-        g.text(countdown(w) + " · getrackt mit Elevo", l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
+        g.text(countdown(w) + " · getrackt mit atmeo", l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
         return bmp
     }
 
@@ -340,7 +341,7 @@ object Share {
         }
         g.round(l, H - 230f, l + 90f, H - 222f, GREEN, 4f)
         g.text(countdown(w), l, H - 160f, 38f, GREY, g.semi, 0.04f)
-        g.text("getrackt mit Elevo", l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
+        g.text("getrackt mit atmeo", l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
         return bmp
     }
 
@@ -376,7 +377,7 @@ object Share {
             g.text(v, r - 36f, y + 86f, 60f, align = Paint.Align.RIGHT)
             y += 150f
         }
-        g.text(w?.let { "Woche ${it.range} · " + countdown(it) } ?: "getrackt mit Elevo", l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
+        g.text(w?.let { "Woche ${it.range} · " + countdown(it) } ?: "getrackt mit atmeo", l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
         return bmp
     }
 
@@ -390,8 +391,8 @@ object Share {
         val l = 76f; val r = W - 76f
         g.text("${emojis[a.sport] ?: "•"} ", l, 186f, 38f, font = Typeface.DEFAULT)
         g.text(a.kicker, l + 64f, 184f, 36f, accent, g.semi, 0.12f, maxW = r - l - 260f)
-        g.logo(r - 190f, 134f, 64f)
-        g.text("ELEVO", r, 184f, 40f, GREY, spacing = 0.12f, align = Paint.Align.RIGHT)
+        g.logo(r - 180f, 134f, 64f)
+        g.text("atmeo", r, 184f, 44f, GREY, align = Paint.Align.RIGHT)
         var y = 280f
         wrap(a.title, g, 62f, r - l).take(2).forEach { g.text(it, l, y, 62f, WHITE, g.semi); y += 72f }
         val bw = g.text(a.big, l - 8f, y + 280f, 340f)
@@ -457,7 +458,7 @@ object Share {
     /** Speichert das Bild und öffnet den Android-Teilen-Dialog. */
     fun share(ctx: Context, bmp: Bitmap) {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-        val f = File(dir, "elevo.png")
+        val f = File(dir, "atmeo.png")
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png")

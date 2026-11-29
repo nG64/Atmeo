@@ -2,30 +2,19 @@
  "prune_others": true,
  "releases": [
   {
-   "version": "3.0.0",
-   "name": "Elevo",
-   "commit": "029c60e0225321e1a15f3489efc88170c04106fb",
-   "apk": "dist/Elevo.apk",
-   "title": "Elevo",
-   "changes": [
-    "Neuer Name: Elevo",
-    "Neues Logo: Dreieck aus Schwimmen, Rad und Laufen mit Puls – als App-Icon, Themen-Icon, Startbild und Benachrichtigungs-Symbol",
-    "Widgets heißen „Elevo – Heute“ und „Elevo – Countdown“, Teilen-Karten tragen den neuen Namen",
-    "Enthält alle Funktionen bis 2.6.0: Schwimmzeiten, Kalender-Check, Kleidungstipp, Verpflegung, Lauf-Prognose, Bewertung aus der Benachrichtigung, Kugeln, Langzeit-Trends"
-   ]
-  },
-  {
-   "version": "3.1.0",
-   "name": "Elevo",
+   "version": "3.2.0",
+   "name": "atmeo",
    "commit": null,
-   "apk": "dist/Elevo.apk",
-   "title": "Lebendige Teilen-Karten",
+   "apk": "dist/atmeo.apk",
+   "title": "atmeo – Athlete Metrics",
    "changes": [
-    "Teilen-Karten im Story-Format (9:16) – passen direkt in Instagram- und WhatsApp-Status",
-    "Wochenrückblick: Auswahl beim Teilen – die gerade sichtbare Karte oder die ganze Woche, jeweils mit Vorschau",
-    "Ganze Woche in drei Stilen: Dashboard (Tag für Tag, Sportarten-Ring, Plan-Kugel, Highlight), Poster (großer Spruch, Farbband) und Kompakt",
-    "Einheiten teilen im neuen Look: große Distanz, sechs Kennzahlen, Puls- und Leistungszonen, Gefühl – bei Kraft die Übungen mit Sätzen und Gewicht",
-    "Countdown zum Zielrennen und Elevo-Logo auf jeder Karte"
+    "Neuer Name: atmeo – Athlete Metrics (und auf Deutsch: „atme“)",
+    "Logo: Dreieck aus Schwimmen, Rad und Laufen mit Puls – als App-Icon, Themen-Icon, Startbild und Benachrichtigungs-Symbol",
+    "Teilen-Karten im Story-Format: diese Karte oder ganze Woche (Dashboard, Poster, Kompakt), Einheiten mit Kennzahlen, Zonen, Gefühl und Kraftübungen",
+    "Heute: Begrüßung, Zielrennen, sprudelnde Kugeln für Schlaf, Bereitschaft und Form, „Dein Tag“ mit Kalender und Bad-Fenster",
+    "Plan mit Pendel-Wetter, Kleidungstipp, Verpflegung und Schwimmzeiten; Schlaf mit Schlafschuld und Bilanz pro Nacht",
+    "Fortschritt mit Wochenrückblick, Sportarten, Bestwerten, Kraft, Körper, Strecken und Langzeit-Trends; Saison mit Trainingsbogen und Lauf-Prognose",
+    "Benachrichtigungen, Widgets und Erklärungen zu jedem Wert"
    ]
   }
  ]
