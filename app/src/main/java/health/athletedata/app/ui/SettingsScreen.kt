@@ -73,9 +73,12 @@ fun SettingsDialog(
     onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
     wake: java.time.LocalTime = java.time.LocalTime.of(6, 30),
     onWake: (java.time.LocalTime) -> Unit = {},
+    lockAvailable: Boolean = false,
+    lock: Boolean = false,
+    onLock: (Boolean) -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock)
     }
 }
 
@@ -95,6 +98,9 @@ fun SettingsContent(
     onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
     wake: java.time.LocalTime = java.time.LocalTime.of(6, 30),
     onWake: (java.time.LocalTime) -> Unit = {},
+    lockAvailable: Boolean = false,
+    lock: Boolean = false,
+    onLock: (Boolean) -> Unit = {},
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -211,6 +217,15 @@ fun SettingsContent(
                             Box(Modifier.weight(1f)) { SeasonField(t("mg Natrium", "mg sodium"), fu.saltMg, t("z. B. 300", "e.g. 300"), KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
                         }
                         SeasonField(t("Natrium im Schweiß (mg/l)", "Sodium in sweat (mg/l)"), fu.sweatNa, t("nur mit Schweißtest-Labor, sonst leer", "only from a sweat lab test, else empty"), KeyboardType.Number) { fu = fu.copy(sweatNa = it) }
+                    }
+
+                    if (lockAvailable) {
+                        var lk by remember { mutableStateOf(lock) }
+                        DarkCard {
+                            Caps(t("Datenschutz", "Privacy"))
+                            ToggleRow(t("App-Sperre", "App lock"), t("Beim Öffnen mit Fingerabdruck, Gesicht oder Geräte-PIN entsperren. Inhalte erscheinen dann auch nicht in der App-Übersicht.",
+                                "Unlock with fingerprint, face or device PIN when opening. Content is then also hidden in the recent-apps view."), lk) { lk = it; onLock(it) }
+                        }
                     }
 
                     CountdownWidgetCard()

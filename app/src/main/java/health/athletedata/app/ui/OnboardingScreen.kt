@@ -200,3 +200,18 @@ fun OnboardingScreen(vm: AppViewModel, onDone: (wantsNotifications: Boolean) -> 
         }
     }
 }
+
+/** Sperrbildschirm der App-Sperre. */
+@Composable
+fun LockScreen(onUnlock: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Bg).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("🔒", fontSize = 48.sp)
+        Spacer(Modifier.height(16.dp))
+        Text("atmeo", color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Text(t("Gesperrt", "Locked"), color = TextSecondary, fontSize = 15.sp)
+        Spacer(Modifier.height(28.dp))
+        Button(onClick = onUnlock, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black)) {
+            Text(t("Entsperren", "Unlock"), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
+    }
+}

@@ -51,11 +51,36 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ShowChart
 import health.athletedata.app.ui.TrainingScreen
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object { const val EXTRA_OPEN = "open" }
 
     /** Was eine Benachrichtigung öffnen soll (z. B. "recap"). */
     private val openRequest = mutableStateOf<String?>(null)
+
+    /** App-Sperre: gesperrt beim Start und nach einer Minute im Hintergrund. */
+    private val locked = mutableStateOf(false)
+    private var stoppedAt = 0L
+
+    private fun applySecureFlag() {
+        if (AppLock.enabled(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    fun unlock() { if (locked.value) AppLock.prompt(this) { locked.value = false } }
+
+    override fun onStart() {
+        super.onStart()
+        applySecureFlag()
+        if (AppLock.enabled(this) && (stoppedAt == 0L || System.currentTimeMillis() - stoppedAt > AppLock.TIMEOUT_MS)) {
+            locked.value = true
+        }
+        if (locked.value) window.decorView.post { unlock() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) stoppedAt = System.currentTimeMillis()
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -73,7 +98,12 @@ class MainActivity : ComponentActivity() {
         java.io.File(filesDir, "coach_chat.json").delete()
         health.athletedata.app.notify.Notifier.createChannels(this)
         health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
-        setContent { AthleteTheme { App(openRequest = openRequest.value, onOpened = { openRequest.value = null }) } }
+        setContent {
+            AthleteTheme {
+                if (locked.value) health.athletedata.app.ui.LockScreen { unlock() }
+                else App(openRequest = openRequest.value, onOpened = { openRequest.value = null }, onLockChanged = { applySecureFlag() })
+            }
+        }
     }
 }
 
@@ -91,7 +121,7 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}) {
+fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, onLockChanged: () -> Unit = {}) {
     val onboarded by vm.onboarded.collectAsState()
     if (!onboarded) {
         val ctx0 = androidx.compose.ui.platform.LocalContext.current
@@ -208,6 +238,9 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             onSaveFuel = { vm.saveFuel(it) },
             wake = vm.wake.collectAsState().value,
             onWake = { vm.saveWake(it) },
+            lockAvailable = AppLock.available(ctx),
+            lock = AppLock.enabled(ctx),
+            onLock = { AppLock.set(ctx, it); onLockChanged() },
         )
     }
 }
