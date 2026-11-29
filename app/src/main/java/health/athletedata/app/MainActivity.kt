@@ -92,6 +92,19 @@ private val tabs = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}) {
+    val onboarded by vm.onboarded.collectAsState()
+    if (!onboarded) {
+        val ctx0 = androidx.compose.ui.platform.LocalContext.current
+        val perm = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { }
+        health.athletedata.app.ui.OnboardingScreen(vm) { wants ->
+            if (wants && android.os.Build.VERSION.SDK_INT >= 33 && !health.athletedata.app.notify.Notifier.canPost(ctx0))
+                perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            vm.loadToday(force = true)
+        }
+        return
+    }
     val apiKey by vm.apiKey.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current

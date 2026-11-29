@@ -87,6 +87,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         health.athletedata.app.notify.Notifier.schedule(getApplication(), ns)
     }
 
+    // ---------- Einrichtungs-Assistent ----------
+
+    val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank())
+    fun finishOnboarding() { prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
+
+    /** Prüft einen API-Key, ohne ihn zu speichern: verbundene Apps oder Fehlermeldung. */
+    fun checkKey(key: String, onResult: (Result<List<String>>) -> Unit) {
+        viewModelScope.launch {
+            val r = runCatching {
+                val c = McpClient({ key.trim() })
+                val text = c.callToolText("athletedata_subscription_status")
+                Onboarding.connectedApps(text)
+            }
+            onResult(r.fold({ Result.success(it) }, { Result.failure(McpException(errMsg(it))) }))
+        }
+    }
+
     /** Zeigt sofort ein echtes Morgen-Briefing (bzw. einen Hinweis), um Benachrichtigungen zu testen. */
     fun sendTestNotification() {
         viewModelScope.launch {
