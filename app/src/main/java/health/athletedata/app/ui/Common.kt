@@ -680,3 +680,39 @@ fun LineChart(
         }
     }
 }
+
+// ---------- Uhrzeit frei wählen ----------
+
+/** Zeigt eine Uhrzeit als antippbaren Chip; ein Tipp öffnet die Eingabe für eine frei wählbare Uhrzeit. */
+@Composable
+fun TimeChoice(label: String, time: java.time.LocalTime, modifier: Modifier = Modifier, onPick: (java.time.LocalTime) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
+        Text("${time.hour}:${"%02d".format(time.minute)}  ✎", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { open = true }
+                .semantics { contentDescription = t("$label ${time.hour}:${"%02d".format(time.minute)}, ändern", "$label ${time.hour}:${"%02d".format(time.minute)}, change") }
+                .padding(horizontal = 12.dp, vertical = 7.dp))
+    }
+    if (open) TimePickerDialog(label, time, { open = false }) { onPick(it); open = false }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerDialog(title: String, time: java.time.LocalTime, onDismiss: () -> Unit, onPick: (java.time.LocalTime) -> Unit) {
+    val state = androidx.compose.material3.rememberTimePickerState(time.hour, time.minute, is24Hour = true)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+            androidx.compose.material3.TimeInput(state, colors = androidx.compose.material3.TimePickerDefaults.colors(
+                timeSelectorSelectedContainerColor = RecGreen.copy(alpha = 0.25f), timeSelectorSelectedContentColor = TextPrimary,
+                timeSelectorUnselectedContainerColor = CardBg2, timeSelectorUnselectedContentColor = TextPrimary))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
+                androidx.compose.material3.TextButton(onClick = { onPick(java.time.LocalTime.of(state.hour, state.minute)) }) {
+                    Text(t("Übernehmen", "Apply"), color = RecGreen, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}

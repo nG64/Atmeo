@@ -260,6 +260,34 @@
     "Accessibility: TalkBack descriptions for orbs and trends, large text without wrapping or overlapping",
     "Smaller and faster app (3.6 instead of 14.8 MB), automatic tests with every update"
    ]
+  },
+  {
+   "version": "3.12.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Ernährung & Jahr teilen",
+   "changes": [
+    "Ernährung auf „Heute“: einklappbare Karte unter „Dein Tag“ mit Energiebilanz (Grundumsatz + Training + Alltag), gegessen und offen",
+    "Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett – nach deinen Zielen bei athletedata oder nach Richtwerten aus Gewicht und Training",
+    "Mahlzeiten des Tages aus deinem Ernährungsprotokoll (Ernährungs-App, WhatsApp-Coach oder atmeo) und ein Hinweis vor langen Einheiten",
+    "Mahlzeit eintragen: Favoriten mit einem Tipp, zuletzt gegessene Mahlzeiten wiederholen oder selbst eintragen",
+    "Eiweiß-Erinnerung am Abend, wenn noch mindestens 20 g fehlen – Favorit direkt aus der Benachrichtigung eintragen",
+    "Jahresrückblick teilen wie den Wochenrückblick: Jahreskarten Dashboard, Poster und Kompakt mit Vorschau",
+    "Die Wochenrückblick-Karte steht nicht mehr auf „Heute“, sondern nur noch unter Fortschritt",
+    "Weckzeit für den Schlafenszeit-Tipp frei einstellbar statt fester Auswahl"
+   ],
+   "title_en": "Nutrition & share your year",
+   "changes_en": [
+    "Nutrition on “Today”: collapsible card below “Your day” with an energy balance (resting + training + everyday), eaten and left",
+    "Need and intake of protein, carbs and fat – from your athletedata targets or guide values from weight and training",
+    "Today's meals from your food log (nutrition app, WhatsApp coach or atmeo) and a hint before long sessions",
+    "Log a meal: favourites with one tap, repeat recent meals or enter your own",
+    "Protein reminder in the evening when at least 20 g are missing – log a favourite straight from the notification",
+    "Share your year in review like the weekly recap: year cards Dashboard, Poster and Compact with preview",
+    "The weekly recap card is no longer on “Today”, only under Progress",
+    "Wake-up time for the bedtime tip can be set freely instead of a fixed choice"
+   ]
   }
  ]
 }

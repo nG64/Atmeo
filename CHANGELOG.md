@@ -9,6 +9,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 - Eiweiß-Erinnerung am Abend mit „Favorit eintragen“ direkt aus der Benachrichtigung
 - Jahresrückblick teilen wie den Wochenrückblick: Jahreskarten Dashboard, Poster und Kompakt
 - Wochenrückblick-Karte nicht mehr auf „Heute“ (weiter unter Fortschritt)
+- Weckzeit frei einstellbar (statt fester Auswahl)
 
 ## 3.11.0 – Rennbericht, Erkenntnisse, helles Design & mehr
 
