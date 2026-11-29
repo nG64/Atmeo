@@ -1,0 +1,23 @@
+name: Releases veröffentlichen
+
+# Legt für jede Version in releases/releases.json ein GitHub-Release mit Changelog und APK an.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - releases/releases.json
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Releases mit Changelog und APK anlegen
+        run: python3 .github/publish_releases.py
+        env:
+          GH_TOKEN: ${{ github.token }}

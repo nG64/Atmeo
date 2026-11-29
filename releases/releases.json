@@ -1,0 +1,258 @@
+[
+ {
+  "version": "1.0",
+  "commit": "86ee153aa5b2861172e279224282044fb71c92cf",
+  "title": "Erste Version",
+  "changes": [
+   "Dashboard mit Bereitschaft, Fitness/Form, Schlaf und Training",
+   "Explorer für alle Funktionen des athletedata-MCP-Servers",
+   "Verbindung per MCP-API-Key"
+  ]
+ },
+ {
+  "version": "1.1",
+  "commit": "e7d39fe920d1bcf6bea62b2776097d7b513fcfbc",
+  "title": "Tools übersichtlich",
+  "changes": [
+   "Tools nach Funktion und App gruppiert, aufklappbar",
+   "Verbundene Apps zuerst, lesbare Titel",
+   "Markierung für schreibende Tools und Filter „Nur lesen“"
+  ]
+ },
+ {
+  "version": "1.2",
+  "commit": "c13d29e43bc3ef5456324b8627c85547cf4bc7c2",
+  "title": "Neues dunkles Design",
+  "changes": [
+   "Heute: Ringe für Schlaf, Bereitschaft und Form, Empfehlung, wichtige Werte im Vergleich zur eigenen Baseline",
+   "Schlaf und Training im selben Kartenstil",
+   "Tools komplett auf Deutsch (211 Funktionen), technische Details nur auf Wunsch"
+  ]
+ },
+ {
+  "version": "1.2.1",
+  "commit": "6266ae0245cdd3451f15313d04abccb8a8e8c182",
+  "title": "Fehlerbehebung",
+  "changes": [
+   "Inhalt wurde unter der oberen und unteren Leiste abgeschnitten – behoben",
+   "Formstatus („slightly fresh“ & Co.) auf Deutsch",
+   "Einfluss-Balken besser skaliert"
+  ]
+ },
+ {
+  "version": "1.3",
+  "commit": "d6d7e3b61e4b25b198f2c21730ee67ea78939ab5",
+  "title": "Einheiten auf Heute",
+  "changes": [
+   "Alle Einheiten des Tages aus allen Apps (Garmin, Rouvy, Hevy …) mit Dauer, Distanz und Quelle",
+   "Markierung, wenn eine Einheit zum Plan gehört",
+   "Geplante Einheiten mit Status"
+  ]
+ },
+ {
+  "version": "1.4",
+  "commit": "114c92f237a33b80254cfd2965beb19510fe93c2",
+  "title": "Einheiten-Details & schneller",
+  "changes": [
+   "Jede Einheit antippbar: Kennzahlen, Puls- und Leistungszonen, Bestwerte, Wind, bei Kraft alle Übungen",
+   "„Plan für heute“ und nächste geplante Einheit immer sichtbar",
+   "Deutlich schnellerer Start: letzte Daten sofort, Karten laden einzeln, Vorladen im Hintergrund"
+  ]
+ },
+ {
+  "version": "1.5",
+  "commit": "3e11eefcc8f391c1bdcb677231f055e424b220de",
+  "title": "Verläufe & Nächte",
+  "changes": [
+   "HRV, Ruhepuls, Atemfrequenz, Schlafdauer und Schlafschuld antippbar – mit 7-Tage-Liniendiagramm",
+   "Jede Nacht antippbar: Hypnogramm, Phasen, Bewertung des Geräts, Werte in der Nacht"
+  ]
+ },
+ {
+  "version": "1.6",
+  "commit": "f7894d3c2f3f62314a1fc1b763f02e5cf5b384c4",
+  "title": "Benachrichtigungen",
+  "changes": [
+   "Morgen-Briefing, sobald die Bereitschaft berechnet ist",
+   "Meldung für jede neu synchronisierte Einheit",
+   "Abendliche Erinnerung an offene Einheiten",
+   "Einstellungsseite mit Schaltern, Uhrzeiten und Test-Button"
+  ]
+ },
+ {
+  "version": "1.6.1",
+  "commit": "e5b104da6c412bddf468d79af54d0ac483c61325",
+  "title": "Wind verständlicher",
+  "changes": [
+   "Wind-Karte zeigt die vorwiegende Windrichtung und eine Legende mit Prozent"
+  ]
+ },
+ {
+  "version": "1.7",
+  "commit": "89205c1e10997a50fd62c4a93412c8661aad3e4e",
+  "title": "Zielrennen & Saison",
+  "changes": [
+   "Karte mit Zielrennen, Countdown, Fitness, Soll heute, Ziel-CTL und Phase",
+   "Saisonansicht mit Trainingsbogen: Phasen, Fitness-Verlauf, Soll-Kurve, Wochenbelastung",
+   "Saisonziel in den Einstellungen überschreibbar"
+  ]
+ },
+ {
+  "version": "1.8",
+  "commit": "17cc7db57e9a7668f4d682ef1804b008f7d3b290",
+  "title": "Erklärungen überall",
+  "changes": [
+   "Info-Fenster (ⓘ) an Ringen, Überschriften und Kennzahlen",
+   "Verständliche Erklärtexte zu Bereitschaft, Erholung, Fitness, Form, Zonen, Schlaf, Phasen …",
+   "Persönlicher Zusatz mit deinem Wert"
+  ]
+ },
+ {
+  "version": "1.11",
+  "commit": "1fc1189e168814ad5d9304d8ce98e13abaa2ec13",
+  "title": "Coach entfernt",
+  "changes": [
+   "Der KI-Coach aus den Testversionen 1.9/1.10 wurde wegen der Kosten wieder entfernt",
+   "Gespeicherter Claude-Key und Chat werden beim Start vom Gerät gelöscht"
+  ]
+ },
+ {
+  "version": "2.0",
+  "commit": "76110789fa0c7286c25b687aace89926f33c6fac",
+  "title": "Plan, Fortschritt, Widget",
+  "changes": [
+   "Neuer Tab Plan: Wochenübersicht, 14 Tage, Intervall-Grafik, Schritte, Kraftübungen, Anzeige „Auf der Uhr“",
+   "Tab Fortschritt: Übersicht, Bestwerte (90 Tage vs. 12 Monate), Kraft (Hevy, 1RM-Verlauf), Körper, Strecken",
+   "Einheiten bewerten (Anstrengung und Gefühl), wird bei athletedata gespeichert",
+   "Frühwarnung bei auffälligen Werten",
+   "Pendel-Wetter für morgen",
+   "Startbildschirm-Widget"
+  ]
+ },
+ {
+  "version": "2.0.1",
+  "commit": "20e4b775065fa6db8ab7b38fcc7b22b8a3cd459b",
+  "title": "Über die App",
+  "changes": [
+   "Copyright-Vermerk, Datenquelle, Haftungshinweis und Open-Source-Lizenzen in den Einstellungen"
+  ]
+ },
+ {
+  "version": "2.1",
+  "commit": "3ace7f8c32d2f76db65d9ecf947e6d9127bc724b",
+  "title": "Sportarten-Karten",
+  "changes": [
+   "Übersicht pro Sportart: pro Woche, längster Tag, gesamt – mit Vergleich zur Renndistanz",
+   "Antippen zeigt alle Einheiten der Sportart",
+   "Körper: Ruhepuls und HRV mit Vergleich zu vor 3 Monaten"
+  ]
+ },
+ {
+  "version": "2.2",
+  "commit": "26b929b5f6c7b863444849b3ccdfde9e8b4b34aa",
+  "title": "Countdown-Widget",
+  "changes": [
+   "Neues Widget „Athletedata – Countdown“: Tage bis zum Zielrennen, Phase und Fitness-Fortschritt",
+   "Geplante Einheiten auf Heute öffnen die Detailseite"
+  ]
+ },
+ {
+  "version": "2.3",
+  "commit": "0d99d4088b70f50c287ad9b29f01cf109202ef76",
+  "title": "Eigenes Widget-Foto",
+  "changes": [
+   "Countdown-Widget mit eigenem Hintergrundbild aus der Galerie"
+  ]
+ },
+ {
+  "version": "2.3.1",
+  "commit": "3b957435448818d81bc2a8792c7187e7043d6b6d",
+  "title": "Kompaktes Countdown-Widget",
+  "changes": [
+   "Tage links, Rennen und Datum rechts – nutzbar ab 4×1",
+   "Bei mehr Höhe zusätzlich Phase und Fitness-Balken"
+  ]
+ },
+ {
+  "version": "2.4.0",
+  "commit": "98cb8e72cc472a24d6001a82cfcd90d68d43adf3",
+  "title": "Politur",
+  "changes": [
+   "Animationen: Ringe füllen sich, Zahlen zählen hoch, Seiten gleiten",
+   "Pull-to-Refresh statt Aktualisieren-Knopf, Platzhalter beim Laden",
+   "Begrüßung mit Name, Wetter und Satz zum Tag",
+   "Eigenes Triathlon-Icon und Startbild",
+   "Sportliche Zahlen-Schrift und Vibration bei Tipps",
+   "Teilen-Karten für Einheiten und die Woche",
+   "Wochenrückblick als Story + Benachrichtigung am Sonntagabend",
+   "Meilensteine: Countdown-Marken, Jahresbestwerte, längste Einheiten, Plan-Treue"
+  ]
+ },
+ {
+  "version": "2.4.1",
+  "commit": "047e940e03efb566996f8d3fbccd631feb008a64",
+  "title": "Wochenrückblick oben",
+  "changes": [
+   "Wochenrückblick steht ganz oben in Fortschritt → Übersicht"
+  ]
+ },
+ {
+  "version": "2.4.2",
+  "commit": "3ad98e5be2286ab0193e2dd17cc315e652f930e2",
+  "title": "Automatisch aktuell",
+  "changes": [
+   "Daten werden beim Öffnen der App und beim Tab-Wechsel automatisch neu geladen",
+   "Form-Erklärung verständlicher: heute früh und morgen früh"
+  ]
+ },
+ {
+  "version": "2.4.3",
+  "commit": "4cf92fb6d5e902e774c3dd2ca50de833dbe63533",
+  "title": "Schlafschuld-Diagramm",
+  "changes": [
+   "Schlafschuld als Liniendiagramm im Schlaf-Tab, mit Veränderung zur Vornacht"
+  ]
+ },
+ {
+  "version": "2.4.4",
+  "commit": "5e1a0117c1f276e6525d328c3c1477821713db7b",
+  "title": "Schlafbilanz",
+  "changes": [
+   "Bilanz pro Nacht gegenüber deinem Schlafbedarf, Null in der Mitte",
+   "Farben: hell- bis dunkelgrün bei Plus, gelb/orange bei Minus, rot ab 1:30 h zu wenig"
+  ]
+ },
+ {
+  "version": "2.4.5",
+  "commit": "e5b0343928f691f870cbf9c978a38a610ef7a105",
+  "title": "Erholungs-Faktoren klarer",
+  "changes": [
+   "Einflüsse auf die Erholung als Punkte gekennzeichnet",
+   "Echter Messwert unter jedem Faktor (z. B. Schlafschuld 2:35 h)"
+  ]
+ },
+ {
+  "version": "2.5.0",
+  "commit": "ec36240a58d0b64797168906e1b28fff65c03c27",
+  "title": "Sprudelnde Kugeln",
+  "changes": [
+   "Die Ringe auf Heute sind jetzt Glaskugeln, gefüllt mit sprudelnder Flüssigkeit"
+  ]
+ },
+ {
+  "version": "2.6.0",
+  "commit": "36958f26dade7d463be736091a1edee18d124019",
+  "title": "Alltag & Roth im Blick",
+  "changes": [
+   "Schwimmzeiten in den Einstellungen (pro Wochentag mit Zeiten), Bad-Hinweis bei Schwimmeinheiten",
+   "„Dein Tag“: Termine aus dem Kalender, freie Zeit, passendes Bad-Fenster, Kollisions-Warnung",
+   "Kleidungstipp und Licht-Hinweis beim Pendel-Wetter",
+   "Verpflegung für lange Einheiten mit deinen Produkten",
+   "Lauf-Prognose für die Laufstrecke des Zielrennens mit Verlauf",
+   "Einheiten direkt aus der Benachrichtigung bewerten (Locker/Mittel/Hart)",
+   "Kugeln auch im Schlaf-Tab und im Widget",
+   "Langzeit-Trends (3/6/12 Monate) unter Fortschritt",
+   "Morgen-Briefing mit Terminen, Bad-Zeiten und Verpflegung"
+  ]
+ }
+]
