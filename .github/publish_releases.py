@@ -31,7 +31,7 @@ tmp = tempfile.mkdtemp()
 for r in releases:
     v, tag = r["version"], "v" + r["version"]
     commit = r.get("commit") or head
-    name = r.get("name", "Elevo")
+    name = r.get("name", "atmeo")
     notes = (
         f'## {r["title"]}\n\n' + "\n".join("- " + c for c in r["changes"])
         + f"\n\n**Installation:** `{name}-{v}.apk` herunterladen und auf dem Handy öffnen "
@@ -44,7 +44,7 @@ for r in releases:
         continue
     apk = os.path.join(tmp, f"{name}-{v}.apk")
     with open(apk, "wb") as f:
-        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/Elevo.apk")}']))
+        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
     subprocess.run(
         ["gh", "release", "create", tag, apk, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],

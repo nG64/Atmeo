@@ -109,7 +109,7 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · ").uppercase(),
         title = a.str("name") ?: st.name, big = big, unit = unit, stats = stats.take(6),
         hrZones = hr, powerZones = pw, feel = feel,
-        footer = "getrackt mit Elevo" + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
+        footer = "getrackt mit atmeo" + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
         extras = a.optJSONArray("strengthExercises")?.let { arr ->
             (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { e ->
                 val sets = e.optJSONArray("sets")?.let { s -> (0 until s.length()).map { s.getJSONObject(it) } }.orEmpty()

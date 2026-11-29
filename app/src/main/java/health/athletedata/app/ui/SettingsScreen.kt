@@ -236,7 +236,8 @@ private fun AboutCard() {
     DarkCard {
         Caps("Über die App")
         Spacer(Modifier.height(8.dp))
-        Text("Elevo", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("atmeo", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
+        Text("ATHLETE METRICS", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
         Text("Version $version", color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = 13.sp)

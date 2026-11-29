@@ -1,6 +1,12 @@
 # Changelog
 
-Alle Versionen von Elevo. Die aktuelle APK liegt bei den GitHub-Releases.
+Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
+
+## 3.2.0 – atmeo
+
+- Neuer Name: atmeo – Athlete Metrics (und auf Deutsch: „atme“)
+- Schriftzug „atmeo · ATHLETE METRICS“ in der App, auf den Teilen-Karten und auf der Startseite
+- Widgets heißen „atmeo – Heute“ und „atmeo – Countdown“
 
 ## 3.1.0 – Lebendige Teilen-Karten
 
@@ -9,11 +15,10 @@ Alle Versionen von Elevo. Die aktuelle APK liegt bei den GitHub-Releases.
 - Ganze Woche in drei Stilen: Dashboard, Poster und Kompakt
 - Einheiten im neuen Look mit Kennzahlen, Zonen, Gefühl und Kraftübungen
 
-## 3.0.0 – Elevo
+## 3.0.0 – Neues Logo
 
-- Neuer Name: Elevo
 - Neues Logo: Dreieck aus Schwimmen, Rad und Laufen mit Puls – als App-Icon, Themen-Icon, Startbild und Benachrichtigungs-Symbol
-- Widgets heißen „Elevo – Heute“ und „Elevo – Countdown“, Teilen-Karten tragen den neuen Namen
+- Widgets heißen „Heute“ und „Countdown“, Teilen-Karten tragen den neuen Namen
 
 ## 2.6.0 – Alltag & Roth im Blick
 

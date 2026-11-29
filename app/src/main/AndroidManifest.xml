@@ -22,7 +22,7 @@
         <receiver
             android:name=".widget.TodayWidgetReceiver"
             android:exported="true"
-            android:label="Elevo – Heute">
+            android:label="atmeo – Heute">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -33,7 +33,7 @@
         <receiver
             android:name=".widget.CountdownWidgetReceiver"
             android:exported="true"
-            android:label="Elevo – Countdown">
+            android:label="atmeo – Countdown">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
