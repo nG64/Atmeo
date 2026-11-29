@@ -151,6 +151,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
         if (openRequest == "sleep") { tab = 2; onOpened() }
+        if (openRequest == "plan") { tab = 1; onOpened() }
+        if (openRequest == "season") { tab = 0; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(

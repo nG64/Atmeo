@@ -2,4 +2,6 @@
     <string name="app_name">atmeo</string>
     <string name="widget_description">Bereitschaft, Schlaf und nächste Einheit</string>
     <string name="countdown_widget_description">Countdown bis zu deinem Zielrennen</string>
+    <string name="next_session_widget_description">Deine nächste geplante Einheit mit Uhrzeit und Bad-Fenster</string>
+    <string name="mini_countdown_widget_description">Tage bis zum Zielrennen und Fitness</string>
 </resources>

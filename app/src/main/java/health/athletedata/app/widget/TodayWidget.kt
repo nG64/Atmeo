@@ -84,6 +84,7 @@ class TodayWidget : GlanceAppWidget() {
         suspend fun refresh(context: Context) {
             runCatching { TodayWidget().updateAll(context) }
             CountdownWidget.refresh(context)
+            refreshMoreWidgets(context)
         }
     }
 }
