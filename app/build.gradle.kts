@@ -30,7 +30,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: ungenutzten Bibliotheks-Code und -Ressourcen entfernen (kleinere, schnellere App)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Mit dem atmeo-Schlüssel, falls vorhanden – sonst Debug-Key (nur für lokale Tests).
             signingConfig = signingConfigs.findByName("atmeo") ?: signingConfigs.getByName("debug")
         }
