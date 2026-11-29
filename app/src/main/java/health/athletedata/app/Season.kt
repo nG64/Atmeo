@@ -28,6 +28,9 @@ data class DayPoint(
     val hrv: Double? = null,
 )
 
+/** Ein Rennen aus den Zielen (Priorität A = Hauptrennen, B/C = Vorbereitung). */
+data class Race(val name: String, val date: LocalDate, val priority: String, val notes: String?, val targetCtl: Double? = null)
+
 data class Season(
     val raceName: String,
     val raceType: String?,
@@ -38,6 +41,10 @@ data class Season(
     val history: List<DayPoint>,
     /** Geplante Belastung pro Woche (Montag → Summe). */
     val plannedWeekly: Map<LocalDate, Double>,
+    /** Weitere Rennen vor dem Zielrennen (B/C-Rennen, z. B. Vorbereitungswettkämpfe). */
+    val otherRaces: List<Race> = emptyList(),
+    /** Zielzeit-Spanne in Stunden, z. B. 12–14. */
+    val goalHours: Pair<Double, Double>? = null,
 ) {
     val phases: List<PhaseRange> get() = Season.phases(raceDate, seasonStart)
     val peakEnd: LocalDate get() = raceDate.minusDays(14)
@@ -87,9 +94,19 @@ data class Season(
             )
         }
 
-        data class Goal(val name: String?, val type: String?, val date: LocalDate?, val targetCtl: Double?)
+        data class Goal(val name: String?, val type: String?, val date: LocalDate?, val targetCtl: Double?, val others: List<Race> = emptyList(),
+                        val goalHours: Pair<Double, Double>? = null)
 
-        /** Liest Zielrennen und Ziel-CTL aus dem Gedächtnis des athletedata-Coaches (Freitext). */
+        /** "Zielzeit gesamt 12-14h" → 12.0 to 14.0 */
+        fun goalHours(text: String?): Pair<Double, Double>? =
+            Regex("""Zielzeit[^0-9]{0,20}(\d{1,2})\s*[–-]\s*(\d{1,2})\s*(h|Std)""").find(text ?: "")?.let { m ->
+                m.groupValues[1].toDouble() to m.groupValues[2].toDouble()
+            }
+
+        /**
+         * Liest Zielrennen und Ziel-CTL: bevorzugt aus den strukturierten Zielen von athletedata ("goals"),
+         * sonst aus dem Gedächtnis des Coaches (Freitext).
+         */
         fun parseGoal(context: JSONObject?): Goal {
             val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: JSONArray()
             val text = (0 until files.length()).map { files.getJSONObject(it) }
@@ -97,11 +114,32 @@ data class Season(
             val race = Regex("""A-race:\s*([^(\n]+?)\s*\(([^)]*)\)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
                 ?: Regex("""A-race:\s*([^\n]+?)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
             val ctl = Regex("""Ziel-CTL\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
-            return if (race == null) Goal(null, null, null, ctl) else {
+            val gh = goalHours(text)
+            val memo0 = if (race == null) Goal(null, null, null, ctl) else {
                 val g = race.groupValues
                 if (g.size == 4) Goal(g[1].trim(), g[2].trim(), runCatching { LocalDate.parse(g[3]) }.getOrNull(), ctl)
                 else Goal(g[1].trim(), null, runCatching { LocalDate.parse(g[2]) }.getOrNull(), ctl)
             }
+            val memo = memo0.copy(goalHours = gh)
+            // Strukturierte Ziele (Rennen mit Priorität A/B/C)
+            val arr = context?.optJSONArray("goals") ?: return memo
+            val races = (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { it.optString("goal_type") == "race" }
+                .mapNotNull { o ->
+                    val d = runCatching { LocalDate.parse(o.optString("race_date")) }.getOrNull() ?: return@mapNotNull null
+                    Race(o.optString("race_name"), d, o.optString("priority").ifBlank { "B" },
+                        o.optString("notes").takeIf { it.isNotBlank() && it != "null" },
+                        o.optDouble("target_ctl").takeIf { !it.isNaN() && !o.isNull("target_ctl") })
+                }
+            val a = races.filter { it.priority == "A" }.minByOrNull { it.date } ?: return memo.copy(others = races)
+            return Goal(
+                name = a.name,
+                type = memo.type?.takeIf { memo.name == null || a.name.contains(memo.name, true) || memo.name.contains(a.name, true) },
+                date = a.date,
+                targetCtl = a.targetCtl ?: memo.targetCtl,
+                others = races.filter { it != a && it.date.isBefore(a.date) },
+                goalHours = goalHours(a.notes) ?: gh,
+            )
         }
 
         fun dayPoints(rows: List<JSONObject>): List<DayPoint> = rows.mapNotNull { r ->

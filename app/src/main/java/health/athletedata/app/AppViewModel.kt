@@ -387,7 +387,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ?: points.lastOrNull { !it.date.isAfter(start) && it.ctl != null }?.ctl?.also {
                 prefs.edit().putString("season_start_ctl", it.toString()).apply()
             } ?: points.lastOrNull { it.ctl != null }?.ctl ?: return null
-        return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan))
+        return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan),
+            g.others.filter { it.date.isBefore(date) && !it.date.isBefore(today) }, g.goalHours)
     }
 
     private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {
@@ -690,6 +691,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lauf-Prognose für die Laufdistanz des Zielrennens; Verlauf wird lokal gemerkt (ein Wert pro Tag). */
+    private val _perf = MutableStateFlow<JSONObject?>(null)
+    /** Leistungswerte (FTP, Schwimm-Schwelle) für die Zielzeit-Schätzung. */
+    val perf: StateFlow<JSONObject?> = _perf
+
+    fun loadPerf() {
+        viewModelScope.launch {
+            val c = cached("perf")
+            c?.first?.let { _perf.value = it }
+            if (c != null && c.second > System.currentTimeMillis() - 86_400_000L) return@launch
+            runCatching { _perf.value = fetch("perf", "get_performance_estimates") }
+        }
+    }
+
+    /** Merkt sich die Mitte der Zielzeit-Schätzung (eine pro Tag) für den Verlauf. */
+    fun rememberEstimate(raceDate: String, sec: Double): List<Pair<String, Double>> {
+        val key = "tri_est_$raceDate"
+        val hist = runCatching { JSONObject(prefs.getString(key, "{}")!!) }.getOrDefault(JSONObject())
+        hist.put(java.time.LocalDate.now().toString(), sec)
+        prefs.edit().putString(key, hist.toString()).apply()
+        return hist.keys().asSequence().map { it to hist.optDouble(it) }.sortedBy { it.first }.toList()
+    }
+
     fun loadPrediction(distance: String, race: String?) {
         viewModelScope.launch {
             fun build(o: JSONObject): Prediction? {

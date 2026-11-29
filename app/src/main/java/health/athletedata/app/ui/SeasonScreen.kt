@@ -86,6 +86,10 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(season.raceName, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Black)
         Text("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", color = TextSecondary, fontSize = 13.sp)
+        season.otherRaces.minByOrNull { it.date }?.let { r ->
+            Text("Vorher: ${r.name} · ${prettyDate(r.date.toString())} · noch ${ChronoUnit.DAYS.between(today, r.date)} Tage",
+                color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
             Metric("Fitness", cur.fmt(), Modifier.weight(1f), size = 20, color = LoadBlue, info = Info.FITNESS)
@@ -141,14 +145,38 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             // Lauf-Prognose für die Laufdistanz des Zielrennens
             val runKm = health.athletedata.app.Progress.raceTargets(season.raceName, season.raceType)["run"]?.raceKm
             val dist = when { runKm == null -> null; runKm >= 40 -> "marathon"; runKm >= 20 -> "half"; runKm >= 9 -> "10k"; else -> "5k" }
-            LaunchedEffect(dist) { dist?.let { vm.loadPrediction(it, season.raceName) } }
-            SeasonContent(season, prediction?.takeIf { it.distance == dist })
+            LaunchedEffect(dist) { dist?.let { vm.loadPrediction(it, season.raceName) }; vm.loadPerf() }
+            val perf by vm.perf.collectAsState()
+            val pred = prediction?.takeIf { it.distance == dist }
+            val targets = health.athletedata.app.Progress.raceTargets(season.raceName, season.raceType)
+            val estimate = androidx.compose.runtime.remember(perf, pred, season) {
+                val swim = targets["swim"]?.raceKm; val ride = targets["ride"]?.raceKm; val run = targets["run"]?.raceKm
+                if (swim == null || ride == null || run == null) null
+                else health.athletedata.app.TriEstimate.estimate(health.athletedata.app.TriEstimate.Inputs(
+                    swimCssSecPer100 = health.athletedata.app.TriEstimate.swimCss(perf),
+                    ftpWatts = health.athletedata.app.TriEstimate.ftp(perf),
+                    weightKg = season.history.lastOrNull { it.weight != null }?.weight,
+                    runLowSec = health.athletedata.app.TriEstimate.parseHms(pred?.low),
+                    runHighSec = health.athletedata.app.TriEstimate.parseHms(pred?.high),
+                    swimKm = swim, bikeKm = ride, runKm = run,
+                    climbM = health.athletedata.app.TriEstimate.climbFor(season.raceName, ride),
+                ))
+            }
+            val history = androidx.compose.runtime.remember(estimate) {
+                estimate?.let { vm.rememberEstimate(season.raceDate.toString(), it.total.mid) }.orEmpty()
+            }
+            SeasonContent(season, pred, estimate, history)
         }
     }
 }
 
 @Composable
-fun SeasonContent(s: Season, prediction: health.athletedata.app.AppViewModel.Prediction? = null) {
+fun SeasonContent(
+    s: Season,
+    prediction: health.athletedata.app.AppViewModel.Prediction? = null,
+    estimate: health.athletedata.app.TriEstimate.Result? = null,
+    estimateHistory: List<Pair<String, Double>> = emptyList(),
+) {
     val today = LocalDate.now()
     val cur = s.currentCtl
     Column(
@@ -180,6 +208,8 @@ fun SeasonContent(s: Season, prediction: health.athletedata.app.AppViewModel.Pre
                 }
             }
         }
+        PrepRacesCard(s, today)
+        TriEstimateCard(estimate, s.goalHours, estimateHistory)
         PredictionCard(prediction, s.raceName)
         DarkCard {
             Caps("Auf Kurs?", info = Info.ON_TRACK)
@@ -317,6 +347,14 @@ private fun ArcChart(s: Season, today: LocalDate) {
         drawLine(TextPrimary, Offset(xr, top), Offset(xr, bottom), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
         val rl = "RENNEN"
         drawContext.canvas.nativeCanvas.drawText(rl, (xr - boldPaint.measureText(rl)).coerceAtLeast(left), top - 10f, boldPaint)
+        s.otherRaces.forEach { r ->
+            val xb = x(r.date)
+            drawLine(RecYellow, Offset(xb, top + 60f), Offset(xb, bottom), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+            drawCircle(RecYellow, 16f, Offset(xb, top + 44f))
+            val bl = r.priority
+            val p = android.graphics.Paint(boldPaint).apply { color = android.graphics.Color.BLACK }
+            drawContext.canvas.nativeCanvas.drawText(bl, xb - p.measureText(bl) / 2, top + 44f + p.textSize / 3, p)
+        }
 
         // Monatsbeschriftung
         var m = start.withDayOfMonth(1).plusMonths(1)

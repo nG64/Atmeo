@@ -258,7 +258,9 @@ class ScreenshotTest {
         val p = health.athletedata.app.AppViewModel.Prediction("marathon", "3h36m12s", "4h15m43s", "3h52m28s",
             "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (20,5 km) noch kurz ist.",
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
-        health.athletedata.app.ui.SeasonContent(season(), p)
+        val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
+        val s = season().copy(otherRaces = listOf(Race("Enni-Triathlon", java.time.LocalDate.of(2027, 6, 6), "B", "Moers")), goalHours = 12.0 to 14.0)
+        health.athletedata.app.ui.SeasonContent(s, p, est, listOf("2026-11-15" to 46200.0, "2026-11-22" to 45600.0, "2026-11-29" to 45100.0))
     }
 
     @Test fun trends() = shot("46_trends") {
