@@ -13,8 +13,8 @@ android {
         applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "3.9.0"
+        versionCode = 41
+        versionName = "3.10.0"
     }
 
     // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.

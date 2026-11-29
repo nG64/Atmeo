@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.10.0 – Neue Einrichtung
+
+- Einrichtung als kleiner Triathlon mit Animationen: Logo, Pulslinie, Laufrad, Strecke, Zielband und Konfetti
+- Key einfügen, Rennen direkt eintragen, Uhrzeiten für Benachrichtigungen, Überspringen
+- Widget-Hinweis und kurze Tour auf „Heute“
+
 ## 3.9.0 – Neue Paket-ID
 
 - Paket-ID `app.atmeo`, fester Signier-Schlüssel (neue Installation nötig, alte App danach deinstallieren)
