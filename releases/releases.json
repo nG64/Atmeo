@@ -204,7 +204,7 @@
   {
    "version": "3.10.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "94367e169ca0a4053c931849f45d7ed6c841bd64",
    "apk": "dist/atmeo.apk",
    "title": "Neue Einrichtung als kleiner Triathlon",
    "changes": [
@@ -227,6 +227,38 @@
     "Notifications with a preview and times (briefing, wake-up time for bedtime, commute weather)",
     "Finish: the tape breaks, confetti, the orbs fill, a hint about the widget – then a short tour of “Today”",
     "“Skip” on every step (only the key is required); less motion when animations are turned off in Android"
+   ]
+  },
+  {
+   "version": "3.11.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Rennbericht, Erkenntnisse, helles Design & mehr",
+   "changes": [
+    "Rennbericht: Nach dem Rennen Splits je Disziplin, Vergleich mit deiner Zielzeit-Schätzung und eine Story-Karte zum Teilen",
+    "Erholung nach dem Rennen auf „Heute“: HRV, Ruhepuls und Schlaf gegenüber deinem Normalwert – und wann härteres Training wieder passt",
+    "Fortschritt → Erkenntnisse: Zusammenhänge aus deinen eigenen Daten, z. B. HRV nach harten Tagen oder Bereitschaft nach kurzen Nächten",
+    "Körper: Gewicht und Watt pro kg, optional mit Wunschgewicht-Bereich",
+    "Kraft: Vorschläge fürs nächste Mal (mehr Gewicht, eine Wiederholung mehr oder halten)",
+    "Helles Design: Automatisch, Hell oder Dunkel in den Einstellungen",
+    "Zwei neue Widgets: „Nächste Einheit“ mit Uhrzeit und Bad-Fenster sowie „Mini-Countdown“ mit Fitness",
+    "Ruhezeiten und Urlaubsmodus für Benachrichtigungen, mit Hinweis auf „Heute“",
+    "Barrierefreiheit: Vorlesetexte für Kugeln und Verläufe (TalkBack), große Schrift ohne Umbruch und Überlappung",
+    "Kleinere und schnellere App (3,6 statt 14,8 MB), automatische Tests bei jedem Update"
+   ],
+   "title_en": "Race report, insights, light design & more",
+   "changes_en": [
+    "Race report: after the race, splits per discipline, a comparison with your finish-time estimate and a story card to share",
+    "Recovery after the race on “Today”: HRV, resting HR and sleep against your normal – and when harder training fits again",
+    "Progress → Insights: patterns from your own data, e.g. HRV after hard days or readiness after short nights",
+    "Body: weight and watts per kg, optionally with a target weight range",
+    "Strength: suggestions for next time (more weight, one more rep or hold)",
+    "Light design: Automatic, Light or Dark in Settings",
+    "Two new widgets: “Next session” with time and pool window, and “Mini countdown” with fitness",
+    "Quiet hours and holiday mode for notifications, with a hint on “Today”",
+    "Accessibility: TalkBack descriptions for orbs and trends, large text without wrapping or overlapping",
+    "Smaller and faster app (3.6 instead of 14.8 MB), automatic tests with every update"
    ]
   }
  ]
