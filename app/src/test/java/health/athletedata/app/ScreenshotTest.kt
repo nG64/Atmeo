@@ -297,6 +297,15 @@ class ScreenshotTest {
         health.athletedata.app.ui.CurvesContent(json("curves.json"), sum, 107.0)
     }
 
+    @Test fun yearRecap() {
+        val pages = YearRecap.pages(json("year.json"), json("year_older.json"), 2026, json("curves.json"), null, "Langdistanz Musterstadt", java.time.LocalDate.now().plusDays(217))
+        listOf(0, 1, 3, 4).forEach { i ->
+            captureRoboImage("build/screenshots/50_jahr_$i.png") {
+                AthleteTheme { Column(Modifier.fillMaxSize().background(Bg)) { health.athletedata.app.ui.RecapStory(pages, startPage = i, title = "Jahresrückblick 2026") } }
+            }
+        }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)
