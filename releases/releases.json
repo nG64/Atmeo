@@ -186,7 +186,7 @@
   {
    "version": "3.9.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "ff0f13cd6706a8f870ccc379a31135c709125e0f",
    "apk": "dist/atmeo.apk",
    "title": "Neue Paket-ID für den Play Store",
    "changes": [
@@ -199,6 +199,34 @@
     "New package ID app.atmeo and a fixed signing key – preparation for Google Play",
     "Important: this version installs as a new app. Set it up once (enter your API key), then uninstall the old atmeo app",
     "From now on every update installs over the previous version again – wherever it is built"
+   ]
+  },
+  {
+   "version": "3.10.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Neue Einrichtung als kleiner Triathlon",
+   "changes": [
+    "Einrichtung neu: fünf Etappen von Start bis Ziel, oben läuft ein Punkt die Strecke ab",
+    "Start: Das Logo zeichnet sich Strich für Strich, dann schlägt der Puls",
+    "Verbinden: „Einfügen“-Knopf für den API-Key, Pulslinie zu athletedata, Wellen im Hintergrund",
+    "Deine Apps rollen wie Speichen in ein Laufrad – antippen zeigt, was von dort kommt",
+    "Dein Rennen: Strecke und Countdown animiert; kein Rennen gefunden? Name, Datum und Distanz direkt eintragen",
+    "Benachrichtigungen mit Vorschau und Uhrzeiten (Briefing, Weckzeit für die Schlafenszeit, Pendel-Wetter)",
+    "Im Ziel: Band reißt, Konfetti, die Kugeln füllen sich, Hinweis aufs Widget – danach eine kurze Tour auf „Heute“",
+    "„Überspringen“ in jedem Schritt (nur der Key ist Pflicht); weniger Bewegung, wenn Animationen in Android ausgeschaltet sind"
+   ],
+   "title_en": "New setup as a little triathlon",
+   "changes_en": [
+    "New setup: five stages from start to finish, with a dot running along the course at the top",
+    "Start: the logo draws itself stroke by stroke, then the pulse beats",
+    "Connect: a “Paste” button for the API key, a pulse line to athletedata, waves in the background",
+    "Your apps roll into a bike wheel like spokes – tap one to see what comes from it",
+    "Your race: animated course and countdown; no race found? Enter name, date and distance right there",
+    "Notifications with a preview and times (briefing, wake-up time for bedtime, commute weather)",
+    "Finish: the tape breaks, confetti, the orbs fill, a hint about the widget – then a short tour of “Today”",
+    "“Skip” on every step (only the key is required); less motion when animations are turned off in Android"
    ]
   }
  ]
