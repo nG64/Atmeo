@@ -56,7 +56,7 @@ private val sections = listOf("Übersicht", "Bestwerte", "Kraft", "Körper", "St
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
     val section by vm.progressSection.collectAsState()
-    LaunchedEffect(section) { vm.loadProgress() }
+    LaunchedEffect(section) { vm.onShow(3) }
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
