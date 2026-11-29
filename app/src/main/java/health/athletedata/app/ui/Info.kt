@@ -1,5 +1,8 @@
 package health.athletedata.app.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -129,8 +132,15 @@ fun InfoIcon(info: Info, extra: String? = null, color: Color = TextSecondary, si
 @Composable
 fun InfoContent(info: Info, extra: String?) {
     if (extra != null) {
-        Text(extra, color = RecGreen, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
-        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .background(CardBg2).padding(12.dp),
+        ) {
+            Text("DEINE WERTE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(extra, color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+        }
+        Spacer(Modifier.height(14.dp))
     }
     Text(info.body, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
 }

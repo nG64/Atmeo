@@ -158,7 +158,7 @@ fun TodayContent(
             warning?.let { WarningBanner(it) }
             if (showRecap) RecapTeaser(onOpen = onRecap)
             season?.let { SeasonCard(it, onSeason) }
-            Dials(data.readiness, data.pmc, data.sleep)
+            Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty())
             data.readiness?.let { RecommendationCard(it) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             MilestonesCard(milestones)
@@ -171,7 +171,7 @@ fun TodayContent(
 }
 
 @Composable
-private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?) {
+private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedToday: Boolean = false) {
     val readiness = r.num("readiness_score")
     val sleepScore = sleep.num("score")
     val tsb = p.num("tsb")
@@ -191,7 +191,7 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?) {
                 "Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(), null,
                 (((tsb ?: 0.0) + 30) / 60).toFloat(), LoadBlue, 92.dp,
                 info = Info.FORM,
-                infoExtra = formExtra(tsb, r?.optJSONObject("context")),
+                infoExtra = formExtra(tsb, r?.optJSONObject("context"), trainedToday),
             )
         }
     }
@@ -495,18 +495,18 @@ private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Zusatz für das Form-Fenster: Wert zu Tagesbeginn und nach dem heutigen Training. */
-internal fun formExtra(startOfDay: Double?, ctx: JSONObject?): String? {
+/** Zusatz für das Form-Fenster: Form heute früh und wo du morgen früh voraussichtlich startest. */
+internal fun formExtra(startOfDay: Double?, ctx: JSONObject?, trainedToday: Boolean = false): String? {
     if (startOfDay == null) return null
     fun sign(v: Double) = (if (v > 0) "+" else "") + v.fmt()
     fun band(v: Double) = when {
         v > 25 -> "sehr frisch"; v >= 5 -> "frisch"; v >= -10 -> "neutral"; v >= -30 -> "produktiver Trainingsbereich"; else -> "hohe Belastung"
     }
     val end = ctx.num("tsb")
-    val sb = StringBuilder("Heute früh: ${sign(startOfDay)} (${band(startOfDay)})")
+    val sb = StringBuilder("Heute früh: ${sign(startOfDay)} – ${band(startOfDay)}")
     if (end != null && Math.abs(end - startOfDay) >= 1) {
-        sb.append("\nNach dem heutigen Training: ${sign(end)} (${band(end)})")
-        sb.append("\n= Fitness ${ctx.num("ctl").fmt()} − Ermüdung ${ctx.num("atl").fmt()}")
+        if (trainedToday) sb.append("\nMit dem Training von heute startest du morgen früh bei ${sign(end)} – ${band(end)}.")
+        else sb.append("\nOhne Training heute startest du morgen früh bei ${sign(end)} – ${band(end)}. Jede Einheit heute senkt den Wert.")
     }
     return sb.toString()
 }

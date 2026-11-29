@@ -130,14 +130,10 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     ) { padding ->
         val mod = Modifier.padding(padding)
         if (apiKey.isNotBlank()) {
-            LaunchedEffect(tab, apiKey) {
-                when (tab) {
-                    0 -> vm.loadToday()
-                    1 -> vm.loadPlan()
-                    2 -> vm.loadSleep()
-                    3 -> vm.loadProgress()
-                    4 -> vm.loadTools()
-                }
+            // Beim Tab-Wechsel und jedes Mal, wenn die App wieder geöffnet wird, veraltete Daten neu laden.
+            androidx.lifecycle.compose.LifecycleResumeEffect(tab, apiKey) {
+                vm.onShow(tab)
+                onPauseOrDispose { }
             }
         }
         if (showRecap) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }

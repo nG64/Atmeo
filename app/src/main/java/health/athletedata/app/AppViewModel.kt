@@ -573,6 +573,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Automatisch aktualisieren ----------
+
+    private val lastShown = mutableMapOf<String, Long>()
+
+    /** true, wenn [key] noch nie oder vor mehr als [maxAgeMin] Minuten geladen wurde (und merkt sich jetzt). */
+    private fun stale(key: String, maxAgeMin: Int): Boolean {
+        val now = System.currentTimeMillis()
+        val last = lastShown[key]
+        if (last != null && now - last < maxAgeMin * 60_000L) return false
+        lastShown[key] = now
+        return last != null
+    }
+
+    /**
+     * Wird aufgerufen, wenn ein Tab sichtbar wird oder die App wieder in den Vordergrund kommt.
+     * Beim ersten Mal wird normal geladen (Cache zuerst, dann frisch); danach wird neu geladen,
+     * sobald die Daten älter als ein paar Minuten sind – ohne dass man nach unten ziehen muss.
+     */
+    fun onShow(tab: Int) {
+        when (tab) {
+            0 -> {
+                loadToday(force = stale("today", 5))
+                if (stale("season", 60)) loadSeason(force = true)
+            }
+            1 -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
+            2 -> loadSleep(force = stale("sleep", 10))
+            3 -> loadProgress(force = stale("progress_${progressSection.value}", 15))
+            4 -> loadTools()
+        }
+    }
+
     // ---------- Begrüßung, Meilensteine, Wochenrückblick ----------
 
     private val _name = MutableStateFlow(prefs.getString("first_name", null))
