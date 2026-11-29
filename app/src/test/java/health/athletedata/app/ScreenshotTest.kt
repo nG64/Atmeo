@@ -333,6 +333,12 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun onboarding() = captureRoboImage("build/screenshots/54_einrichtung.png") {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        appPrefs(app).edit().clear().apply()
+        AthleteTheme { health.athletedata.app.ui.OnboardingScreen(AppViewModel(app)) {} }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)
