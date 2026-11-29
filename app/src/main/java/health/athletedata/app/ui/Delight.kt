@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -47,7 +50,6 @@ import health.athletedata.app.Load
 import health.athletedata.app.Milestone
 import health.athletedata.app.RecapPage
 import health.athletedata.app.Share
-import health.athletedata.app.ShareCard
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
@@ -130,8 +132,8 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     LaunchedEffect(Unit) { vm.loadRecap() }
     val state by vm.recap.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecap(force = true) }) { pages ->
-            RecapStory(pages, onClose)
+        LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecap(force = true) }) { r ->
+            RecapStory(r.pages, onClose, week = r.week)
         }
         if (state !is Load.Ok) {
             Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) } }
@@ -140,7 +142,8 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0) {
+fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: health.athletedata.app.WeekShare? = null) {
+    var choose by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val pager = rememberPagerState(startPage) { pages.size }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -158,9 +161,10 @@ fun RecapStory(pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int 
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps("Wochenrückblick", Modifier.weight(1f))
-            IconButton(onClick = { runCatching { Share.share(ctx, recapShareCard(pages)) } }) { Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary) }
+            IconButton(onClick = { choose = true }) { Icon(Icons.Filled.Share, "Teilen", tint = TextPrimary) }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = TextPrimary) }
         }
+        if (choose) ShareChooser(pages[pager.currentPage], week) { choose = false }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
             RecapPageView(pages[i], Modifier.clickable {
                 scope.launch { if (i < pages.size - 1) pager.animateScrollToPage(i + 1) else onClose() }
@@ -202,19 +206,60 @@ private fun RecapPageView(p: RecapPage, modifier: Modifier = Modifier) {
     }
 }
 
-/** Teilen-Karte für die Woche aus den Story-Seiten. */
-fun recapShareCard(pages: List<RecapPage>): ShareCard {
-    val first = pages.first()
-    val stats = buildList {
-        add("Einheiten" to first.text.substringBefore(" Einheiten").trim())
-        pages.firstOrNull { it.kicker == "Highlight" }?.let { add(it.text.substringBefore(" am ") to "${it.big} km") }
-        pages.firstOrNull { it.kicker == "Plan" }?.let { add("Plan erfüllt" to "${it.big} %") }
-        pages.firstOrNull { it.kicker == "Schlaf" }?.let { add("Ø Schlaf" to "${it.big} h") }
-        pages.firstOrNull { it.kicker == "Fitness" }?.let { add("Fitness" to "${it.big} CTL") }
-        pages.firstOrNull { it.kicker == "Sportarten" }?.lines?.firstOrNull()?.let { add(it.first to it.second.substringBefore(" ·")) }
+/** Auswahl beim Teilen: die gerade sichtbare Karte oder die ganze Woche in einem von drei Stilen – mit Vorschau. */
+@Composable
+fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    data class Option(val title: String, val sub: String, val render: (android.content.Context) -> android.graphics.Bitmap)
+    val options = buildList {
+        add(Option("Diese Karte", page.kicker) { Share.page(it, page, week) })
+        if (week != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
+            add(Option("Woche · ${st.title}", when (st) {
+                health.athletedata.app.WeekStyle.DASHBOARD -> "Tage, Sportarten, Plan"
+                health.athletedata.app.WeekStyle.POSTER -> "Groß und plakativ"
+                health.athletedata.app.WeekStyle.COMPACT -> "Sechs Kennzahlen"
+            }) { Share.week(it, week, st) })
+        }
     }
-    return ShareCard(
-        kicker = first.kicker, big = first.big, unit = first.unit, title = "Trainingszeit diese Woche",
-        stats = stats.take(6), accent = 0xFF1ED67A.toInt(), footer = "Getrackt mit Elevo",
-    )
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
+            Text("Was möchtest du teilen?", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            options.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { o ->
+                        val preview = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, o.title) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                runCatching {
+                                    val full = o.render(ctx)
+                                    android.graphics.Bitmap.createScaledBitmap(full, 270, 480, true).also { full.recycle() }.let {
+                                        it.asImageBitmap()
+                                    }
+                                }.getOrNull()
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                runCatching { Share.share(ctx, o.render(ctx)) }
+                                onDismiss()
+                            }.padding(4.dp),
+                        ) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
+                                preview.value?.let { androidx.compose.foundation.Image(it, o.title, Modifier.fillMaxSize()) }
+                                    ?: androidx.compose.material3.CircularProgressIndicator(color = TextSecondary, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(o.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(o.sub, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen", color = TextSecondary) }
+        }
+    }
 }

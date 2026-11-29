@@ -2,6 +2,13 @@
 
 Alle Versionen von Elevo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.1.0 – Lebendige Teilen-Karten
+
+- Teilen-Karten im Story-Format (9:16)
+- Wochenrückblick: diese Karte oder ganze Woche teilen, mit Vorschau
+- Ganze Woche in drei Stilen: Dashboard, Poster und Kompakt
+- Einheiten im neuen Look mit Kennzahlen, Zonen, Gefühl und Kraftübungen
+
 ## 3.0.0 – Elevo
 
 - Neuer Name: Elevo

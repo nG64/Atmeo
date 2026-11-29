@@ -6,111 +6,459 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import java.io.File
+import java.util.Locale
 
-/** Inhalt einer Teilen-Karte (z. B. eine Einheit oder die Woche). */
-data class ShareCard(
-    val kicker: String,
-    val big: String,
-    val unit: String,
+/** Inhalt der Teilen-Karte einer Einheit. */
+data class ActivityShare(
+    val sport: String,          // ride, run, swim, strength, other
+    val kicker: String,         // "RADFAHREN · SA, 28. NOV"
     val title: String,
+    val big: String, val unit: String,
     val stats: List<Pair<String, String>>,
-    val accent: Int,
+    val hrZones: List<Double>,
+    val powerZones: List<Double>,
+    val feel: String?,
     val footer: String,
+    /** Zusätzliche Zeilen, z. B. Kraftübungen ("Kurzhantelrudern" to "3 × 10–15 · 10 kg"). */
+    val extras: List<Pair<String, String>> = emptyList(),
 )
 
+/** Stil der Wochen-Zusammenfassung. */
+enum class WeekStyle(val title: String) { DASHBOARD("Dashboard"), POSTER("Poster"), COMPACT("Kompakt") }
+
+/** Zeichnet die Teilen-Karten im Story-Format (1080 × 1920) und teilt sie. */
 object Share {
     const val W = 1080
-    const val H = 1350
+    const val H = 1920
 
-    private fun font(ctx: Context, id: Int, fallback: Typeface) =
-        runCatching { ResourcesCompat.getFont(ctx, id) }.getOrNull() ?: fallback
+    val sportColors = mapOf(
+        "ride" to 0xFF1ED67A.toInt(), "run" to 0xFFFF8A3D.toInt(), "swim" to 0xFF3FC1E8.toInt(),
+        "strength" to 0xFFB07CFF.toInt(), "other" to 0xFF8B929C.toInt(),
+    )
+    val sportNames = mapOf("ride" to "Rad", "run" to "Laufen", "swim" to "Schwimmen", "strength" to "Kraft", "other" to "Sonstiges")
+    private val emojis = mapOf("ride" to "🚴", "run" to "🏃", "swim" to "🏊", "strength" to "🏋️")
 
-    /** Zeichnet die Karte als Bild im Hochformat (4:5, passt für Instagram & Messenger). */
-    fun render(ctx: Context, c: ShareCard): Bitmap {
-        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val bold = font(ctx, R.font.barlow_condensed_bold, Typeface.DEFAULT_BOLD)
-        val semi = font(ctx, R.font.barlow_condensed_semibold, Typeface.DEFAULT_BOLD)
+    private const val GREEN = 0xFF1ED67A.toInt()
+    private const val GREY = 0xFF9AA3AD.toInt()
+    private const val WHITE = 0xFFFFFFFF.toInt()
+
+    fun hm(min: Double): String { val m = Math.round(min).toInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
+    private fun f1(v: Double) = String.format(Locale.GERMANY, "%.1f", v)
+
+    // ---------- Zeichen-Helfer ----------
+
+    private class Pen(ctx: Context, val c: Canvas) {
+        val bold: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+        val semi: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Hintergrund: schwarz mit farbigem Schimmer oben
-        cv.drawColor(0xFF000000.toInt())
-        p.shader = LinearGradient(0f, 0f, W.toFloat(), H * 0.75f,
-            (c.accent and 0x00FFFFFF) or 0x66000000, 0x00000000, Shader.TileMode.CLAMP)
-        cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
-        p.shader = null
-
-        val left = 84f
-        // Kopf
-        p.color = c.accent; p.typeface = bold; p.textSize = 44f; p.letterSpacing = 0.12f
-        cv.drawText("ELEVO", left, 140f, p)
-        p.color = 0xFF8B929C.toInt(); p.typeface = semi; p.textSize = 40f; p.letterSpacing = 0.08f
-        cv.drawText(c.kicker.uppercase(), left, 200f, p)
-
-        // Große Zahl
-        p.letterSpacing = 0f
-        p.color = 0xFFFFFFFF.toInt(); p.typeface = bold; p.textSize = 300f
-        cv.drawText(c.big, left - 8f, 490f, p)
-        val bigW = p.measureText(c.big)
-        p.color = c.accent; p.typeface = semi; p.textSize = 84f
-        cv.drawText(c.unit, left + bigW + 18f, 490f, p)
-
-        // Titel (bis zu zwei Zeilen)
-        p.color = 0xFFFFFFFF.toInt(); p.typeface = semi; p.textSize = 60f
-        var y = 585f
-        wrap(c.title, p, W - 2 * left).take(2).forEach { cv.drawText(it, left, y, p); y += 70f }
-
-        // Kennzahlen im Raster (2 Spalten)
-        val top = y + 30f
-        val colW = (W - 2 * left - 30f) / 2
-        c.stats.take(6).forEachIndexed { i, (label, value) ->
-            val x = left + (i % 2) * (colW + 30f)
-            val yy = top + (i / 2) * 160f
-            p.color = 0xFF121418.toInt()
-            cv.drawRoundRect(RectF(x, yy, x + colW, yy + 145f), 28f, 28f, p)
-            p.color = 0xFF8B929C.toInt(); p.typeface = semi; p.textSize = 32f; p.letterSpacing = 0.08f
-            cv.drawText(label.uppercase(), x + 30f, yy + 50f, p)
-            p.color = 0xFFFFFFFF.toInt(); p.typeface = bold; p.textSize = 64f; p.letterSpacing = 0f
-            cv.drawText(ellipsize(value, p, colW - 60f), x + 30f, yy + 118f, p)
+        fun text(s: String, x: Float, y: Float, size: Float, color: Int = WHITE, font: Typeface = bold,
+                 spacing: Float = 0f, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f): Float {
+            p.reset(); p.isAntiAlias = true
+            p.typeface = font; p.textSize = size; p.color = color; p.letterSpacing = spacing; p.textAlign = align
+            var t = s
+            if (maxW > 0) while (t.length > 1 && p.measureText(t) > maxW) t = t.dropLast(2) + "…"
+            c.drawText(t, x, y, p)
+            return p.measureText(t)
         }
 
-        // Fußzeile
-        p.color = c.accent
-        cv.drawRect(left, H - 100f, left + 90f, H - 92f, p)
-        p.color = 0xFF8B929C.toInt(); p.typeface = semi; p.textSize = 36f; p.letterSpacing = 0.04f
-        cv.drawText(c.footer, left, H - 44f, p)
+        fun measure(s: String, size: Float, font: Typeface = bold, spacing: Float = 0f): Float {
+            p.reset(); p.typeface = font; p.textSize = size; p.letterSpacing = spacing; return p.measureText(s)
+        }
+
+        fun tile(l: Float, t: Float, r: Float, b: Float, fill: Int = 0x10FFFFFF, stroke: Int = 0x16FFFFFF, shader: Shader? = null) {
+            p.reset(); p.isAntiAlias = true
+            if (shader != null) p.shader = shader else p.color = fill
+            c.drawRoundRect(RectF(l, t, r, b), 36f, 36f, p)
+            p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = stroke
+            c.drawRoundRect(RectF(l, t, r, b), 36f, 36f, p)
+            p.style = Paint.Style.FILL
+        }
+
+        fun round(l: Float, t: Float, r: Float, b: Float, color: Int, radius: Float = (b - t) / 2) {
+            p.reset(); p.isAntiAlias = true; p.color = color
+            c.drawRoundRect(RectF(l, t, r, b), radius, radius, p)
+        }
+
+        /** Tri·Pulse-Logo: Dreieck aus drei Disziplin-Farben mit Puls. */
+        fun logo(x: Float, y: Float, size: Float, alpha: Int = 255, mono: Boolean = false) {
+            val s = size / 108f
+            fun px(v: Float) = x + v * s
+            fun py(v: Float) = y + v * s
+            p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+            p.strokeWidth = 9f * s
+            val cols = if (mono) listOf(WHITE, WHITE, WHITE) else listOf(0xFF1ED67A.toInt(), 0xFFFF8A3D.toInt(), 0xFF3FC1E8.toInt())
+            val pts = listOf(54f to 22f, 86f to 80f, 22f to 80f)
+            for (i in 0..2) {
+                p.color = cols[i]; p.alpha = alpha
+                val (a, b) = pts[i] to pts[(i + 1) % 3]
+                c.drawLine(px(a.first), py(a.second), px(b.first), py(b.second), p)
+            }
+            p.color = WHITE; p.alpha = alpha; p.strokeWidth = 6f * s
+            val pulse = Path().apply {
+                moveTo(px(30f), py(60f)); lineTo(px(44f), py(60f)); lineTo(px(49f), py(50f))
+                lineTo(px(56f), py(70f)); lineTo(px(61f), py(56f)); lineTo(px(78f), py(56f))
+            }
+            c.drawPath(pulse, p)
+            p.style = Paint.Style.FILL
+        }
+
+        fun radial(cx: Float, cy: Float, r: Float, color: Int) {
+            p.reset(); p.isAntiAlias = true
+            p.shader = RadialGradient(cx, cy, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p); p.shader = null
+        }
+
+        fun brand(x: Float, y: Float) {
+            logo(x, y - 54f, 68f)
+            text("ELEVO", x + 82f, y, 60f, spacing = 0.12f)
+        }
+    }
+
+    private fun canvas(): Pair<Bitmap, Canvas> {
+        val b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        return b to Canvas(b)
+    }
+
+    private fun countdown(w: WeekShare) =
+        if (w.daysToRace != null && w.raceName != null) "noch ${w.daysToRace} Tage bis ${w.raceName}" else "getrackt mit Elevo"
+
+    // ---------- Woche: Dashboard ----------
+
+    fun weekDashboard(ctx: Context, w: WeekShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        c.drawColor(0xFF06080B.toInt())
+        g.radial(W * 0.85f, 0f, W * 1.1f, 0x991D6B4A.toInt())
+        g.radial(0f, H.toFloat(), W * 1.0f, 0x991B3A6B.toInt())
+        g.logo(W - 300f, 520f, 760f, alpha = 18, mono = true)
+
+        val l = 76f; val r = W - 76f
+        g.brand(l, 136f)
+        g.text("MEINE WOCHE · ${w.range}", l, 236f, 34f, GREY, g.semi, 0.15f)
+        val hw = g.text(hm(w.hours * 60), l - 6f, 520f, 300f)
+        g.text("h", l + hw + 14f, 510f, 90f, GREEN)
+        g.text("${w.sessions} Einheiten" + (w.daysToRace?.let { " · noch $it Tage bis ${w.raceName ?: "zum Rennen"} 🏁" } ?: ""),
+            l, 600f, 42f, 0xFFCFD6DD.toInt(), g.semi, maxW = r - l)
+
+        // Tag für Tag
+        var top = 650f
+        g.tile(l, top, r, top + 320f)
+        g.text("TAG FÜR TAG", l + 36f, top + 58f, 28f, GREY, g.semi, 0.15f)
+        val maxMin = w.days.maxOf { it.second.values.sum() }.coerceAtLeast(30.0)
+        val colW = (r - l - 72f) / 7f
+        val base = top + 250f; val maxH = 160f
+        w.days.forEachIndexed { i, (name, m) ->
+            val cx = l + 36f + colW * i + colW / 2; val bw = colW * 0.62f
+            val total = m.values.sum()
+            if (total <= 0) g.round(cx - bw / 2, base - 14f, cx + bw / 2, base, 0xFF2A2F37.toInt(), 7f)
+            else {
+                var y = base
+                listOf("ride", "run", "swim", "strength", "other").forEach { k ->
+                    val v = m[k] ?: return@forEach
+                    val h = (v / maxMin * maxH).toFloat().coerceAtLeast(10f)
+                    g.round(cx - bw / 2, y - h, cx + bw / 2, y, sportColors.getValue(k), 14f)
+                    y -= h + 4f
+                }
+            }
+            g.text(name, cx, base + 48f, 28f, if (total > 0) WHITE else GREY, g.semi, align = Paint.Align.CENTER)
+        }
+
+        // Sportarten-Ring und Plan-Kugel
+        top += 344f
+        val mid = (l + r) / 2
+        g.tile(l, top, mid - 12f, top + 220f)
+        g.tile(mid + 12f, top, r, top + 220f)
+        val totalH = w.sports.sumOf { it.second }.coerceAtLeast(0.01)
+        val ring = RectF(l + 30f, top + 46f, l + 158f, top + 174f)
+        g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 22f
+        g.p.color = 0xFF2A2F37.toInt(); c.drawOval(ring, g.p)
+        var ang = -90f
+        w.sports.forEach { (k, h) ->
+            val sw = (h / totalH * 360).toFloat()
+            g.p.color = sportColors.getValue(k); c.drawArc(ring, ang, (sw - 3f).coerceAtLeast(1f), false, g.p); ang += sw
+        }
+        g.p.style = Paint.Style.FILL
+        g.text("SPORTARTEN", l + 186f, top + 60f, 26f, GREY, g.semi, 0.12f)
+        w.sports.take(3).forEachIndexed { i, (k, h) ->
+            val y = top + 106f + i * 38f
+            g.round(l + 186f, y - 18f, l + 202f, y - 2f, sportColors.getValue(k), 8f)
+            g.text("${sportNames[k]} ${hm(h * 60)}", l + 214f, y, 30f, WHITE, g.semi, maxW = mid - l - 240f)
+        }
+        // Plan als Kugel
+        val ox = mid + 102f; val oy = top + 110f; val or = 74f
+        drawOrb(g, ox, oy, or, ((w.planPct ?: 0) / 100f), 0xFFFF8A3D.toInt())
+        g.text(w.planPct?.let { "$it%" } ?: "–", ox, oy + 16f, 46f, WHITE, align = Paint.Align.CENTER)
+        g.text("PLAN", mid + 200f, top + 92f, 26f, GREY, g.semi, 0.12f)
+        g.text(if (w.planTotal != null) "${w.planDone} von ${w.planTotal}" else "kein Plan", mid + 200f, top + 152f, 58f)
+
+        // Highlight
+        top += 244f
+        if (w.highlightLabel != null && w.highlightKm != null) {
+            g.tile(l, top, r, top + 150f, shader = LinearGradient(l, 0f, r, 0f, 0x3A1ED67A, 0x0A1ED67A, Shader.TileMode.CLAMP))
+            g.text("🏅", l + 34f, top + 104f, 74f, font = Typeface.DEFAULT)
+            g.text("HIGHLIGHT", l + 140f, top + 56f, 26f, GREY, g.semi, 0.12f)
+            g.text("${w.highlightLabel} · ${f1(w.highlightKm).removeSuffix(",0")} km", l + 140f, top + 116f, 58f, maxW = r - l - 170f)
+            top += 174f
+        }
+
+        // Schlaf und Fitness
+        g.tile(l, top, mid - 12f, top + 176f)
+        g.tile(mid + 12f, top, r, top + 176f)
+        g.text("Ø SCHLAF", l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
+        g.text(w.sleepAvgMin?.let { hm(it) + " h" } ?: "–", l + 32f, top + 136f, 68f)
+        g.text("FITNESS", mid + 44f, top + 56f, 26f, GREY, g.semi, 0.12f)
+        val fw = g.text(w.ctl?.let { Math.round(it).toString() } ?: "–", mid + 44f, top + 136f, 68f)
+        val up = (w.ramp ?: 0.0) >= 0
+        val sx = mid + 70f + fw; val sw2 = r - 40f - sx
+        val spark = Path().apply {
+            val y0 = top + (if (up) 140f else 80f); val y1 = top + (if (up) 80f else 140f)
+            moveTo(sx, y0); cubicTo(sx + sw2 * 0.35f, y0, sx + sw2 * 0.55f, (y0 + y1) / 2, sx + sw2, y1)
+        }
+        g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 6f; g.p.strokeCap = Paint.Cap.ROUND
+        g.p.color = if (up) 0xFF3D8BFF.toInt() else 0xFFFFC53D.toInt(); c.drawPath(spark, g.p)
+        g.p.style = Paint.Style.FILL; c.drawCircle(sx + sw2, top + (if (up) 80f else 140f), 9f, g.p)
+
+        g.text(countdown(w), l, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
+        g.text("elevo", r, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
         return bmp
     }
 
-    private fun wrap(text: String, p: Paint, max: Float): List<String> {
+    /** Sprudelnde Kugel wie in der App. */
+    private fun drawOrb(g: Pen, cx: Float, cy: Float, r: Float, fraction: Float, color: Int) {
+        val c = g.c; val p = g.p
+        p.reset(); p.isAntiAlias = true; p.color = 0xFF12151A.toInt(); c.drawCircle(cx, cy, r, p)
+        c.save(); c.clipPath(Path().apply { addCircle(cx, cy, r, Path.Direction.CW) })
+        val top = cy + r - 2 * r * fraction.coerceIn(0f, 1f)
+        val wave = Path().apply {
+            moveTo(cx - r, cy + r); var x = cx - r
+            while (x <= cx + r) { lineTo(x, top + r * 0.06f * kotlin.math.sin((x - cx) / r * 2.6f)); x += 3f }
+            lineTo(cx + r, cy + r); close()
+        }
+        p.shader = LinearGradient(0f, top, 0f, cy + r, color or 0x00303030, color, Shader.TileMode.CLAMP)
+        c.drawPath(wave, p); p.shader = null
+        p.color = 0x88FFFFFF.toInt()
+        listOf(0.3f to 0.75f, 0.55f to 0.85f, 0.7f to 0.7f).forEach { (bx, by) ->
+            val y = cy - r + 2 * r * by
+            if (y > top + 8f) c.drawCircle(cx - r + 2 * r * bx, y, r * 0.05f, p)
+        }
+        c.restore()
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = (color and 0x00FFFFFF) or 0x99000000.toInt()
+        c.drawCircle(cx, cy, r - 2f, p); p.style = Paint.Style.FILL
+    }
+
+    // ---------- Woche: Poster ----------
+
+    fun weekPoster(ctx: Context, w: WeekShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        g.p.shader = LinearGradient(0f, 0f, W * 0.6f, H.toFloat(), intArrayOf(0xFF0F2A1F.toInt(), 0xFF06080B.toInt(), 0xFF0B1A33.toInt()),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), g.p); g.p.shader = null
+
+        // Band in den drei Disziplin-Farben
+        val band = LinearGradient(0f, 0f, W.toFloat(), 0f, intArrayOf(0xFF3FC1E8.toInt(), GREEN, 0xFFFF8A3D.toInt()), null, Shader.TileMode.CLAMP)
+        listOf(0f to 20f, 50f to 4f).forEach { (dy, sw) ->
+            g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = sw; g.p.shader = band
+            g.p.alpha = if (sw > 10) 230 else 90
+            c.drawPath(Path().apply {
+                moveTo(-40f, 1040f + dy); cubicTo(240f, 880f + dy, 400f, 1200f + dy, 660f, 1000f + dy)
+                cubicTo(860f, 850f + dy, 1000f, 900f + dy, 1120f, 940f + dy)
+            }, g.p)
+        }
+        g.p.reset()
+
+        val l = 80f; val r = W - 80f
+        g.text("ELEVO · WOCHE ${w.weekNo}", l, 190f, 34f, GREEN, g.semi, 0.15f)
+        w.motto.split("\n").forEachIndexed { i, line -> g.text(line, l, 400f + i * 170f, 196f, maxW = r - l) }
+        val stats = listOf(hm(w.hours * 60) to "TRAINING", w.sessions.toString() to "EINHEITEN", (w.ctl?.let { Math.round(it).toString() } ?: "–") to "FITNESS")
+        var x = l
+        stats.forEach { (v, lab) ->
+            val vw = g.text(v, x, 790f, 128f)
+            g.text(lab, x, 840f, 28f, GREY, g.semi, 0.15f)
+            x += maxOf(vw, g.measure(lab, 28f, g.semi, 0.15f)) + 60f
+        }
+
+        val hlSport = w.highlightSport
+        if (w.highlightKm != null && hlSport != null) {
+            g.text("${emojis[hlSport] ?: ""} ${w.highlightLabel?.uppercase()}", l, 1290f, 32f, GREY, g.semi, 0.12f)
+            val kw = g.text(f1(w.highlightKm).removeSuffix(",0"), l - 4f, 1520f, 250f, sportColors.getValue(hlSport))
+            g.text("km", l + kw + 16f, 1510f, 84f)
+        } else {
+            g.text("TRAININGSZEIT", l, 1290f, 32f, GREY, g.semi, 0.12f)
+            val kw = g.text(hm(w.hours * 60), l - 4f, 1520f, 250f, GREEN)
+            g.text("h", l + kw + 16f, 1510f, 84f)
+        }
+        // Sportarten-Balken
+        val total = w.sports.sumOf { it.second }.coerceAtLeast(0.01)
+        var bx = l; val gap = 14f; val avail = r - l - gap * (w.sports.size - 1).coerceAtLeast(0)
+        w.sports.forEach { (k, h) ->
+            val bw = (h / total * avail).toFloat().coerceAtLeast(24f)
+            g.round(bx, 1572f, bx + bw, 1600f, sportColors.getValue(k)); bx += bw + gap
+        }
+        val legend = w.sports.joinToString(" · ") { "${sportNames[it.first]} ${hm(it.second * 60)}" }
+        g.text(legend, l, 1656f, 32f, GREY, g.semi, maxW = r - l)
+
+        g.logo(l, H - 112f, 56f)
+        g.text(countdown(w) + " · getrackt mit Elevo", l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
+        return bmp
+    }
+
+    // ---------- Woche: Kompakt ----------
+
+    fun weekCompact(ctx: Context, w: WeekShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        c.drawColor(0xFF000000.toInt())
+        g.p.shader = LinearGradient(0f, 0f, W.toFloat(), H * 0.7f, 0x8C1ED67A.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), g.p); g.p.shader = null
+        val l = 84f; val r = W - 84f
+        g.brand(l, 200f)
+        g.text("DEINE WOCHE · ${w.range}", l, 290f, 40f, GREY, g.semi, 0.08f)
+        val hw = g.text(hm(w.hours * 60), l - 8f, 640f, 320f)
+        g.text("h", l + hw + 18f, 640f, 90f, GREEN, g.semi)
+        g.text("Trainingszeit diese Woche", l, 760f, 64f, WHITE, g.semi)
+        val stats = buildList {
+            add("EINHEITEN" to w.sessions.toString())
+            if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to "${f1(w.highlightKm).removeSuffix(",0")} km")
+            if (w.planPct != null) add("PLAN ERFÜLLT" to "${w.planPct} %")
+            w.sleepAvgMin?.let { add("Ø SCHLAF" to hm(it) + " h") }
+            w.ctl?.let { add("FITNESS" to "${Math.round(it)} CTL") }
+            w.sports.firstOrNull()?.let { add((sportNames[it.first] ?: "").uppercase() to hm(it.second * 60) + " h") }
+        }.take(6)
+        val colW = (r - l - 30f) / 2
+        stats.forEachIndexed { i, (lab, v) ->
+            val x = l + (i % 2) * (colW + 30f); val y = 880f + (i / 2) * 190f
+            g.tile(x, y, x + colW, y + 160f, fill = 0xFF121418.toInt(), stroke = 0x00000000)
+            g.text(lab, x + 32f, y + 56f, 32f, GREY, g.semi, 0.08f, maxW = colW - 50f)
+            g.text(v, x + 32f, y + 128f, 66f, maxW = colW - 50f)
+        }
+        g.round(l, H - 230f, l + 90f, H - 222f, GREEN, 4f)
+        g.text(countdown(w), l, H - 160f, 38f, GREY, g.semi, 0.04f)
+        g.text("getrackt mit Elevo", l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
+        return bmp
+    }
+
+    fun week(ctx: Context, w: WeekShare, style: WeekStyle) = when (style) {
+        WeekStyle.DASHBOARD -> weekDashboard(ctx, w)
+        WeekStyle.POSTER -> weekPoster(ctx, w)
+        WeekStyle.COMPACT -> weekCompact(ctx, w)
+    }
+
+    // ---------- Einzelne Story-Karte ----------
+
+    fun page(ctx: Context, page: RecapPage, w: WeekShare?): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        val accent = page.color.toInt()
+        c.drawColor(0xFF06080B.toInt())
+        g.radial(W * 0.5f, 0f, H * 0.75f, (accent and 0x00FFFFFF) or 0x88000000.toInt())
+        g.logo(W - 260f, H - 760f, 700f, alpha = 14, mono = true)
+        val l = 84f; val r = W - 84f
+        g.brand(l, 170f)
+        g.text(page.kicker.uppercase(), l, 420f, 40f, accent, g.semi, 0.12f, maxW = r - l)
+        val bigSize = if (page.big.length > 5) 260f else 340f
+        val bw = g.measure(page.big, bigSize)
+        var y = 880f
+        g.text(page.big, l - 8f, 760f, bigSize)
+        if (bw + 20f + g.measure(page.unit, 84f) <= r - l) g.text(page.unit, l + bw + 20f, 740f, 84f, accent)
+        else { g.text(page.unit, l, 850f, 64f, accent, maxW = r - l); y = 960f }
+        // Text in bis zu drei Zeilen
+        wrap(page.text, g, 52f, r - l).take(3).forEach { g.text(it, l, y, 52f, WHITE, g.semi); y += 66f }
+        y += 40f
+        page.lines.take(5).forEach { (lab, v) ->
+            g.tile(l, y, r, y + 130f)
+            g.text(lab, l + 36f, y + 82f, 44f, GREY, g.semi)
+            g.text(v, r - 36f, y + 86f, 60f, align = Paint.Align.RIGHT)
+            y += 150f
+        }
+        g.text(w?.let { "Woche ${it.range} · " + countdown(it) } ?: "getrackt mit Elevo", l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
+        return bmp
+    }
+
+    // ---------- Einheit ----------
+
+    fun activity(ctx: Context, a: ActivityShare): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        val accent = sportColors[a.sport] ?: GREEN
+        c.drawColor(0xFF06080B.toInt())
+        g.radial(W * 0.5f, 0f, H * 0.62f, (accent and 0x00FFFFFF) or 0x77000000)
+        val l = 76f; val r = W - 76f
+        g.text("${emojis[a.sport] ?: "•"} ", l, 186f, 38f, font = Typeface.DEFAULT)
+        g.text(a.kicker, l + 64f, 184f, 36f, accent, g.semi, 0.12f, maxW = r - l - 260f)
+        g.logo(r - 190f, 134f, 64f)
+        g.text("ELEVO", r, 184f, 40f, GREY, spacing = 0.12f, align = Paint.Align.RIGHT)
+        var y = 280f
+        wrap(a.title, g, 62f, r - l).take(2).forEach { g.text(it, l, y, 62f, WHITE, g.semi); y += 72f }
+        val bw = g.text(a.big, l - 8f, y + 280f, 340f)
+        g.text(a.unit, l + bw + 16f, y + 270f, 96f, accent)
+        y += 340f
+        // Kennzahlen 3 × 2
+        val colW = (r - l - 40f) / 3
+        a.stats.take(6).forEachIndexed { i, (lab, v) ->
+            val x = l + (i % 3) * (colW + 20f); val ty = y + (i / 3) * 190f
+            g.tile(x, ty, x + colW, ty + 170f)
+            g.text(lab.uppercase(), x + 30f, ty + 56f, 28f, GREY, g.semi, 0.1f, maxW = colW - 44f)
+            g.text(v, x + 30f, ty + 136f, 66f, maxW = colW - 44f)
+        }
+        y += if (a.stats.size > 3) 400f else 210f
+        fun zoneTile(title: String, zones: List<Double>, colors: List<Int>) {
+            val total = zones.sum().takeIf { it > 0 } ?: return
+            g.tile(l, y, r, y + 210f)
+            g.text(title, l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+            var x = l + 36f; val avail = r - l - 72f
+            zones.forEachIndexed { i, z ->
+                val w = (z / total * avail).toFloat()
+                if (w > 0) { g.round(x, y + 90f, x + w, y + 126f, colors[i % colors.size], if (w < 36f) w / 2 else 18f); x += w }
+            }
+            val top = zones.withIndex().maxByOrNull { it.value }!!
+            g.text("Meiste Zeit in Zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %", l + 36f, y + 178f, 34f, colors[top.index % colors.size], g.semi)
+            y += 234f
+        }
+        zoneTile("PULSZONEN", a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
+        zoneTile("LEISTUNGSZONEN", a.powerZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt()))
+        if (a.extras.isNotEmpty()) {
+            val n = a.extras.size.coerceAtMost(((H - 300f - y - 90f) / 80f).toInt()).coerceAtLeast(0)
+            if (n > 0) {
+                g.tile(l, y, r, y + 90f + n * 80f)
+                g.text("ÜBUNGEN", l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+                a.extras.take(n).forEachIndexed { i, (name, v) ->
+                    val ly = y + 128f + i * 80f
+                    val vw = g.measure(v, 40f)
+                    g.text(name, l + 36f, ly, 40f, WHITE, g.semi, maxW = r - l - 110f - vw)
+                    g.text(v, r - 36f, ly, 40f, accent, align = Paint.Align.RIGHT)
+                }
+                y += 114f + n * 80f
+            }
+        }
+        if (a.feel != null && y < H - 340f) {
+            g.tile(l, y, r, y + 140f)
+            g.text("GEFÜHL", l + 36f, y + 56f, 28f, GREY, g.semi, 0.12f)
+            g.text(a.feel, l + 36f, y + 112f, 44f, WHITE, g.semi, maxW = r - l - 72f)
+        }
+        g.text(a.footer, l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
+        return bmp
+    }
+
+    private fun wrap(text: String, g: Pen, size: Float, max: Float): List<String> {
         val lines = mutableListOf<String>(); var cur = ""
         text.split(" ").forEach { w ->
             val t = if (cur.isEmpty()) w else "$cur $w"
-            if (p.measureText(t) <= max) cur = t else { if (cur.isNotEmpty()) lines += cur; cur = w }
+            if (g.measure(t, size, g.semi) <= max) cur = t else { if (cur.isNotEmpty()) lines += cur; cur = w }
         }
         if (cur.isNotEmpty()) lines += cur
-        if (lines.size > 2) lines[1] = ellipsize(lines.drop(1).joinToString(" "), p, max)
         return lines
     }
 
-    private fun ellipsize(s: String, p: Paint, max: Float): String {
-        if (p.measureText(s) <= max) return s
-        var t = s
-        while (t.isNotEmpty() && p.measureText("$t…") > max) t = t.dropLast(1)
-        return "$t…"
-    }
-
-    /** Speichert die Karte und öffnet den Android-Teilen-Dialog. */
-    fun share(ctx: Context, c: ShareCard) {
+    /** Speichert das Bild und öffnet den Android-Teilen-Dialog. */
+    fun share(ctx: Context, bmp: Bitmap) {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
         val f = File(dir, "elevo.png")
-        f.outputStream().use { render(ctx, c).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
