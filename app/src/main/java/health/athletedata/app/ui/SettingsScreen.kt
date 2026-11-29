@@ -211,6 +211,27 @@ fun SettingsContent(
                         ToggleRow(t("Wochenrückblick", "Weekly recap"), t("Sonntagabend deine Woche als Story", "Sunday evening: your week as a story"), ns.recap) { ns = ns.copy(recap = it) }
                         HorizontalDivider(color = Track, thickness = 0.5.dp)
                         ToggleRow(t("Meilensteine", "Milestones"), t("Neue Bestwerte, Countdown-Marken, längste Einheiten", "New bests, countdown marks, longest sessions"), ns.milestones) { ns = ns.copy(milestones = it) }
+                        ToggleRow(t("Ruhezeit", "Quiet hours"), t("Keine Nachrichten in dieser Zeit – sie kommen danach", "No messages during this time – they arrive afterwards"), ns.quiet) { ns = ns.copy(quiet = it) }
+                        if (ns.quiet) {
+                            HourChips(t("Von", "From"), listOf(19, 20, 21, 22), ns.quietFrom) { ns = ns.copy(quietFrom = it) }
+                            HourChips(t("Bis", "Until"), listOf(5, 6, 7, 8, 9), ns.quietTo) { ns = ns.copy(quietTo = it) }
+                        }
+                        val vacEnd = ns.vacationEnd()
+                        ToggleRow(t("Urlaubsmodus", "Holiday mode"), t("Pausiert Erinnerungen, Warnungen, Pendel-Wetter und Schlafenszeit", "Pauses reminders, warnings, commute weather and bedtime"), vacEnd != null) {
+                            ns = ns.copy(vacationUntil = if (it) java.time.LocalDate.now().plusDays(7).toString() else "")
+                        }
+                        if (vacEnd != null) Column(Modifier.padding(bottom = 10.dp)) {
+                            Text(t("Bis einschließlich ${prettyDate(vacEnd.toString())}", "Until ${prettyDate(vacEnd.toString())} inclusive"), color = TextSecondary, fontSize = 12.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(7L to t("1 Woche", "1 week"), 14L to t("2 Wochen", "2 weeks"), 21L to t("3 Wochen", "3 weeks")).forEach { (d, l) ->
+                                    val day = java.time.LocalDate.now().plusDays(d).toString()
+                                    FilterChip(selected = ns.vacationUntil == day, onClick = { ns = ns.copy(vacationUntil = day) }, label = { Text(l) },
+                                        colors = FilterChipDefaults.filterChipColors(containerColor = CardBg2, labelColor = TextSecondary, selectedContainerColor = TextPrimary, selectedLabelColor = OnText),
+                                        border = null)
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text("Test-Benachrichtigung senden", color = TextPrimary)
