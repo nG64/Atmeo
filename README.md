@@ -61,7 +61,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 **Fortschritt**
 - Wochenrückblick als Story
 - Sportarten mit Vergleich zur Renndistanz
-- Bestwerte, Kraft (Hevy), Körper, Strecken
+- Bestwerte für Rad, Laufen und Schwimmen (aus den einzelnen Bahnen), Kraft (Hevy), Körper, Strecken
 - Langzeit-Trends über 3, 6 oder 12 Monate
 - Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest)
 

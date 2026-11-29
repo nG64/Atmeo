@@ -319,6 +319,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadProgress(force: Boolean = false) {
         when (progressSection.value) {
             0 -> { loadTraining(force = force); loadSeason() }
+            1 -> { loadSwimBests(force); loadPerf() }
+        }
+        when (progressSection.value) {
             1 -> loadCachedOnce(_curves, "curves", force) {
                 val o = JSONObject()
                 runCatching { o.put("power90", client.callTool("get_power_curve", JSONObject().put("window_days", 90))) }
@@ -347,6 +350,67 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 fetch("routes", "garmin_get_activities",
                     JSONObject().put("start_date", today.minusDays(120).toString()).put("end_date", today.toString()).put("limit", 400))
             }
+        }
+    }
+
+    // ---------- Schwimm-Bestzeiten ----------
+
+    private val _swimBests = MutableStateFlow<SwimBests.Summary?>(null)
+    /** Bestzeiten aus den Bahnen der Schwimmeinheiten der letzten 12 Monate (null = noch nichts geladen). */
+    val swimBests: StateFlow<SwimBests.Summary?> = _swimBests
+    private var swimJob: kotlinx.coroutines.Job? = null
+
+    fun loadSwimBests(force: Boolean = false) {
+        if (swimJob?.isActive == true || (!force && _swimBests.value?.let { it.loaded >= it.total } == true)) return
+        swimJob = viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
+                val list = (0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) }
+                if (_swimBests.value == null) _swimBests.value = SwimBests.summary(list, today, 0, 1)
+            }
+            runCatching {
+                val sessions = fetch("swim_sessions_365", "analyze_pattern", JSONObject().put("view", "sessions")
+                    .put("group", JSONObject().put("sport", "swim"))
+                    .put("start", today.minusDays(364).toString()).put("end", today.toString()))
+                val dates = sessions.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("date") } }
+                    .orEmpty().filter { it.isNotBlank() }.distinct()
+                val got = java.util.concurrent.ConcurrentHashMap<String, List<SwimBests.Swim>>()
+                val done = java.util.concurrent.atomic.AtomicInteger()
+                fun publish() { _swimBests.value = SwimBests.summary(got.values.flatten(), today, done.get(), dates.size) }
+                val gate = kotlinx.coroutines.sync.Semaphore(4)
+                kotlinx.coroutines.coroutineScope {
+                    dates.forEach { date ->
+                        launch {
+                            gate.acquire()
+                            try {
+                                val key = "swimlen_$date"
+                                // Vergangene Einheiten ändern sich nicht mehr: dauerhaft aus dem Cache
+                                val hit = cached(key)?.takeIf { date < today.minusDays(1).toString() }?.first
+                                val swims = hit?.optJSONArray("swims")?.let { a -> (0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) } } ?: run {
+                                    val d = client.callTool("get_activity_detail", JSONObject().put("date", date))
+                                    val list = mutableListOf<SwimBests.Swim>()
+                                    SwimBests.parse(d)?.let { list += it }
+                                    d.optJSONArray("other_activities_on_date")?.let { o ->
+                                        (0 until o.length()).map { o.getJSONObject(it) }.filter { it.optString("sport_type").equals("Swim", true) }.forEach { x ->
+                                            runCatching {
+                                                SwimBests.parse(client.callTool("get_activity_detail", JSONObject()
+                                                    .put("source", x.optString("source")).put("source_activity_id", x.optString("source_activity_id"))))
+                                            }.getOrNull()?.let { list += it }
+                                        }
+                                    }
+                                    withContext(Dispatchers.IO) { cache.put(key, JSONObject().put("swims", JSONArray(list.map { it.toJson() })).toString()) }
+                                    list
+                                }
+                                got[date] = swims
+                            } catch (_: Exception) {
+                            } finally { done.incrementAndGet(); gate.release(); publish() }
+                        }
+                    }
+                }
+                publish()
+                withContext(Dispatchers.IO) { cache.put("swim_summary", JSONObject().put("swims", JSONArray(got.values.flatten().map { it.toJson() })).toString()) }
+            }
+            if (_swimBests.value == null) _swimBests.value = SwimBests.summary(emptyList(), today, 0, 0)
         }
     }
 
