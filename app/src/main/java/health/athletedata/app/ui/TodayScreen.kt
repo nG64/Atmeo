@@ -178,18 +178,18 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
     DarkCard(padding = 16.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             DialStat(
-                "Schlaf", sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 92.dp,
+                "Schlaf", sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 94.dp, orb = true,
                 info = Info.SLEEP_SCORE,
                 infoExtra = sleepScore?.let { "Letzte Nacht: ${it.fmt()} – " + when { it >= 80 -> "gut erholsam"; it >= 60 -> "okay"; else -> "eher schlecht" } },
             )
             DialStat(
-                "Bereitschaft", readiness.fmt(), "%", ((readiness ?: 0.0) / 100).toFloat(), verdictColor(r.str("verdict")), 150.dp,
+                "Bereitschaft", readiness.fmt(), "%", ((readiness ?: 0.0) / 100).toFloat(), verdictColor(r.str("verdict")), 106.dp, orb = true,
                 info = Info.READINESS,
                 infoExtra = readiness?.let { "Heute: ${it.fmt()} – ${verdictLabel(r.str("verdict"))}" },
             )
             DialStat(
                 "Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(), null,
-                (((tsb ?: 0.0) + 30) / 60).toFloat(), LoadBlue, 92.dp,
+                (((tsb ?: 0.0) + 30) / 60).toFloat(), LoadBlue, 94.dp, orb = true,
                 info = Info.FORM,
                 infoExtra = formExtra(tsb, r?.optJSONObject("context"), trainedToday),
             )
