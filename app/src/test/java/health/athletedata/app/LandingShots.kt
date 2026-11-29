@@ -62,7 +62,9 @@ class LandingShots {
     private fun phone(file: String, tab: Int, title: String = tabs[tab].first, content: @Composable (Modifier) -> Unit) =
         captureRoboImage("build/landing/$file.png") {
             AthleteTheme {
+                val d = androidx.compose.ui.platform.LocalDensity.current
                 CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, if (big) 1.3f else d.fontScale),
                     health.athletedata.app.ui.LocalPool provides Pool.fromMemory(json("profile_mem.json")),
                     health.athletedata.app.ui.LocalProducts provides Fueling.Settings("Maltodextrin", "60", "Salztablette", "300").products,
                 ) {
@@ -79,7 +81,7 @@ class LandingShots {
                             NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
                                 tabs.forEachIndexed { i, (t, icon) ->
                                     NavigationBarItem(
-                                        selected = i == tab, onClick = {}, icon = { Icon(icon, t) }, label = { Text(t) },
+                                        selected = i == tab, onClick = {}, icon = { Icon(icon, t) }, label = { health.athletedata.app.ui.FitText(t, androidx.compose.material3.MaterialTheme.typography.labelMedium, androidx.compose.material3.LocalContentColor.current) },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
                                             unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary, indicatorColor = CardBg2,
@@ -100,6 +102,15 @@ class LandingShots {
     }
 
     @Test fun heute() = today("1_heute")
+
+    /** Große Systemschrift (130 %): nichts darf abgeschnitten werden. */
+    @Test fun bigFont() {
+        big = true
+        try { today("big_1_heute"); phone("big_3_schlaf", 2) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) } }
+            phone("big_5_saison", 0, "Saison") { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
+        } finally { big = false }
+    }
+    private var big = false
 
     /** Helles Design: Heute, Plan und Saison. */
     @Test fun light() {
