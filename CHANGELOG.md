@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.3.0 – Zielzeit-Schätzung & Vorbereitungsrennen
+
+- Geschätzte Zielzeit für die Langdistanz (Schwimmen, Wechsel, Rad, Laufen), testweise
+- Vorbereitungsrennen als Karte, im Trainingsbogen und auf der Roth-Karte
+- Zielrennen und Ziel-CTL direkt aus den Zielen bei athletedata
+
 ## 3.2.1 – Trends laden schneller
 
 - Trends werden parallel geladen, die neuesten Wochen erscheinen sofort

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -272,5 +273,87 @@ private fun TrendCard(s: TrendSeries) {
             },
             s.color, s.format, height = 140.dp,
         )
+    }
+}
+
+
+// ---------- Vorbereitungsrennen ----------
+
+@Composable
+fun PrepRacesCard(s: health.athletedata.app.Season, today: LocalDate) {
+    if (s.otherRaces.isEmpty()) return
+    DarkCard {
+        Caps("Vorbereitungsrennen", info = Info.PREP_RACE)
+        s.otherRaces.sortedBy { it.date }.forEach { r ->
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, r.date)
+            val before = java.time.temporal.ChronoUnit.DAYS.between(r.date, s.raceDate)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(RecYellow.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Text(r.priority, color = RecYellow, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${prettyDate(r.date.toString())} ${r.date.year} · noch $days Tage", color = TextSecondary, fontSize = 12.sp)
+                    val phase = s.phaseAt(r.date)?.phase?.title
+                    Text(listOfNotNull("${(before + 3) / 7} Wochen vor ${s.raceName}", phase?.let { "in der Phase $it" }).joinToString(" · "),
+                        color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+// ---------- Geschätzte Zielzeit ----------
+
+@Composable
+fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Double, Double>?, history: List<Pair<String, Double>>) {
+    if (e == null) return
+    var showAssumptions by remember { mutableStateOf(false) }
+    val colors = mapOf("swim" to Color(0xFF3FC1E8), "ride" to RecGreen, "run" to Color(0xFFFF8A3D), "t1" to TextSecondary, "t2" to TextSecondary)
+    DarkCard {
+        Caps("Geschätzte Zielzeit", info = Info.TRI_ESTIMATE)
+        Spacer(Modifier.height(8.dp))
+        Text("${health.athletedata.app.TriEstimate.hm(e.total.low)} – ${health.athletedata.app.TriEstimate.hm(e.total.high)} h",
+            color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        goal?.let { (lo, hi) ->
+            val mid = e.total.mid / 3600
+            val (txt, c) = when {
+                mid <= hi -> "Passt zu deinem Ziel von ${lo.fmt()}–${hi.fmt()} h" to RecGreen
+                else -> "Noch über deinem Ziel von ${lo.fmt()}–${hi.fmt()} h – bis Juli ist viel Zeit" to RecYellow
+            }
+            Text(txt, color = c, fontSize = 13.sp)
+        }
+        Text("Eigene Schätzung von atmeo, keine Prognose von athletedata", color = TextSecondary, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        // Anteile der Disziplinen
+        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            e.legs.forEach { l -> Box(Modifier.weight(l.time.mid.toFloat()).fillMaxSize().background(colors[l.key] ?: TextSecondary)) }
+        }
+        Spacer(Modifier.height(10.dp))
+        e.legs.forEach { l ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(colors[l.key] ?: TextSecondary))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(l.label, color = TextPrimary, fontSize = 14.sp)
+                    Text(l.detail, color = TextSecondary, fontSize = 11.sp)
+                }
+                Text("${health.athletedata.app.TriEstimate.hm(l.time.low)}–${health.athletedata.app.TriEstimate.hm(l.time.high)}",
+                    color = TextPrimary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (history.size >= 2) {
+            Spacer(Modifier.height(10.dp))
+            Text("Verlauf (Mitte der Spanne)", color = TextSecondary, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            val pts = history.takeLast(30)
+            LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
+                Color(0xFF3FC1E8), { v -> "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}" }, height = 120.dp)
+        }
+        TextButton(onClick = { showAssumptions = !showAssumptions }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+            Text(if (showAssumptions) "Annahmen ausblenden" else "So wird geschätzt", color = TextPrimary, fontSize = 13.sp)
+        }
+        if (showAssumptions) e.assumptions.forEach { Text("• $it", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp)) }
     }
 }
