@@ -193,7 +193,9 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
                     onAddTest = vm::addSweatTest, onRemoveTest = vm::removeSweatTest,
                 )
             }
-            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel)
+            val heat by vm.heat.collectAsState()
+            LaunchedEffect(main) { if (health.athletedata.app.HeatPrep.relevant(main.date, vm.weatherFor(main).tempC)) vm.loadHeat(main) }
+            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor)
         }
     }
 }
@@ -207,6 +209,8 @@ fun SeasonContent(
     prep: Map<health.athletedata.app.Race, Pair<health.athletedata.app.Distances?, health.athletedata.app.TriEstimate.Result?>> = emptyMap(),
     onDistances: (health.athletedata.app.Race, health.athletedata.app.Distances?) -> Unit = { _, _ -> },
     fuel: FuelUi? = null,
+    heat: health.athletedata.app.AppViewModel.Heat? = null,
+    onHeatAdd: (String) -> Unit = {}, onHeatIndoor: (Boolean) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -242,6 +246,7 @@ fun SeasonContent(
         PrepRacesCard(s, today, prep, onDistances, fuel)
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
         RaceFuelCard(fuel)
+        HeatCard(heat, today, onHeatAdd, onHeatIndoor)
         PredictionCard(prediction, s.raceName)
         DarkCard {
             Caps(t("Auf Kurs?", "On track?"), info = Info.ON_TRACK)

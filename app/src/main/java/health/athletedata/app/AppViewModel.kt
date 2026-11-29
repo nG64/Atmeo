@@ -286,6 +286,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Hitze-Vorbereitung ----------
+
+    data class Heat(val race: Race, val from: java.time.LocalDate, val to: java.time.LocalDate, val sessions: List<HeatPrep.Session>,
+                    val indoor: Boolean, val loading: Boolean = false)
+    private val _heat = MutableStateFlow<Heat?>(null)
+    val heat: StateFlow<Heat?> = _heat
+    private var heatManual = HeatPrep.loadManual(prefs)
+
+    fun loadHeat(r: Race) {
+        val today = java.time.LocalDate.now()
+        val (from, to) = HeatPrep.window(r.date)
+        val indoor = prefs.getBoolean("heat_indoor", false)
+        val base = Heat(r, from, to, HeatPrep.sessions(null, emptyMap(), heatManual, from, to, indoor), indoor, loading = !today.isBefore(from))
+        if (_heat.value?.race != r || _heat.value?.indoor != indoor) _heat.value = base
+        if (today.isBefore(from) || today.isAfter(r.date)) { _heat.value = base.copy(loading = false); return }
+        viewModelScope.launch {
+            val end = minOf(today, to)
+            val sessions = runCatching {
+                fetch("heat_sessions", "analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", end.toString()))
+            }.getOrNull()
+            val place = runCatching { Weather.place(cached("location")?.first ?: fetch("location", "get_athlete_context",
+                JSONObject().put("include_metrics", false).put("topics", JSONArray().put("location")))) }.getOrNull()
+            val weather = place?.let { pl ->
+                val args = JSONObject().put("start_date", from.toString()).put("end_date", end.toString()).put("units", "metric")
+                if (pl.lat != null && pl.lon != null) args.put("latitude", pl.lat).put("longitude", pl.lon) else args.put("location", pl.city)
+                runCatching { fetch("heat_weather", "get_historical_weather", args) }.getOrNull()
+            }
+            _heat.value = Heat(r, from, to, HeatPrep.sessions(sessions, HeatPrep.dailyMax(weather), heatManual, from, to, indoor), indoor)
+        }
+    }
+
+    fun addHeatManual(label: String) {
+        heatManual = heatManual + HeatPrep.Session(java.time.LocalDate.now().toString(), label, t("eingetragen", "logged"))
+        HeatPrep.saveManual(prefs, heatManual); _heat.value?.race?.let { loadHeat(it) }
+    }
+
+    fun setHeatIndoor(on: Boolean) { prefs.edit().putBoolean("heat_indoor", on).apply(); _heat.value?.race?.let { loadHeat(it) } }
+
     // ---------- Notizen & Wehwehchen ----------
 
     private val _notes = MutableStateFlow(Notes.load(prefs))
