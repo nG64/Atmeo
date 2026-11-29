@@ -286,6 +286,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Auf die Uhr senden ----------
+
+    private val _push = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Status je Einheit (Schlüssel WatchPush.key): "sending", "ok" oder eine Fehlermeldung. */
+    val push: StateFlow<Map<String, String>> = _push
+
+    fun pushToWatch(session: JSONObject) {
+        val args = WatchPush.args(session) ?: return
+        val key = WatchPush.key(session)
+        if (_push.value[key] == "sending") return
+        _push.value = _push.value + (key to "sending")
+        viewModelScope.launch {
+            val result = runCatching { client.callTool("push_workout_to_watch", args) }.recoverCatching { e ->
+                if (!WatchPush.isFull(e.message)) throw e
+                // Uhr voll: vergangene Workouts entfernen und noch einmal senden
+                val old = client.callTool("list_workouts_on_watch", JSONObject().put("only_past", true))
+                WatchPush.staleIds(old).forEach { (id, date) ->
+                    runCatching { client.callTool("delete_workout_from_watch", JSONObject().put("workout_id", id).put("date", date)) }
+                }
+                client.callTool("push_workout_to_watch", args)
+            }
+            _push.value = _push.value + (key to result.fold({ "ok" }, { errMsg(it) }))
+            if (result.isSuccess) loadPlan(force = true)
+        }
+    }
+
     // ---------- Fortschritt ----------
 
     /** Bereiche im Fortschritt-Tab; jeder lädt erst, wenn er geöffnet wird. */
