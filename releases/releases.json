@@ -232,7 +232,7 @@
   {
    "version": "3.11.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "4ad91117aef0ebf6f54478f1fced4b262cb95f9f",
    "apk": "dist/atmeo.apk",
    "title": "Rennbericht, Erkenntnisse, helles Design & mehr",
    "changes": [
