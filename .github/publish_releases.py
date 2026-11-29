@@ -1,7 +1,8 @@
-"""Erstellt für jede Version aus releases/releases.json ein GitHub-Release mit Changelog und APK.
+"""Gleicht die GitHub-Releases mit releases/releases.json ab.
 
-Bereits vorhandene Releases werden übersprungen; die neueste Version wird als „Latest“ markiert.
-Die APK stammt aus dist/Athletedata.apk im jeweiligen Commit.
+- Jede Version in "releases" bekommt ein Release mit Changelog und APK (fehlende werden angelegt).
+- Ist "prune_others" true, werden alle anderen Releases samt Tag gelöscht.
+- "commit": null bedeutet der Commit, der den Workflow ausgelöst hat; die APK kommt aus "apk" in diesem Commit.
 """
 import json
 import os
@@ -9,30 +10,42 @@ import subprocess
 import tempfile
 
 repo = os.environ["GITHUB_REPOSITORY"]
-data = json.load(open("releases/releases.json", encoding="utf-8"))
-existing = set(subprocess.run(
+head = os.environ.get("GITHUB_SHA") or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+cfg = json.load(open("releases/releases.json", encoding="utf-8"))
+releases = cfg["releases"]
+wanted = {"v" + r["version"] for r in releases}
+
+existing = subprocess.run(
     ["gh", "release", "list", "--repo", repo, "--limit", "200", "--json", "tagName", "-q", ".[].tagName"],
     capture_output=True, text=True, check=True,
-).stdout.split())
-latest = data[-1]["version"]
-tmp = tempfile.mkdtemp()
+).stdout.split()
 
-for r in data:
+if cfg.get("prune_others"):
+    for tag in existing:
+        if tag not in wanted:
+            subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"], check=True)
+            print("gelöscht:", tag)
+
+latest = releases[-1]["version"]
+tmp = tempfile.mkdtemp()
+for r in releases:
     v, tag = r["version"], "v" + r["version"]
     if tag in existing:
         print("vorhanden:", tag)
         continue
-    apk = os.path.join(tmp, f"Athletedata-{v}.apk")
+    commit = r.get("commit") or head
+    name = r.get("name", "Elevo")
+    apk = os.path.join(tmp, f"{name}-{v}.apk")
     with open(apk, "wb") as f:
-        f.write(subprocess.check_output(["git", "show", f'{r["commit"]}:dist/Athletedata.apk']))
+        f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/Elevo.apk")}']))
     notes = (
         f'## {r["title"]}\n\n' + "\n".join("- " + c for c in r["changes"])
-        + f"\n\n**Installation:** `Athletedata-{v}.apk` herunterladen und auf dem Handy öffnen "
+        + f"\n\n**Installation:** `{name}-{v}.apk` herunterladen und auf dem Handy öffnen "
         "(Installation aus unbekannten Quellen erlauben). Ein Update installiert sich über die vorherige Version."
     )
     subprocess.run(
-        ["gh", "release", "create", tag, apk, "--repo", repo, "--target", r["commit"],
-         "--title", f"Athletedata {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
+        ["gh", "release", "create", tag, apk, "--repo", repo, "--target", commit,
+         "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
         check=True,
     )
     print("erstellt:", tag)

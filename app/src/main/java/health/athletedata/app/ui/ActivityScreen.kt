@@ -98,7 +98,7 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ShareCard {
     return health.athletedata.app.ShareCard(
         kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · "),
         big = big, unit = unit, title = a.str("name") ?: st.name, stats = stats.take(6),
-        accent = st.color.toArgb(), footer = "Getrackt mit Athletedata",
+        accent = st.color.toArgb(), footer = "Getrackt mit Elevo",
     )
 }
 

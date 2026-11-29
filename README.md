@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/landing/hero.png" alt="Athletedata – Dein Triathlon-Training auf einen Blick" width="100%">
+  <img src="screenshots/landing/hero.png" alt="Elevo – Dein Triathlon-Training auf einen Blick" width="100%">
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
   <a href="https://github.com/nG64/Claude/releases">Alle Versionen</a>
 </p>
 
-# Athletedata
+# Elevo
 
 Android-App für dein Training mit Daten aus dem
 [athletedata-MCP-Server](https://github.com/athletedata-health/mcp). Sie bündelt Garmin, WHOOP, Hevy, Rouvy,
@@ -71,7 +71,7 @@ komplett auf Deutsch und mit Erklärungen zu jedem Wert.
 
 ## Installation
 
-1. Die neueste `Athletedata-x.y.z.apk` von den [Releases](https://github.com/nG64/Claude/releases/latest)
+1. Die neueste `Elevo-x.y.z.apk` von den [Releases](https://github.com/nG64/Claude/releases/latest)
    aufs Handy laden und öffnen (Installation aus unbekannten Quellen erlauben).
 2. Beim ersten Start den MCP-API-Key (`sk_soma_…`) eintragen. Du findest ihn unter
    <https://www.athletedata.health/dashboard/mcp>.
@@ -101,4 +101,4 @@ Beispieldaten nach `app/build/screenshots/` sowie die Bilder dieser Seite nach `
 ## Lizenz
 
 © 2026 Stefan Kalnik. Alle Rechte vorbehalten, siehe [LICENSE](LICENSE).
-Diese App ist kein offizielles Produkt von athletedata.
+Elevo ist kein offizielles Produkt von athletedata.
