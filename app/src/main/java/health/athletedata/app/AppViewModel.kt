@@ -346,6 +346,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setHeatIndoor(on: Boolean) { prefs.edit().putBoolean("heat_indoor", on).apply(); _heat.value?.race?.let { loadHeat(it) } }
 
+    // ---------- Wunschgewicht ----------
+
+    /** Optionaler Bereich fürs Wunschgewicht (kg), lokal gespeichert. */
+    val weightTarget = MutableStateFlow(prefs.getString("weight_target", null)?.split("-")?.mapNotNull { it.toDoubleOrNull() }
+        ?.takeIf { it.size == 2 }?.let { it[0] to it[1] })
+    fun saveWeightTarget(r: Pair<Double, Double>?) {
+        prefs.edit().apply { if (r == null) remove("weight_target") else putString("weight_target", "${r.first}-${r.second}") }.apply()
+        weightTarget.value = r
+    }
+
     // ---------- Notizen & Wehwehchen ----------
 
     private val _notes = MutableStateFlow(Notes.load(prefs))
