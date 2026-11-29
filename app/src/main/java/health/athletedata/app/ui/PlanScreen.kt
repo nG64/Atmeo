@@ -81,7 +81,8 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open) { nav ->
         val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
-        if (sel != null) PlanSessionScreen(sel, data.onWatch) { open = null }
+        val push by vm.push.collectAsState()
+        if (sel != null) PlanSessionScreen(sel, data.onWatch, push[health.athletedata.app.WatchPush.key(sel)], vm::pushToWatch) { open = null }
         else PlanContent(data, weather = weather) { open = it.optString("session_id") }
     } }
 }
@@ -226,19 +227,20 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
 }
 
 @Composable
-fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, onBack: () -> Unit) {
+fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps("Plan")
         }
-        PlanSessionContent(s, onWatch)
+        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush)
     }
 }
 
 @Composable
-fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now()) {
+fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now(),
+                       pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null) {
     val st = sport(s.optString("sport"))
     val segs = Workout.segments(s)
     val steps = Workout.steps(s)
@@ -271,6 +273,22 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 { m -> Metric(t("Belastung", "Load"), s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
             )
             SwimHint(s, today, Modifier.padding(top = 10.dp))
+            if (!watch && onPush != null && health.athletedata.app.WatchPush.args(s, today) != null) {
+                Spacer(Modifier.height(12.dp))
+                when (pushStatus) {
+                    "ok" -> Text(t("✓ Auf die Uhr geschickt – nach dem nächsten Sync dort zu finden", "✓ Sent to your watch – it appears after the next sync"), color = RecGreen, fontSize = 13.sp)
+                    "sending" -> Text(t("⌚ Wird gesendet …", "⌚ Sending …"), color = TextSecondary, fontSize = 13.sp)
+                    else -> {
+                        androidx.compose.material3.OutlinedButton(onClick = { onPush(s) }, shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LoadBlue)) {
+                            Icon(Icons.Filled.Watch, null, tint = LoadBlue, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(t("Auf die Uhr senden", "Send to watch"), color = LoadBlue)
+                        }
+                        pushStatus?.let { Text(it, color = RecRed, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                    }
+                }
+            }
         }
         if (s.optString("status") != "completed") SessionFueling(s)
 
