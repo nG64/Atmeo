@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.4.0 – Zielzeit für jede Distanz
+
+- Vorbereitungsrennen mit Distanz-Auswahl und geschätzter Zielzeit
+- Distanzen aus Name oder Notiz erkannt
+- „Meine Verpflegung“ in den Einstellungen
+- Keine persönlichen Angaben mehr fest im Code
+
 ## 3.3.0 – Zielzeit-Schätzung & Vorbereitungsrennen
 
 - Geschätzte Zielzeit für die Langdistanz (Schwimmen, Wechsel, Rad, Laufen), testweise

@@ -616,7 +616,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Aktuelles Wetter am Wohnort. */
     val weatherNow: StateFlow<Greeting.Now?> = _now
 
-    private val _products = MutableStateFlow<List<Fueling.Product>>(emptyList())
+    private val _fuel = MutableStateFlow(Fueling.load(prefs))
+    /** Eigene Verpflegung (Einstellungen). */
+    val fuel: StateFlow<Fueling.Settings> = _fuel
+    fun saveFuel(f: Fueling.Settings) { Fueling.save(prefs, f); _fuel.value = f; _products.value = f.products }
+
+    private val _products = MutableStateFlow(Fueling.load(prefs).products)
     /** Verpflegungs-Produkte aus dem Profil (für Verpflegungstipps). */
     val products: StateFlow<List<Fueling.Product>> = _products
 
@@ -639,14 +644,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun profileArgs() = JSONObject().put("include_metrics", false)
-        .put("topics", JSONArray().put("personal").put("nutrition").put("swim-pool-schedule"))
+        .put("topics", JSONArray().put("personal").put("swim-pool-schedule"))
 
     /** Name, Verpflegung und (beim ersten Mal) Schwimmzeiten aus dem Profil – höchstens einmal am Tag frisch. */
     private fun loadName() {
         viewModelScope.launch {
             fun apply(ctx: JSONObject) {
                 Greeting.name(ctx)?.let { _name.value = it; prefs.edit().putString("first_name", it).apply() }
-                _products.value = Fueling.products(ctx)
                 if (!prefs.getBoolean("pool_imported", false)) {
                     val days = Pool.fromMemory(ctx)
                     if (days.isNotEmpty() && _pool.value.values.none { it.on }) savePool((1..7).associateWith { days[it] ?: Pool.Day(false, "") })
@@ -691,6 +695,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lauf-Prognose für die Laufdistanz des Zielrennens; Verlauf wird lokal gemerkt (ein Wert pro Tag). */
+    /** Selbst gewählte Renndistanzen (Schlüssel: RaceDistances.key), lokal gespeichert. */
+    private val _raceDist = MutableStateFlow<Map<String, Distances>>(emptyMap())
+    val raceDist: StateFlow<Map<String, Distances>> = _raceDist
+
+    fun distancesFor(r: Race): Distances? =
+        _raceDist.value[RaceDistances.key(r)] ?: RaceDistances.load(prefs, r)?.also { _raceDist.value = _raceDist.value + (RaceDistances.key(r) to it) }
+            ?: RaceDistances.detect(r.name, r.notes)
+
+    fun setDistances(r: Race, d: Distances?) {
+        RaceDistances.save(prefs, r, d)
+        _raceDist.value = if (d == null) _raceDist.value - RaceDistances.key(r) else _raceDist.value + (RaceDistances.key(r) to d)
+    }
+
     private val _perf = MutableStateFlow<JSONObject?>(null)
     /** Leistungswerte (FTP, Schwimm-Schwelle) für die Zielzeit-Schätzung. */
     val perf: StateFlow<JSONObject?> = _perf

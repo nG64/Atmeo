@@ -47,7 +47,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val cal = call("calendar", "google_calendar_get_events", JSONObject()
                 .put("time_min", LocalDate.now().atStartOfDay(z).toOffsetDateTime().toString())
                 .put("time_max", LocalDate.now().plusDays(2).atStartOfDay(z).toOffsetDateTime().toString()).put("max_results", 50))
-            val products = health.athletedata.app.Fueling.products(cache.get("profile_mem")?.first?.let { runCatching { JSONObject(it) }.getOrNull() })
+            val products = health.athletedata.app.Fueling.load(prefs).products
             val extras = runCatching {
                 NotificationPlanner.morningExtras(plan(), LocalDate.now(), cal, health.athletedata.app.Pool.load(prefs), products)
             }.getOrDefault(emptyList())

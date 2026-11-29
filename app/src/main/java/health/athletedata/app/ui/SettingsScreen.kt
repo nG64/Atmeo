@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -66,9 +67,11 @@ fun SettingsDialog(
     pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
     onSavePool: (Map<Int, health.athletedata.app.Pool.Day>) -> Unit = {},
     onImportPool: (() -> Unit)? = null,
+    fuel: health.athletedata.app.Fueling.Settings = health.athletedata.app.Fueling.Settings(),
+    onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel)
     }
 }
 
@@ -84,8 +87,11 @@ fun SettingsContent(
     pool: Map<Int, health.athletedata.app.Pool.Day> = emptyMap(),
     onSavePool: (Map<Int, health.athletedata.app.Pool.Day>) -> Unit = {},
     onImportPool: (() -> Unit)? = null,
+    fuel: health.athletedata.app.Fueling.Settings = health.athletedata.app.Fueling.Settings(),
+    onSaveFuel: (health.athletedata.app.Fueling.Settings) -> Unit = {},
 ) {
     var so by remember { mutableStateOf(season) }
+    var fu by remember { mutableStateOf(fuel) }
     // Neu setzen, wenn die Zeiten aus dem Profil übernommen wurden
     var poolDays by remember(pool) { mutableStateOf((1..7).associateWith { pool[it] ?: health.athletedata.app.Pool.Day(false, "") }) }
     var key by remember { mutableStateOf(current) }
@@ -150,19 +156,34 @@ fun SettingsContent(
                         Spacer(Modifier.height(4.dp))
                         Text("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", color = TextSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
-                        SeasonField("Zielrennen", so.name, "z. B. Challenge Roth") { so = so.copy(name = it) }
+                        SeasonField("Zielrennen", so.name, "Name deines Hauptrennens") { so = so.copy(name = it) }
                         SeasonField("Datum", so.date, "TT.MM.JJJJ", KeyboardType.Number) { so = so.copy(date = it) }
                         SeasonField("Ziel-Fitness (CTL)", so.targetCtl, "z. B. 110", KeyboardType.Number) { so = so.copy(targetCtl = it) }
                     }
 
                     PoolSettingsCard(poolDays, { poolDays = it }, onImportPool)
 
+                    DarkCard {
+                        Caps("Meine Verpflegung", info = Info.FUELING)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Optional: Damit rechnet die App bei langen Einheiten aus, wie viele Portionen du brauchst.", color = TextSecondary, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(2f)) { SeasonField("Kohlenhydrat-Produkt", fu.carbName, "z. B. Maltodextrin") { fu = fu.copy(carbName = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField("g pro Portion", fu.carbG, "z. B. 60", KeyboardType.Number) { fu = fu.copy(carbG = it) } }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(2f)) { SeasonField("Elektrolyt-Produkt", fu.saltName, "z. B. Salztablette") { fu = fu.copy(saltName = it) } }
+                            Box(Modifier.weight(1f)) { SeasonField("mg Natrium", fu.saltMg, "z. B. 300", KeyboardType.Number) { fu = fu.copy(saltMg = it) } }
+                        }
+                    }
+
                     CountdownWidgetCard()
 
                     AboutCard()
 
                     Button(
-                        onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); onSave(key, ns) }, enabled = key.isNotBlank(),
+                        onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); if (fu != fuel) onSaveFuel(fu); onSave(key, ns) }, enabled = key.isNotBlank(),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
                         modifier = Modifier.fillMaxWidth().height(52.dp),

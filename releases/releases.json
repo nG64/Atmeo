@@ -32,13 +32,27 @@
   {
    "version": "3.3.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "feb94e4f9ff8d198356a18fac1e0c5a9a98a034b",
    "apk": "dist/atmeo.apk",
    "title": "Zielzeit-Schätzung & Vorbereitungsrennen",
    "changes": [
     "Saison: geschätzte Zielzeit für die ganze Langdistanz – Schwimmen, Wechsel, Rad und Laufen einzeln, mit Vergleich zu deinem Ziel und Verlauf (eigene Schätzung, testweise)",
     "Vorbereitungsrennen aus athletedata: eigene Karte, gelbe Markierung im Trainingsbogen und Hinweis auf der Roth-Karte",
     "Zielrennen und Ziel-CTL kommen jetzt direkt aus den Zielen bei athletedata (Ziel-CTL 110 wie in der Web-App)"
+   ]
+  },
+  {
+   "version": "3.4.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Zielzeit für jede Distanz",
+   "changes": [
+    "Vorbereitungsrennen: Distanz wählen (Sprint, Kurz-, Mittel-, Langdistanz oder eigene Werte) und geschätzte Zielzeit sehen",
+    "Distanzen werden aus Name oder Notiz erkannt, z. B. „0,8/40/10“ oder „Olympisch“",
+    "Schätzung passt sich der Distanz an: kürzere Rennen mit höherer Intensität und weniger Ermüdung",
+    "Einstellungen: „Meine Verpflegung“ – eigene Produkte für die Verpflegungstipps eintragen",
+    "Allgemeiner gehalten: keine persönlichen Angaben mehr fest im Code"
    ]
   }
  ]

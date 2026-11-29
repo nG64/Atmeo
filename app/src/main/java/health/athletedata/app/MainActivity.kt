@@ -166,6 +166,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     if (showSettings) {
         val ns by vm.notifySettings.collectAsState()
         val pool by vm.pool.collectAsState()
+        val fuel by vm.fuel.collectAsState()
         SettingsDialog(
             current = apiKey,
             notify = ns,
@@ -181,6 +182,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             pool = pool,
             onSavePool = { vm.savePool(it) },
             onImportPool = { vm.importPool() },
+            fuel = fuel,
+            onSaveFuel = { vm.saveFuel(it) },
         )
     }
 }
