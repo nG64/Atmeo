@@ -72,7 +72,7 @@
   {
    "version": "3.6.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "641c9229008b82bba2b7cacef8752d11da09be2e",
    "apk": "dist/atmeo.apk",
    "title": "Verpflegung im Rennen",
    "changes": [
@@ -83,6 +83,19 @@
     "Vorbereitungsrennen mit Verpflegungs-Kurzfassung, antippen für den ganzen Plan",
     "Einstellungen: optional Natrium im Schweiß (mg/l) aus einem Labortest",
     "Ein paar vergessene englische Texte ergänzt"
+   ]
+  },
+  {
+   "version": "3.7.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Schwimm-Bestzeiten",
+   "changes": [
+    "Fortschritt → Bestwerte: neue Karte „Schwimmen · beste Zeiten“ über 100 m, 200 m, 400 m, 800 m und 1,5 km (90 Tage und 12 Monate)",
+    "Berechnet aus den einzelnen Bahnen deiner Uhr: nur Kraul am Stück, Pausen, andere Lagen und Fehlmessungen unterbrechen",
+    "Dazu längste Strecke am Stück, CSS aus deinen 200- und 400-m-Bestzeiten und die Schwimm-Schwelle von athletedata",
+    "Einzelne Schwimmeinheiten werden dauerhaft zwischengespeichert – nach dem ersten Laden geht es schnell"
    ]
   }
  ]

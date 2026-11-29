@@ -291,6 +291,12 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun swimBests() = shot("49_bestwerte_schwimmen") {
+        val sw = SwimBests.parse(json("swim_detail.json"))!!
+        val sum = SwimBests.summary(listOf(sw, sw.copy(date = "2026-06-01", lengths = sw.lengths.map { it.first to it.second * 1.05 })), java.time.LocalDate.parse("2026-11-29"), 2, 2)
+        health.athletedata.app.ui.CurvesContent(json("curves.json"), sum, 107.0)
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)

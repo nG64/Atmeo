@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.7.0 – Schwimm-Bestzeiten
+
+- Bestwerte: Schwimmen über 100 m bis 1,5 km aus den einzelnen Bahnen (nur Kraul am Stück)
+- Längste Strecke am Stück, CSS aus 200 + 400 m, Schwimm-Schwelle von athletedata
+
 ## 3.6.0 – Verpflegung im Rennen
 
 - Einklappbare Verpflegungskarte in der Saison: Kohlenhydrate, Trinken, Natrium pro Abschnitt mit Zeitleiste
