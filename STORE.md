@@ -3,21 +3,20 @@
 Alles, was für einen Eintrag im Play Store gebraucht wird: Texte, Grafiken, Formular-Antworten und eine Checkliste.
 Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 
-## Vor dem ersten Hochladen entscheiden
+## Stand der Vorbereitung
 
-1. **Paket-ID:** Die App heißt intern noch `health.athletedata.app`. Die Paket-ID kann nach dem ersten Upload nie mehr geändert werden,
-   und sie sollte nicht wie die Domain eines anderen Unternehmens aussehen. Vorschlag: `app.atmeo` oder `de.<dein-name>.atmeo`.
-   Achtung: Eine neue ID ist für Android eine neue App – die jetzt installierte Version müsste einmal deinstalliert werden.
-2. **Signatur:** Die Release-APK ist mit dem Debug-Schlüssel signiert. Für Google Play brauchst du einen eigenen **Upload-Schlüssel**
-   (Keystore, sicher aufbewahren, nicht ins Repository) und Play App Signing. Updates über GitHub-APKs und über den Store passen danach
-   nicht mehr zusammen – man installiert entweder aus dem Store oder von GitHub.
-3. **Format:** Google Play möchte ein **App Bundle** (`./gradlew bundleRelease` → `.aab`), keine APK.
-4. **Ziel-API:** Die App nutzt `targetSdk = 35`. Google hebt die Mindest-Ziel-API jährlich an – vor dem Upload in der Play Console prüfen.
-5. **athletedata fragen:** Die App lebt von der athletedata-Schnittstelle. Vor einer Veröffentlichung kurz mit dem Entwickler klären,
-   ob das so in Ordnung ist (Name, Nennung, Nutzung des MCP-Keys durch eine Dritt-App).
-6. **Datenschutzerklärung öffentlich machen:** Der Store verlangt eine öffentlich erreichbare URL. Das Repository ist privat –
-   `PRIVACY.md` also z. B. als GitHub-Gist, auf einer eigenen Seite oder per GitHub Pages veröffentlichen.
-   Darin noch die **Kontakt-E-Mail** ergänzen (Platzhalter in Abschnitt 1). In der App selbst wird der Text direkt angezeigt.
+- ✅ **Paket-ID:** `app.atmeo` (ab Version 3.9.0; der Code-Namespace bleibt `health.athletedata.app`, das sieht niemand).
+- ✅ **Upload-Schlüssel:** `atmeo-upload.jks`, Alias `atmeo`, gültig bis 2057, SHA-256 `6E:61:97:F9:7A:6D:87:ED:EA:52:11:EB:58:79:0A:AA:75:70:1C:D7:08:9D:39:3F:A3:C8:83:A5:8E:BC:35:10`.
+  Liegt **nicht** im Repository. Sicher aufbewahren (Passwort-Manager) – ohne ihn keine Updates mehr.
+- ✅ **Signiert bauen:** `build.gradle.kts` liest `ATMEO_KEYSTORE`, `ATMEO_KEYSTORE_PASSWORD` (optional `ATMEO_KEY_ALIAS`, `ATMEO_KEY_PASSWORD`).
+  Der Release-Workflow baut APK und App-Bundle (`.aab`) selbst, sobald die GitHub-Secrets `ATMEO_KEYSTORE_B64` und `ATMEO_KEYSTORE_PASSWORD` gesetzt sind,
+  und hängt beide ans Release.
+- ⬜ **GitHub-Secrets anlegen:** Repository → Settings → Secrets and variables → Actions → *New repository secret* (zweimal).
+- ⬜ **Play App Signing:** Beim ersten Upload in der Play Console „Google verwaltet den App-Signaturschlüssel“ wählen; `atmeo-upload.jks` ist dann der Upload-Schlüssel.
+  Hinweis: Aus dem Play Store installierte Versionen sind von Google signiert – sie lassen sich nicht über GitHub-APKs aktualisieren (und umgekehrt).
+- ⬜ **Ziel-API prüfen:** `targetSdk = 35`; Google hebt die Mindest-Ziel-API jährlich an.
+- ⬜ **athletedata fragen**, ob eine veröffentlichte Dritt-App in Ordnung ist.
+- ⬜ **Datenschutzerklärung öffentlich machen** (Repository ist privat – z. B. als Gist) und die Kontakt-E-Mail in Abschnitt 1 ergänzen.
 
 ## Store-Eintrag
 
@@ -82,7 +81,7 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 ## Ablauf
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
-2. Punkte oben entscheiden (Paket-ID, Upload-Schlüssel, Datenschutz-URL).
-3. `./gradlew bundleRelease` mit Upload-Schlüssel → `.aab` hochladen.
+2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
+3. Das `.aab` aus dem GitHub-Release (bzw. `atmeo-3.9.0.aab`) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.
