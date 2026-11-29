@@ -89,7 +89,7 @@ private fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (No
     var text by remember { mutableStateOf("") }
     var send by remember { mutableStateOf(true) }
     @Composable fun chip(label: String, sel: Boolean, color: Color = TextPrimary, onClick: () -> Unit) =
-        Text(label, color = if (sel) Color.Black else TextPrimary, fontSize = 13.sp,
+        Text(label, color = if (sel) OnText else TextPrimary, fontSize = 13.sp,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) color else CardBg2).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp))
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(CardBg).verticalScroll(rememberScrollState()).padding(18.dp)) {

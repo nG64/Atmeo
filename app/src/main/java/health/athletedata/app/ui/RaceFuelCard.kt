@@ -81,7 +81,7 @@ private fun field(value: String, label: String, modifier: Modifier = Modifier, o
 
 @Composable
 private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) =
-    Text(text, color = if (selected) androidx.compose.ui.graphics.Color.Black else TextPrimary, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+    Text(text, color = if (selected) OnText else TextPrimary, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (selected) TextPrimary else CardBg2).clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp))
 

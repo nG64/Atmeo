@@ -115,7 +115,7 @@ fun SettingsContent(
             run {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Einstellungen", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text(t("Einstellungen", "Settings"), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         if (current.isNotBlank()) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
                     }
 
@@ -136,12 +136,38 @@ fun SettingsContent(
                                     label = { Text(label) },
                                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                                         containerColor = CardBg2, labelColor = TextSecondary,
-                                        selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                                        selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
                                     ),
                                     border = null,
                                 )
                             }
                         }
+                    }
+
+                    DarkCard {
+                        Caps(t("Design", "Design"))
+                        Spacer(Modifier.height(8.dp))
+                        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("auto" to t("Automatisch", "Automatic"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")).forEach { (code, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = ThemeState.mode == code,
+                                    onClick = {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        ThemeState.save(health.athletedata.app.appPrefs(ctx), code)
+                                    },
+                                    label = { Text(label) },
+                                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                        containerColor = CardBg2, labelColor = TextSecondary,
+                                        selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
+                                    ),
+                                    border = null,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(t("„Automatisch“ folgt dem Handy – tagsüber hell, abends dunkel.", "“Automatic” follows your phone – light by day, dark in the evening."),
+                            color = TextSecondary, fontSize = 12.sp)
                     }
 
                     DarkCard {
@@ -235,7 +261,7 @@ fun SettingsContent(
                     Button(
                         onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); if (fu != fuel) onSaveFuel(fu); onSave(key, ns) }, enabled = key.isNotBlank(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                     Spacer(Modifier.height(24.dp))
@@ -274,7 +300,7 @@ private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: 
                     selected = h == selected, onClick = { onSelect(h) }, label = { Text("$h:00") },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = CardBg2, labelColor = TextSecondary,
-                        selectedContainerColor = TextPrimary, selectedLabelColor = Color.Black,
+                        selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
                     ),
                     border = null,
                 )
@@ -291,7 +317,7 @@ private fun WakeChips(wake: java.time.LocalTime, onWake: (java.time.LocalTime) -
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(5 to 30, 6 to 0, 6 to 30, 7 to 0, 7 to 30).forEach { (h, m) ->
                 val t0 = java.time.LocalTime.of(h, m); val sel = t0 == wake
-                Text("$h:${"%02d".format(m)}", color = if (sel) Color.Black else TextPrimary, fontSize = 13.sp,
+                Text("$h:${"%02d".format(m)}", color = if (sel) OnText else TextPrimary, fontSize = 13.sp,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) TextPrimary else CardBg2).clickable { onWake(t0) }.padding(horizontal = 10.dp, vertical = 6.dp))
             }
         }

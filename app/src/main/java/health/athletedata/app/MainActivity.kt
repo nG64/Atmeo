@@ -92,6 +92,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         androidx.core.splashscreen.SplashScreen.Companion.run { installSplashScreen() }
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
+        health.athletedata.app.ui.ThemeState.load(appPrefs(this))
+        health.athletedata.app.ui.ThemeState.systemDark =
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
         // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).

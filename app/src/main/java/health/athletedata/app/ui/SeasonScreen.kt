@@ -55,6 +55,8 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private val Lime = Color(0xFFB5E550)
+/** Lindgrün als Schrift-/Linienfarbe – im hellen Design dunkler für Kontrast. */
+private val LimeInk: Color get() = if (ThemeState.light) Color(0xFF5E8A00) else Color(0xFFB5E550)
 
 private fun phaseColor(p: Phase) = Color(p.color)
 
@@ -71,7 +73,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
     val phase = season.phaseAt(today)
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(CardBg, Color(0xFF1A2410))))
+            .background(Brush.linearGradient(listOf(CardBg, if (ThemeState.light) Color(0xFFE9F6DD) else Color(0xFF1A2410))))
             .clickable(onClick = onClick).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +97,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth()) {
             Metric("Fitness", cur.fmt(), Modifier.weight(1f), size = 20, color = LoadBlue, info = Info.FITNESS)
             Metric(t("Soll heute", "Target today"), soll.fmt(), Modifier.weight(1f), size = 20, info = Info.SEASON)
-            Metric(t("Ziel", "Goal"), season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = Lime, info = Info.SEASON)
+            Metric(t("Ziel", "Goal"), season.targetCtl.fmt(), Modifier.weight(1f), size = 20, color = LimeInk, info = Info.SEASON)
         }
         Spacer(Modifier.height(10.dp))
         // Fortschritt Richtung Ziel, mit Markierung für das heutige Soll
@@ -105,7 +107,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
             ProgressBar(f, LoadBlue, Modifier.fillMaxWidth(), height = 8.dp)
             Canvas(Modifier.fillMaxWidth().height(10.dp)) {
                 val x = size.width * fs
-                drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(TextPrimary, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -291,7 +293,7 @@ private fun Legend() {
     androidx.compose.foundation.layout.FlowRow {
         item(LoadBlue, "Fitness (CTL)")
         item(LoadBlue.copy(alpha = 0.7f), t("Soll-Kurve", "Target curve"), dashed = true)
-        item(Lime, t("Ziel", "Goal"), dashed = true)
+        item(LimeInk, t("Ziel", "Goal"), dashed = true)
         item(TextPrimary, t("Belastung/Woche", "Load/week"), bar = true)
         item(TextSecondary, t("Geplant", "Planned"), bar = true)
     }
@@ -349,8 +351,8 @@ private fun ArcChart(s: Season, today: LocalDate) {
 
         // Ziel-Linie
         val yt = yCtl(s.targetCtl)
-        drawLine(Lime, Offset(left, yt), Offset(left + w, yt), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-        val tp = android.graphics.Paint(labelPaint).apply { color = Lime.toArgb(); textSize = 22f; isFakeBoldText = true }
+        drawLine(LimeInk, Offset(left, yt), Offset(left + w, yt), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+        val tp = android.graphics.Paint(labelPaint).apply { color = LimeInk.toArgb(); textSize = 22f; isFakeBoldText = true }
         drawContext.canvas.nativeCanvas.drawText("ZIEL ${s.targetCtl.fmt()}", left + 8f, yt - 8f, tp)
 
         // Soll-Kurve ab Saisonstart

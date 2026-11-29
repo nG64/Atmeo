@@ -50,7 +50,7 @@ class LandingShots {
     @Before fun setup() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
         health.athletedata.app.ui.Motion.enabled = false
-        I18n.lang = "de"
+        I18n.lang = "de"; health.athletedata.app.ui.ThemeState.mode = "dark"
     }
 
     private val tabs get() = listOf(
@@ -101,6 +101,16 @@ class LandingShots {
 
     @Test fun heute() = today("1_heute")
 
+    /** Helles Design: Heute, Plan und Saison. */
+    @Test fun light() {
+        health.athletedata.app.ui.ThemeState.mode = "light"
+        try {
+            today("light_1_heute")
+            plan2("light_2_plan")
+            phone("light_3_saison", 0, "Saison") { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
+        } finally { health.athletedata.app.ui.ThemeState.mode = "dark" }
+    }
+
     /** Dieselbe Startseite auf Englisch – zeigt die Sprachauswahl. */
     @Test fun todayEnglish() { I18n.lang = "en"; try { today("1_today_en") } finally { I18n.lang = "de" } }
 
@@ -125,7 +135,8 @@ class LandingShots {
         return PlanData((0 until a.length()).map { a.getJSONObject(it) }, (0 until w.length()).map { w.getString(it) }.toSet())
     }
 
-    @Test fun plan() = phone("2_plan", 1) { m ->
+    @Test fun plan() = plan2("2_plan")
+    private fun plan2(file: String) = phone(file, 1) { m ->
         androidx.compose.foundation.layout.Box(m) {
             health.athletedata.app.ui.PlanContent(planData(), fixedToday,
                 weather = Weather.commute(json("weather.json"), "2026-11-29")!!.copy(sunrise = "07:40", sunset = "16:24"))

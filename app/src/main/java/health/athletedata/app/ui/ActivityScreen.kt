@@ -406,7 +406,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
                         .background(if (sel) c else CardBg2)
                         .androidx_click { rpe = if (sel) null else v },
                     contentAlignment = Alignment.Center,
-                ) { Text("$v", color = if (sel) Color.Black else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("$v", color = if (sel) OnText else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -443,7 +443,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
                 if (changed && state !is health.athletedata.app.Load.Loading) {
                     androidx.compose.material3.Button(
                         onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onSave(rpe, feel) },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = Color.Black),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                     ) { Text("Speichern", fontWeight = FontWeight.Bold) }
                 }
             }
