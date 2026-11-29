@@ -42,6 +42,28 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/countdown_widget_info" />
         </receiver>
+        <receiver
+            android:name=".widget.NextSessionWidgetReceiver"
+            android:exported="true"
+            android:label="atmeo – Nächste Einheit">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_session_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.MiniCountdownWidgetReceiver"
+            android:exported="true"
+            android:label="atmeo – Mini-Countdown">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mini_countdown_widget_info" />
+        </receiver>
         <receiver android:name=".notify.RateReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
