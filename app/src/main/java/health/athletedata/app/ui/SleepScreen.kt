@@ -81,6 +81,7 @@ fun SleepContent(data: JSONObject, onOpen: (String) -> Unit = {}) {
                     item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
                     item { Stages(list.first()) }
                     item { SleepChart(list.reversed()) }
+                    item { SleepDebtCard(list.reversed()) }
                     item { Averages(list) }
                     item { Caps("Alle Nächte", Modifier.padding(start = 4.dp, top = 8.dp)) }
                     item {
@@ -182,6 +183,45 @@ private fun SleepChart(nights: List<JSONObject>) {
                 nights.forEach { Text(shortWeekday(it.str("date")), color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             }
         }
+    }
+}
+
+/** Schlafschuld (Nachholbedarf laut Garmin) über die Nächte als Liniendiagramm. */
+@Composable
+private fun SleepDebtCard(nights: List<JSONObject>) {
+    val pts = nights.filter { it.num("sleep_debt_min") != null }
+    if (pts.size < 2) return
+    val now = pts.last().num("sleep_debt_min")!!
+    val prev = pts[pts.size - 2].num("sleep_debt_min")!!
+    val diff = now - prev
+    DarkCard {
+        Caps("Schlafschuld", info = Info.SLEEP_DEBT)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(minutesToHm(now) + " h", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(10.dp))
+            if (Math.abs(diff) >= 5) {
+                Text(
+                    if (diff < 0) "▼ ${minutesToHm(-diff)} h abgebaut" else "▲ ${minutesToHm(diff)} h dazu",
+                    color = if (diff < 0) RecGreen else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+        }
+        Text(
+            when {
+                now < 60 -> "Kaum Nachholbedarf – gut ausgeschlafen."
+                now < 180 -> "Etwas Nachholbedarf – eine frühere Nacht hilft."
+                else -> "Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein."
+            },
+            color = TextSecondary, fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        LineChart(
+            pts.map { it.num("sleep_debt_min")!! / 60.0 },
+            pts.map { if (pts.size <= 14) shortWeekday(it.str("date")) else it.str("date")?.let { d -> "${d.substring(8).trimStart('0')}.${d.substring(5, 7).trimStart('0')}." } ?: "" },
+            RecYellow,
+            { minutesToHm(it * 60) },
+        )
     }
 }
 
