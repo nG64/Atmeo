@@ -93,6 +93,8 @@ object InfoEn {
             "Suggestions from your recent strength sessions in Hevy.\n\n+ weight: you completed all sets at the top weight cleanly twice in a row (at most one rep fewer than in the first set). From 20 kg atmeo suggests 2.5 kg more, below that 1 kg.\n+1 rep: done cleanly once – consolidate the reps first.\nHold: clearly fewer reps in the last sets than in the first.\n\nBodyweight exercises progress by reps. The suggestions are a guide – technique comes first."),
         Info.POWER_WEIGHT to ("Weight & watts per kg" to
             "Your weight from the scale (e.g. Withings) as a weekly average and your power per kilogram: FTP ÷ current weight.\n\nWatts per kg matter on climbs and into headwind – they rise when FTP grows or weight drops.\n\nThe target weight is optional and only shown as a green band. Health and energy for training come first."),
+        Info.INSIGHTS to ("What your data shows" to
+            "atmeo compares your days over the last 12 months, for example: how high is your HRV the morning after a hard training day compared with normal days? And how ready are you after nights under 7 hours?\n\nA pattern is only shown if both groups have at least 8 days and the difference is noticeable.\n\nThese are observations, not proof: a hard day often coincides with little sleep too. As a hint of what to watch, they are very personal though."),
         Info.PREP_RACE to ("Preparation races" to
             "Other races before your main race, as you entered them in athletedata (B or C priority). They also appear as a yellow marker in the training arc.\n\nA preparation race is ideal for testing transitions, fueling and pacing under race conditions."),
         Info.MILESTONES to ("Milestones" to

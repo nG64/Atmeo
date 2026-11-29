@@ -461,7 +461,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
             }
             3 -> loadSeason(force)
-            5 -> loadTrends(force)
+            5, 6 -> loadTrends(force)
             4 -> loadCachedOnce(_routes, "routes", force) {
                 val today = java.time.LocalDate.now()
                 fetch("routes", "garmin_get_activities",
@@ -1041,6 +1041,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val results = java.util.concurrent.ConcurrentHashMap<Int, List<JSONObject>>()
             fun slim(r: JSONObject) = JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("hrv", r.opt("hrv"))
+                .put("rdy", r.opt("readinessScoreV2")).put("load", r.opt("dailyLoad"))
                 .put("restingHr", r.opt("restingHr")).put("sleepDurationMin", r.opt("sleepDurationMin"))
             fun merged() = JSONObject().put("rows", JSONArray(results.values.flatten().distinctBy { it.optString("date") }.sortedBy { it.optString("date") }))
             val gate = kotlinx.coroutines.sync.Semaphore(5)
