@@ -1,0 +1,155 @@
+# Changelog
+
+Alle Versionen der Athletedata-App. Die APKs liegen bei den GitHub-Releases.
+
+## 2.6.0 – Alltag & Roth im Blick
+
+- Schwimmzeiten in den Einstellungen (pro Wochentag mit Zeiten), Bad-Hinweis bei Schwimmeinheiten
+- „Dein Tag“: Termine aus dem Kalender, freie Zeit, passendes Bad-Fenster, Kollisions-Warnung
+- Kleidungstipp und Licht-Hinweis beim Pendel-Wetter
+- Verpflegung für lange Einheiten mit deinen Produkten
+- Lauf-Prognose für die Laufstrecke des Zielrennens mit Verlauf
+- Einheiten direkt aus der Benachrichtigung bewerten (Locker/Mittel/Hart)
+- Kugeln auch im Schlaf-Tab und im Widget
+- Langzeit-Trends (3/6/12 Monate) unter Fortschritt
+- Morgen-Briefing mit Terminen, Bad-Zeiten und Verpflegung
+
+## 2.5.0 – Sprudelnde Kugeln
+
+- Die Ringe auf Heute sind jetzt Glaskugeln, gefüllt mit sprudelnder Flüssigkeit
+
+## 2.4.5 – Erholungs-Faktoren klarer
+
+- Einflüsse auf die Erholung als Punkte gekennzeichnet
+- Echter Messwert unter jedem Faktor (z. B. Schlafschuld 2:35 h)
+
+## 2.4.4 – Schlafbilanz
+
+- Bilanz pro Nacht gegenüber deinem Schlafbedarf, Null in der Mitte
+- Farben: hell- bis dunkelgrün bei Plus, gelb/orange bei Minus, rot ab 1:30 h zu wenig
+
+## 2.4.3 – Schlafschuld-Diagramm
+
+- Schlafschuld als Liniendiagramm im Schlaf-Tab, mit Veränderung zur Vornacht
+
+## 2.4.2 – Automatisch aktuell
+
+- Daten werden beim Öffnen der App und beim Tab-Wechsel automatisch neu geladen
+- Form-Erklärung verständlicher: heute früh und morgen früh
+
+## 2.4.1 – Wochenrückblick oben
+
+- Wochenrückblick steht ganz oben in Fortschritt → Übersicht
+
+## 2.4.0 – Politur
+
+- Animationen: Ringe füllen sich, Zahlen zählen hoch, Seiten gleiten
+- Pull-to-Refresh statt Aktualisieren-Knopf, Platzhalter beim Laden
+- Begrüßung mit Name, Wetter und Satz zum Tag
+- Eigenes Triathlon-Icon und Startbild
+- Sportliche Zahlen-Schrift und Vibration bei Tipps
+- Teilen-Karten für Einheiten und die Woche
+- Wochenrückblick als Story + Benachrichtigung am Sonntagabend
+- Meilensteine: Countdown-Marken, Jahresbestwerte, längste Einheiten, Plan-Treue
+
+## 2.3.1 – Kompaktes Countdown-Widget
+
+- Tage links, Rennen und Datum rechts – nutzbar ab 4×1
+- Bei mehr Höhe zusätzlich Phase und Fitness-Balken
+
+## 2.3 – Eigenes Widget-Foto
+
+- Countdown-Widget mit eigenem Hintergrundbild aus der Galerie
+
+## 2.2 – Countdown-Widget
+
+- Neues Widget „Athletedata – Countdown“: Tage bis zum Zielrennen, Phase und Fitness-Fortschritt
+- Geplante Einheiten auf Heute öffnen die Detailseite
+
+## 2.1 – Sportarten-Karten
+
+- Übersicht pro Sportart: pro Woche, längster Tag, gesamt – mit Vergleich zur Renndistanz
+- Antippen zeigt alle Einheiten der Sportart
+- Körper: Ruhepuls und HRV mit Vergleich zu vor 3 Monaten
+
+## 2.0.1 – Über die App
+
+- Copyright-Vermerk, Datenquelle, Haftungshinweis und Open-Source-Lizenzen in den Einstellungen
+
+## 2.0 – Plan, Fortschritt, Widget
+
+- Neuer Tab Plan: Wochenübersicht, 14 Tage, Intervall-Grafik, Schritte, Kraftübungen, Anzeige „Auf der Uhr“
+- Tab Fortschritt: Übersicht, Bestwerte (90 Tage vs. 12 Monate), Kraft (Hevy, 1RM-Verlauf), Körper, Strecken
+- Einheiten bewerten (Anstrengung und Gefühl), wird bei athletedata gespeichert
+- Frühwarnung bei auffälligen Werten
+- Pendel-Wetter für morgen
+- Startbildschirm-Widget
+
+## 1.11 – Coach entfernt
+
+- Der KI-Coach aus den Testversionen 1.9/1.10 wurde wegen der Kosten wieder entfernt
+- Gespeicherter Claude-Key und Chat werden beim Start vom Gerät gelöscht
+
+## 1.8 – Erklärungen überall
+
+- Info-Fenster (ⓘ) an Ringen, Überschriften und Kennzahlen
+- Verständliche Erklärtexte zu Bereitschaft, Erholung, Fitness, Form, Zonen, Schlaf, Phasen …
+- Persönlicher Zusatz mit deinem Wert
+
+## 1.7 – Zielrennen & Saison
+
+- Karte mit Zielrennen, Countdown, Fitness, Soll heute, Ziel-CTL und Phase
+- Saisonansicht mit Trainingsbogen: Phasen, Fitness-Verlauf, Soll-Kurve, Wochenbelastung
+- Saisonziel in den Einstellungen überschreibbar
+
+## 1.6.1 – Wind verständlicher
+
+- Wind-Karte zeigt die vorwiegende Windrichtung und eine Legende mit Prozent
+
+## 1.6 – Benachrichtigungen
+
+- Morgen-Briefing, sobald die Bereitschaft berechnet ist
+- Meldung für jede neu synchronisierte Einheit
+- Abendliche Erinnerung an offene Einheiten
+- Einstellungsseite mit Schaltern, Uhrzeiten und Test-Button
+
+## 1.5 – Verläufe & Nächte
+
+- HRV, Ruhepuls, Atemfrequenz, Schlafdauer und Schlafschuld antippbar – mit 7-Tage-Liniendiagramm
+- Jede Nacht antippbar: Hypnogramm, Phasen, Bewertung des Geräts, Werte in der Nacht
+
+## 1.4 – Einheiten-Details & schneller
+
+- Jede Einheit antippbar: Kennzahlen, Puls- und Leistungszonen, Bestwerte, Wind, bei Kraft alle Übungen
+- „Plan für heute“ und nächste geplante Einheit immer sichtbar
+- Deutlich schnellerer Start: letzte Daten sofort, Karten laden einzeln, Vorladen im Hintergrund
+
+## 1.3 – Einheiten auf Heute
+
+- Alle Einheiten des Tages aus allen Apps (Garmin, Rouvy, Hevy …) mit Dauer, Distanz und Quelle
+- Markierung, wenn eine Einheit zum Plan gehört
+- Geplante Einheiten mit Status
+
+## 1.2.1 – Fehlerbehebung
+
+- Inhalt wurde unter der oberen und unteren Leiste abgeschnitten – behoben
+- Formstatus („slightly fresh“ & Co.) auf Deutsch
+- Einfluss-Balken besser skaliert
+
+## 1.2 – Neues dunkles Design
+
+- Heute: Ringe für Schlaf, Bereitschaft und Form, Empfehlung, wichtige Werte im Vergleich zur eigenen Baseline
+- Schlaf und Training im selben Kartenstil
+- Tools komplett auf Deutsch (211 Funktionen), technische Details nur auf Wunsch
+
+## 1.1 – Tools übersichtlich
+
+- Tools nach Funktion und App gruppiert, aufklappbar
+- Verbundene Apps zuerst, lesbare Titel
+- Markierung für schreibende Tools und Filter „Nur lesen“
+
+## 1.0 – Erste Version
+
+- Dashboard mit Bereitschaft, Fitness/Form, Schlaf und Training
+- Explorer für alle Funktionen des athletedata-MCP-Servers
+- Verbindung per MCP-API-Key
