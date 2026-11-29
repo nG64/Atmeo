@@ -89,6 +89,7 @@ fun TrainingContent(
                 }
                 onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
+                health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)
                 if (disc.isNotEmpty()) {
                     val targets = health.athletedata.app.Progress.raceTargets(season?.raceName, season?.raceType)
@@ -103,6 +104,40 @@ fun TrainingContent(
                 data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
                 Spacer(Modifier.height(16.dp))
             }
+}
+
+@Composable
+fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
+    val colors = mapOf("swim" to Color(0xFF3FC1E8), "ride" to RecGreen, "run" to Color(0xFFFF8A3D))
+    val names = mapOf("swim" to t("Schwimmen", "Swim"), "ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"))
+    DarkCard {
+        Caps(t("Verteilung", "Split"), info = Info.SPORT_SPLIT)
+        Text(t("Anteil der Trainingszeit · Richtwert ${r.profile}", "Share of training time · guide for ${r.profile}"), color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        val scale = 70f
+        r.shares.forEach { sh ->
+            val c = colors[sh.key] ?: TextSecondary
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(names[sh.key] ?: sh.key, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.width(90.dp))
+                androidx.compose.foundation.Canvas(Modifier.weight(1f).height(16.dp)) {
+                    val w = size.width; val h = size.height
+                    drawRoundRect(Track, size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    // Richtwert-Bereich
+                    drawRect(c.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(w * sh.low / scale, 0f),
+                        androidx.compose.ui.geometry.Size(w * (sh.high - sh.low) / scale, h))
+                    val x = (w * (sh.pct.toFloat() / scale)).coerceIn(0f, w)
+                    drawRoundRect(c, size = androidx.compose.ui.geometry.Size(x, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2), alpha = 0.85f)
+                }
+                Text("${Math.round(sh.pct)} %", color = when (sh.status) { -1 -> RecYellow; else -> TextPrimary }, fontSize = 15.sp, fontFamily = NumberFont,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+            Text(t("${sh.hours.fmt(1)} h · Richtwert ${sh.low}–${sh.high} %", "${sh.hours.fmt(1)} h · guide ${sh.low}–${sh.high} %"), color = TextSecondary, fontSize = 11.sp,
+                modifier = Modifier.padding(start = 90.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(r.hint ?: t("Passt zur Renndistanz – alle drei Disziplinen im Richtbereich.", "Fits the race distance – all three disciplines within the guide."),
+            color = if (r.hint != null) RecYellow else RecGreen, fontSize = 13.sp)
+    }
 }
 
 @Composable
