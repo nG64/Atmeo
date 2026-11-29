@@ -57,18 +57,25 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val state by vm.sleep.collectAsState()
     val days by vm.sleepDays.collectAsState()
+    val daily by vm.daily.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDaily() }
+    // Persönlicher Schlafbedarf (Garmin) aus den Tageswerten, neuester Eintrag
+    val need = (daily as? health.athletedata.app.Load.Ok)?.value?.optJSONArray("rows")?.let { a ->
+        (0 until a.length()).map { a.getJSONObject(it) }.sortedByDescending { it.optString("date") }
+            .firstNotNullOfOrNull { it.num("sleepNeedMin") }
+    }
     Column(modifier.fillMaxSize()) {
         ChipRow(listOf(7 to "7 Nächte", 14 to "14 Nächte", 30 to "30 Nächte"), days, { vm.loadSleep(it) })
         LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SlideNav(open) { nav ->
             val night = nav?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
             if (night != null) NightScreen(vm, night) { open = null }
-            else SleepContent(data) { open = it }
+            else SleepContent(data, need) { open = it }
         } }
     }
 }
 
 @Composable
-fun SleepContent(data: JSONObject, onOpen: (String) -> Unit = {}) {
+fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
             val list = (0 until (nights?.length() ?: 0)).map { nights!!.getJSONObject(it) }
             LazyColumn(
@@ -81,7 +88,7 @@ fun SleepContent(data: JSONObject, onOpen: (String) -> Unit = {}) {
                     item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
                     item { Stages(list.first()) }
                     item { SleepChart(list.reversed()) }
-                    item { SleepDebtCard(list.reversed()) }
+                    item { SleepDebtCard(list.reversed(), sleepNeedMin) }
                     item { Averages(list) }
                     item { Caps("Alle Nächte", Modifier.padding(start = 4.dp, top = 8.dp)) }
                     item {
@@ -186,42 +193,135 @@ private fun SleepChart(nights: List<JSONObject>) {
     }
 }
 
-/** Schlafschuld (Nachholbedarf laut Garmin) über die Nächte als Liniendiagramm. */
+private val LightGreen = Color(0xFFB4F0C8)
+private val DeepGreen = Color(0xFF12B866)
+private val Orange = Color(0xFFFF8A3D)
+/** Ab so vielen Minuten zu wenig Schlaf wird eine Nacht rot. */
+private const val CRITICAL_MIN = -90.0
+
+/** Farbe für eine Nacht: über 0 hell- bis dunkelgrün, unter 0 gelb bis orange, kritisch rot. */
+internal fun balanceColor(v: Double): Color = when {
+    v >= 0 -> androidx.compose.ui.graphics.lerp(LightGreen, DeepGreen, (v / 60).toFloat().coerceIn(0f, 1f))
+    v > CRITICAL_MIN -> androidx.compose.ui.graphics.lerp(RecYellow, Orange, (v / CRITICAL_MIN).toFloat().coerceIn(0f, 1f))
+    else -> RecRed
+}
+
+private fun signedHm(v: Double): String = (if (v >= 0) "+" else "−") + minutesToHm(Math.abs(v))
+
+/** Schlafschuld (Garmin) und Schlafbilanz pro Nacht: geschlafen minus Schlafbedarf, mit 0 in der Mitte. */
 @Composable
-private fun SleepDebtCard(nights: List<JSONObject>) {
-    val pts = nights.filter { it.num("sleep_debt_min") != null }
+private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
+    val debts = nights.filter { it.num("sleep_debt_min") != null }
+    val need = needMin ?: 480.0
+    val pts = nights.filter { it.num("asleep_min") != null }
     if (pts.size < 2) return
-    val now = pts.last().num("sleep_debt_min")!!
-    val prev = pts[pts.size - 2].num("sleep_debt_min")!!
-    val diff = now - prev
     DarkCard {
         Caps("Schlafschuld", info = Info.SLEEP_DEBT)
+        if (debts.isNotEmpty()) {
+            val now = debts.last().num("sleep_debt_min")!!
+            val diff = debts.getOrNull(debts.size - 2)?.num("sleep_debt_min")?.let { now - it }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(minutesToHm(now) + " h", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(10.dp))
+                if (diff != null && Math.abs(diff) >= 5) {
+                    Text(
+                        if (diff < 0) "▼ ${minutesToHm(-diff)} h abgebaut" else "▲ ${minutesToHm(diff)} h dazu",
+                        color = if (diff < 0) RecGreen else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+            }
+            Text(
+                when {
+                    now < 60 -> "Kaum Nachholbedarf – gut ausgeschlafen."
+                    now < 180 -> "Etwas Nachholbedarf – eine frühere Nacht hilft."
+                    else -> "Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein."
+                },
+                color = TextSecondary, fontSize = 13.sp,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Bilanz pro Nacht", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Geschlafen im Vergleich zu deinem Bedarf von ${minutesToHm(need)} h" + if (needMin == null) " (Richtwert)" else "",
+            color = TextSecondary, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        BalanceChart(
+            pts.map { it.num("asleep_min")!! - need },
+            pts.map { if (pts.size <= 14) shortWeekday(it.str("date")) else it.str("date")?.let { d -> "${d.substring(8).trimStart('0')}." } ?: "" },
+        )
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(minutesToHm(now) + " h", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(10.dp))
-            if (Math.abs(diff) >= 5) {
-                Text(
-                    if (diff < 0) "▼ ${minutesToHm(-diff)} h abgebaut" else "▲ ${minutesToHm(diff)} h dazu",
-                    color = if (diff < 0) RecGreen else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
-                )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LegendDot(DeepGreen, "mehr als nötig")
+            LegendDot(RecYellow, "zu wenig")
+            LegendDot(RecRed, "über 1:30 h zu wenig")
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(c: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = TextSecondary, fontSize = 11.sp)
+    }
+}
+
+/** Liniendiagramm mit der Null in der Mitte; Linie und Fläche färben sich je nach Wert. */
+@Composable
+private fun BalanceChart(values: List<Double>, labels: List<String>, height: androidx.compose.ui.unit.Dp = 170.dp) {
+    val maxAbs = (values.maxOf { Math.abs(it) }.coerceAtLeast(90.0)) * 1.15
+    val n = values.size
+    val showValues = n <= 14
+    // Farbverlauf entlang der Höhe: oben grün, an der Null hellgrün/gelb, unten rot
+    fun frac(v: Double) = (0.5 - v / (2 * maxAbs)).toFloat().coerceIn(0f, 1f)
+    val stops = listOf(
+        0f to DeepGreen, frac(60.0) to DeepGreen, frac(0.01) to LightGreen, frac(-0.01) to RecYellow,
+        frac(CRITICAL_MIN + 1) to Orange, frac(CRITICAL_MIN - 1) to RecRed, 1f to RecRed,
+    ).sortedBy { it.first }.toTypedArray()
+    Column(Modifier.fillMaxWidth()) {
+        if (showValues) Row(Modifier.fillMaxWidth()) {
+            values.forEach {
+                Text(signedHm(it), color = balanceColor(it), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             }
         }
-        Text(
-            when {
-                now < 60 -> "Kaum Nachholbedarf – gut ausgeschlafen."
-                now < 180 -> "Etwas Nachholbedarf – eine frühere Nacht hilft."
-                else -> "Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein."
-            },
-            color = TextSecondary, fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(12.dp))
-        LineChart(
-            pts.map { it.num("sleep_debt_min")!! / 60.0 },
-            pts.map { if (pts.size <= 14) shortWeekday(it.str("date")) else it.str("date")?.let { d -> "${d.substring(8).trimStart('0')}.${d.substring(5, 7).trimStart('0')}." } ?: "" },
-            RecYellow,
-            { minutesToHm(it * 60) },
-        )
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(height)) {
+            val w = size.width; val h = size.height
+            val step = w / n
+            fun x(i: Int) = step * i + step / 2
+            fun y(v: Double) = h * frac(v)
+            val brush = androidx.compose.ui.graphics.Brush.verticalGradient(colorStops = stops, startY = 0f, endY = h)
+            // Hilfslinien bei ±1 h und die Null
+            listOf(60.0, -60.0).forEach { g ->
+                drawLine(Track, androidx.compose.ui.geometry.Offset(0f, y(g)), androidx.compose.ui.geometry.Offset(w, y(g)),
+                    strokeWidth = 1f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+            }
+            drawLine(TextSecondary.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, y(0.0)), androidx.compose.ui.geometry.Offset(w, y(0.0)), strokeWidth = 2f)
+            // Fläche zwischen Linie und Null
+            val area = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x(0), y(0.0))
+                values.forEachIndexed { i, v -> lineTo(x(i), y(v)) }
+                lineTo(x(n - 1), y(0.0)); close()
+            }
+            drawPath(area, brush, alpha = 0.22f)
+            val line = androidx.compose.ui.graphics.Path().apply {
+                values.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) }
+            }
+            drawPath(line, brush, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 6f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            values.forEachIndexed { i, v ->
+                drawCircle(balanceColor(v), radius = if (n > 14) 5f else 9f, center = androidx.compose.ui.geometry.Offset(x(i), y(v)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { i, l ->
+                Text(if (n <= 14 || i % 5 == 0 || i == n - 1) l else "", color = TextSecondary, fontSize = 10.sp,
+                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
