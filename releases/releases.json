@@ -58,7 +58,7 @@
   {
    "version": "3.5.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "217fd136dc2b5834c0cde98f8ee8b395d0c1b993",
    "apk": "dist/atmeo.apk",
    "title": "Deutsch & English",
    "changes": [
@@ -67,6 +67,22 @@
     "Tools: Kategorien und Namen auf Englisch, Beschreibungen kommen dann direkt vom Server",
     "Neutrale Beispiel-Screenshots auf der GitHub-Seite, plus ein englischer Screenshot",
     "Texte von athletedata selbst (z. B. Einheiten-Namen oder Coach-Plan) bleiben in ihrer Originalsprache"
+   ]
+  },
+  {
+   "version": "3.6.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Verpflegung im Rennen",
+   "changes": [
+    "Saison: einklappbare Karte „Verpflegung im Rennen“ – Kohlenhydrate, Trinken und Natrium für Vorher, Schwimmen, Rad und Laufen, mit Zeitleiste",
+    "Berechnet aus deinen Daten: geschätzte Radleistung und FTP, Gewicht, Lauftempo und Temperatur am Renntag",
+    "Temperatur wählbar (10–30 °C), ab 16 Tagen vor dem Rennen mit Wettervorhersage für den Rennort",
+    "Schweißtest: Einheit mit Withings-Wiegung davor und danach finden oder selbst eintragen – macht Flüssigkeit und Natrium persönlich",
+    "Vorbereitungsrennen mit Verpflegungs-Kurzfassung, antippen für den ganzen Plan",
+    "Einstellungen: optional Natrium im Schweiß (mg/l) aus einem Labortest",
+    "Ein paar vergessene englische Texte ergänzt"
    ]
   }
  ]

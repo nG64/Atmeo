@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.6.0 – Verpflegung im Rennen
+
+- Einklappbare Verpflegungskarte in der Saison: Kohlenhydrate, Trinken, Natrium pro Abschnitt mit Zeitleiste
+- Berechnet aus Radleistung, FTP, Gewicht, Lauftempo und Temperatur (mit Vorhersage ab 16 Tagen vorher)
+- Schweißtest mit Withings-Wiegungen oder von Hand
+- Kurzfassung bei Vorbereitungsrennen
+
 ## 3.5.0 – Deutsch & English
 
 - Sprachauswahl Deutsch / English in den Einstellungen – die ganze App, Benachrichtigungen, Widgets und Teilen-Karten wechseln sofort

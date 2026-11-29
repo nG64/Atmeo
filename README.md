@@ -63,7 +63,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Sportarten mit Vergleich zur Renndistanz
 - Bestwerte, Kraft (Hevy), Körper, Strecken
 - Langzeit-Trends über 3, 6 oder 12 Monate
-- Saison mit Trainingsbogen und Lauf-Prognose
+- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest)
 
 **Rund um die App**
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,

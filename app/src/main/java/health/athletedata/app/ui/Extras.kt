@@ -286,6 +286,7 @@ fun PrepRacesCard(
     s: health.athletedata.app.Season, today: LocalDate,
     prep: Map<health.athletedata.app.Race, Pair<health.athletedata.app.Distances?, health.athletedata.app.TriEstimate.Result?>> = emptyMap(),
     onDistances: (health.athletedata.app.Race, health.athletedata.app.Distances?) -> Unit = { _, _ -> },
+    fuel: FuelUi? = null,
 ) {
     if (s.otherRaces.isEmpty()) return
     DarkCard {
@@ -320,6 +321,7 @@ fun PrepRacesCard(
                         Text(e.legs.filter { !it.key.startsWith("t") }.joinToString(" · ") { l ->
                             l.label.substringBefore(" ") + " " + health.athletedata.app.TriEstimate.hm(l.time.low) + "–" + health.athletedata.app.TriEstimate.hm(l.time.high)
                         }, color = TextSecondary, fontSize = 11.sp)
+                        fuel?.prep?.get(r)?.let { p -> RaceFuelShort(r, p, fuel, Modifier.padding(top = 10.dp)) }
                     }
                 }
             } else {
@@ -337,7 +339,7 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
     var bi by remember { mutableStateOf(current?.bikeKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
     var ru by remember { mutableStateOf(current?.runKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
     Column(modifier) {
-        Text("Welche Distanz startest du?", color = TextSecondary, fontSize = 12.sp)
+        Text(t("Welche Distanz startest du?", "Which distance are you racing?"), color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -362,7 +364,7 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
                     if (a != null && b != null && c != null && a > 0 && b > 0 && c > 0) onPick(health.athletedata.app.Distances(a, b, c))
                 }.padding(8.dp))
             }
-            Text("in km, z. B. 0,8 · 40 · 10", color = TextSecondary, fontSize = 11.sp)
+            Text(t("in km, z. B. 0,8 · 40 · 10", "in km, e.g. 0.8 · 40 · 10"), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }

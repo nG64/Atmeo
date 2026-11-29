@@ -259,12 +259,36 @@ class ScreenshotTest {
             "Langsames Ende ist breit, weil dein längster Lauf in 90 Tagen (20,5 km) noch kurz ist.",
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
         val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
-        val s = season().copy(otherRaces = listOf(Race("Volkstriathlon Musterstadt", java.time.LocalDate.of(2027, 6, 6), "B", "Moers")), goalHours = 12.0 to 14.0)
+        val s = season().copy(otherRaces = listOf(Race("Volkstriathlon Musterstadt", java.time.LocalDate.of(2027, 6, 6), "B", "Sprint am See")), goalHours = 12.0 to 14.0)
         val prepRace = s.otherRaces.first()
         val run = RaceDistances.runFromPerf(json("perf.json"), 10.0)!!
         val prepEst = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 68.0, run.first, run.second, 0.8, 40.0, 10.0, 200.0))
         health.athletedata.app.ui.SeasonContent(s, p, est, listOf("2026-11-15" to 46200.0, "2026-11-22" to 45600.0, "2026-11-29" to 45100.0),
-            mapOf(prepRace to (Distances(0.8, 40.0, 10.0) to prepEst)))
+            mapOf(prepRace to (Distances(0.8, 40.0, 10.0) to prepEst)), fuel = fuelUi(s, est, prepRace, prepEst))
+    }
+
+    private fun fuelUi(s: Season, est: TriEstimate.Result?, prepRace: Race, prepEst: TriEstimate.Result?, open: Boolean = false): health.athletedata.app.ui.FuelUi {
+        val prod = Fueling.Settings("Maltodextrin", "60", "Salztablette", "300").products
+        val tests = listOf(RaceFuel.SweatTest("2026-11-20", "Lange Ausfahrt", 1.05, 18.0, 560.0))
+        return health.athletedata.app.ui.FuelUi(
+            mainRace = Race(s.raceName, s.raceDate, "A", s.raceType),
+            main = est?.let { RaceFuel.plan(it, 25.0, tests, prod) },
+            prep = mapOf(prepRace to prepEst?.let { RaceFuel.plan(it, 20.0, tests, prod) }),
+            weather = { r -> AppViewModel.RaceWeather(if (r == prepRace) 20.0 else 25.0, false, null) },
+            tests = tests,
+            candidates = Load.Ok(listOf(RaceFuel.Candidate("2026-11-28", "Morgenrunde", 1.31, 72.4, 71.5, 560.0, 6.0))),
+            initiallyExpanded = open,
+        )
+    }
+
+    /** Verpflegung im Rennen, aufgeklappt (Hauptrennen). */
+    @Test fun raceFueling() = shot("48_verpflegung_rennen") {
+        val est = TriEstimate.estimate(TriEstimate.Inputs(107.0, 215.0, 72.0, 12972.0, 15343.0, 3.8, 180.0, 42.2, 1500.0))
+        val s = season()
+        val prep = Race("Volkstriathlon Musterstadt", java.time.LocalDate.of(2027, 6, 6), "B", null)
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            health.athletedata.app.ui.RaceFuelCard(fuelUi(s, est, prep, null, open = true))
+        }
     }
 
     @Test fun trends() = shot("46_trends") {

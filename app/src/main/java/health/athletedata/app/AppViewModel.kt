@@ -708,6 +708,80 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _raceDist.value = if (d == null) _raceDist.value - RaceDistances.key(r) else _raceDist.value + (RaceDistances.key(r) to d)
     }
 
+    // ---------- Verpflegung im Rennen ----------
+
+    /** Erwartete Temperatur am Renntag: selbst gewählt oder aus der Vorhersage (ab 16 Tagen vorher). */
+    data class RaceWeather(val tempC: Double, val forecast: Boolean, val place: String?)
+    private val _raceWeather = MutableStateFlow<Map<String, RaceWeather>>(emptyMap())
+    val raceWeather: StateFlow<Map<String, RaceWeather>> = _raceWeather
+    private fun tempKey(r: Race) = "race_temp_${r.name}_${r.date}"
+
+    fun weatherFor(r: Race): RaceWeather = _raceWeather.value[tempKey(r)] ?: RaceWeather(
+        prefs.getFloat(tempKey(r), 20f).toDouble(), prefs.getBoolean(tempKey(r) + "_fc", false), prefs.getString(tempKey(r) + "_place", null),
+    ).also { _raceWeather.value = _raceWeather.value + (tempKey(r) to it) }
+
+    private fun putWeather(r: Race, w: RaceWeather) {
+        prefs.edit().putFloat(tempKey(r), w.tempC.toFloat()).putBoolean(tempKey(r) + "_fc", w.forecast)
+            .apply { if (w.place != null) putString(tempKey(r) + "_place", w.place) }.apply()
+        _raceWeather.value = _raceWeather.value + (tempKey(r) to w)
+    }
+
+    fun setRaceTemp(r: Race, c: Double) = putWeather(r, weatherFor(r).copy(tempC = c, forecast = false))
+
+    /** Vorhersage für den Renntag am Ort [place]; Fehler bleiben still (Temperatur bleibt wie sie war). */
+    fun loadRaceForecast(r: Race, place: String) {
+        viewModelScope.launch {
+            runCatching {
+                val f = fetch("race_fc_${r.name}", "get_weather_forecast", JSONObject().put("location", place)
+                    .put("forecast_days", 16).put("include_hourly", false).put("units", "metric"))
+                RaceFuel.dayTemp(f, r.date.toString())?.let { putWeather(r, RaceWeather(it, true, place)) }
+            }
+        }
+    }
+
+    private val _sweatTests = MutableStateFlow(RaceFuel.loadTests(prefs))
+    val sweatTests: StateFlow<List<RaceFuel.SweatTest>> = _sweatTests
+    fun addSweatTest(t: RaceFuel.SweatTest) { _sweatTests.value = (_sweatTests.value + t).sortedByDescending { it.date }; RaceFuel.saveTests(prefs, _sweatTests.value) }
+    fun removeSweatTest(t: RaceFuel.SweatTest) { _sweatTests.value = _sweatTests.value - t; RaceFuel.saveTests(prefs, _sweatTests.value) }
+
+    private val _sweatCandidates = MutableStateFlow<Load<List<RaceFuel.Candidate>>>(Load.Idle)
+    /** Einheiten der letzten 30 Tage mit einer Wiegung direkt davor und danach (Withings). */
+    val sweatCandidates: StateFlow<Load<List<RaceFuel.Candidate>>> = _sweatCandidates
+
+    fun findSweatCandidates() {
+        if (_sweatCandidates.value is Load.Loading) return
+        _sweatCandidates.value = Load.Loading
+        viewModelScope.launch {
+            _sweatCandidates.value = runCatching {
+                val zone = java.time.ZoneId.systemDefault()
+                val w = fetch("sweat_weights", "withings_get_measurements", JSONObject()
+                    .put("startdate", java.time.LocalDate.now().minusDays(30).toString()).put("meastypes", "1"))
+                val weigh = RaceFuel.weighIns(w)
+                // Tage mit mindestens zwei Wiegungen im Abstand von 30 min oder mehr
+                val days = weigh.groupBy { java.time.Instant.ofEpochSecond(it.first).atZone(zone).toLocalDate() }
+                    .filter { (_, l) -> l.maxOf { it.first } - l.minOf { it.first } >= 1800 }.keys.sortedDescending().take(6)
+                val place = runCatching { Weather.place(cached("location")?.first) }.getOrNull()
+                days.mapNotNull { day ->
+                    runCatching {
+                        val d = fetch("sweat_act_$day", "get_activity_detail", JSONObject().put("date", day.toString()))
+                        val a = d.optJSONObject("activity") ?: return@runCatching null
+                        val start = a.optLong("startTimeSec").takeIf { it > 0 } ?: return@runCatching null
+                        val dur = a.optLong("elapsedSec").takeIf { it >= 1800 } ?: return@runCatching null
+                        val (before, after) = RaceFuel.match(weigh, start, dur) ?: return@runCatching null
+                        val h = dur / 3600.0
+                        val kcal = d.optDouble("energy_kcal").takeIf { !it.isNaN() && it > 0 }?.div(h)
+                        val temp = a.optDouble("tempC").takeIf { !it.isNaN() } ?: place?.let { pl ->
+                            val args = JSONObject().put("start_date", day.toString()).put("end_date", day.toString()).put("units", "metric")
+                            if (pl.lat != null && pl.lon != null) args.put("latitude", pl.lat).put("longitude", pl.lon) else args.put("location", pl.city)
+                            runCatching { RaceFuel.dayTemp(fetch("hist_weather_$day", "get_historical_weather", args), day.toString()) }.getOrNull()
+                        }
+                        RaceFuel.Candidate(day.toString(), a.optString("name"), h, before, after, kcal, temp)
+                    }.getOrNull()
+                }
+            }.fold({ Load.Ok(it) }, { Load.Ok(emptyList()) })
+        }
+    }
+
     private val _perf = MutableStateFlow<JSONObject?>(null)
     /** Leistungswerte (FTP, Schwimm-Schwelle) für die Zielzeit-Schätzung. */
     val perf: StateFlow<JSONObject?> = _perf
