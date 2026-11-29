@@ -1,30 +1,83 @@
-# Athletedata Android-App
+<p align="center">
+  <img src="screenshots/landing/hero.png" alt="Athletedata – Dein Triathlon-Training auf einen Blick" width="100%">
+</p>
 
-Native Android-App (Kotlin, Jetpack Compose) für den gehosteten
-[athletedata MCP-Server](https://github.com/athletedata-health/mcp)
-(`https://mcp.athletedata.health/mcp`, Streamable HTTP).
+<p align="center">
+  <a href="https://github.com/nG64/Claude/releases/latest"><b>⬇️ Neueste APK herunterladen</b></a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/nG64/Claude/releases">Alle Versionen</a>
+</p>
 
-![Heute](screenshots/1_heute.png)
+# Athletedata
 
-## Installation
+Android-App für dein Training mit Daten aus dem
+[athletedata-MCP-Server](https://github.com/athletedata-health/mcp). Sie bündelt Garmin, WHOOP, Hevy, Rouvy,
+Withings, Google Health und deinen athletedata-Trainingsplan in einer übersichtlichen, dunklen Oberfläche,
+komplett auf Deutsch und mit Erklärungen zu jedem Wert.
 
-1. `dist/Athletedata.apk` aufs Handy laden und öffnen (Installation aus unbekannten Quellen erlauben).
-2. Beim ersten Start den MCP-API-Key (`sk_soma_...`) eintragen –
-   zu finden unter <https://www.athletedata.health/dashboard/mcp>.
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/landing/1_heute.png" width="240"><br><b>Heute</b><br><sub>Begrüßung, Zielrennen, Kugeln, Empfehlung</sub></td>
+    <td align="center"><img src="screenshots/landing/2_plan.png" width="240"><br><b>Plan</b><br><sub>Pendel-Wetter mit Kleidungstipp, Woche</sub></td>
+    <td align="center"><img src="screenshots/landing/3_schlaf.png" width="240"><br><b>Schlaf</b><br><sub>Phasen, Dauer, Schlafbilanz</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/landing/4_fortschritt.png" width="240"><br><b>Fortschritt</b><br><sub>Wochenrückblick, Sportarten</sub></td>
+    <td align="center"><img src="screenshots/landing/5_saison.png" width="240"><br><b>Saison</b><br><sub>Trainingsbogen, Phasen, Prognose</sub></td>
+    <td align="center"><img src="screenshots/landing/6_einheit.png" width="240"><br><b>Einheit</b><br><sub>Kennzahlen, Zonen, Bewertung</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/landing/7_trends.png" width="240"><br><b>Trends</b><br><sub>Fitness, HRV, Ruhepuls, Schlaf</sub></td>
+    <td align="center"><img src="screenshots/landing/8_rueckblick.png" width="240"><br><b>Wochenrückblick</b><br><sub>Als Story zum Wischen und Teilen</sub></td>
+    <td align="center"><img src="screenshots/landing/9_tools.png" width="240"><br><b>Tools</b><br><sub>Alle Server-Funktionen auf Deutsch</sub></td>
+  </tr>
+</table>
 
 ## Funktionen
 
-- **Heute** – athletedata-Readiness & Recovery-Score, Empfehlung, HRV/Ruhepuls gegen die eigene Baseline,
-  Schlafschuld, Fitness/Ermüdung/Form (CTL/ATL/TSB), Tageszonen (Puls & Leistung).
-- **Schlaf** – 7/14/30 Nächte, Diagramm nach Schlafphasen, Score, HRV, SpO₂, Atmung.
-- **Training** – Stunden/Einheiten/Load nach Sportart, Plan-Erfüllung inkl. verpasster Einheiten,
-  Wochenumfang, Pulszonen-Verteilung.
-- **Tools** – alle Funktionen des Servers auf Deutsch, gruppiert nach Thema oder App (verbundene Apps zuerst),
-  mit Suche und Markierung (✎) für Funktionen, die Daten ändern.
+**Heute**
+- Begrüßung mit Wetter und einem Satz zum Tag
+- Zielrennen mit Countdown, Fitness, Soll und Phase
+- Schlaf, Bereitschaft und Form als sprudelnde Kugeln
+- Empfehlung mit Punkten für jeden Erholungsfaktor
+- Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
+- Meilensteine und Verläufe der wichtigsten Werte
 
-Screenshots: `./gradlew testDebugUnitTest` rendert alle Screens mit Beispieldaten nach `app/build/screenshots/`.
+**Plan**
+- 14 Tage mit Intervall-Grafik, Schritten und Kraftübungen; Anzeige, ob die Einheit auf der Uhr liegt
+- Pendel-Wetter mit Kleidungstipp und Licht-Hinweis
+- Verpflegung für lange Einheiten und Bad-Zeiten bei Schwimmeinheiten
+
+**Schlaf**
+- Letzte Nacht, Phasen, Dauer und jede Nacht im Detail mit Hypnogramm
+- Schlafschuld und Schlafbilanz pro Nacht (grün = mehr als nötig, gelb/rot = zu wenig)
+
+**Fortschritt**
+- Wochenrückblick als Story
+- Sportarten mit Vergleich zur Renndistanz
+- Bestwerte, Kraft (Hevy), Körper, Strecken
+- Langzeit-Trends über 3, 6 oder 12 Monate
+- Saison mit Trainingsbogen und Lauf-Prognose
+
+**Rund um die App**
+- Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
+  Pendel-Wetter, Wochenrückblick, Meilensteine
+- Widgets: „Heute“ mit Kugeln und „Countdown“ mit eigenem Foto
+- Teilen-Karten für Einheiten und die Woche
+- Schwimmzeiten pro Wochentag in den Einstellungen
+- Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
+
+## Installation
+
+1. Die neueste `Athletedata-x.y.z.apk` von den [Releases](https://github.com/nG64/Claude/releases/latest)
+   aufs Handy laden und öffnen (Installation aus unbekannten Quellen erlauben).
+2. Beim ersten Start den MCP-API-Key (`sk_soma_…`) eintragen. Du findest ihn unter
+   <https://www.athletedata.health/dashboard/mcp>.
 
 Der API-Key liegt nur lokal in den App-Einstellungen (privater App-Speicher, kein Backup).
+Updates installieren sich über die vorherige Version.
 
 ## Selbst bauen
 
@@ -38,3 +91,14 @@ echo "sdk.dir=/pfad/zum/android-sdk" > local.properties
 
 Der Release-Build wird mit dem lokalen Debug-Key signiert. Wird auf einem anderen Rechner gebaut,
 muss die alte App vor dem Update deinstalliert werden (anderer Signatur-Key).
+
+**Tests und Screenshots:** `./gradlew testReleaseUnitTest` führt alle Tests aus und rendert die Screens mit
+Beispieldaten nach `app/build/screenshots/` sowie die Bilder dieser Seite nach `app/build/landing/`.
+
+**Releases:** Neue Versionen werden in `releases/releases.json` eingetragen. Der Workflow
+„Releases veröffentlichen“ legt daraus das GitHub-Release mit Changelog und APK an.
+
+## Lizenz
+
+© 2026 Stefan Kalnik. Alle Rechte vorbehalten, siehe [LICENSE](LICENSE).
+Diese App ist kein offizielles Produkt von athletedata.

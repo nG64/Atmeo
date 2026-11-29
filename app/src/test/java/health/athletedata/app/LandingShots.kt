@@ -1,0 +1,173 @@
+package health.athletedata.app
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.takahirom.roborazzi.captureRoboImage
+import health.athletedata.app.ui.AthleteTheme
+import health.athletedata.app.ui.Bg
+import health.athletedata.app.ui.CardBg
+import health.athletedata.app.ui.CardBg2
+import health.athletedata.app.ui.TextPrimary
+import health.athletedata.app.ui.TextSecondary
+import org.json.JSONObject
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/** Screenshots in Handy-Größe mit Titel- und Navigationsleiste – für die Startseite auf GitHub. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h866dp-xxhdpi")
+class LandingShots {
+    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+    private fun json(name: String) = JSONObject(res(name))
+
+    @Before fun setup() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
+        health.athletedata.app.ui.Motion.enabled = false
+    }
+
+    private val tabs = listOf(
+        "Heute" to Icons.Filled.FavoriteBorder, "Plan" to Icons.Filled.CalendarMonth, "Schlaf" to Icons.Filled.Bedtime,
+        "Fortschritt" to Icons.Filled.ShowChart, "Tools" to Icons.Filled.Apps,
+    )
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun phone(file: String, tab: Int, title: String = tabs[tab].first, content: @Composable (Modifier) -> Unit) =
+        captureRoboImage("build/landing/$file.png") {
+            AthleteTheme {
+                CompositionLocalProvider(
+                    health.athletedata.app.ui.LocalPool provides Pool.fromMemory(json("profile_mem.json")),
+                    health.athletedata.app.ui.LocalProducts provides Fueling.products(json("profile_mem.json")),
+                ) {
+                    Scaffold(
+                        containerColor = Bg,
+                        topBar = {
+                            TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
+                                title = { Text(title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
+                                actions = { Icon(Icons.Filled.Settings, null, Modifier.padding(end = 12.dp)) },
+                            )
+                        },
+                        bottomBar = {
+                            NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
+                                tabs.forEachIndexed { i, (t, icon) ->
+                                    NavigationBarItem(
+                                        selected = i == tab, onClick = {}, icon = { Icon(icon, t) }, label = { Text(t) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
+                                            unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary, indicatorColor = CardBg2,
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                    ) { pad -> content(Modifier.padding(pad)) }
+                }
+            }
+        }
+
+    private fun season(): Season {
+        val rows = json("history.json").getJSONArray("rows").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        return Season("Challenge Roth", "Langdistanz-Triathlon", LocalDate.of(2027, 7, 4), 110.0,
+            LocalDate.of(2026, 11, 23), 75.1, Season.dayPoints(rows), Season.plannedWeekly(json("plan120.json")))
+    }
+
+    @Test fun heute() = phone("1_heute", 0) { m ->
+        val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
+            .put("recovery_components", JSONObject("{\"hrv\":12.9,\"rhr\":8.7,\"sleepContribution\":6.6,\"sleepDebt\":-7.3}"))
+        val p = json("pmc.json").put("form_status", "slightly fresh").put("tsb", 10.9)
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(1)
+        val today = LocalDate.now().toString()
+        val acts = JSONObject(res("activities.json").replace("TODAY", today))
+        val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", LocalDate.now().plusDays(1).toString()))
+        health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), m, onRetry = {}) {
+            health.athletedata.app.ui.TodayContent(it, name = "Stefan", now = Greeting.Now(2.0, 3), hour = 7,
+                season = season(), milestones = listOf(Milestone("a", "⏳", "Noch 217 Tage bis Challenge Roth", "Jede Einheit bringt dich näher ran.")))
+        }
+    }
+
+    private val fixedToday = LocalDate.of(2026, 11, 28)
+    private fun planData(): PlanData {
+        val a = json("plan_weeks.json").getJSONArray("sessions")
+        val w = org.json.JSONArray(res("watch.json"))
+        return PlanData((0 until a.length()).map { a.getJSONObject(it) }, (0 until w.length()).map { w.getString(it) }.toSet())
+    }
+
+    @Test fun plan() = phone("2_plan", 1) { m ->
+        androidx.compose.foundation.layout.Box(m) {
+            health.athletedata.app.ui.PlanContent(planData(), fixedToday,
+                weather = Weather.commute(json("weather.json"), "2026-11-29")!!.copy(sunrise = "07:40", sunset = "16:24"))
+        }
+    }
+
+    @Test fun schlaf() = phone("3_schlaf", 2) { m ->
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) }
+    }
+
+    @Test fun fortschritt() = phone("4_fortschritt", 3) { m ->
+        androidx.compose.foundation.layout.Box(m) {
+            health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {})
+        }
+    }
+
+    @Test fun saison() = phone("5_saison", 0, "Saison") { m ->
+        val p = AppViewModel.Prediction("marathon", "3h36m12s", "4h15m43s", "3h52m28s", null,
+            listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), p) }
+    }
+
+    @Test fun einheit() = phone("6_einheit", 0, "Einheit") { m ->
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.ActivityContent(json("ride_detail.json")) }
+    }
+
+    @Test fun trends() = phone("7_trends", 3) { m ->
+        val rows = org.json.JSONArray()
+        val start = LocalDate.now().minusDays(200)
+        for (i in 0 until 200) rows.put(JSONObject().put("date", start.plusDays(i.toLong()).toString())
+            .put("ctl", 30 + i * 0.2 + 3 * Math.sin(i / 9.0)).put("hrv", 46 + i * 0.02 + 2 * Math.sin(i / 3.0))
+            .put("restingHr", 49 - i * 0.015 + Math.sin(i / 4.0)).put("sleepDurationMin", 420 + 25 * Math.sin(i / 5.0)))
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.TrendsContent(JSONObject().put("rows", rows), 6, {}) }
+    }
+
+    @Test fun rueckblick() = captureRoboImage("build/landing/8_rueckblick.png") {
+        AthleteTheme {
+            androidx.compose.foundation.layout.Box(Modifier.padding(top = 24.dp)) {
+                health.athletedata.app.ui.RecapStory(WeekRecap.pages(json("training.json"), json("sleep.json"), json("pmc.json"), LocalDate.parse("2026-11-16")))
+            }
+        }
+    }
+
+    @Test fun tools() = phone("9_tools", 4) { m ->
+        val tools = res("tools.txt").trim().split(Regex("\\s+")).map { ToolInfo(it, "", null) }
+        androidx.compose.foundation.layout.Box(m) {
+            health.athletedata.app.ui.ToolsList(ToolsData(tools, setOf("garmin", "google_calendar", "google_health", "hevy", "rouvy", "whoop", "withings")),
+                onSelect = {}, initiallyExpanded = listOf("f_SLEEP"))
+        }
+    }
+}
