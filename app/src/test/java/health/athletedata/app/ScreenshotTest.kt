@@ -306,6 +306,16 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun notesCard() = shot("51_notizen") {
+        val today = java.time.LocalDate.now()
+        val notes = listOf(
+            Notes.Note("1", today.minusDays(6).toString(), Notes.Kind.PAIN, "Achillessehne", 3, "zwickt beim Antritt"),
+            Notes.Note("2", today.minusDays(1).toString(), Notes.Kind.PAIN, "Achillessehne", 2, "besser, nur morgens steif"),
+            Notes.Note("3", today.toString(), Notes.Kind.TIRED, null, 3, "schwere Beine nach dem langen Ritt"),
+        )
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.NotesCard(health.athletedata.app.ui.NotesUi(notes), today) }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)

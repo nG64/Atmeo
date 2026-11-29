@@ -286,6 +286,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Notizen & Wehwehchen ----------
+
+    private val _notes = MutableStateFlow(Notes.load(prefs))
+    val notes: StateFlow<List<Notes.Note>> = _notes
+
+    /** Speichert die Notiz lokal und schickt sie auf Wunsch als Coaching-Notiz an athletedata. */
+    fun addNote(n: Notes.Note, send: Boolean) {
+        val previous = _notes.value.filter { it.topic == n.topic }.maxByOrNull { it.date + it.id }
+        _notes.value = (listOf(n) + _notes.value).sortedByDescending { it.date + it.id }
+        Notes.save(prefs, _notes.value)
+        if (!send) return
+        viewModelScope.launch {
+            runCatching { client.callTool("coaching_note_create", Notes.coachingArgs(n, previous)) }.onSuccess {
+                _notes.value = _notes.value.map { if (it.id == n.id) it.copy(synced = true) else it }
+                Notes.save(prefs, _notes.value)
+            }
+        }
+    }
+
+    fun removeNote(n: Notes.Note) { _notes.value = _notes.value - n; Notes.save(prefs, _notes.value) }
+
     // ---------- Auf die Uhr senden ----------
 
     private val _push = MutableStateFlow<Map<String, String>>(emptyMap())
