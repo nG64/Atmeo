@@ -130,6 +130,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
                 onMetric = { open = "metric:${it.name}" },
                 onPlan = { open = "plan:${it.optString("session_id")}" },
+                notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
             )
         }
     } }
@@ -154,6 +155,7 @@ fun TodayContent(
     onOpen: (Session, String?) -> Unit = { _, _ -> },
     onPlan: (JSONObject) -> Unit = {},
     onMetric: (KeyMetric) -> Unit = {},
+    notes: NotesUi? = null,
 ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -167,6 +169,7 @@ fun TodayContent(
             data.readiness?.let { RecommendationCard(it, data.sleep) }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
             DayPlanCard(calendar, data.plan, pool, today)
+            NotesCard(notes, today)
             MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
