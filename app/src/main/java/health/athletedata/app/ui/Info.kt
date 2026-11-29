@@ -91,6 +91,8 @@ enum class Info(val title: String, val body: String) {
         "Fahrten und Läufe mit gleichem Namen in Garmin und ähnlicher Länge (±10 %) werden als eine Strecke erkannt – z. B. dein Arbeitsweg. So siehst du direkt, ob du auf derselben Strecke schneller oder effizienter wirst. Wind und Ampeln beeinflussen das Tempo natürlich mit."),
     EFFICIENCY("Effizienz",
         "Durchschnittliche Leistung geteilt durch den durchschnittlichen Puls. Trittst du bei gleichem Puls mehr Watt, steigt der Wert – ein gutes Zeichen für wachsende Grundlagenausdauer, weitgehend unabhängig vom Wind."),
+    SLEEP_DEBT("Schlafschuld",
+        "Wie viel Schlaf dir gegenüber deinem persönlichen Schlafbedarf in den letzten Tagen gefehlt hat – berechnet von deinem Gerät (hier Garmin).\n\nKurze Nächte bauen Schlafschuld auf, längere Nächte und Nickerchen bauen sie wieder ab. Der Wert gilt jeweils für den Morgen nach der Nacht.\n\nunter 1 h: kaum Nachholbedarf · 1–3 h: etwas · über 3 h: deutlich – dann leiden Erholung und Leistung spürbar."),
     MILESTONES("Meilensteine",
         "Kleine Erfolge, die die App automatisch erkennt:\n\n⏳ Countdown-Marken bis zu deinem Zielrennen (z. B. noch 100 Tage)\n⚡ Leistungswerte der letzten 90 Tage, die so gut sind wie die besten des ganzen Jahres\n🏅 Deine längste Radfahrt, dein längster Lauf oder dein längstes Schwimmen der letzten 4 Wochen – wenn es diese Woche war\n🎯 Wenn du in den letzten 4 Wochen mindestens 90 % deines Plans umgesetzt hast\n\nNeue Meilensteine bekommst du auch als Benachrichtigung."),
     RATING("Wie war's?",
