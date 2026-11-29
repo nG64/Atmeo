@@ -336,15 +336,7 @@ private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: 
 @Composable
 private fun WakeChips(wake: java.time.LocalTime, onWake: (java.time.LocalTime) -> Unit) {
     Column(Modifier.padding(start = 4.dp, bottom = 6.dp)) {
-        Text(t("Normale Weckzeit", "Usual wake-up time"), color = TextSecondary, fontSize = 12.sp)
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(5 to 30, 6 to 0, 6 to 30, 7 to 0, 7 to 30).forEach { (h, m) ->
-                val t0 = java.time.LocalTime.of(h, m); val sel = t0 == wake
-                Text("$h:${"%02d".format(m)}", color = if (sel) OnText else TextPrimary, fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) TextPrimary else CardBg2).clickable { onWake(t0) }.padding(horizontal = 10.dp, vertical = 6.dp))
-            }
-        }
+        TimeChoice(t("Normale Weckzeit", "Usual wake-up time"), wake, onPick = onWake)
     }
 }
 

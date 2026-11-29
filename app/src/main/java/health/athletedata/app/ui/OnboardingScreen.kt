@@ -649,9 +649,9 @@ private fun NotifyStep(vm: AppViewModel, reduce: Boolean, onToast: (Triple<Strin
             Triple("🚴", t("Neue Einheit", "New session"), t("Wie war's? 😀 🙂 😐 – direkt bewerten.", "How was it? 😀 🙂 😐 – rate it right away.")))
         row(t("Schlafenszeit", "Bedtime"), t("Vor frühen Einheiten", "Before early sessions"), ns.bedtime, { vm.notifySettings.value = ns.copy(bedtime = it) },
             Triple("🌙", t("Schlafenszeit ${fmt(bed(wake))}", "Bedtime ${fmt(bed(wake))}"), t("Für 8 h Schlaf bis ${fmt(bed(wake))} ins Bett.", "Be in bed by ${fmt(bed(wake))} for 8 h of sleep."))) {
-            timeChips(t("Weckzeit", "Wake-up"), listOf("5:30", "6:00", "6:30", "7:00"), fmt(wake)) { o ->
-                val w = LocalTime.of(o.substringBefore(':').toInt(), o.substringAfter(':').toInt()); vm.saveWake(w)
-                onToast(Triple("🌙", t("Schlafenszeit ${fmt(bed(w))}", "Bedtime ${fmt(bed(w))}"), t("Weckzeit $o – für 8 h Schlaf bis ${fmt(bed(w))} ins Bett.", "Wake-up $o – be in bed by ${fmt(bed(w))} for 8 h of sleep.")))
+            TimeChoice(t("Weckzeit", "Wake-up"), wake, Modifier.padding(bottom = 6.dp)) { w ->
+                vm.saveWake(w)
+                onToast(Triple("🌙", t("Schlafenszeit ${fmt(bed(w))}", "Bedtime ${fmt(bed(w))}"), t("Weckzeit ${fmt(w)} – für 8 h Schlaf bis ${fmt(bed(w))} ins Bett.", "Wake-up ${fmt(w)} – be in bed by ${fmt(bed(w))} for 8 h of sleep.")))
             }
         }
         row(t("Wochen- und Jahresrückblick", "Weekly and yearly recap"), t("Als Story zum Teilen", "As a story to share"), ns.recap, { vm.notifySettings.value = ns.copy(recap = it) },
