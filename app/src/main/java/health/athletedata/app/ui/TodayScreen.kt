@@ -132,6 +132,11 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 onPlan = { open = "plan:${it.optString("session_id")}" },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
+                recovery = (season as? health.athletedata.app.Load.Ok)?.value?.recentRaces?.takeIf { it.isNotEmpty() }?.let { races ->
+                    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDaily() }
+                    val daily by vm.daily.collectAsState()
+                    health.athletedata.app.RaceReport.recovery(races, (daily as? health.athletedata.app.Load.Ok)?.value)
+                },
             )
         }
     } }
@@ -158,6 +163,7 @@ fun TodayContent(
     onMetric: (KeyMetric) -> Unit = {},
     notes: NotesUi? = null,
     vacationUntil: java.time.LocalDate? = null,
+    recovery: health.athletedata.app.RaceReport.Recovery? = null,
 ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -167,6 +173,7 @@ fun TodayContent(
             vacationUntil?.let { VacationBanner(it) }
             warning?.let { WarningBanner(it) }
             if (showRecap) RecapTeaser(onOpen = onRecap)
+            recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
             androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }
             data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
