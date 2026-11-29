@@ -58,12 +58,17 @@ import health.athletedata.app.t
 /** Einrichtung beim ersten Start: Sprache, API-Key, Apps, Zielrennen, Benachrichtigungen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(vm: AppViewModel, onDone: (wantsNotifications: Boolean) -> Unit) {
+fun OnboardingScreen(
+    vm: AppViewModel,
+    /** Nur für Vorschau-Bilder: Schritt, Key, verbundene Apps und Zielrennen vorgeben. */
+    previewStep: Int = 0, previewKey: String = "", previewApps: List<String>? = null, previewSeason: Load<health.athletedata.app.Season>? = null,
+    onDone: (wantsNotifications: Boolean) -> Unit,
+) {
     val ctx = LocalContext.current
-    var step by rememberSaveable { mutableStateOf(0) }
-    var key by rememberSaveable { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(previewStep) }
+    var key by rememberSaveable { mutableStateOf(previewKey) }
     var checking by rememberSaveable { mutableStateOf(false) }
-    var apps by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var apps by rememberSaveable { mutableStateOf(previewApps) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val steps = 5
     @Composable fun chip(label: String, sel: Boolean, onClick: () -> Unit) =
@@ -125,9 +130,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: (wantsNotifications: Boolean) -> 
                     }
                     3 -> {
                         title(t("Dein Zielrennen", "Your goal race"))
-                        LaunchedEffect(Unit) { vm.loadSeason() }
+                        LaunchedEffect(Unit) { if (previewSeason == null) vm.loadSeason() }
                         val season by vm.season.collectAsState()
-                        when (val st = season) {
+                        when (val st = previewSeason ?: season) {
                             is Load.Ok -> {
                                 body(t("Gefunden in deinen Zielen bei athletedata:", "Found in your goals in athletedata:"))
                                 DarkCard {
