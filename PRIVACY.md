@@ -21,7 +21,7 @@ Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Noti
 Nur wenn du sie in den Einstellungen einschaltest: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du den Bericht teilst.
 
 6. Berechtigungen
-Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy).
+Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy).
 
 7. Löschen
 Alle Daten der App löschst du, indem du die App deinstallierst oder in den Android-Einstellungen ihre Daten löschst. Daten bei athletedata verwaltest du dort.
@@ -57,7 +57,7 @@ Only when you trigger it: session ratings (feel, effort), notes with “Send to 
 Only if you switch them on in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone. Nothing is sent automatically – you decide whether and with whom to share it.
 
 6. Permissions
-Internet (fetch data), notifications (if you switch them on), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone).
+Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone).
 
 7. Deletion
 You delete all app data by uninstalling the app or clearing its data in Android settings. You manage data at athletedata there.

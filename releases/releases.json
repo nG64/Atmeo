@@ -292,7 +292,7 @@
   {
    "version": "3.13.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "2980aaddd3e2fe6275bcffa0fa810e6fbf38cec1",
    "apk": "dist/atmeo.apk",
    "title": "Strecke auf der Teilen-Karte",
    "changes": [
@@ -305,6 +305,26 @@
     "Share a session: for sessions with GPS the route is shown next to the distance – with a start dot and a finish flag",
     "A preview appears before sharing; the route can be switched off",
     "Hide start and finish: the first and last 500 m are left out so nobody sees your address (on by default)"
+   ]
+  },
+  {
+   "version": "3.14.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Benachrichtigungen zeitnah",
+   "changes": [
+    "Benachrichtigungen kommen jetzt auch, wenn das Handy ruht – vorher oft erst beim Öffnen der App",
+    "Zeitnah, wo etwas zu erwarten ist: morgens ab deiner Weckzeit alle 10 Minuten bis zum Briefing, in deinen typischen Trainingszeiten alle 15 Minuten, bei offenen Plan-Einheiten alle 30 Minuten, sonst stündlich",
+    "Mit erlaubten pünktlichen Weckern kommen Briefing und Erinnerungen auf die Minute",
+    "Einstellungen → Benachrichtigungen: Status mit Berechtigung, letztem Hintergrund-Check, Akku-Optimierung und pünktlichen Weckern – mit Knöpfen zu den passenden Android-Einstellungen"
+   ],
+   "title_en": "Timely notifications",
+   "changes_en": [
+    "Notifications now arrive while the phone is idle – before, they often only came when you opened the app",
+    "Timely where something is expected: from your wake-up time every 10 minutes until the briefing, every 15 minutes in your usual training hours, every 30 minutes with open planned sessions, otherwise hourly",
+    "With exact alarms allowed, briefing and reminders arrive on the minute",
+    "Settings → Notifications: status with permission, last background check, battery optimisation and exact alarms – with buttons to the right Android settings"
    ]
   }
  ]

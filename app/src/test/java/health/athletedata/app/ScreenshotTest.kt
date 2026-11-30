@@ -371,6 +371,7 @@ class ScreenshotTest {
         shot("61_ernaehrung_zu") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionCard(ui, today = NutritionTest.today) } }
         shot("62_ernaehrung_auf") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionCard(ui, startExpanded = true, today = NutritionTest.today) } }
         shot("65_weckzeit") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.TimeChoice("Normale Weckzeit", java.time.LocalTime.of(5, 45)) {} } }
+        shot("66_benachrichtigung_status") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NotifyStatus() } }
         shot("63_mahlzeit_eintragen") { health.athletedata.app.ui.FoodSheetContent(ui, NutritionTest.today) }
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val y = YearRecap.share(json("year.json"), json("year_older.json"), 2026, json("curves.json"))!!
