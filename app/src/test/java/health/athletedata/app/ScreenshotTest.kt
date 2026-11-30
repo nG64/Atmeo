@@ -190,6 +190,8 @@ class ScreenshotTest {
     @Test fun shareActivity() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         saveBitmap("32_teilen_einheit", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))))
+        saveBitmap("32c_teilen_einheit_strecke", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))
+            .copy(route = RouteShape.trim(RouteShapeTest.loop()))))
         saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
     }
 

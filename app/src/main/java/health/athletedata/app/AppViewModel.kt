@@ -741,6 +741,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** GPS-Spuren je Einheit (leer = keine GPS-Daten). */
+    private val _routeShapes = MutableStateFlow<Map<String, List<RouteShape.Point>>>(emptyMap())
+    val routeShapes: StateFlow<Map<String, List<RouteShape.Point>>> = _routeShapes
+
+    fun loadRoute(id: String, source: String?, durationSec: Double?) {
+        if (_routeShapes.value.containsKey(id)) return
+        viewModelScope.launch {
+            val pts = runCatching {
+                val args = JSONObject().put("source_activity_id", id).put("channels", "lat,lng")
+                    .put("sample_seconds", RouteShape.sampleSeconds(durationSec))
+                if (source != null) args.put("source", source)
+                RouteShape.parse(client.callTool("get_activity_stream", args))
+            }.getOrDefault(emptyList())
+            _routeShapes.value = _routeShapes.value + (id to pts)
+        }
+    }
+
     // ---------- Schlaf, Training ----------
 
     private fun loadCached(

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,9 +58,19 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Einheit", "Session"), Modifier.weight(1f))
             val ctx = androidx.compose.ui.platform.LocalContext.current
+            var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
-                IconButton(onClick = { runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, activityShareCard(json))) } }) {
+                val a = json.optJSONObject("activity")
+                val gps = a?.num("startLat") != null
+                IconButton(onClick = {
+                    if (gps) { vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec")); sharing = true }
+                    else runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, activityShareCard(json))) }
+                }) {
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
+                }
+                if (sharing) {
+                    val routes by vm.routeShapes.collectAsState()
+                    ActivityShareDialog(json, routes[id]) { sharing = false }
                 }
             }
         }
@@ -69,6 +81,65 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
+    }
+}
+
+/** Teilen mit Vorschau: Strecke zeigen und Start/Ziel ausblenden (Schutz der Wohnadresse). */
+@Composable
+fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var hide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val loading = route == null
+    val card = androidx.compose.runtime.remember(json, route, show, hide) {
+        val pts = route?.let { if (hide) health.athletedata.app.RouteShape.trim(it) else it }?.takeIf { show && it.size >= 2 }
+        activityShareCard(json).copy(route = pts)
+    }
+    val preview = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, card) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                val full = health.athletedata.app.Share.activity(ctx, card)
+                android.graphics.Bitmap.createScaledBitmap(full, 360, 640, true).also { full.recycle() }.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
+            Text(t("Einheit teilen", "Share session"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.62f).aspectRatio(9f / 16f).align(Alignment.CenterHorizontally)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
+                preview.value?.let { androidx.compose.foundation.Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize()) }
+                    ?: androidx.compose.material3.CircularProgressIndicator(color = TextSecondary, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            when {
+                loading -> Text(t("Strecke wird geladen …", "Loading route …"), color = TextSecondary, fontSize = 13.sp)
+                route.isEmpty() -> Text(t("Für diese Einheit gibt es keine GPS-Spur.", "There is no GPS track for this session."), color = TextSecondary, fontSize = 13.sp)
+                else -> {
+                    ShareSwitch(t("Strecke zeigen", "Show route"), null, show) { show = it }
+                    if (show) ShareSwitch(t("Start und Ziel ausblenden", "Hide start and finish"),
+                        t("Die ersten und letzten 500 m fehlen, damit niemand deine Adresse sieht.", "The first and last 500 m are left out so nobody sees your address."), hide) { hide = it }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, card)) }; onDismiss()
+                }) { Text(t("Teilen", "Share"), color = RecGreen, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareSwitch(label: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = TextPrimary, fontSize = 14.sp)
+            sub?.let { Text(it, color = TextSecondary, fontSize = 11.5.sp) }
+        }
+        androidx.compose.material3.Switch(checked, onChange, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
     }
 }
 
