@@ -240,7 +240,7 @@ fun SettingsContent(
                         Spacer(Modifier.height(8.dp))
                         NotifyStatus()
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                            Text("Test-Benachrichtigung senden", color = TextPrimary)
+                            Text(t("Test-Benachrichtigung senden", "Send test notification"), color = TextPrimary)
                         }
                     }
 

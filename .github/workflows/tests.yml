@@ -1,6 +1,6 @@
 name: Tests
 
-# Bei jedem Push und Pull Request: alle Unit- und Screenshot-Tests.
+# Bei jedem Push und Pull Request: alle Unit- und Screenshot-Tests und Android Lint.
 on:
   push:
     paths-ignore:
@@ -24,10 +24,15 @@ jobs:
       - name: Tests
         run: |
           chmod +x gradlew
-          ./gradlew testReleaseUnitTest --no-daemon
+          # Ein zweiter Versuch nur, falls Robolectric seine Android-Bibliothek nicht herunterladen konnte (Netzwerk)
+          ./gradlew testReleaseUnitTest --no-daemon || ./gradlew testReleaseUnitTest --no-daemon
+      - name: Lint
+        run: ./gradlew lintRelease --no-daemon
       - name: Ergebnisse bei Fehlern hochladen
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: test-ergebnisse
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-release.html

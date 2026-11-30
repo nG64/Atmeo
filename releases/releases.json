@@ -426,7 +426,7 @@
   {
    "version": "3.16.3",
    "name": "atmeo",
-   "commit": null,
+   "commit": "84bf8be92536668701d6c03135165f6dd2b59199",
    "apk": "dist/atmeo.apk",
    "title": "Ernährungstrend sichtbarer",
    "changes": [
@@ -435,6 +435,30 @@
    "title_en": "Nutrition trend easier to find",
    "changes_en": [
     "The nutrition trend (balance, weight, protein and carbs over 8 weeks) now also appears at the bottom of “Nutrition → Today” – not only behind the “Trend” button"
+   ]
+  },
+  {
+   "version": "3.16.4",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Fehlerbehebungen",
+   "changes": [
+    "Datenschutz: Beim Umzug auf ein neues Handy werden die App-Daten samt API-Key nicht mehr mitkopiert (Android 12 und neuer)",
+    "Übersicht: Der Vorjahresvergleich zählt jetzt gleich viele Tage (Montag bis heute) statt die ganze Vorjahreswoche",
+    "Monatsbericht: Kann er nicht erstellt werden, steht jetzt eine Meldung da",
+    "Kurze Tour und Einrichtung: Texte blenden beim Wechsel richtig über",
+    "Englisch: zwei Texte waren noch deutsch",
+    "Unter der Haube: Android Lint ohne Fehler und Teil der automatischen Prüfungen"
+   ],
+   "title_en": "Bug fixes",
+   "changes_en": [
+    "Privacy: app data including the API key is no longer copied when moving to a new phone (Android 12 and newer)",
+    "Overview: the year-ago comparison now counts the same number of days (Monday to today) instead of the whole week last year",
+    "Monthly report: a message appears if it cannot be created",
+    "Short tour and setup: texts now cross-fade correctly",
+    "English: two texts were still German",
+    "Under the hood: Android Lint without errors and part of the automatic checks"
    ]
   }
  ]

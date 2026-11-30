@@ -107,13 +107,16 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
         val pts = route?.let { if (hide) health.athletedata.app.RouteShape.trim(it) else it }?.takeIf { show && it.size >= 2 }
         activityShareCard(json).copy(route = pts)
     }
-    val preview = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, card) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    val preview = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(card) {
+        preview.value = null
+        val img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 val full = health.athletedata.app.Share.activity(ctx, card)
                 android.graphics.Bitmap.createScaledBitmap(full, 360, 640, true).also { full.recycle() }.asImageBitmap()
             }.getOrNull()
         }
+        preview.value = img
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {

@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.16.4 – Fehlerbehebungen
+
+- Datenschutz: Keine Übertragung der App-Daten (inkl. API-Key) beim Umzug aufs neue Handy (Android 12+)
+- Übersicht: Vorjahresvergleich zählt jetzt gleich viele Tage (Mo bis heute)
+- Monatsbericht: Meldung, wenn er nicht erstellt werden kann
+- Kurze Tour und Einrichtung: Texte blenden beim Wechsel korrekt über
+- Englisch: zwei Texte waren noch deutsch
+- Unter der Haube: Android Lint ohne Fehler und Teil der automatischen Prüfungen
+
 ## 3.16.3 – Ernährungstrend sichtbarer
 
 - Ernährungstrend zusätzlich unten in „Ernährung → Heute“ (nicht mehr nur hinter dem Knopf „Trend“)
