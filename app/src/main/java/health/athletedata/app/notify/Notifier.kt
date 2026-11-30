@@ -87,6 +87,7 @@ object Notifier {
     /** Plant den Hintergrund-Check (alle 30 Minuten bei Internetverbindung) oder beendet ihn. */
     fun schedule(ctx: Context, settings: NotifySettings) {
         val wm = WorkManager.getInstance(ctx)
+        Alarms.schedule(ctx, settings.anyEnabled)
         if (!settings.anyEnabled) {
             wm.cancelUniqueWork(WORK); return
         }
