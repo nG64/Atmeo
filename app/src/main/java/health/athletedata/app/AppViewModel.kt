@@ -814,16 +814,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Beim ersten Mal wird normal geladen (Cache zuerst, dann frisch); danach wird neu geladen,
      * sobald die Daten älter als ein paar Minuten sind – ohne dass man nach unten ziehen muss.
      */
+    companion object {
+        /** Reihenfolge der Tabs unten – an einer Stelle, damit Screens nicht mit festen Zahlen arbeiten. */
+        const val TAB_TODAY = 0; const val TAB_PLAN = 1; const val TAB_NUTRITION = 2; const val TAB_SLEEP = 3; const val TAB_PROGRESS = 4
+    }
+
     fun onShow(tab: Int) {
         when (tab) {
-            0 -> {
+            TAB_TODAY -> {
                 loadToday(force = stale("today", 5))
                 if (stale("season", 60)) loadSeason(force = true)
             }
-            1 -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
-            2 -> { if (_today.value is Load.Idle) loadToday() else loadNutrition() }
-            3 -> loadSleep(force = stale("sleep", 10))
-            4 -> loadProgress(force = stale("progress_${progressSection.value}", 15))
+            TAB_PLAN -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
+            TAB_NUTRITION -> { if (_today.value is Load.Idle) loadToday() else loadNutrition() }
+            TAB_SLEEP -> loadSleep(force = stale("sleep", 10))
+            TAB_PROGRESS -> loadProgress(force = stale("progress_${progressSection.value}", 15))
         }
     }
 
