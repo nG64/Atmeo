@@ -23,7 +23,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
   <tr>
     <td align="center" valign="top"><img src="screenshots/anim/tour.gif" width="240"><br><b>Rundgang</b><br><sub>Alle Bereiche der App</sub></td>
     <td align="center" valign="top"><img src="screenshots/anim/heute.gif" width="240"><br><b>Heute</b><br><sub>Kugeln, Empfehlung, Werte</sub></td>
-    <td align="center" valign="top"><img src="screenshots/anim/ernaehrung.gif" width="240"><br><b>Ernährung</b><br><sub>Einklappbar, mit Energiebilanz</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/ernaehrung.gif" width="240"><br><b>Ernährung</b><br><sub>Eigener Tab mit Energiebilanz</sub></td>
   </tr>
   <tr>
     <td align="center" valign="top"><img src="screenshots/anim/einrichtung.gif" width="240"><br><b>Einrichtung</b><br><sub>Als kleiner Triathlon</sub></td>
@@ -44,7 +44,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Begrüßung mit Wetter und einem Satz zum Tag, Zielrennen mit Countdown, Fitness, Soll und Phase
 - Schlaf, Bereitschaft und Form als sprudelnde Kugeln, Empfehlung mit Punkten für jeden Erholungsfaktor
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
-- Ernährung (einklappbar): Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten mit Makros, Mahlzeiten direkt eintragen
+- Kurze Ernährungszeile, ein Tipp öffnet den Ernährungs-Tab
 - Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach), Meilensteine, Verläufe der wichtigsten Werte
 - Rennwoche vor dem A-Rennen: Tapering-Check, Carb-Loading, Packliste und Ablauf am Renntag
 - Nach einem Rennen: Erholung mit HRV, Ruhepuls und Schlaf gegenüber deinem Normalwert
@@ -53,6 +53,20 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
   <tr><td align="center" valign="top"><img src="screenshots/features/heute.png" width="220"><br><b>Heute</b><br><sub>Kugeln, Empfehlung, Werte</sub></td><td align="center" valign="top"><img src="screenshots/features/ernaehrung.png" width="220"><br><b>Ernährung</b><br><sub>Energiebilanz, Makros, Mahlzeiten</sub></td><td align="center" valign="top"><img src="screenshots/features/mahlzeit.png" width="220"><br><b>Mahlzeit eintragen</b><br><sub>Favoriten, zuletzt, selbst</sub></td></tr>
   <tr><td align="center" valign="top"><img src="screenshots/features/dein_tag.png" width="220"><br><b>Dein Tag</b><br><sub>Termine, freie Zeit, Bad-Fenster</sub></td><td align="center" valign="top"><img src="screenshots/features/notizen.png" width="220"><br><b>Notizen & Wehwehchen</b><br><sub>Mit Verlauf</sub></td><td align="center" valign="top"><img src="screenshots/features/erholung.png" width="220"><br><b>Erholung nach dem Rennen</b><br><sub>HRV und Ruhepuls</sub></td></tr>
   <tr><td align="center" valign="top"><img src="screenshots/features/rennwoche.png" width="220"><br><b>Rennwoche</b><br><sub>Tapering, Carb-Loading, Packliste, Ablauf</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Ernährung</b> – eigener Tab</summary>
+
+- Heute: Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett mit Status (noch offen, zu wenig, passt, viel)
+- Aufklappbar: Folgen von zu wenig und zu viel je Nährstoff, mit Hinweis zu deinem Tag
+- Mahlzeiten mit Makros, Mahlzeiten direkt eintragen (Favoriten, zuletzt, selbst), Eiweiß-Erinnerung
+- Woche: Kohlenhydrat-Plan der nächsten 7 Tage · Trend: Bilanz und Gewicht über 8 Wochen
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/ernaehrung_tab.png" width="220"><br><b>Heute</b><br><sub>Status und Folgen</sub></td><td align="center" valign="top"><img src="screenshots/features/ernaehrung_woche.png" width="220"><br><b>Woche</b><br><sub>Kohlenhydrat-Plan</sub></td><td align="center" valign="top"><img src="screenshots/features/mahlzeit.png" width="220"><br><b>Mahlzeit eintragen</b><br><sub>Favoriten, zuletzt, selbst</sub></td></tr>
 </table>
 
 </details>
@@ -156,7 +170,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/benachrichtigung_status.png" width="220"><br><b>Benachrichtigungen</b><br><sub>Status mit Akku-Hinweis</sub></td><td align="center" valign="top"><img src="screenshots/features/widget.png" width="220"><br><b>Widgets</b><br><sub>Heute, Countdown, Nächste Einheit</sub></td><td align="center" valign="top"><img src="screenshots/features/einstellungen.png" width="220"><br><b>Einstellungen</b><br><sub>Sprache, Design, Zeiten</sub></td></tr>
-  <tr><td align="center" valign="top"><img src="screenshots/features/urlaub.png" width="220"><br><b>Urlaubsmodus</b><br><sub>Pausiert Hinweise</sub></td><td align="center" valign="top"><img src="screenshots/features/tools.png" width="220"><br><b>Tools</b><br><sub>Alle Server-Funktionen</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/urlaub.png" width="220"><br><b>Urlaubsmodus</b><br><sub>Pausiert Hinweise</sub></td><td align="center" valign="top"><img src="screenshots/features/tools.png" width="220"><br><b>Alle Server-Funktionen</b><br><sub>In den Einstellungen</sub></td></tr>
 </table>
 
 </details>

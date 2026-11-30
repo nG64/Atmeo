@@ -346,7 +346,7 @@
   {
    "version": "3.15.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "fd307aefb24f69e20db38b472cc25d97244e01ed",
    "apk": "dist/atmeo.apk",
    "title": "Rennwoche, Verpflegung im Training & mehr",
    "changes": [
@@ -369,6 +369,28 @@
     "Comparison with the same week last year in the weekly recap and overview",
     "Monthly report as PDF to share",
     "Long-press the app icon: log a favourite (without opening the app), log a meal, weekly recap"
+   ]
+  },
+  {
+   "version": "3.16.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Eigener Ernährungs-Tab",
+   "changes": [
+    "Neuer Tab „Ernährung“: Heute (Energie, Makros, Mahlzeiten), Woche (Kohlenhydrat-Plan der nächsten 7 Tage) und Trend über 8 Wochen – auf „Heute“ bleibt eine kurze Zeile",
+    "Jeder Nährstoff zeigt seinen Status: noch offen, zu wenig, passt oder viel (zu wenig erst ab 18 Uhr)",
+    "Aufklappbar: Was passiert bei zu wenig oder zu viel Energie, Eiweiß, Kohlenhydraten und Fett – mit Hinweis zu deinem Tag",
+    "Die Tools sind jetzt ein Untermenü in den Einstellungen („Alle Server-Funktionen“)",
+    "Einheiten heute: Auch weitere Einheiten des Tages zeigen Puls, Watt und Last"
+   ],
+   "title_en": "Own nutrition tab",
+   "changes_en": [
+    "New “Nutrition” tab: Today (energy, macros, meals), Week (carb plan for the next 7 days) and Trend over 8 weeks – “Today” keeps a short line",
+    "Each nutrient shows its status: to go, too little, on track or a lot (too little only from 6 pm)",
+    "Expandable: what happens with too little or too much energy, protein, carbs and fat – with a hint for your day",
+    "The tools are now a submenu in Settings (“All server functions”)",
+    "Today's sessions: further sessions of the day also show heart rate, watts and load"
    ]
   }
  ]

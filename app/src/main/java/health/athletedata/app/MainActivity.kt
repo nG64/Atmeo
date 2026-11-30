@@ -1,5 +1,9 @@
 package health.athletedata.app
 
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import androidx.compose.foundation.layout.fillMaxSize
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -119,9 +123,9 @@ private data class Tab(val de: String, val icon: ImageVector, val en: String = d
 private val tabs = listOf(
     Tab("Heute", Icons.Filled.FavoriteBorder, "Today"),
     Tab("Plan", Icons.Filled.CalendarMonth),
+    Tab("Ernährung", Icons.Filled.Restaurant, "Nutrition"),
     Tab("Schlaf", Icons.Filled.Bedtime, "Sleep"),
     Tab("Fortschritt", Icons.Filled.ShowChart, "Progress"),
-    Tab("Tools", Icons.Filled.Apps),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,13 +152,14 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     val products by vm.products.collectAsState()
     var showRecap by rememberSaveable { mutableStateOf(false) }
     var showYear by rememberSaveable { mutableStateOf(false) }
+    var showTools by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openRequest) {
         if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
-        if (openRequest == "sleep") { tab = 2; onOpened() }
+        if (openRequest == "sleep") { tab = 3; onOpened() }
         if (openRequest == "plan") { tab = 1; onOpened() }
         if (openRequest == "season") { tab = 0; onOpened() }
-        if (openRequest == "food") { tab = 0; vm.foodOpen.value = true; onOpened() }
+        if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -205,12 +210,24 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (showRecap) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
         if (showYear) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.YearRecapScreen(vm) { showYear = false } }
         else androidx.compose.animation.Crossfade(tab, label = "tab") { t -> when (t) {
-            0 -> TodayScreen(vm, mod)
+            0 -> TodayScreen(vm, mod) { tab = 2 }
             1 -> PlanScreen(vm, mod)
-            2 -> SleepScreen(vm, mod)
-            3 -> ProgressScreen(vm, mod)
-            4 -> ToolsScreen(vm, mod)
+            2 -> health.athletedata.app.ui.NutritionScreen(vm, mod)
+            3 -> SleepScreen(vm, mod)
+            4 -> ProgressScreen(vm, mod)
         } }
+        // Tools als Untermenü der Einstellungen
+        if (showTools) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(androidx.compose.ui.Modifier.background(Bg)).padding(padding)) {
+            androidx.activity.compose.BackHandler { showTools = false }
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showTools = false }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+                    Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                LaunchedEffect(Unit) { vm.loadTools() }
+                ToolsScreen(vm, Modifier)
+            }
+        }
     }
     // Kurze Tour auf „Heute“ direkt nach der Einrichtung
     val tour by vm.tourPending.collectAsState()
@@ -233,6 +250,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         val pool by vm.pool.collectAsState()
         val fuel by vm.fuel.collectAsState()
         SettingsDialog(
+            onTools = { showSettings = false; showTools = true },
             current = apiKey,
             notify = ns,
             onDismiss = { if (apiKey.isNotBlank()) showSettings = false },
