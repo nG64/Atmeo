@@ -17,69 +17,142 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 *An Android app for your training with data from the athletedata MCP server – available in German and English (switch in Settings).*
 
-## Screenshots
+## atmeo in Bewegung
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/landing/1_heute.png" width="240"><br><b>Heute</b><br><sub>Begrüßung, Zielrennen, Kugeln, Empfehlung</sub></td>
-    <td align="center"><img src="screenshots/landing/2_plan.png" width="240"><br><b>Plan</b><br><sub>Pendel-Wetter mit Kleidungstipp, Woche</sub></td>
-    <td align="center"><img src="screenshots/landing/3_schlaf.png" width="240"><br><b>Schlaf</b><br><sub>Phasen, Dauer, Schlafbilanz</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/tour.gif" width="240"><br><b>Rundgang</b><br><sub>Alle Bereiche der App</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/heute.gif" width="240"><br><b>Heute</b><br><sub>Kugeln, Empfehlung, Werte</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/ernaehrung.gif" width="240"><br><b>Ernährung</b><br><sub>Einklappbar, mit Energiebilanz</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/landing/4_fortschritt.png" width="240"><br><b>Fortschritt</b><br><sub>Wochenrückblick, Sportarten</sub></td>
-    <td align="center"><img src="screenshots/landing/5_saison.png" width="240"><br><b>Saison</b><br><sub>Trainingsbogen, Phasen, Prognose</sub></td>
-    <td align="center"><img src="screenshots/landing/6_einheit.png" width="240"><br><b>Einheit</b><br><sub>Kennzahlen, Zonen, Bewertung</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/landing/7_trends.png" width="240"><br><b>Trends</b><br><sub>Fitness, HRV, Ruhepuls, Schlaf</sub></td>
-    <td align="center"><img src="screenshots/landing/8_rueckblick.png" width="240"><br><b>Wochenrückblick</b><br><sub>Als Story zum Wischen und Teilen</sub></td>
-    <td align="center"><img src="screenshots/landing/9_tools.png" width="240"><br><b>Tools</b><br><sub>Alle Server-Funktionen, verständlich benannt</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/einrichtung.gif" width="240"><br><b>Einrichtung</b><br><sub>Als kleiner Triathlon</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/saison.gif" width="240"><br><b>Saison</b><br><sub>Trainingsbogen, Prognose, Verpflegung</sub></td>
+    <td align="center" valign="top"><img src="screenshots/anim/teilen.gif" width="240"><br><b>Teilen</b><br><sub>Einheit, Woche und Jahr als Story</sub></td>
   </tr>
 </table>
 
-<p align="center"><img src="screenshots/landing/1_today_en.png" width="240"><br><b>English</b><br><sub>Sprache in den Einstellungen umschalten</sub></p>
+<p align="center"><img src="screenshots/anim/hell_dunkel.gif" width="240"><br><b>Hell und dunkel</b><br><sub>Automatisch, hell oder dunkel – und auf Deutsch oder Englisch</sub></p>
 
-## Funktionen
+> Alle Bilder zeigen Beispieldaten. Tippe unten auf einen Bereich, um ihn aufzuklappen.
 
-**Heute**
-- Begrüßung mit Wetter und einem Satz zum Tag
-- Zielrennen mit Countdown, Fitness, Soll und Phase
-- Schlaf, Bereitschaft und Form als sprudelnde Kugeln
-- Empfehlung mit Punkten für jeden Erholungsfaktor
-- Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach)
+## Alle Funktionen
+
+<details open>
+<summary><b>Heute</b> – dein Tag auf einen Blick</summary>
+
+- Begrüßung mit Wetter und einem Satz zum Tag, Zielrennen mit Countdown, Fitness, Soll und Phase
+- Schlaf, Bereitschaft und Form als sprudelnde Kugeln, Empfehlung mit Punkten für jeden Erholungsfaktor
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
-- Ernährung (einklappbar): Energiebilanz, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten eintragen
-- Meilensteine und Verläufe der wichtigsten Werte
+- Ernährung (einklappbar): Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten mit Makros, Mahlzeiten direkt eintragen
+- Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach), Meilensteine, Verläufe der wichtigsten Werte
+- Nach einem Rennen: Erholung mit HRV, Ruhepuls und Schlaf gegenüber deinem Normalwert
 
-**Plan**
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/heute.png" width="220"><br><b>Heute</b><br><sub>Kugeln, Empfehlung, Werte</sub></td><td align="center" valign="top"><img src="screenshots/features/ernaehrung.png" width="220"><br><b>Ernährung</b><br><sub>Energiebilanz, Makros, Mahlzeiten</sub></td><td align="center" valign="top"><img src="screenshots/features/mahlzeit.png" width="220"><br><b>Mahlzeit eintragen</b><br><sub>Favoriten, zuletzt, selbst</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/dein_tag.png" width="220"><br><b>Dein Tag</b><br><sub>Termine, freie Zeit, Bad-Fenster</sub></td><td align="center" valign="top"><img src="screenshots/features/notizen.png" width="220"><br><b>Notizen & Wehwehchen</b><br><sub>Mit Verlauf</sub></td><td align="center" valign="top"><img src="screenshots/features/erholung.png" width="220"><br><b>Erholung nach dem Rennen</b><br><sub>HRV und Ruhepuls</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Plan</b> – die nächsten 14 Tage</summary>
+
 - 14 Tage mit Intervall-Grafik, Schritten und Kraftübungen; Anzeige, ob die Einheit auf der Uhr liegt, und Senden auf die Uhr
 - Pendel-Wetter mit Kleidungstipp und Licht-Hinweis
 - Verpflegung für lange Einheiten und Bad-Zeiten bei Schwimmeinheiten
 
-**Schlaf**
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/plan.png" width="220"><br><b>Plan</b><br><sub>Woche mit Intervall-Grafik</sub></td><td align="center" valign="top"><img src="screenshots/features/plan_wetter.png" width="220"><br><b>Pendel-Wetter</b><br><sub>Mit Kleidungstipp</sub></td><td align="center" valign="top"><img src="screenshots/features/plan_verpflegung.png" width="220"><br><b>Verpflegung</b><br><sub>Für lange Einheiten</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/plan_bad.png" width="220"><br><b>Schwimmen</b><br><sub>Mit passenden Bad-Zeiten</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Schlaf</b> – jede Nacht im Detail</summary>
+
 - Letzte Nacht, Phasen, Dauer und jede Nacht im Detail mit Hypnogramm
 - Schlafschuld und Schlafbilanz pro Nacht (grün = mehr als nötig, gelb/rot = zu wenig)
-- Schlafenszeit-Tipp vor frühen Einheiten
+- Schlafenszeit-Tipp vor frühen Einheiten, Weckzeit frei einstellbar
 
-**Fortschritt**
-- Wochen- und Jahresrückblick als Story
-- Erkenntnisse: Zusammenhänge aus deinen eigenen Daten
-- Sportarten-Verteilung mit Richtwerten für die Renndistanz
-- Sportarten mit Vergleich zur Renndistanz
-- Bestwerte für Rad, Laufen und Schwimmen (aus den einzelnen Bahnen), Kraft mit Vorschlägen fürs nächste Mal (Hevy), Körper mit Watt pro kg, Strecken
-- Langzeit-Trends über 3, 6 oder 12 Monate
-- Saison mit Trainingsbogen, Lauf-Prognose, geschätzter Zielzeit und Verpflegungsplan fürs Rennen (inkl. Schweißtest) und Hitze-Vorbereitung; nach dem Rennen Rennbericht und Erholung
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/schlaf.png" width="220"><br><b>Schlaf</b><br><sub>Phasen, Dauer, Bilanz</sub></td><td align="center" valign="top"><img src="screenshots/features/nacht.png" width="220"><br><b>Eine Nacht</b><br><sub>Hypnogramm</sub></td><td align="center" valign="top"><img src="screenshots/features/verlauf_hrv.png" width="220"><br><b>Verläufe</b><br><sub>z. B. HRV</sub></td></tr>
+</table>
 
-**Rund um die App**
-- Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
-  Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine – zeitnah auch bei ruhendem Handy, mit Status-Anzeige
+</details>
+
+<details>
+<summary><b>Fortschritt</b> – was sich tut</summary>
+
+- Wochen- und Jahresrückblick als Story zum Wischen und Teilen
+- Sportarten-Verteilung und Sportarten mit Vergleich zur Renndistanz
+- Bestwerte für Rad, Laufen und Schwimmen, Kraft mit Vorschlägen fürs nächste Mal (Hevy), Körper mit Watt pro kg, Strecken
+- Langzeit-Trends und Erkenntnisse: Zusammenhänge aus deinen eigenen Tageswerten
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/uebersicht.png" width="220"><br><b>Übersicht</b><br><sub>Woche, Sportarten, Plan</sub></td><td align="center" valign="top"><img src="screenshots/features/verteilung.png" width="220"><br><b>Verteilung</b><br><sub>Richtwerte für die Renndistanz</sub></td><td align="center" valign="top"><img src="screenshots/features/bestwerte.png" width="220"><br><b>Bestwerte</b><br><sub>Rad und Laufen</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/bestwerte_schwimmen.png" width="220"><br><b>Schwimmen</b><br><sub>Aus den einzelnen Bahnen</sub></td><td align="center" valign="top"><img src="screenshots/features/kraft.png" width="220"><br><b>Kraft</b><br><sub>Vorschläge fürs nächste Mal</sub></td><td align="center" valign="top"><img src="screenshots/features/koerper.png" width="220"><br><b>Körper</b><br><sub>Gewicht und Watt pro kg</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/strecken.png" width="220"><br><b>Strecken</b><br><sub>Wiederkehrende Runden</sub></td><td align="center" valign="top"><img src="screenshots/features/trends.png" width="220"><br><b>Trends</b><br><sub>3, 6 oder 12 Monate</sub></td><td align="center" valign="top"><img src="screenshots/features/erkenntnisse.png" width="220"><br><b>Erkenntnisse</b><br><sub>Aus deinen eigenen Daten</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Saison</b> – bis zum Zielrennen</summary>
+
+- Trainingsbogen mit Phasen, Lauf-Prognose und geschätzter Zielzeit
+- Verpflegungsplan fürs Rennen (inkl. Schweißtest) und Hitze-Vorbereitung
+- Nach dem Rennen: Rennbericht mit Splits und Vergleich zur Schätzung
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/saison.png" width="220"><br><b>Saison</b><br><sub>Trainingsbogen und Phasen</sub></td><td align="center" valign="top"><img src="screenshots/features/prognose.png" width="220"><br><b>Prognose</b><br><sub>Lauf-Prognose und Zielzeit</sub></td><td align="center" valign="top"><img src="screenshots/features/rennverpflegung.png" width="220"><br><b>Renn-Verpflegung</b><br><sub>Mit Schweißtest</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/hitze.png" width="220"><br><b>Hitze-Vorbereitung</b><br><sub>Für Sommerrennen</sub></td><td align="center" valign="top"><img src="screenshots/features/rennbericht.png" width="220"><br><b>Rennbericht</b><br><sub>Splits und Story-Karte</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Einheiten</b> – jede Einheit im Detail</summary>
+
+- Kennzahlen, Puls- und Leistungszonen, Wind, Kraftübungen
+- Gefühl und Anstrengung bewerten, auch direkt aus der Benachrichtigung
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/einheit.png" width="220"><br><b>Einheit</b><br><sub>Kennzahlen und Zonen</sub></td><td align="center" valign="top"><img src="screenshots/features/rueckenwind.png" width="220"><br><b>Wind</b><br><sub>Gegen- und Rückenwind</sub></td><td align="center" valign="top"><img src="screenshots/features/bewerten.png" width="220"><br><b>Bewerten</b><br><sub>Gefühl und Anstrengung</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/einheit_kraft.png" width="220"><br><b>Kraft</b><br><sub>Übungen und Sätze</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Teilen</b> – als Story-Karte</summary>
+
+- Einheiten mit Kennzahlen, Zonen und Streckenverlauf (Start und Ziel ausblendbar)
+- Woche und Jahr in drei Stilen: Dashboard, Poster und Kompakt
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/teilen_einheit.png" width="180"><br><b>Einheit</b><br><sub>Mit Streckenverlauf</sub></td><td align="center" valign="top"><img src="screenshots/features/teilen_kraft.png" width="180"><br><b>Kraft</b><br><sub>Mit Übungen</sub></td><td align="center" valign="top"><img src="screenshots/features/teilen_woche.png" width="180"><br><b>Woche</b><br><sub>Dashboard, Poster, Kompakt</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/teilen_jahr.png" width="180"><br><b>Jahr</b><br><sub>Dashboard, Poster, Kompakt</sub></td></tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Rund um die App</b> – Benachrichtigungen, Widgets, Einstellungen</summary>
+
+- Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung, Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine – zeitnah auch bei ruhendem Handy, mit Status-Anzeige
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
-- Teilen-Karten für Einheiten (mit Streckenverlauf, Start und Ziel ausblendbar), die Woche und das Jahr
-- Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
-- Sprache: Deutsch oder Englisch, Design: automatisch, hell oder dunkel
-- Ruhezeiten und Urlaubsmodus für Benachrichtigungen, Vorlesetexte für TalkBack
+- Sprache Deutsch oder Englisch, Design automatisch, hell oder dunkel, Ruhezeiten und Urlaubsmodus, Vorlesetexte für TalkBack
 - Einrichtungs-Assistent, optionale App-Sperre, Datenschutzerklärung in der App ([PRIVACY.md](PRIVACY.md))
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
+
+<table>
+  <tr><td align="center" valign="top"><img src="screenshots/features/benachrichtigung_status.png" width="220"><br><b>Benachrichtigungen</b><br><sub>Status mit Akku-Hinweis</sub></td><td align="center" valign="top"><img src="screenshots/features/widget.png" width="220"><br><b>Widgets</b><br><sub>Heute, Countdown, Nächste Einheit</sub></td><td align="center" valign="top"><img src="screenshots/features/einstellungen.png" width="220"><br><b>Einstellungen</b><br><sub>Sprache, Design, Zeiten</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/urlaub.png" width="220"><br><b>Urlaubsmodus</b><br><sub>Pausiert Hinweise</sub></td><td align="center" valign="top"><img src="screenshots/features/tools.png" width="220"><br><b>Tools</b><br><sub>Alle Server-Funktionen</sub></td></tr>
+</table>
+
+</details>
 
 ## Installation
 
@@ -101,11 +174,13 @@ echo "sdk.dir=/pfad/zum/android-sdk" > local.properties
 # -> app/build/outputs/apk/release/app-release.apk
 ```
 
-Der Release-Build wird mit dem lokalen Debug-Key signiert. Wird auf einem anderen Rechner gebaut,
-muss die alte App vor dem Update deinstalliert werden (anderer Signatur-Key).
+Ohne Schlüssel wird der Release-Build mit dem lokalen Debug-Key signiert. Für den eigenen Schlüssel die
+Umgebungsvariablen `ATMEO_KEYSTORE` und `ATMEO_KEYSTORE_PASSWORD` setzen (optional `ATMEO_KEY_ALIAS`,
+`ATMEO_KEY_PASSWORD`); `./gradlew bundleRelease` erzeugt dann auch die AAB-Datei für den Play Store.
 
 **Tests und Screenshots:** `./gradlew testReleaseUnitTest` führt alle Tests aus und rendert die Screens mit
-Beispieldaten nach `app/build/screenshots/` sowie die Bilder dieser Seite nach `app/build/landing/`.
+Beispieldaten nach `app/build/screenshots/` sowie die Bilder dieser Seite nach `app/build/landing/`. Die Bilder und Animationen unter
+`screenshots/features/` und `screenshots/anim/` entstehen daraus.
 
 **Releases:** Neue Versionen werden in `releases/releases.json` eingetragen. Der Workflow
 „Releases veröffentlichen“ legt daraus das GitHub-Release mit Changelog und APK an.
