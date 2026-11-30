@@ -412,13 +412,15 @@
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Korrektur Fortschritt",
+   "title": "Korrekturen",
    "changes": [
-    "Fortschritt: Bestwerte, Kraft, Körper, Strecken, Trends und Erkenntnisse luden seit dem Ernährungs-Tab nicht mehr und zeigten „Bitte zuerst den API-Key …“ – behoben"
+    "Fortschritt: Bestwerte, Kraft, Körper, Strecken, Trends und Erkenntnisse luden seit dem Ernährungs-Tab nicht mehr und zeigten „Bitte zuerst den API-Key …“ – behoben",
+    "Wochenrückblick vom App-Icon oder aus der Benachrichtigung lag über „Heute“ statt im Vordergrund – behoben"
    ],
-   "title_en": "Progress fix",
+   "title_en": "Fixes",
    "changes_en": [
-    "Progress: bests, strength, body, routes, trends and insights no longer loaded since the nutrition tab and showed “Please enter the API key first …” – fixed"
+    "Progress: bests, strength, body, routes, trends and insights no longer loaded since the nutrition tab and showed “Please enter the API key first …” – fixed",
+    "The weekly recap opened from the app icon or a notification sat over “Today” instead of in front – fixed"
    ]
   }
  ]

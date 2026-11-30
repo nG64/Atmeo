@@ -2,8 +2,9 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
-## 3.16.2 – Korrektur Fortschritt
+## 3.16.2 – Korrekturen
 
+- Wochenrückblick vom App-Icon (oder aus der Benachrichtigung) lag über „Heute“ statt im Vordergrund – behoben
 - Fortschritt: Bestwerte, Kraft, Körper, Strecken, Trends und Erkenntnisse luden nach dem neuen Ernährungs-Tab nicht mehr („Bitte zuerst den API-Key …“) – behoben
 
 ## 3.16.1 – Korrektur Ernährungs-Tab
