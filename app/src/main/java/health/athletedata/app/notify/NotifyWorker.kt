@@ -7,6 +7,7 @@ import health.athletedata.app.DiskCache
 import health.athletedata.app.McpClient
 import health.athletedata.app.PrefsSessionStore
 import health.athletedata.app.appPrefs
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
@@ -17,8 +18,16 @@ import java.time.LocalTime
  */
 class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
-    override suspend fun doWork(): Result {
+    companion object {
+        /** Periodischer Job und Wecker-Job sollen nie gleichzeitig laufen (sonst doppelte Nachrichten). */
+        private val lock = kotlinx.coroutines.sync.Mutex()
+    }
+
+    override suspend fun doWork(): Result = lock.withLock { check() }
+
+    private suspend fun check(): Result {
         val prefs = appPrefs(applicationContext)
+        prefs.edit().putLong("n_last_run", System.currentTimeMillis()).apply()
         health.athletedata.app.I18n.load(prefs)
         val key = prefs.getString("api_key", "").orEmpty()
         if (key.isBlank()) return Result.success()
