@@ -330,7 +330,7 @@
   {
    "version": "3.14.1",
    "name": "atmeo",
-   "commit": null,
+   "commit": "eed135e99ce7686bd6e52a7b2448a041573ec969",
    "apk": "dist/atmeo.apk",
    "title": "Makros je Mahlzeit",
    "changes": [

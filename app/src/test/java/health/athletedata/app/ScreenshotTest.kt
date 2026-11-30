@@ -380,6 +380,33 @@ class ScreenshotTest {
         saveBitmap("64c_teilen_jahr_kompakt", Share.year(ctx, y, WeekStyle.COMPACT))
     }
 
+    @Test fun coaching() {
+        val c = CoachingTest
+        val rw = health.athletedata.app.ui.RaceWeekUi(c.race, 4, RaceWeek.taper(c.daily(), c.plan(), c.race.date, c.today),
+            RaceWeek.carbLoading(c.race.date, 68.0), 412.0, RaceWeek.defaultItems(c.race), setOf("bib", "wetsuit", "watch"),
+            start = java.time.LocalTime.of(6, 30), timeline = RaceWeek.timeline(java.time.LocalTime.of(6, 30), c.race, 68.0), weather = "Vorhersage: 17 °C · Musterstadt")
+        shot("67_rennwoche") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.RaceWeekCards(rw, c.race.date.minusDays(1)) } }
+        val start = java.time.ZonedDateTime.of(2027, 6, 26, 8, 0, 0, 0, java.time.ZoneId.systemDefault()).toEpochSecond()
+        val act = JSONObject().put("date", "2027-06-26").put("sportType", "Ride").put("elapsedSec", 3 * 3600 + 600).put("startTimeSec", start)
+        val log = JSONObject().put("entries", org.json.JSONArray()
+            .put(JSONObject().put("date", "2027-06-26").put("description", "3 Gels während der Ausfahrt").put("carbsGrams", 75))
+            .put(JSONObject().put("date", "2027-06-26").put("description", "1 Riegel unterwegs").put("carbsGrams", 40).put("waterMl", 1600)))
+        val r = Intervals.compare(c.intervalSession(), c.intervalStream(), 250.0, (600 + 4 * 480 + 600).toDouble())!!
+        shot("68_einheit_verpflegung_intervalle") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.IntervalCard(r); health.athletedata.app.ui.TrainingFuelCard(TrainingFuel.eval(act, log)!!) } }
+        val food = JSONObject().put("weekly_summaries", org.json.JSONArray().apply {
+            listOf(2900, 2700, 2600, 2400, 2800, 3100, 2750, 2650).forEachIndexed { i, k ->
+                put(JSONObject().put("week_start", java.time.LocalDate.parse("2026-10-05").plusWeeks(i.toLong()).toString()).put("days_logged", if (i == 3) 2 else 6)
+                    .put("avg_kcal_per_logged_day", k).put("avg_protein_g", 130).put("avg_carbs_g", 310)) } })
+        val rows = (0 until 56).map { i -> JSONObject().put("date", java.time.LocalDate.parse("2026-10-05").plusDays(i.toLong()).toString())
+            .put("burnKcal", 2950).put("weight", 69.4 - i * 0.02) }
+        val trend = Nutrition.trend(food, rows, 8, java.time.LocalDate.parse("2026-11-30"))
+        val y = YearAgo(9.2, 11.3, 214.0, 262.0, 58.0, 71.0)
+        shot("69_trend_vorjahr_bericht") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.NutritionTrendCard(trend, 68.3); health.athletedata.app.ui.YearAgoCard(y, 48)
+            health.athletedata.app.ui.MonthReportRow("November 2026", false) {} } }
+    }
+
     @Test fun trends() = shot("46_trends") {
         val rows = org.json.JSONArray()
         val start = java.time.LocalDate.now().minusDays(200)

@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.15.0 – Rennwoche, Verpflegung im Training & mehr
+
+- Rennwoche auf „Heute“ (7 Tage vor dem A-Rennen): Tapering-Check, Carb-Loading, Packliste zum Abhaken, Ablauf am Renntag
+- Einheit: Verpflegung während langer Einheiten (g Kohlenhydrate pro Stunde gegen Ziel, Tipp fürs nächste Mal)
+- Einheit: Plan gegen Umsetzung bei Intervallen (jede Wiederholung gegen Zielbereich, gleichmäßig?)
+- Plan: Kohlenhydrat-Ampel pro Tag, am Vortag langer oder harter Einheiten mehr
+- Körper: Ernährungstrend über 8 Wochen (Bilanz, Gewicht, Eiweiß und Kohlenhydrate pro kg)
+- Wochenrückblick und Übersicht: Vergleich mit derselben Woche im Vorjahr
+- Übersicht: Monatsbericht als PDF zum Teilen
+- App-Icon lange drücken: Favorit eintragen, Mahlzeit eintragen, Wochenrückblick
+
 ## 3.14.1 – Makros je Mahlzeit
 
 - Mahlzeiten zeigen Eiweiß, Kohlenhydrate und Fett als farbige Chips

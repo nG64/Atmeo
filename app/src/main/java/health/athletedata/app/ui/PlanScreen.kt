@@ -109,12 +109,21 @@ fun PlanContent(
             val past = d.isBefore(today)
             item(key = d.toString()) {
                 Column(Modifier.alpha(if (past) 0.6f else 1f)) {
-                    Row(Modifier.padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (d.dayOfWeek.value == 1 && d != start) {
                             Caps(t("Nächste Woche", "Next week"), color = TextPrimary); Spacer(Modifier.width(8.dp))
                         }
                         Caps(dayLabel(d, today), color = if (d == today) RecGreen else TextSecondary)
+                        if (!past) {
+                            fun mins(x: LocalDate) = byDay[x.toString()].orEmpty().filter { it.optString("sport") != "Rest" }
+                                .sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
+                            val next = byDay[d.plusDays(1).toString()].orEmpty()
+                            // Hart: mindestens 10 Minuten im Schwellen- oder VO2max-Bereich
+                            val hard = next.any { s -> health.athletedata.app.Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
+                            val (lv, g, why) = health.athletedata.app.Nutrition.carbLevel(mins(d), mins(d.plusDays(1)), hard)
+                            Spacer(Modifier.weight(1f)); CarbPill(lv, g, why)
+                        }
                     }
                     DarkCard(padding = 4.dp) {
                         if (list.isEmpty()) {

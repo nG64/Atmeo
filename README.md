@@ -46,6 +46,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
 - Ernährung (einklappbar): Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten mit Makros, Mahlzeiten direkt eintragen
 - Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach), Meilensteine, Verläufe der wichtigsten Werte
+- Rennwoche vor dem A-Rennen: Tapering-Check, Carb-Loading, Packliste und Ablauf am Renntag
 - Nach einem Rennen: Erholung mit HRV, Ruhepuls und Schlaf gegenüber deinem Normalwert
 
 <table>
@@ -61,6 +62,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - 14 Tage mit Intervall-Grafik, Schritten und Kraftübungen; Anzeige, ob die Einheit auf der Uhr liegt, und Senden auf die Uhr
 - Pendel-Wetter mit Kleidungstipp und Licht-Hinweis
 - Verpflegung für lange Einheiten und Bad-Zeiten bei Schwimmeinheiten
+- Kohlenhydrat-Ampel pro Tag: mehr am Vortag langer oder harter Einheiten
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/plan.png" width="220"><br><b>Plan</b><br><sub>Woche mit Intervall-Grafik</sub></td><td align="center" valign="top"><img src="screenshots/features/plan_wetter.png" width="220"><br><b>Pendel-Wetter</b><br><sub>Mit Kleidungstipp</sub></td><td align="center" valign="top"><img src="screenshots/features/plan_verpflegung.png" width="220"><br><b>Verpflegung</b><br><sub>Für lange Einheiten</sub></td></tr>
@@ -89,6 +91,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Sportarten-Verteilung und Sportarten mit Vergleich zur Renndistanz
 - Bestwerte für Rad, Laufen und Schwimmen, Kraft mit Vorschlägen fürs nächste Mal (Hevy), Körper mit Watt pro kg, Strecken
 - Langzeit-Trends und Erkenntnisse: Zusammenhänge aus deinen eigenen Tageswerten
+- Ernährungstrend über 8 Wochen, Vergleich mit dem Vorjahr, Monatsbericht als PDF
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/uebersicht.png" width="220"><br><b>Übersicht</b><br><sub>Woche, Sportarten, Plan</sub></td><td align="center" valign="top"><img src="screenshots/features/verteilung.png" width="220"><br><b>Verteilung</b><br><sub>Richtwerte für die Renndistanz</sub></td><td align="center" valign="top"><img src="screenshots/features/bestwerte.png" width="220"><br><b>Bestwerte</b><br><sub>Rad und Laufen</sub></td></tr>
@@ -117,6 +120,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 - Kennzahlen, Puls- und Leistungszonen, Wind, Kraftübungen
 - Gefühl und Anstrengung bewerten, auch direkt aus der Benachrichtigung
+- Verpflegung während langer Einheiten und Plan gegen Umsetzung bei Intervallen
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/einheit.png" width="220"><br><b>Einheit</b><br><sub>Kennzahlen und Zonen</sub></td><td align="center" valign="top"><img src="screenshots/features/rueckenwind.png" width="220"><br><b>Wind</b><br><sub>Gegen- und Rückenwind</sub></td><td align="center" valign="top"><img src="screenshots/features/bewerten.png" width="220"><br><b>Bewerten</b><br><sub>Gefühl und Anstrengung</sub></td></tr>
@@ -145,6 +149,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
 - Sprache Deutsch oder Englisch, Design automatisch, hell oder dunkel, Ruhezeiten und Urlaubsmodus, Vorlesetexte für TalkBack
 - Einrichtungs-Assistent, optionale App-Sperre, Datenschutzerklärung in der App ([PRIVACY.md](PRIVACY.md))
+- Abkürzungen am App-Icon: Favorit eintragen, Mahlzeit eintragen, Wochenrückblick
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
 
 <table>

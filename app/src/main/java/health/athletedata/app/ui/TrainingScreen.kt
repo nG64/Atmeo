@@ -66,8 +66,11 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it) })
             LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
-                    onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null) { openSport = it }
+                    onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
+                    yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value) { openSport = it }
             }
         }
     }
@@ -77,7 +80,9 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
 @Composable
 fun TrainingContent(
     data: JSONObject, season: health.athletedata.app.Season? = null,
-    onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null, onSport: (String) -> Unit = {},
+    onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
+    yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false,
+    onSport: (String) -> Unit = {},
 ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -88,6 +93,8 @@ fun TrainingContent(
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, emoji = "🎆")
                 }
                 onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
+                yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())) }
+                onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)
