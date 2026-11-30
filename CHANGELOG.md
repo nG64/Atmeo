@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.16.1 – Korrektur Ernährungs-Tab
+
+- Inhalt lief oben unter die Titelleiste und unten unter die Navigationsleiste – jetzt mit richtigen Rändern
+
 ## 3.16.0 – Eigener Ernährungs-Tab
 
 - Neuer Tab „Ernährung“ mit Heute, Woche (Kohlenhydrat-Plan) und Trend; auf „Heute“ nur noch eine kurze Zeile

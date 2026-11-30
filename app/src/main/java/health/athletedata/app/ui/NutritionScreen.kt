@@ -44,7 +44,10 @@ fun NutritionScreen(vm: AppViewModel, modifier: Modifier) {
     val raceWeek by vm.raceWeek.collectAsState()
     val trend by vm.nutritionTrend.collectAsState()
     androidx.compose.runtime.LaunchedEffect(section) { if (section == 2) vm.loadNutritionTrend() }
-    NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend)
+    // Die Ränder der App (Titel- und Navigationsleiste) gelten auch hier
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
+        NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend)
+    }
 }
 
 @Composable

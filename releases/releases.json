@@ -374,7 +374,7 @@
   {
    "version": "3.16.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "d3858029e91f02f3c92d20e0c09ade60f0a96a5c",
    "apk": "dist/atmeo.apk",
    "title": "Eigener Ernährungs-Tab",
    "changes": [
@@ -391,6 +391,20 @@
     "Expandable: what happens with too little or too much energy, protein, carbs and fat – with a hint for your day",
     "The tools are now a submenu in Settings (“All server functions”)",
     "Today's sessions: further sessions of the day also show heart rate, watts and load"
+   ]
+  },
+  {
+   "version": "3.16.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Korrektur Ernährungs-Tab",
+   "changes": [
+    "Ernährungs-Tab: Der Inhalt lief oben unter die Titelleiste und unten unter die Navigationsleiste – jetzt mit richtigen Rändern"
+   ],
+   "title_en": "Nutrition tab fix",
+   "changes_en": [
+    "Nutrition tab: content ran under the title bar and the navigation bar – now with correct margins"
    ]
   }
  ]
