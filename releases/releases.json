@@ -310,7 +310,7 @@
   {
    "version": "3.14.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "a343c542a14f3f0de1b18b4163e7ac33fe84f046",
    "apk": "dist/atmeo.apk",
    "title": "Benachrichtigungen zeitnah",
    "changes": [
@@ -325,6 +325,22 @@
     "Timely where something is expected: from your wake-up time every 10 minutes until the briefing, every 15 minutes in your usual training hours, every 30 minutes with open planned sessions, otherwise hourly",
     "With exact alarms allowed, briefing and reminders arrive on the minute",
     "Settings → Notifications: status with permission, last background check, battery optimisation and exact alarms – with buttons to the right Android settings"
+   ]
+  },
+  {
+   "version": "3.14.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Makros je Mahlzeit",
+   "changes": [
+    "Mahlzeiten zeigen jetzt Eiweiß, Kohlenhydrate und Fett als farbige Chips – in den Farben der Makro-Balken",
+    "Lange Beschreibungen werden auf zwei Zeilen gekürzt, ein Tipp zeigt den ganzen Text"
+   ],
+   "title_en": "Macros per meal",
+   "changes_en": [
+    "Meals now show protein, carbs and fat as coloured chips – in the colours of the macro bars",
+    "Long descriptions are cut to two lines, a tap shows the full text"
    ]
   }
  ]

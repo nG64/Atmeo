@@ -231,18 +231,36 @@ private fun Meals(meals: List<Nutrition.Meal>) {
         Spacer(Modifier.height(4.dp))
         meals.forEachIndexed { i, m ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Track))
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-                Text(m.time?.let { "%d:%02d".format(it.hour, it.minute) } ?: "–", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(48.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(m.description, color = TextPrimary, fontSize = 13.sp)
-                    Text(Nutrition.mealLabel(m.mealType), color = TextSecondary, fontSize = 11.5.sp)
+            var full by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(m.time?.let { "%d:%02d".format(it.hour, it.minute) } ?: "–", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(48.dp))
+                    Column(Modifier.weight(1f)) {
+                        // Lange Beschreibungen auf zwei Zeilen kürzen, Tipp zeigt alles
+                        Text(m.description, color = TextPrimary, fontSize = 13.sp, maxLines = if (full) Int.MAX_VALUE else 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.clickable { full = !full })
+                        Text(Nutrition.mealLabel(m.mealType), color = TextSecondary, fontSize = 11.5.sp)
+                    }
+                    Text(m.kcal?.let { "${kcal(it)} kcal" } ?: "", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 8.dp))
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(m.kcal?.let { "${kcal(it)} kcal" } ?: "", color = TextPrimary, fontSize = 13.sp)
-                    m.protein?.let { Text(t("${g(it)} g E", "${g(it)} g P"), color = TextSecondary, fontSize = 11.5.sp) }
+                if (m.protein != null || m.carbs != null || m.fat != null) Row(Modifier.padding(start = 48.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MacroChip(t("E", "P"), m.protein, ProteinColor)
+                    MacroChip(t("KH", "C"), m.carbs, RecYellow)
+                    MacroChip(t("F", "F"), m.fat, FatColor)
                 }
             }
         }
+    }
+}
+
+/** Kleiner farbiger Chip „E 23 g“ in der Farbe des Makro-Balkens. */
+@Composable
+private fun MacroChip(label: String, grams: Double?, color: Color) {
+    Row(Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        Text(" ${grams?.let { g(it) } ?: "–"} g", color = TextPrimary, fontSize = 11.5.sp)
     }
 }
 
