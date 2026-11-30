@@ -236,6 +236,7 @@ fun SettingsContent(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
+                        NotifyStatus()
                         OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text("Test-Benachrichtigung senden", color = TextPrimary)
                         }
@@ -457,4 +458,57 @@ private fun CountdownWidgetCard() {
         }
         status?.let { Text(it, color = RecGreen, fontSize = 12.sp) }
     }
+}
+
+/** Zeigt, ob Benachrichtigungen zuverlässig ankommen können, mit Knöpfen zu den passenden Android-Einstellungen. */
+@Composable
+fun NotifyStatus() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    // Nach der Rückkehr aus den Android-Einstellungen neu lesen
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val allowed = remember(tick) { health.athletedata.app.notify.Notifier.canPost(ctx) }
+    val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+    val battery = remember(tick) { pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true }
+    val exact = remember(tick) { health.athletedata.app.notify.Alarms.exactAllowed(ctx) }
+    val last = remember(tick) { health.athletedata.app.appPrefs(ctx).getLong("n_last_run", 0L) }
+    fun open(i: android.content.Intent) { runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg2).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Caps(t("Status", "Status"))
+        @Composable fun row(label: String, value: String, ok: Boolean) = Row(Modifier.fillMaxWidth()) {
+            Text(label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(value, color = if (ok) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        row(t("Berechtigung", "Permission"), if (allowed) t("✓ erlaubt", "✓ allowed") else t("nicht erlaubt", "not allowed"), allowed)
+        val lastText = if (last == 0L) t("noch nie", "never") else {
+            val dt = java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault())
+            val day = when (dt.toLocalDate()) { java.time.LocalDate.now() -> t("heute", "today"); java.time.LocalDate.now().minusDays(1) -> t("gestern", "yesterday"); else -> "${dt.dayOfMonth}.${dt.monthValue}." }
+            "$day ${dt.hour}:${"%02d".format(dt.minute)}"
+        }
+        row(t("Letzter Hintergrund-Check", "Last background check"), lastText, last > System.currentTimeMillis() - 3 * 3600_000)
+        row(t("Akku-Optimierung", "Battery optimisation"), if (battery) t("✓ aus", "✓ off") else t("aktiv", "on"), battery)
+        row(t("Pünktliche Wecker", "Exact alarms"), if (exact) t("✓ erlaubt", "✓ allowed") else t("nicht erlaubt", "not allowed"), exact)
+        if (!allowed && android.os.Build.VERSION.SDK_INT >= 26) StatusButton(t("Benachrichtigungen erlauben", "Allow notifications")) {
+            open(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        }
+        if (!battery) {
+            Text(t("Android hält atmeo im Ruhezustand zurück, deshalb kommen Nachrichten manchmal erst beim Öffnen der App. Nimm atmeo von der Akku-Optimierung aus („Nicht optimieren“ bzw. „Nicht eingeschränkt“).",
+                "Android holds atmeo back while the phone is idle, so messages sometimes only arrive when you open the app. Exclude atmeo from battery optimisation (“Don't optimise” or “Unrestricted”)."),
+                color = TextSecondary, fontSize = 12.sp)
+            StatusButton(t("Akku-Einstellung öffnen", "Open battery setting")) { open(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+        if (!exact && android.os.Build.VERSION.SDK_INT >= 31) {
+            Text(t("Mit pünktlichen Weckern kommen Briefing und Erinnerungen auf die Minute.", "With exact alarms, briefing and reminders arrive on the minute."), color = TextSecondary, fontSize = 12.sp)
+            StatusButton(t("Pünktliche Wecker erlauben", "Allow exact alarms")) {
+                open(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${ctx.packageName}")))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusButton(label: String, onClick: () -> Unit) {
+    Text(label, color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
 }

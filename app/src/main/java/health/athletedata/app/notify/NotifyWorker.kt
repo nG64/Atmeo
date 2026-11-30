@@ -78,7 +78,9 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 val known = if (knownDay == today) prefs.getStringSet("n_known_ids", emptySet()).orEmpty() else emptySet()
                 val seeded = prefs.getBoolean("n_seeded", false)
                 // Beim allerersten Lauf nur merken, damit nicht alle heutigen Einheiten auf einmal gemeldet werden.
-                if (seeded) acts.filter { it.id !in known }.forEach { Notifier.show(applicationContext, NotificationPlanner.newActivity(it)) }
+                val fresh = acts.filter { it.id !in known }
+                if (seeded) fresh.forEach { Notifier.show(applicationContext, NotificationPlanner.newActivity(it)) }
+                if (seeded && fresh.isNotEmpty()) Alarms.rememberFound(prefs, now.hour)   // lernt typische Trainingszeiten
                 prefs.edit()
                     .putString("n_known_day", today)
                     .putStringSet("n_known_ids", known + acts.map { it.id })
@@ -193,6 +195,8 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
 
         health.athletedata.app.widget.TodayWidget.refresh(applicationContext)
+        // Nächsten Wecker neu planen (z. B. Morgen-Takt beenden, sobald das Briefing raus ist)
+        Alarms.schedule(applicationContext, s.anyEnabled)
         return Result.success()
     }
 }

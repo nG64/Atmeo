@@ -893,7 +893,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _wake = MutableStateFlow(Bedtime.loadWake(prefs))
     /** Normale Weckzeit für den Schlafenszeit-Tipp. */
     val wake: StateFlow<java.time.LocalTime> = _wake
-    fun saveWake(t: java.time.LocalTime) { Bedtime.saveWake(prefs, t); _wake.value = t }
+    fun saveWake(t: java.time.LocalTime) { Bedtime.saveWake(prefs, t); _wake.value = t; health.athletedata.app.notify.Alarms.schedule(getApplication(), notifySettings.value.anyEnabled) }
 
     private fun loadCalendar() {
         viewModelScope.launch {

@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.14.0 – Benachrichtigungen zeitnah
+
+- Hintergrund-Check per Wecker, auch wenn das Handy ruht (vorher kamen Nachrichten oft erst beim Öffnen der App)
+- Zeitnah: morgens ab der Weckzeit alle 10 min bis zum Briefing, in typischen Trainingszeiten alle 15 min, bei offenen Plan-Einheiten alle 30 min, sonst stündlich
+- Pünktliche Wecker (falls erlaubt), Neustart und App-Update planen alles neu
+- Einstellungen → Benachrichtigungen: Status mit Berechtigung, letztem Check, Akku-Optimierung und pünktlichen Weckern, mit Knöpfen zu den Android-Einstellungen
+
 ## 3.13.0 – Strecke auf der Teilen-Karte
 
 - Teilen einer Einheit mit GPS: Streckenverlauf neben der Distanz, mit Vorschau

@@ -72,7 +72,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 **Rund um die App**
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
-  Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine
+  Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine – zeitnah auch bei ruhendem Handy, mit Status-Anzeige
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
 - Teilen-Karten für Einheiten (mit Streckenverlauf, Start und Ziel ausblendbar), die Woche und das Jahr
 - Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
