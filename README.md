@@ -52,6 +52,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/heute.png" width="220"><br><b>Heute</b><br><sub>Kugeln, Empfehlung, Werte</sub></td><td align="center" valign="top"><img src="screenshots/features/ernaehrung.png" width="220"><br><b>Ernährung</b><br><sub>Energiebilanz, Makros, Mahlzeiten</sub></td><td align="center" valign="top"><img src="screenshots/features/mahlzeit.png" width="220"><br><b>Mahlzeit eintragen</b><br><sub>Favoriten, zuletzt, selbst</sub></td></tr>
   <tr><td align="center" valign="top"><img src="screenshots/features/dein_tag.png" width="220"><br><b>Dein Tag</b><br><sub>Termine, freie Zeit, Bad-Fenster</sub></td><td align="center" valign="top"><img src="screenshots/features/notizen.png" width="220"><br><b>Notizen & Wehwehchen</b><br><sub>Mit Verlauf</sub></td><td align="center" valign="top"><img src="screenshots/features/erholung.png" width="220"><br><b>Erholung nach dem Rennen</b><br><sub>HRV und Ruhepuls</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/rennwoche.png" width="220"><br><b>Rennwoche</b><br><sub>Tapering, Carb-Loading, Packliste, Ablauf</sub></td></tr>
 </table>
 
 </details>
@@ -97,6 +98,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
   <tr><td align="center" valign="top"><img src="screenshots/features/uebersicht.png" width="220"><br><b>Übersicht</b><br><sub>Woche, Sportarten, Plan</sub></td><td align="center" valign="top"><img src="screenshots/features/verteilung.png" width="220"><br><b>Verteilung</b><br><sub>Richtwerte für die Renndistanz</sub></td><td align="center" valign="top"><img src="screenshots/features/bestwerte.png" width="220"><br><b>Bestwerte</b><br><sub>Rad und Laufen</sub></td></tr>
   <tr><td align="center" valign="top"><img src="screenshots/features/bestwerte_schwimmen.png" width="220"><br><b>Schwimmen</b><br><sub>Aus den einzelnen Bahnen</sub></td><td align="center" valign="top"><img src="screenshots/features/kraft.png" width="220"><br><b>Kraft</b><br><sub>Vorschläge fürs nächste Mal</sub></td><td align="center" valign="top"><img src="screenshots/features/koerper.png" width="220"><br><b>Körper</b><br><sub>Gewicht und Watt pro kg</sub></td></tr>
   <tr><td align="center" valign="top"><img src="screenshots/features/strecken.png" width="220"><br><b>Strecken</b><br><sub>Wiederkehrende Runden</sub></td><td align="center" valign="top"><img src="screenshots/features/trends.png" width="220"><br><b>Trends</b><br><sub>3, 6 oder 12 Monate</sub></td><td align="center" valign="top"><img src="screenshots/features/erkenntnisse.png" width="220"><br><b>Erkenntnisse</b><br><sub>Aus deinen eigenen Daten</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/trend_vorjahr.png" width="220"><br><b>Ernährungstrend und Vorjahr</b><br><sub>Mit Monatsbericht</sub></td></tr>
 </table>
 
 </details>
@@ -124,7 +126,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/einheit.png" width="220"><br><b>Einheit</b><br><sub>Kennzahlen und Zonen</sub></td><td align="center" valign="top"><img src="screenshots/features/rueckenwind.png" width="220"><br><b>Wind</b><br><sub>Gegen- und Rückenwind</sub></td><td align="center" valign="top"><img src="screenshots/features/bewerten.png" width="220"><br><b>Bewerten</b><br><sub>Gefühl und Anstrengung</sub></td></tr>
-  <tr><td align="center" valign="top"><img src="screenshots/features/einheit_kraft.png" width="220"><br><b>Kraft</b><br><sub>Übungen und Sätze</sub></td></tr>
+  <tr><td align="center" valign="top"><img src="screenshots/features/einheit_kraft.png" width="220"><br><b>Kraft</b><br><sub>Übungen und Sätze</sub></td><td align="center" valign="top"><img src="screenshots/features/einheit_coaching.png" width="220"><br><b>Intervalle und Verpflegung</b><br><sub>Plan gegen Umsetzung</sub></td></tr>
 </table>
 
 </details>

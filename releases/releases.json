@@ -342,6 +342,34 @@
     "Meals now show protein, carbs and fat as coloured chips – in the colours of the macro bars",
     "Long descriptions are cut to two lines, a tap shows the full text"
    ]
+  },
+  {
+   "version": "3.15.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Rennwoche, Verpflegung im Training & mehr",
+   "changes": [
+    "Rennwoche auf „Heute“: In den 7 Tagen vor dem A-Rennen Tapering-Check, Carb-Loading in Gramm pro Tag, Packliste zum Abhaken und Ablauf am Renntag rückwärts von deiner Startzeit",
+    "Verpflegung im Training: Bei Einheiten ab 90 Minuten siehst du Gramm Kohlenhydrate pro Stunde gegen das Ziel – mit Tipp fürs nächste Mal",
+    "Plan gegen Umsetzung: Bei Intervall-Einheiten wird jede Wiederholung mit dem Zielbereich verglichen (Watt oder Pace), dazu „im Ziel“ und „gleichmäßig“",
+    "Kohlenhydrat-Ampel im Plan: viel, mittel oder wenig pro Tag – am Vortag langer oder harter Einheiten mehr",
+    "Ernährungstrend unter Körper: Bilanz, Gewicht, Eiweiß und Kohlenhydrate pro kg über 8 Wochen",
+    "Vergleich mit derselben Woche im Vorjahr im Wochenrückblick und in der Übersicht",
+    "Monatsbericht als PDF zum Teilen",
+    "App-Icon lange drücken: Favorit eintragen (ohne die App zu öffnen), Mahlzeit eintragen, Wochenrückblick"
+   ],
+   "title_en": "Race week, fueling in training & more",
+   "changes_en": [
+    "Race week on “Today”: in the 7 days before your A race a taper check, carb loading in grams per day, a packing list to tick off and a race-day schedule worked back from your start time",
+    "Fueling in training: for sessions of 90 minutes or more you see grams of carbs per hour against the target – with a tip for next time",
+    "Plan vs. execution: for interval sessions each rep is compared with the target range (watts or pace), plus “on target” and “even”",
+    "Carb traffic light in the plan: high, mid or low per day – more on the day before long or hard sessions",
+    "Nutrition trend under Body: balance, weight, protein and carbs per kg over 8 weeks",
+    "Comparison with the same week last year in the weekly recap and overview",
+    "Monthly report as PDF to share",
+    "Long-press the app icon: log a favourite (without opening the app), log a meal, weekly recap"
+   ]
   }
  ]
 }
