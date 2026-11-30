@@ -410,7 +410,7 @@
   {
    "version": "3.16.2",
    "name": "atmeo",
-   "commit": null,
+   "commit": "b2503d375b0a60e58324f53d20c37cfea13a5ecf",
    "apk": "dist/atmeo.apk",
    "title": "Korrekturen",
    "changes": [
@@ -421,6 +421,20 @@
    "changes_en": [
     "Progress: bests, strength, body, routes, trends and insights no longer loaded since the nutrition tab and showed “Please enter the API key first …” – fixed",
     "The weekly recap opened from the app icon or a notification sat over “Today” instead of in front – fixed"
+   ]
+  },
+  {
+   "version": "3.16.3",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Ernährungstrend sichtbarer",
+   "changes": [
+    "Der Ernährungstrend (Bilanz, Gewicht, Eiweiß und Kohlenhydrate über 8 Wochen) steht jetzt auch unten in „Ernährung → Heute“ – nicht mehr nur hinter dem Knopf „Trend“"
+   ],
+   "title_en": "Nutrition trend easier to find",
+   "changes_en": [
+    "The nutrition trend (balance, weight, protein and carbs over 8 weeks) now also appears at the bottom of “Nutrition → Today” – not only behind the “Trend” button"
    ]
   }
  ]

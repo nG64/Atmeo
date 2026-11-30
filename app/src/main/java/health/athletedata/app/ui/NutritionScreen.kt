@@ -43,7 +43,7 @@ fun NutritionScreen(vm: AppViewModel, modifier: Modifier) {
         openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false })
     val raceWeek by vm.raceWeek.collectAsState()
     val trend by vm.nutritionTrend.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(section) { if (section == 2) vm.loadNutritionTrend() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadNutritionTrend() }
     // Die Ränder der App (Titel- und Navigationsleiste) gelten auch hier
     androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
         NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend)
@@ -63,12 +63,19 @@ fun NutritionContent(
                 0 -> {
                     raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }
                     NutritionToday(ui, today, hour, openExplain)
+                    // Trend auch hier unten, damit er nicht hinter dem Knopf „Trend“ versteckt ist
+                    if (trend.any { it.eaten != null }) NutritionTrendCard(trend, null)
                 }
                 1 -> WeekCarbs(plan, today)
                 else -> {
                     if (trend.none { it.eaten != null }) DarkCard {
-                        Text(t("Für den Trend braucht es ein paar Wochen mit Einträgen.", "The trend needs a few weeks with entries."), color = TextSecondary, fontSize = 13.sp)
-                    } else NutritionTrendCard(trend, null)
+                        Text(t("Noch keine Wochen mit Einträgen. Sobald du Mahlzeiten einträgst, siehst du hier Bilanz, Gewicht, Eiweiß und Kohlenhydrate über 8 Wochen.",
+                            "No weeks with entries yet. Once you log meals you'll see balance, weight, protein and carbs over 8 weeks here."), color = TextSecondary, fontSize = 13.sp)
+                    } else {
+                        NutritionTrendCard(trend, null)
+                        if (trend.count { it.eaten != null } < 3) Text(t("Wenige Wochen mit Einträgen – der Trend wird mit der Zeit aussagekräftiger.",
+                            "Only a few weeks with entries – the trend becomes more meaningful over time."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
