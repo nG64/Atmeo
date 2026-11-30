@@ -329,9 +329,9 @@ private fun Line(label: String, value: String, color: Color) {
 // ---------- Vorjahr und Monatsbericht ----------
 
 @Composable
-fun YearAgoCard(y: YearAgo, week: Int) {
+fun YearAgoCard(y: YearAgo, week: Int, partial: Boolean = false) {
     DarkCard {
-        Caps(t("Vor einem Jahr · KW $week", "A year ago · week $week"))
+        Caps(t("Vor einem Jahr · KW $week", "A year ago · week $week") + if (partial) t(" · Mo bis heute", " · Mon to today") else "")
         Spacer(Modifier.height(6.dp))
         fun pct(a: Double, b: Double) = if (a > 0) ((b / a - 1) * 100).roundToInt() else 0
         @Composable fun row(label: String, a: String, b: String, p: Int?) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -347,14 +347,15 @@ fun YearAgoCard(y: YearAgo, week: Int) {
 }
 
 @Composable
-fun MonthReportRow(label: String, busy: Boolean, onClick: () -> Unit) {
+fun MonthReportRow(label: String, busy: Boolean, error: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(enabled = !busy, onClick = onClick).padding(18.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text("📄", fontSize = 26.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(t("Monatsbericht", "Monthly report"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(if (busy) t("Wird erstellt …", "Creating …") else t("$label als PDF teilen", "Share $label as PDF"), color = TextSecondary, fontSize = 12.sp)
+            Text(if (busy) t("Wird erstellt …", "Creating …") else error ?: t("$label als PDF teilen", "Share $label as PDF"),
+                color = if (!busy && error != null) RecYellow else TextSecondary, fontSize = 12.sp)
         }
         Text("›", color = TextSecondary, fontSize = 24.sp)
     }

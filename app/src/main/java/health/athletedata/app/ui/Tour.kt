@@ -84,7 +84,10 @@ fun TourOverlay(startDelayMs: Long = 700, onDone: () -> Unit) {
         val below = r.bottom < with(density) { 520.dp.toPx() }
         val y = if (below) r.bottom + with(density) { 14.dp.toPx() } else r.top - with(density) { 170.dp.toPx() }
         AnimatedContent(idx, Modifier.offset { IntOffset(0, y.roundToInt()) }.padding(horizontal = 16.dp),
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "tip") { _ ->
+            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "tip") { shown ->
+            // Beim Überblenden den Text der jeweiligen Seite zeigen, nicht zweimal den neuen
+            val (_, title, body) = visible[shown.coerceAtMost(visible.size - 1)]
+            val idx = shown
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TextPrimary).padding(14.dp)) {
                 Text("$title · ${idx + 1}/${visible.size}", color = OnText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(body, color = OnText, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))

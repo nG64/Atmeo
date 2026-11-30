@@ -1441,10 +1441,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadYearAgo() {
         if (_yearAgo.value != null) return
         viewModelScope.launch {
-            val start = Season.monday(java.time.LocalDate.now())
+            val today = java.time.LocalDate.now()
+            val start = Season.monday(today)
             val then = start.minusWeeks(52)
-            val now = runCatching { fetch("week_now", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", start.plusDays(6).toString())) }.getOrNull()
-            val old = runCatching { fetch("week_ago", "get_analytics_summary", JSONObject().put("start", then.toString()).put("end", then.plusDays(6).toString())) }.getOrNull()
+            // Gleich viele Tage vergleichen: Mo bis heute gegen Mo bis zum selben Wochentag im Vorjahr
+            val days = java.time.temporal.ChronoUnit.DAYS.between(start, today)
+            val now = runCatching { fetch("week_now", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", today.toString())) }.getOrNull()
+            val old = runCatching { fetch("week_ago", "get_analytics_summary", JSONObject().put("start", then.toString()).put("end", then.plusDays(days).toString())) }.getOrNull()
             _yearAgo.value = Compare.yearAgo(now, old)
         }
     }
@@ -1452,6 +1455,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Monatsbericht ----------
 
     val monthBusy = MutableStateFlow(false)
+    val monthError = MutableStateFlow<String?>(null)
     fun shareMonthReport(ctx: android.content.Context) {
         if (monthBusy.value) return
         monthBusy.value = true
@@ -1465,7 +1469,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val kg = Nutrition.weight(daily30) ?: (_season.value as? Load.Ok)?.value?.history?.lastOrNull { it.weight != null }?.weight
                 val d = MonthReport.data(m, summary, food, kg) ?: throw McpException(t("Für diesen Monat gibt es noch keine Daten.", "No data for this month yet."))
                 withContext(Dispatchers.IO) { MonthReport.pdf(ctx, d) }
-            }.onSuccess { MonthReport.share(ctx, it) }
+            }.onSuccess { monthError.value = null; runCatching { MonthReport.share(ctx, it) } }
+                .onFailure { monthError.value = (it as? McpException)?.message ?: t("Bericht konnte nicht erstellt werden. Bitte Verbindung prüfen.", "Could not create the report. Please check your connection.") }
             monthBusy.value = false
         }
     }

@@ -259,8 +259,9 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
             options.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { o ->
-                        val preview = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, o.title) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val preview = androidx.compose.runtime.remember(o.title) { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                        androidx.compose.runtime.LaunchedEffect(o.title) {
+                            val img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                 runCatching {
                                     val full = o.render(ctx)
                                     android.graphics.Bitmap.createScaledBitmap(full, 270, 480, true).also { full.recycle() }.let {
@@ -268,6 +269,7 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
                                     }
                                 }.getOrNull()
                             }
+                            preview.value = img
                         }
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {

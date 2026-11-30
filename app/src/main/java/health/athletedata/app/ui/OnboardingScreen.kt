@@ -317,9 +317,9 @@ private fun WelcomeStep(reduce: Boolean) {
             Text("ATHLETE METRICS", color = TextSecondary, fontSize = 11.sp, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(14.dp))
-        AnimatedContent(I18n.lang, fade(1), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "lang") { _ ->
-            Text(t("Training, Erholung, Schlaf und dein Weg zum Zielrennen – aus allen Apps, die du bei athletedata verbunden hast.",
-                "Training, recovery, sleep and your road to race day – from every app you connected in athletedata."),
+        AnimatedContent(I18n.lang, fade(1), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "lang") { lang ->
+            Text(if (lang == "en") "Training, recovery, sleep and your road to race day – from every app you connected in athletedata."
+                else "Training, Erholung, Schlaf und dein Weg zum Zielrennen – aus allen Apps, die du bei athletedata verbunden hast.",
                 color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.width(290.dp))
         }
         Spacer(Modifier.height(16.dp))

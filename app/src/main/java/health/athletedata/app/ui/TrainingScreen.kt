@@ -70,7 +70,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
-                    yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value) { openSport = it }
+                    yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value) { openSport = it }
             }
         }
     }
@@ -81,7 +81,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
 fun TrainingContent(
     data: JSONObject, season: health.athletedata.app.Season? = null,
     onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
-    yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false,
+    yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
     onSport: (String) -> Unit = {},
 ) {
             Column(
@@ -93,8 +93,8 @@ fun TrainingContent(
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, emoji = "🎆")
                 }
                 onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
-                yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())) }
-                onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, it) }
+                yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()), partial = true) }
+                onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, monthError, it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
                 val disc = health.athletedata.app.Progress.disciplines(data)

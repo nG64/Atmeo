@@ -383,7 +383,7 @@ fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> 
 fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         Load.Idle -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.", color = TextSecondary)
+            Text(t("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.", "Please enter your API key in Settings (gear icon) first."), color = TextSecondary)
         }
         Load.Loading -> Skeleton(modifier)
         is Load.Error -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
