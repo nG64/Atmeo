@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.16.3 – Ernährungstrend sichtbarer
+
+- Ernährungstrend zusätzlich unten in „Ernährung → Heute“ (nicht mehr nur hinter dem Knopf „Trend“)
+
 ## 3.16.2 – Korrekturen
 
 - Wochenrückblick vom App-Icon (oder aus der Benachrichtigung) lag über „Heute“ statt im Vordergrund – behoben
