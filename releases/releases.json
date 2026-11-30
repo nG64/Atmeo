@@ -396,7 +396,7 @@
   {
    "version": "3.16.1",
    "name": "atmeo",
-   "commit": null,
+   "commit": "5b2532d8e23d10223b1ed357bcff7eb1965aceb2",
    "apk": "dist/atmeo.apk",
    "title": "Korrektur Ernährungs-Tab",
    "changes": [
@@ -405,6 +405,20 @@
    "title_en": "Nutrition tab fix",
    "changes_en": [
     "Nutrition tab: content ran under the title bar and the navigation bar – now with correct margins"
+   ]
+  },
+  {
+   "version": "3.16.2",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Korrektur Fortschritt",
+   "changes": [
+    "Fortschritt: Bestwerte, Kraft, Körper, Strecken, Trends und Erkenntnisse luden seit dem Ernährungs-Tab nicht mehr und zeigten „Bitte zuerst den API-Key …“ – behoben"
+   ],
+   "title_en": "Progress fix",
+   "changes_en": [
+    "Progress: bests, strength, body, routes, trends and insights no longer loaded since the nutrition tab and showed “Please enter the API key first …” – fixed"
    ]
   }
  ]

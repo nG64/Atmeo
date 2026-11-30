@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.16.2 – Korrektur Fortschritt
+
+- Fortschritt: Bestwerte, Kraft, Körper, Strecken, Trends und Erkenntnisse luden nach dem neuen Ernährungs-Tab nicht mehr („Bitte zuerst den API-Key …“) – behoben
+
 ## 3.16.1 – Korrektur Ernährungs-Tab
 
 - Inhalt lief oben unter die Titelleiste und unten unter die Navigationsleiste – jetzt mit richtigen Rändern
