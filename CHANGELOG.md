@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.14.1 – Makros je Mahlzeit
+
+- Mahlzeiten zeigen Eiweiß, Kohlenhydrate und Fett als farbige Chips
+- Lange Beschreibungen auf zwei Zeilen gekürzt, Tipp zeigt alles
+
 ## 3.14.0 – Benachrichtigungen zeitnah
 
 - Hintergrund-Check per Wecker, auch wenn das Handy ruht (vorher kamen Nachrichten oft erst beim Öffnen der App)
