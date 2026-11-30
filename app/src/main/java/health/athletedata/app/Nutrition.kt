@@ -26,7 +26,8 @@ object Nutrition {
         }
     }
 
-    data class Target(val grams: Double, val reason: String)
+    /** [min] = Untergrenze, unter der es wirklich „zu wenig“ ist (bei Fett 1 g/kg); sonst gilt [grams]. */
+    data class Target(val grams: Double, val reason: String, val min: Double? = null)
 
     data class Day(
         val bmr: Double?,
@@ -154,7 +155,7 @@ object Nutrition {
             ?: bmr?.let { it + (trainingKcal ?: 0.0) + (everyday ?: 0.0) }
         val fat = ownG("fat")?.let { Target(it, t("Dein Ziel", "Your target")) } ?: weightKg?.let { w ->
             val rest = need?.let { (it - (protein?.grams ?: 0.0) * 4 - (carbs?.grams ?: 0.0) * 4) / 9 }
-            Target(max(w, rest ?: w).roundToInt().toDouble(), t("Rest der Kalorien, mindestens 1 g pro kg", "Remaining calories, at least 1 g per kg"))
+            Target(max(w, rest ?: w).roundToInt().toDouble(), t("Rest der Kalorien, mindestens 1 g pro kg", "Remaining calories, at least 1 g per kg"), min = w)
         }
 
         if (meals.isEmpty() && bmr == null && active == null) return null
@@ -217,6 +218,64 @@ object Nutrition {
             val f = fw[start]
             TrendWeek(start, f?.days ?: 0, f?.kcal, burn, f?.protein, f?.carbs, weight)
         }
+    }
+
+    // ---------- Zu wenig / zu viel ----------
+
+    enum class Status { OPEN, LOW, OK, HIGH }
+
+    /** Bewertung erst ab 18 Uhr als „zu wenig“, vorher nur „noch offen“. */
+    fun status(eaten: Double, target: Double, hour: Int, highFactor: Double = 1.3): Status = when {
+        target <= 0 -> Status.OK
+        eaten > target * highFactor -> Status.HIGH
+        eaten >= target * 0.85 -> Status.OK
+        hour >= 18 -> Status.LOW
+        else -> Status.OPEN
+    }
+
+    /** Folgen von zu wenig und zu viel, auf Ausdauersport bezogen. */
+    fun effects(kind: String): Pair<String, String> = when (kind) {
+        "protein" -> t("Muskeln reparieren sich nach harten Einheiten langsamer, Muskelkater hält länger an. Über Wochen baust du Muskulatur ab, das Immunsystem wird schwächer und du hast öfter Hunger.",
+            "Muscles repair more slowly after hard sessions and soreness lasts longer. Over weeks you lose muscle, your immune system weakens and you feel hungry more often.") to
+            t("Für Gesunde meist unproblematisch, aber es verdrängt Kohlenhydrate, die dir dann im Training fehlen. Mehr als etwa 2,5 g pro kg bringen keinen Vorteil. Trink dann genug, bei Nierenerkrankungen ärztlich abklären.",
+                "Usually harmless for healthy people, but it crowds out carbs you then miss in training. More than about 2.5 g per kg brings no benefit. Drink enough; with kidney disease check with a doctor.")
+        "carbs" -> t("Die Glykogenspeicher bleiben halb leer. Harte Intervalle und lange Einheiten fallen schwer, im Extremfall kommt der „Hungerast“. Stresshormone steigen, die Erholung und oft auch der Schlaf werden schlechter.",
+            "Glycogen stores stay half empty. Hard intervals and long sessions get tough, at worst you “bonk”. Stress hormones rise, recovery and often sleep get worse.") to
+            t("Über dem Bedarf wird es als Fett gespeichert. Große Mengen kurz vor oder während der Einheit können den Magen belasten. Ballaststoffreiches direkt vor dem Rennen eher meiden.",
+                "Above your needs it is stored as fat. Large amounts right before or during a session can upset the stomach. Avoid high-fibre food right before a race.")
+        "fat" -> t("Dauerhaft unter etwa 1 g pro kg: Die Vitamine A, D, E und K werden schlechter aufgenommen und Hormone können aus dem Takt geraten. An großen Trainingstagen erreichst du deinen Energiebedarf kaum.",
+            "Long-term below about 1 g per kg: vitamins A, D, E and K are absorbed poorly and hormones can get out of balance. On big training days you can hardly reach your energy needs.") to
+            t("Fett macht lange satt und verdrängt Kohlenhydrate. Kurz vor dem Training liegt es schwer im Magen und verdaut sich langsam.",
+                "Fat keeps you full for long and crowds out carbs. Right before training it sits heavy and digests slowly.")
+        else -> t("Über Tage hinweg sinkt die Leistung, die Erholung dauert länger, du wirst öfter krank und verletzt (z. B. Stressfrakturen), schläfst schlechter und die HRV fällt. Auf Dauer heißt das RED-S: Hormone und Knochen leiden.",
+            "Over days performance drops, recovery takes longer, illness and injuries (e.g. stress fractures) get more likely, sleep worsens and HRV falls. Long-term this is RED-S: hormones and bones suffer.") to
+            t("Über Tage hinweg nimmst du zu, was an Bergen und beim Laufen Watt pro kg kostet. Einzelne Tage mit Überschuss sind normal, etwa nach langen Einheiten.",
+                "Over days you gain weight, which costs watts per kg on climbs and when running. Single days with a surplus are normal, e.g. after long sessions.")
+    }
+
+    /** Hinweis zu deinem Tag, wenn ein Wert deutlich daneben liegt. */
+    fun dayHint(kind: String, d: Day, hour: Int, favorites: List<Favorite> = emptyList()): String? = when (kind) {
+        "protein" -> d.protein?.let { tg ->
+            val open = tg.grams - d.eatenProtein
+            when {
+                status(d.eatenProtein, tg.grams, hour) in setOf(Status.LOW, Status.OPEN) && open >= 20 -> {
+                    val ideas = favorites.filter { it.protein >= 10 }.sortedByDescending { it.protein }.take(2).joinToString(t(" und ", " and ")) { "${it.name} (${it.protein.roundToInt()} g)" }
+                    t("Noch ${open.roundToInt()} g offen.", "${open.roundToInt()} g still to go.") + if (ideas.isNotEmpty()) t(" Zum Beispiel $ideas.", " For example $ideas.") else t(" Zum Beispiel Quark, Joghurt, Eier oder ein Shake.", " For example quark, yoghurt, eggs or a shake.")
+                }
+                status(d.eatenProtein, tg.grams, hour) == Status.HIGH -> t("Heute schon reichlich Eiweiß – beim Abendessen lieber Kohlenhydrate und Gemüse.", "Plenty of protein today already – go for carbs and vegetables at dinner.")
+                else -> null
+            }
+        }
+        "carbs" -> d.carbs?.let { tg ->
+            val open = tg.grams - d.eatenCarbs
+            if (status(d.eatenCarbs, tg.grams, hour) == Status.LOW && open >= 50)
+                (d.tip?.takeIf { it.contains(t("Morgen", "Tomorrow")) } ?: t("Heute fehlen noch etwa ${((open / 10).roundToInt() * 10)} g. Leere Speicher machen die nächste Einheit schwer – Reis, Nudeln, Brot oder Obst helfen.",
+                    "About ${((open / 10).roundToInt() * 10)} g still missing today. Empty stores make the next session hard – rice, pasta, bread or fruit help."))
+            else null
+        }
+        "fat" -> d.fat?.let { tg -> if (status(d.eatenFat, tg.grams, hour, 1.4) == Status.HIGH) t("Viel Fett heute – das macht satt und lässt weniger Platz für Kohlenhydrate.", "Lots of fat today – it fills you up and leaves less room for carbs.") else null }
+        else -> d.need?.let { n -> if (hour >= 20 && n - d.eatenKcal > 800) t("Noch ${String.format(I18n.locale, "%,d", (n - d.eatenKcal).roundToInt())} kcal offen. Ein Tag ist kein Problem, über mehrere Tage leidet die Erholung.",
+            "${String.format(I18n.locale, "%,d", (n - d.eatenKcal).roundToInt())} kcal still open. One day is fine, over several days recovery suffers.") else null }
     }
 
     enum class CarbLevel { LOW, MID, HIGH }

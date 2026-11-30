@@ -821,9 +821,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (stale("season", 60)) loadSeason(force = true)
             }
             1 -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
-            2 -> loadSleep(force = stale("sleep", 10))
-            3 -> loadProgress(force = stale("progress_${progressSection.value}", 15))
-            4 -> loadTools()
+            2 -> { if (_today.value is Load.Idle) loadToday() else loadNutrition() }
+            3 -> loadSleep(force = stale("sleep", 10))
+            4 -> loadProgress(force = stale("progress_${progressSection.value}", 15))
         }
     }
 
@@ -1304,9 +1304,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // kcal der weiteren Einheiten des Tages (die Haupteinheit liefert sie schon mit)
             val others = (_today.value as? Load.Ok)?.value?.activities?.optJSONArray("other_activities_on_date")
             val ids = (0 until (others?.length() ?: 0)).mapNotNull { others!!.optJSONObject(it)?.optString("source_activity_id")?.takeIf { s -> s.isNotBlank() } }.take(4)
-            val kcal = ids.map { id -> async { id to runCatching {
-                (cached("kcal_$id")?.first ?: fetch("kcal_$id", "get_activity_detail", JSONObject().put("source_activity_id", id))).optDouble("energy_kcal")
-            }.getOrNull()?.takeIf { !it.isNaN() } } }.awaitAll().mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+            // Details der weiteren Einheiten: kcal für die Energiebilanz, Puls/Watt/Last für die Liste auf „Heute“
+            val details = ids.map { id -> async { id to runCatching {
+                cached("kcal_$id")?.first?.takeIf { it.optJSONObject("activity")?.has("avgHr") == true || it.has("energy_kcal") }
+                    ?: fetch("kcal_$id", "get_activity_detail", JSONObject().put("source_activity_id", id))
+            }.getOrNull() } }.awaitAll().mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+            _sessionDetails.value = details
+            val kcal = details.mapNotNull { (k, v) -> v.optDouble("energy_kcal").takeIf { !it.isNaN() }?.let { k to it } }.toMap()
             daily30 = daily.await() ?: cached("daily30")?.first
             build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily30, kcal)
             buildRaceWeek()
@@ -1327,6 +1331,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var daily30: JSONObject? = null
+    private val _sessionDetails = MutableStateFlow<Map<String, JSONObject>>(emptyMap())
+    /** get_activity_detail der weiteren Einheiten von heute (nach Quell-ID). */
+    val sessionDetails: StateFlow<Map<String, JSONObject>> = _sessionDetails
 
     // ---------- Rennwoche ----------
 

@@ -380,6 +380,15 @@ class ScreenshotTest {
         saveBitmap("64c_teilen_jahr_kompakt", Share.year(ctx, y, WeekStyle.COMPACT))
     }
 
+    @Test fun nutritionTab() {
+        val day = NutritionTest.day()
+        val favs = listOf(Nutrition.Favorite("Proteinshake", 120.0, 23.0, 2.0, 2.0))
+        val ui = health.athletedata.app.ui.NutritionUi(day, Nutrition.recent(NutritionTest.log(), NutritionTest.today), favs)
+        shot("71_ernaehrung_tab") { health.athletedata.app.ui.NutritionContent(0, {}, ui, NutritionTest.plan(), today = NutritionTest.today, hour = 19, openExplain = "carbs") }
+        shot("72_ernaehrung_woche") { health.athletedata.app.ui.NutritionContent(1, {}, ui, planData().let { p -> JSONObject().put("sessions", org.json.JSONArray(p.sessions)) }, today = fixedToday) }
+        shot("73_heute_ernaehrung_zeile") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionSummaryRow(day) {} } }
+    }
+
     @Test fun coaching() {
         val c = CoachingTest
         val rw = health.athletedata.app.ui.RaceWeekUi(c.race, 4, RaceWeek.taper(c.daily(), c.plan(), c.race.date, c.today),

@@ -85,7 +85,7 @@ private fun trendLabel(s: String?) = when (s) {
 }
 
 @Composable
-fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
+fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = {}) {
     val state by vm.today.collectAsState()
     // Geöffnete Einheit: "id|quelle|plantitel"
     var open by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +132,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 nutrition = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
                     onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
                     openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false }),
+                onNutrition = onNutrition,
+                sessionDetails = vm.sessionDetails.collectAsState().value,
                 raceWeek = vm.raceWeek.collectAsState().value.also { androidx.compose.runtime.LaunchedEffect(season) { vm.buildRaceWeek() } },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
@@ -165,6 +167,8 @@ fun TodayContent(
     notes: NotesUi? = null,
     nutrition: NutritionUi? = null,
     raceWeek: RaceWeekUi? = null,
+    onNutrition: () -> Unit = {},
+    sessionDetails: Map<String, JSONObject> = emptyMap(),
     vacationUntil: java.time.LocalDate? = null,
     recovery: health.athletedata.app.RaceReport.Recovery? = null,
 ) {
@@ -180,9 +184,9 @@ fun TodayContent(
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
             androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }
             data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
-            SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan)
+            SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
             DayPlanCard(calendar, data.plan, pool, today)
-            NutritionCard(nutrition, today = today)
+            NutritionSummaryRow(nutrition?.day, onNutrition)
             NotesCard(notes, today)
             MilestonesCard(milestones)
             KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
@@ -390,7 +394,13 @@ data class Session(
 
 private fun prettyDistance(d: String?) = d?.replace(".", ",")?.replace(Regex("(\\d)(km|m)$"), "$1 $2")
 
-private fun sessionsOf(json: JSONObject?): List<Session> {
+private fun extraOf(a: JSONObject?) = listOfNotNull(
+    a?.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
+    a?.num("avgPower")?.let { "Ø ${it.fmt()} W" },
+    a?.num("trainingLoad")?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
+).joinToString(" · ").ifEmpty { null }
+
+private fun sessionsOf(json: JSONObject?, details: Map<String, JSONObject> = emptyMap()): List<Session> {
     val a = json?.optJSONObject("activity") ?: return emptyList()
     val today = java.time.LocalDate.now().toString()
     if (a.str("date") != null && a.str("date") != today) return emptyList()
@@ -398,11 +408,7 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
         id = a.str("sourceActivityId"), source = a.str("source"), sport = a.str("sportType") ?: "",
         name = a.str("name") ?: "", minutes = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60),
         distance = prettyDistance(a.str("distanceDisplay")),
-        extra = listOfNotNull(
-            a.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
-            a.num("avgPower")?.let { "Ø ${it.fmt()} W" },
-            a.num("trainingLoad")?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
-        ).joinToString(" · ").ifEmpty { null },
+        extra = extraOf(a),
     )
     val others = json.optJSONArray("other_activities_on_date")
     val rest = (0 until (others?.length() ?: 0)).map { i ->
@@ -410,7 +416,8 @@ private fun sessionsOf(json: JSONObject?): List<Session> {
         Session(
             id = o.str("source_activity_id"), source = o.str("source"), sport = o.str("sport_type") ?: "",
             name = o.str("name") ?: "", minutes = durationToMin(o.str("duration_display")),
-            distance = prettyDistance(o.str("distance_display")), extra = null,
+            distance = prettyDistance(o.str("distance_display")),
+            extra = extraOf(o.str("source_activity_id")?.let { details[it]?.optJSONObject("activity") }),
         )
     }
     return listOf(main) + rest
@@ -449,10 +456,10 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
 @Composable
 private fun SessionsCard(
     activities: JSONObject?, plan: JSONObject?, refreshing: Boolean,
-    onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {},
+    onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {}, details: Map<String, JSONObject> = emptyMap(),
 ) {
     val today = java.time.LocalDate.now().toString()
-    val sessions = sessionsOf(activities)
+    val sessions = sessionsOf(activities, details)
     val planned = plan?.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
     val todayPlan = planned.filter { it.str("date") == today }
     val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }

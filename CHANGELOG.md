@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.16.0 – Eigener Ernährungs-Tab
+
+- Neuer Tab „Ernährung“ mit Heute, Woche (Kohlenhydrat-Plan) und Trend; auf „Heute“ nur noch eine kurze Zeile
+- Status je Nährstoff (noch offen, zu wenig, passt, viel) und aufklappbar: Folgen von zu wenig und zu viel, mit Hinweis zu deinem Tag
+- Tools sind jetzt ein Untermenü in den Einstellungen („Alle Server-Funktionen“)
+- Einheiten heute: auch weitere Einheiten zeigen Puls, Watt und Last
+
 ## 3.15.0 – Rennwoche, Verpflegung im Training & mehr
 
 - Rennwoche auf „Heute“ (7 Tage vor dem A-Rennen): Tapering-Check, Carb-Loading, Packliste zum Abhaken, Ablauf am Renntag

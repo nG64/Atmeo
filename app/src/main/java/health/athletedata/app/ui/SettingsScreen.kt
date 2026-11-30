@@ -76,9 +76,10 @@ fun SettingsDialog(
     lockAvailable: Boolean = false,
     lock: Boolean = false,
     onLock: (Boolean) -> Unit = {},
+    onTools: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools)
     }
 }
 
@@ -101,6 +102,7 @@ fun SettingsContent(
     lockAvailable: Boolean = false,
     lock: Boolean = false,
     onLock: (Boolean) -> Unit = {},
+    onTools: (() -> Unit)? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -276,6 +278,17 @@ fun SettingsContent(
                             Caps(t("Datenschutz", "Privacy"))
                             ToggleRow(t("App-Sperre", "App lock"), t("Beim Öffnen mit Fingerabdruck, Gesicht oder Geräte-PIN entsperren. Inhalte erscheinen dann auch nicht in der App-Übersicht.",
                                 "Unlock with fingerprint, face or device PIN when opening. Content is then also hidden in the recent-apps view."), lk) { lk = it; onLock(it) }
+                        }
+                    }
+
+                    onTools?.let { open ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = open).padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(t("Tools von athletedata ausprobieren", "Try athletedata's tools"), color = TextSecondary, fontSize = 12.sp)
+                            }
+                            Text("›", color = TextSecondary, fontSize = 24.sp)
                         }
                     }
 

@@ -107,6 +107,20 @@ class NutritionTest {
         assertEquals(listOf(1120.0, 210.0), s.map { it.kcal })
     }
 
+    @Test fun statusAndHints() {
+        assertEquals(Nutrition.Status.OPEN, Nutrition.status(60.0, 136.0, 12))
+        assertEquals(Nutrition.Status.LOW, Nutrition.status(60.0, 136.0, 19))
+        assertEquals(Nutrition.Status.OK, Nutrition.status(120.0, 136.0, 19))
+        assertEquals(Nutrition.Status.HIGH, Nutrition.status(200.0, 136.0, 10))
+        val d = day()
+        val favs = listOf(Nutrition.Favorite("Proteinshake", 120.0, 23.0, 2.0, 2.0))
+        assertTrue(Nutrition.dayHint("protein", d, 19, favs)!!.contains("Proteinshake (23 g)"))
+        assertTrue(Nutrition.dayHint("carbs", d, 19)!!.startsWith("Morgen 3:00 h Rad"))   // Tipp für morgen hat Vorrang
+        assertNull(Nutrition.dayHint("carbs", d, 12))                                    // vor 18 Uhr nur „noch offen“
+        val (low, high) = Nutrition.effects("carbs")
+        assertTrue(low.contains("Glykogen") && high.contains("Fett"))
+    }
+
     @Test fun entryArgs() {
         val a = Nutrition.entryArgs(Nutrition.Favorite("Shake", 120.0, 23.0, 2.0, 2.0), "snack")
         assertEquals("snack", a.getString("meal_type")); assertEquals(23.0, a.getDouble("protein_grams"), 0.01)

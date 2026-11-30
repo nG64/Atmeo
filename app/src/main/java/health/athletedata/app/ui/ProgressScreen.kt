@@ -86,9 +86,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                 3 -> {
                     val s by vm.season.collectAsState(); val perf by vm.perf.collectAsState(); val target by vm.weightTarget.collectAsState()
                     LaunchedEffect(Unit) { vm.loadPerf() }
-                    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadNutritionTrend() }
-                    val trend by vm.nutritionTrend.collectAsState()
-                    LoadContent(s, Modifier, { vm.loadProgress(true); vm.loadNutritionTrend(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget, trend) }
+                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
                 }
                 4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
                 6 -> {
@@ -325,7 +323,6 @@ fun BodyContent(s: Season, ftp: Double? = null, target: Pair<Double, Double>? = 
         Weekly(m, avg { it.weight }, avg { it.restingHr }, avg { it.hrv })
     }.takeLast(13)
     PowerToWeightCard(weeks.map { it.weight }, s.history.lastOrNull { it.weight != null }?.weight, ftp, target, onTarget)
-    NutritionTrendCard(trend, s.history.lastOrNull { it.weight != null }?.weight)
     // Nur jede vierte Woche beschriften, damit es lesbar bleibt
     val labels = weeks.mapIndexed { i, w -> if ((weeks.size - 1 - i) % 4 == 0) "${w.monday.dayOfMonth}.${w.monday.monthValue}." else "" }
     val lastWeight = s.history.lastOrNull { it.weight != null }

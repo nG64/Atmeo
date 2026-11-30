@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -54,8 +55,8 @@ class LandingShots {
     }
 
     private val tabs get() = listOf(
-        t("Heute", "Today") to Icons.Filled.FavoriteBorder, "Plan" to Icons.Filled.CalendarMonth, t("Schlaf", "Sleep") to Icons.Filled.Bedtime,
-        t("Fortschritt", "Progress") to Icons.Filled.ShowChart, "Tools" to Icons.Filled.Apps,
+        t("Heute", "Today") to Icons.Filled.FavoriteBorder, "Plan" to Icons.Filled.CalendarMonth, t("Ernährung", "Nutrition") to Icons.Filled.Restaurant,
+        t("Schlaf", "Sleep") to Icons.Filled.Bedtime, t("Fortschritt", "Progress") to Icons.Filled.ShowChart,
     )
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -106,7 +107,7 @@ class LandingShots {
     /** Große Systemschrift (130 %): nichts darf abgeschnitten werden. */
     @Test fun bigFont() {
         big = true
-        try { today("big_1_heute"); phone("big_3_schlaf", 2) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) } }
+        try { today("big_1_heute"); phone("big_3_schlaf", 3) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) } }
             phone("big_5_saison", 0, "Saison") { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
         } finally { big = false }
     }
@@ -154,11 +155,11 @@ class LandingShots {
         }
     }
 
-    @Test fun schlaf() = phone("3_schlaf", 2) { m ->
+    @Test fun schlaf() = phone("3_schlaf", 3) { m ->
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) }
     }
 
-    @Test fun fortschritt() = phone("4_fortschritt", 3) { m ->
+    @Test fun fortschritt() = phone("4_fortschritt", 4) { m ->
         androidx.compose.foundation.layout.Box(m) {
             health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {})
         }
@@ -174,7 +175,7 @@ class LandingShots {
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.ActivityContent(json("ride_detail.json")) }
     }
 
-    @Test fun trends() = phone("7_trends", 3) { m ->
+    @Test fun trends() = phone("7_trends", 4) { m ->
         val rows = org.json.JSONArray()
         val start = LocalDate.now().minusDays(200)
         for (i in 0 until 200) rows.put(JSONObject().put("date", start.plusDays(i.toLong()).toString())
@@ -191,7 +192,12 @@ class LandingShots {
         }
     }
 
-    @Test fun tools() = phone("9_tools", 4) { m ->
+    @Test fun ernaehrung() = phone("10_ernaehrung", 2) { m ->
+        val ui = health.athletedata.app.ui.NutritionUi(NutritionTest.day(), emptyList(), listOf(Nutrition.Favorite("Proteinshake", 120.0, 23.0, 2.0, 2.0)))
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.NutritionContent(0, {}, ui, NutritionTest.plan(), today = NutritionTest.today, hour = 19) }
+    }
+
+    @Test fun tools() = phone("9_tools", 0, "Alle Server-Funktionen") { m ->
         val tools = res("tools.txt").trim().split(Regex("\\s+")).map { ToolInfo(it, "", null) }
         androidx.compose.foundation.layout.Box(m) {
             health.athletedata.app.ui.ToolsList(ToolsData(tools, setOf("garmin", "google_calendar", "google_health", "hevy", "rouvy", "whoop", "withings")),

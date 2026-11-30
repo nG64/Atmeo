@@ -1,0 +1,122 @@
+package health.athletedata.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.AppViewModel
+import health.athletedata.app.Load
+import health.athletedata.app.Nutrition
+import health.athletedata.app.t
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Eigener Tab „Ernährung“: Heute, Woche (Kohlenhydrat-Plan) und Trend. */
+@Composable
+fun NutritionScreen(vm: AppViewModel, modifier: Modifier) {
+    var section by rememberSaveable { mutableIntStateOf(0) }
+    val today by vm.today.collectAsState()
+    val ui = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
+        onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
+        openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false })
+    val raceWeek by vm.raceWeek.collectAsState()
+    val trend by vm.nutritionTrend.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(section) { if (section == 2) vm.loadNutritionTrend() }
+    NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend)
+}
+
+@Composable
+fun NutritionContent(
+    section: Int, onSection: (Int) -> Unit, ui: NutritionUi, plan: JSONObject?,
+    raceWeek: RaceWeekUi? = null, trend: List<Nutrition.TrendWeek> = emptyList(),
+    today: LocalDate = LocalDate.now(), hour: Int = java.time.LocalTime.now().hour, openExplain: String? = null,
+) {
+    Column(Modifier.fillMaxSize()) {
+        ChipRow(listOf(0 to t("Heute", "Today"), 1 to t("Woche", "Week"), 2 to "Trend"), section, onSection)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (section) {
+                0 -> {
+                    raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }
+                    NutritionToday(ui, today, hour, openExplain)
+                }
+                1 -> WeekCarbs(plan, today)
+                else -> {
+                    if (trend.none { it.eaten != null }) DarkCard {
+                        Text(t("Für den Trend braucht es ein paar Wochen mit Einträgen.", "The trend needs a few weeks with entries."), color = TextSecondary, fontSize = 13.sp)
+                    } else NutritionTrendCard(trend, null)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun CarbLoadCard(rw: RaceWeekUi, today: LocalDate) {
+    DarkCard {
+        Caps(t("Carb-Loading · ${rw.race.name}", "Carb loading · ${rw.race.name}"))
+        Spacer(Modifier.height(6.dp))
+        rw.carbLoad.forEach { (d, g) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, health.athletedata.app.I18n.locale) + " · 10 g/kg",
+                    color = if (d == today) RecGreen else TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("$g g", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Kohlenhydrat-Plan der nächsten 7 Tage aus dem Trainingsplan. */
+@Composable
+fun WeekCarbs(plan: JSONObject?, today: LocalDate) {
+    val arr = plan?.optJSONArray("sessions")
+    val sessions = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+    fun day(d: LocalDate) = sessions.filter { it.optString("date") == d.toString() && it.optString("sport") != "Rest" }
+    fun mins(d: LocalDate) = day(d).sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
+    DarkCard {
+        Caps(t("Kohlenhydrate · nächste 7 Tage", "Carbs · next 7 days"))
+        Spacer(Modifier.height(6.dp))
+        (0..6).map { today.plusDays(it.toLong()) }.forEach { d ->
+            val hard = day(d.plusDays(1)).any { s -> health.athletedata.app.Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
+            val (lv, g, why) = Nutrition.carbLevel(mins(d), mins(d.plusDays(1)), hard)
+            val what = day(d).joinToString(" + ") { it.optString("title").substringBefore(" – ").take(28) }.ifBlank { t("Ruhetag", "Rest day") }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text((if (d == today) t("Heute", "Today") else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, health.athletedata.app.I18n.locale)) +
+                        " · " + Workout2.duration(mins(d)), color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(what + if (why) t(" · morgen viel", " · big day tomorrow") else "", color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                }
+                CarbPill(lv, g, why)
+            }
+        }
+        Text(t("Am Vortag langer oder harter Einheiten mehr, an Ruhetagen weniger. Die Verpflegung während langer Einheiten siehst du bei der jeweiligen Einheit.",
+            "More on the day before long or hard sessions, less on rest days. Fueling during long sessions is shown with each session."),
+            color = TextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+private object Workout2 {
+    fun duration(min: Double) = if (min <= 0) "–" else if (min < 60) "${min.toInt()} min" else "${(min / 60).toInt()}:${"%02d".format((min % 60).toInt())} h"
+}
