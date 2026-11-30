@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,7 +78,18 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
         val fb by vm.feedback.collectAsState()
         LaunchedEffect(id) { vm.resetFeedback() }
         LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) {
-            ActivityContent(it, planTitle, feedback = fb) { rpe, feel ->
+            val act = it.optJSONObject("activity")
+            val plan = remember(it) { vm.planFor(act) }
+            LaunchedEffect(it) {
+                act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
+                if (plan != null) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec")) }
+            }
+            val food by vm.sessionFood.collectAsState()
+            val streams by vm.intervalStreams.collectAsState()
+            val perf by vm.perf.collectAsState()
+            val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
+            val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -215,6 +227,8 @@ fun ActivityContent(
     json: JSONObject,
     planTitle: String? = null,
     feedback: health.athletedata.app.Load<String> = health.athletedata.app.Load.Idle,
+    fuel: health.athletedata.app.TrainingFuel.Eval? = null,
+    intervals: health.athletedata.app.Intervals.Result? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -248,6 +262,8 @@ fun ActivityContent(
         }
 
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
+        intervals?.let { IntervalCard(it) }
+        fuel?.let { TrainingFuelCard(it) }
 
         // Kennzahlen
         val stats = buildList {

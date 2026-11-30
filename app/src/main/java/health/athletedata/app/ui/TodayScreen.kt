@@ -132,6 +132,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier) {
                 nutrition = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
                     onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
                     openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false }),
+                raceWeek = vm.raceWeek.collectAsState().value.also { androidx.compose.runtime.LaunchedEffect(season) { vm.buildRaceWeek() } },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
                 recovery = (season as? health.athletedata.app.Load.Ok)?.value?.recentRaces?.takeIf { it.isNotEmpty() }?.let { races ->
@@ -163,6 +164,7 @@ fun TodayContent(
     onMetric: (KeyMetric) -> Unit = {},
     notes: NotesUi? = null,
     nutrition: NutritionUi? = null,
+    raceWeek: RaceWeekUi? = null,
     vacationUntil: java.time.LocalDate? = null,
     recovery: health.athletedata.app.RaceReport.Recovery? = null,
 ) {
@@ -173,6 +175,7 @@ fun TodayContent(
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
             warning?.let { WarningBanner(it) }
+            raceWeek?.let { RaceWeekCards(it, today) }
             recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
             androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }

@@ -101,6 +101,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         appPrefs(this).edit().remove("claude_key").apply()
         java.io.File(filesDir, "coach_chat.json").delete()
         health.athletedata.app.notify.Notifier.createChannels(this)
+        Shortcuts.update(this)
         health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
         setContent {
             AthleteTheme {

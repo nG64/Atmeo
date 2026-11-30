@@ -1177,7 +1177,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrNull()
                 val sleep = runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull()
                 val pmc = runCatching { fetch("pmc", "get_pmc_status") }.getOrNull()
-                recapOf(summary, sessions, sleep, pmc, start).also {
+                val old = runCatching { fetch("recap_week_ago", "get_analytics_summary", JSONObject().put("start", start.minusWeeks(52).toString())
+                    .put("end", start.minusWeeks(52).plusDays(6).toString())) }.getOrNull()
+                recapOf(summary, sessions, sleep, pmc, start).let { r ->
+                    Compare.yearAgo(summary, old)?.let { y -> r.copy(pages = r.pages + Compare.page(y, start.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()))) } ?: r
+                }.also {
                     if (it.pages.isEmpty()) throw McpException(t("Für diese Woche gibt es noch keine Daten.", "There is no data for this week yet."))
                 }
             }.onSuccess { _recap.value = Load.Ok(it) }
@@ -1303,7 +1307,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val kcal = ids.map { id -> async { id to runCatching {
                 (cached("kcal_$id")?.first ?: fetch("kcal_$id", "get_activity_detail", JSONObject().put("source_activity_id", id))).optDouble("energy_kcal")
             }.getOrNull()?.takeIf { !it.isNaN() } } }.awaitAll().mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
-            build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily.await() ?: cached("daily30")?.first, kcal)
+            daily30 = daily.await() ?: cached("daily30")?.first
+            build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily30, kcal)
+            buildRaceWeek()
         }
     }
 
@@ -1311,6 +1317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logFood(f: Nutrition.Favorite, mealType: String, favorite: Boolean, onDone: (Boolean) -> Unit = {}) {
         if (favorite && favorites.value.none { it.name.equals(f.name, true) }) {
             favorites.value = favorites.value + f; Nutrition.saveFavorites(prefs, favorites.value)
+            Shortcuts.update(getApplication())
         }
         viewModelScope.launch {
             val ok = runCatching { client.callTool("food_log_entry", Nutrition.entryArgs(f, mealType)) }.isSuccess
@@ -1319,7 +1326,139 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun removeFavorite(f: Nutrition.Favorite) { favorites.value = favorites.value - f; Nutrition.saveFavorites(prefs, favorites.value) }
+    private var daily30: JSONObject? = null
+
+    // ---------- Rennwoche ----------
+
+    private val _raceWeek = MutableStateFlow<health.athletedata.app.ui.RaceWeekUi?>(null)
+    val raceWeek: StateFlow<health.athletedata.app.ui.RaceWeekUi?> = _raceWeek
+
+    fun buildRaceWeek() {
+        val s = (_season.value as? Load.Ok)?.value
+        val today = java.time.LocalDate.now()
+        if (s == null || !RaceWeek.active(s.raceDate, today)) { _raceWeek.value = null; return }
+        val race = Race(s.raceName, s.raceDate, "A", s.raceType)
+        val td = (_today.value as? Load.Ok)?.value
+        val kg = Nutrition.weight(daily30) ?: s.history.lastOrNull { it.weight != null }?.weight
+        val start = RaceWeek.startTime(prefs, race)
+        val w = weatherFor(race)
+        _raceWeek.value = health.athletedata.app.ui.RaceWeekUi(
+            race, RaceWeek.daysTo(race.date, today), RaceWeek.taper(daily30, td?.plan, race.date, today),
+            RaceWeek.carbLoading(race.date, kg), _nutrition.value?.eatenCarbs,
+            RaceWeek.defaultItems(race) + RaceWeek.custom(prefs), RaceWeek.checked(prefs, race),
+            onToggle = { id -> val c = RaceWeek.checked(prefs, race); RaceWeek.setChecked(prefs, race, if (id in c) c - id else c + id); buildRaceWeek() },
+            onAdd = { txt -> RaceWeek.addCustom(prefs, txt); buildRaceWeek() },
+            start = start, onStart = { t -> RaceWeek.setStartTime(prefs, race, t); buildRaceWeek() },
+            timeline = start?.let { RaceWeek.timeline(it, race, kg) }.orEmpty(),
+            weather = t("${if (w.forecast) "Vorhersage" else "Erwartet"}: ${Math.round(w.tempC)} °C", "${if (w.forecast) "Forecast" else "Expected"}: ${Math.round(w.tempC)} °C") + (w.place?.let { " · $it" } ?: ""),
+        )
+    }
+
+    // ---------- Einheit: Verpflegung und Intervalle ----------
+
+    private val _sessionFood = MutableStateFlow<Map<String, JSONObject>>(emptyMap())
+    val sessionFood: StateFlow<Map<String, JSONObject>> = _sessionFood
+    fun loadSessionFood(date: String) {
+        if (_sessionFood.value.containsKey(date)) return
+        viewModelScope.launch {
+            val r = runCatching { fetch("food_$date", "food_log_get", JSONObject().put("start_date", date).put("end_date", date)
+                .put("timezone", java.time.ZoneId.systemDefault().id).put("detail", "full")) }.getOrNull() ?: cached("food_$date")?.first
+            if (r != null) _sessionFood.value = _sessionFood.value + (date to r)
+        }
+    }
+
+    private val _intervalStreams = MutableStateFlow<Map<String, JSONObject>>(emptyMap())
+    val intervalStreams: StateFlow<Map<String, JSONObject>> = _intervalStreams
+    fun loadIntervalStream(id: String, source: String?, durationSec: Double?) {
+        if (_intervalStreams.value.containsKey(id)) return
+        viewModelScope.launch {
+            val args = JSONObject().put("source_activity_id", id).put("channels", "watts,velocity")
+                .put("sample_seconds", ((durationSec ?: 3600.0) / 900).toInt().coerceIn(2, 10))
+            if (source != null) args.put("source", source)
+            runCatching { client.callTool("get_activity_stream", args) }.getOrNull()?.let { _intervalStreams.value = _intervalStreams.value + (id to it) }
+        }
+    }
+
+    /** Geplante Einheit zur Aktivität: verknüpft oder gleicher Tag und Sport mit Intervallen. */
+    fun planFor(activity: JSONObject?): JSONObject? {
+        val a = activity ?: return null
+        val sessions = listOfNotNull((_today.value as? Load.Ok)?.value?.plan, (_plan.value as? Load.Ok)?.value?.let { JSONObject().put("sessions", JSONArray(it.sessions)) })
+            .flatMap { p -> p.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty() }
+        val id = a.optString("sourceActivityId")
+        return sessions.firstOrNull { it.optString("linkedActivityId") == id && id.isNotBlank() }
+            ?: sessions.firstOrNull { it.optString("date") == a.optString("date") && it.optString("sport").equals(a.optString("sportType"), true) &&
+                (it.optJSONObject("workoutBlocks")?.toString()?.contains("interval") == true) }
+    }
+
+    fun ftp(): Double? = TriEstimate.ftp(_perf.value)
+
+    // ---------- Ernährungstrend ----------
+
+    private val _nutritionTrend = MutableStateFlow<List<Nutrition.TrendWeek>>(emptyList())
+    val nutritionTrend: StateFlow<List<Nutrition.TrendWeek>> = _nutritionTrend
+    fun loadNutritionTrend(force: Boolean = false) {
+        if (!force && _nutritionTrend.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            val from = today.minusWeeks(8).minusDays(today.dayOfWeek.value.toLong() - 1)
+            fun publish(food: JSONObject?, rows: List<JSONObject>) { _nutritionTrend.value = Nutrition.trend(food, rows, 8, today) }
+            val cf = cached("food_weeks")?.first; val cd = cached("daily_56")?.first
+            if (cf != null) publish(cf, cd?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty())
+            val food = runCatching { fetch("food_weeks", "food_log_get", JSONObject().put("start_date", from.toString()).put("end_date", today.toString())
+                .put("aggregate", "weekly").put("timezone", java.time.ZoneId.systemDefault().id)) }.getOrNull() ?: cf
+            // Tageswerte: mehrere Seiten (je ca. 3 Wochen)
+            val rows = mutableListOf<JSONObject>()
+            var cursor: String? = null
+            for (i in 0 until 4) {
+                val args = JSONObject().put("start", from.toString()).put("end", today.toString())
+                cursor?.let { args.put("cursor", it) }
+                val r = runCatching { client.callTool("get_daily_metrics", args) }.getOrNull() ?: break
+                r.optJSONArray("rows")?.let { a -> for (j in 0 until a.length()) rows += a.getJSONObject(j) }
+                cursor = r.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" } ?: break
+            }
+            if (rows.isNotEmpty()) withContext(Dispatchers.IO) { cache.put("daily_56", JSONObject().put("rows", JSONArray(rows)).toString()) }
+            publish(food, rows.ifEmpty { cd?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() })
+        }
+    }
+
+    // ---------- Vorjahr ----------
+
+    private val _yearAgo = MutableStateFlow<YearAgo?>(null)
+    val yearAgo: StateFlow<YearAgo?> = _yearAgo
+    /** Laufende Woche gegen dieselbe Kalenderwoche im Vorjahr. */
+    fun loadYearAgo() {
+        if (_yearAgo.value != null) return
+        viewModelScope.launch {
+            val start = Season.monday(java.time.LocalDate.now())
+            val then = start.minusWeeks(52)
+            val now = runCatching { fetch("week_now", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", start.plusDays(6).toString())) }.getOrNull()
+            val old = runCatching { fetch("week_ago", "get_analytics_summary", JSONObject().put("start", then.toString()).put("end", then.plusDays(6).toString())) }.getOrNull()
+            _yearAgo.value = Compare.yearAgo(now, old)
+        }
+    }
+
+    // ---------- Monatsbericht ----------
+
+    val monthBusy = MutableStateFlow(false)
+    fun shareMonthReport(ctx: android.content.Context) {
+        if (monthBusy.value) return
+        monthBusy.value = true
+        viewModelScope.launch {
+            val m = MonthReport.defaultMonth(java.time.LocalDate.now())
+            val end = minOf(m.atEndOfMonth(), java.time.LocalDate.now())
+            runCatching {
+                val summary = fetch("month_$m", "get_analytics_summary", JSONObject().put("start", m.atDay(1).toString()).put("end", end.toString()))
+                val food = runCatching { fetch("food_month_$m", "food_log_get", JSONObject().put("start_date", m.atDay(1).toString()).put("end_date", end.toString())
+                    .put("aggregate", "weekly").put("timezone", java.time.ZoneId.systemDefault().id)) }.getOrNull()
+                val kg = Nutrition.weight(daily30) ?: (_season.value as? Load.Ok)?.value?.history?.lastOrNull { it.weight != null }?.weight
+                val d = MonthReport.data(m, summary, food, kg) ?: throw McpException(t("Für diesen Monat gibt es noch keine Daten.", "No data for this month yet."))
+                withContext(Dispatchers.IO) { MonthReport.pdf(ctx, d) }
+            }.onSuccess { MonthReport.share(ctx, it) }
+            monthBusy.value = false
+        }
+    }
+
+    fun removeFavorite(f: Nutrition.Favorite) { favorites.value = favorites.value - f; Nutrition.saveFavorites(prefs, favorites.value); Shortcuts.update(getApplication()) }
 
     fun runTool(name: String, argsJson: String) {
         _toolResult.value = Load.Loading

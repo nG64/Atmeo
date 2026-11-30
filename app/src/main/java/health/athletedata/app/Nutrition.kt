@@ -191,6 +191,48 @@ object Nutrition {
         return title to text
     }
 
+    /** Wochen-Schnitt aus food_log_get(aggregate=weekly), pro Tag mit Einträgen. */
+    data class FoodWeek(val start: LocalDate, val days: Int, val kcal: Double?, val protein: Double?, val carbs: Double?, val fat: Double?)
+
+    fun weeks(food: JSONObject?): List<FoodWeek> = rows(food, "weekly_summaries").mapNotNull { o ->
+        val d = runCatching { LocalDate.parse(o.optString("week_start")) }.getOrNull() ?: return@mapNotNull null
+        FoodWeek(d, o.optInt("days_logged"), o.d("avg_kcal_per_logged_day"), o.d("avg_protein_g"), o.d("avg_carbs_g"), o.d("avg_fat_g"))
+    }.sortedBy { it.start }
+
+    /** Eine Woche im Ernährungstrend: gegessen (Schnitt pro Tag mit Einträgen), Verbrauch (Schnitt vollständiger Tage), Gewicht. */
+    data class TrendWeek(val start: LocalDate, val days: Int, val eaten: Double?, val burn: Double?, val protein: Double?, val carbs: Double?, val weight: Double?) {
+        val balance get() = if (eaten != null && burn != null) eaten - burn else null
+        /** Weniger als 3 Tage mit Einträgen: blass zeigen. */
+        val thin get() = days < 3
+    }
+
+    fun trend(food: JSONObject?, dailyRows: List<JSONObject>, weeks: Int = 8, today: LocalDate = LocalDate.now()): List<TrendWeek> {
+        val fw = weeks(food).associateBy { it.start }
+        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        return (weeks - 1 downTo 0).map { i ->
+            val start = monday.minusWeeks(i.toLong())
+            val inWeek = dailyRows.filter { val d = it.optString("date"); d >= start.toString() && d < start.plusDays(7).toString() }
+            val burn = inWeek.filter { !it.optBoolean("burnPartial") }.mapNotNull { it.d("burnKcal") }.takeIf { it.isNotEmpty() }?.average()
+            val weight = inWeek.mapNotNull { it.d("weight") }.takeIf { it.isNotEmpty() }?.average()
+            val f = fw[start]
+            TrendWeek(start, f?.days ?: 0, f?.kcal, burn, f?.protein, f?.carbs, weight)
+        }
+    }
+
+    enum class CarbLevel { LOW, MID, HIGH }
+
+    /**
+     * Kohlenhydrate nach Plan: Bedarf aus der Trainingszeit des Tages, aber am Vortag langer oder harter Einheiten mehr.
+     * Liefert Stufe, g/kg und ob der nächste Tag der Grund ist.
+     */
+    fun carbLevel(dayMin: Double, nextDayMin: Double, nextDayHard: Boolean = false): Triple<CarbLevel, Int, Boolean> {
+        val base = when { dayMin < 30 -> 3; dayMin < 75 -> 4; dayMin < 120 -> 5; dayMin < 180 -> 6; else -> 7 }
+        val forNext = when { nextDayMin >= 240 -> 8; nextDayMin >= 150 -> 7; nextDayHard -> 6; else -> 0 }
+        val g = max(base, if (forNext > 0) forNext else 0).toDouble().toInt()
+        val level = when { g <= 4 -> CarbLevel.LOW; g <= 5 -> CarbLevel.MID; else -> CarbLevel.HIGH }
+        return Triple(level, g, forNext > base)
+    }
+
     fun mealLabel(type: String) = when (type) {
         "breakfast" -> t("Frühstück", "Breakfast"); "lunch" -> t("Mittag", "Lunch"); "dinner" -> t("Abend", "Dinner"); else -> t("Snack", "Snack")
     }
