@@ -74,7 +74,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung,
   Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
-- Teilen-Karten für Einheiten, die Woche und das Jahr
+- Teilen-Karten für Einheiten (mit Streckenverlauf, Start und Ziel ausblendbar), die Woche und das Jahr
 - Schwimmzeiten pro Wochentag und eigene Verpflegung in den Einstellungen
 - Sprache: Deutsch oder Englisch, Design: automatisch, hell oder dunkel
 - Ruhezeiten und Urlaubsmodus für Benachrichtigungen, Vorlesetexte für TalkBack

@@ -264,7 +264,7 @@
   {
    "version": "3.12.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "389b6fd69c16b1bcf7972a982656e213fc035a9e",
    "apk": "dist/atmeo.apk",
    "title": "Ernährung & Jahr teilen",
    "changes": [
@@ -287,6 +287,24 @@
     "Share your year in review like the weekly recap: year cards Dashboard, Poster and Compact with preview",
     "The weekly recap card is no longer on “Today”, only under Progress",
     "Wake-up time for the bedtime tip can be set freely instead of a fixed choice"
+   ]
+  },
+  {
+   "version": "3.13.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Strecke auf der Teilen-Karte",
+   "changes": [
+    "Einheit teilen: Bei Einheiten mit GPS steht der Streckenverlauf neben der Distanz – mit Start-Punkt und Zielflagge",
+    "Vor dem Teilen gibt es eine Vorschau; die Strecke lässt sich abwählen",
+    "Start und Ziel ausblenden: Die ersten und letzten 500 m fehlen, damit niemand deine Adresse sieht (standardmäßig an)"
+   ],
+   "title_en": "Route on the share card",
+   "changes_en": [
+    "Share a session: for sessions with GPS the route is shown next to the distance – with a start dot and a finish flag",
+    "A preview appears before sharing; the route can be switched off",
+    "Hide start and finish: the first and last 500 m are left out so nobody sees your address (on by default)"
    ]
   }
  ]

@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.13.0 – Strecke auf der Teilen-Karte
+
+- Teilen einer Einheit mit GPS: Streckenverlauf neben der Distanz, mit Vorschau
+- Start und Ziel ausblendbar (erste und letzte 500 m), Strecke auch ganz abwählbar
+
 ## 3.12.0 – Ernährung & Jahr teilen
 
 - Ernährung auf „Heute“ (unter „Dein Tag“, einklappbar): Energiebilanz aus Grundumsatz, Training und Alltag, Bedarf und Aufnahme von Eiweiß, Kohlenhydraten und Fett, Mahlzeiten, Hinweis vor langen Einheiten

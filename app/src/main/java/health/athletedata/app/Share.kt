@@ -29,6 +29,10 @@ data class ActivityShare(
     val footer: String,
     /** Zusätzliche Zeilen, z. B. Kraftübungen ("Kurzhantelrudern" to "3 × 10–15 · 10 kg"). */
     val extras: List<Pair<String, String>> = emptyList(),
+    /** GPS-Spur (schon gekürzt, falls gewünscht); null/leer = keine Strecke zeigen. */
+    val route: List<RouteShape.Point>? = null,
+    /** Start-Punkt und Zielflagge zeichnen (aus, wenn Start und Ziel ausgeblendet sind, wirkt trotzdem gut). */
+    val routeMarkers: Boolean = true,
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -552,7 +556,12 @@ object Share {
         var y = 280f
         wrap(a.title, g, 62f, r - l).take(2).forEach { g.text(it, l, y, 62f, WHITE, g.semi); y += 72f }
         val bw = g.text(a.big, l - 8f, y + 280f, 340f)
-        g.text(a.unit, l + bw + 16f, y + 270f, 96f, accent)
+        val uw = g.text(a.unit, l + bw + 16f, y + 270f, 96f, accent)
+        // Streckenverlauf rechts neben der großen Zahl
+        a.route?.takeIf { it.size >= 2 }?.let { pts ->
+            val left = l + bw + uw + 56f
+            if (r - left >= 200f) drawRoute(g, pts, left, y + 10f, r, y + 300f, accent, a.routeMarkers)
+        }
         y += 340f
         // Kennzahlen 3 × 2
         val colW = (r - l - 40f) / 3
@@ -599,6 +608,32 @@ object Share {
         }
         g.text(a.footer, l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
         return bmp
+    }
+
+    /** Strecke als Linie mit Schein, Start-Punkt und Zielflagge. */
+    private fun drawRoute(g: Pen, pts: List<RouteShape.Point>, l: Float, t: Float, r: Float, b: Float, color: Int, markers: Boolean) {
+        val xy = RouteShape.project(pts, r - l, b - t, 30f).map { (x, y) -> l + x to t + y }
+        if (xy.size < 2) return
+        val path = Path().apply { moveTo(xy[0].first, xy[0].second); xy.drop(1).forEach { (x, y) -> lineTo(x, y) } }
+        val p = g.p
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        p.color = (color and 0x00FFFFFF) or 0x40000000; p.strokeWidth = 22f; g.c.drawPath(path, p)
+        p.color = color; p.strokeWidth = 8f; g.c.drawPath(path, p)
+        p.style = Paint.Style.FILL
+        if (markers) {
+            val (sx, sy) = xy.first()
+            p.color = 0xFF07090C.toInt(); g.c.drawCircle(sx, sy, 14f, p)
+            p.color = WHITE; g.c.drawCircle(sx, sy, 10f, p)
+            val (ex, ey) = xy.last()
+            // Zielflagge: Stab und kariertes Fähnchen
+            p.color = WHITE; g.c.drawRect(ex - 2f, ey - 40f, ex + 2f, ey, p)
+            val dir = if (ex + 32f > r) -1f else 1f   // am rechten Rand Fähnchen nach links
+            for (i in 0..2) for (j in 0..1) {
+                p.color = if ((i + j) % 2 == 0) WHITE else 0xFF07090C.toInt()
+                val x0 = ex + dir * (2f + i * 9f)
+                g.c.drawRect(minOf(x0, x0 + dir * 9f), ey - 40f + j * 9f, maxOf(x0, x0 + dir * 9f), ey - 31f + j * 9f, p)
+            }
+        }
     }
 
     private fun wrap(text: String, g: Pen, size: Float, max: Float): List<String> {
