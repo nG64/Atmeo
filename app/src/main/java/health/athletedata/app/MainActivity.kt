@@ -207,8 +207,9 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                 onPauseOrDispose { }
             }
         }
-        if (showRecap) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
-        if (showYear) androidx.compose.foundation.layout.Box(mod) { health.athletedata.app.ui.YearRecapScreen(vm) { showYear = false } }
+        // Rückblicke ersetzen den Tab-Inhalt (vorher lag der Wochenrückblick über „Heute“)
+        if (showRecap) androidx.compose.foundation.layout.Box(mod.fillMaxSize().then(Modifier.background(Bg))) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
+        else if (showYear) androidx.compose.foundation.layout.Box(mod.fillMaxSize().then(Modifier.background(Bg))) { health.athletedata.app.ui.YearRecapScreen(vm) { showYear = false } }
         else androidx.compose.animation.Crossfade(tab, label = "tab") { t -> when (t) {
             0 -> TodayScreen(vm, mod) { tab = 2 }
             1 -> PlanScreen(vm, mod)
