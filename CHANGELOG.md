@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.17.1 – Verlauf der Schätzungen
+
+- Saison: Verlauf von Zielzeit und Lauf-Prognose erst ab 7 gespeicherten Tagen, vorher ein kurzer Hinweis
+- Klarere Überschrift: „sinkt die Linie, wirst du schneller“
+
 ## 3.17.0 – Neue Bestwerte
 
 - Fortschritt → Bestwerte neu: Highlight-Kacheln (Rad 20 min mit W/kg, Lauf 10 km, Schwimm-CSS), Umschalter Rad · Laufen · Schwimmen, Kurve 90 Tage gegen 12 Monate, Balken je Dauer mit 🏆

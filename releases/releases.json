@@ -464,7 +464,7 @@
   {
    "version": "3.17.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "b6fccff3144fb7ce042fe4e58d86bdee2c407b6e",
    "apk": "dist/atmeo.apk",
    "title": "Neue Bestwerte",
    "changes": [
@@ -485,6 +485,22 @@
     "Swimming as tiles (100–800 m), with non-stop, CSS and threshold below",
     "Nutrition: pull to refresh now works",
     "Fixed a crash that could occur with certain auto-shrinking texts; “Try again” now in English too"
+   ]
+  },
+  {
+   "version": "3.17.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Verlauf der Schätzungen",
+   "changes": [
+    "Saison: Der Verlauf von geschätzter Zielzeit und Lauf-Prognose erscheint erst ab 7 gespeicherten Tagen – vorher steht ein kurzer Hinweis mit dem Stand (z. B. 2/7 Tage)",
+    "Klarere Überschrift: „Verlauf deiner geschätzten Zielzeit – sinkt die Linie, wirst du schneller“"
+   ],
+   "title_en": "Estimate history",
+   "changes_en": [
+    "Season: the history of the estimated finish time and run prediction appears after 7 saved days – before that a short note shows the progress (e.g. 2/7 days)",
+    "Clearer heading: “History of your estimated finish time – a falling line means you're getting faster”"
    ]
   }
  ]
