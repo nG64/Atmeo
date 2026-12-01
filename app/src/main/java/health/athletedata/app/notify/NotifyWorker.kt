@@ -156,6 +156,23 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_protein", today).apply()
             }
         }
+        // 5d. Verlauf von Zielzeit und Lauf-Prognose einmal am Tag speichern – auch ohne die Saison zu öffnen
+        if (prefs.getString("n_last_hist", null) != today) runCatching {
+            val race = health.athletedata.app.SeasonHistory.mainRace(prefs)
+            if (race != null && !race.date.isBefore(LocalDate.now())) {
+                val perf = call("perf", "get_performance_estimates")
+                val dist = health.athletedata.app.SeasonHistory.predictionDistance(race.name, race.notes)
+                val pred = dist?.let { d -> call("pred_$d", "get_race_prediction", JSONObject().put("distance", d).put("race", race.name)) }
+                val band = pred?.optJSONObject("band")
+                fun hms(s: String?) = health.athletedata.app.TriEstimate.parseHms(s)
+                if (dist != null) hms(pred?.optString("centre"))?.let { health.athletedata.app.SeasonHistory.rememberPrediction(prefs, dist, it) }
+                val d = health.athletedata.app.RaceDistances.load(prefs, race) ?: health.athletedata.app.RaceDistances.detect(race.name, race.notes)
+                val kg = health.athletedata.app.Nutrition.weight(cache.get("daily30")?.first?.let { JSONObject(it) })
+                health.athletedata.app.SeasonHistory.estimate(race, d, perf, kg, band?.optString("low"), band?.optString("high"), dist)
+                    ?.let { health.athletedata.app.SeasonHistory.rememberEstimate(prefs, race.date.toString(), it.total.mid) }
+                prefs.edit().putString("n_last_hist", today).apply()
+            }
+        }
         // 6. Wochenrückblick am Sonntagabend
         val date = LocalDate.now()
         if (s.recap && date.monthValue == 12 && date.dayOfMonth >= 28 && now.hour >= 18 && prefs.getString("n_last_year", null) != date.year.toString()) {

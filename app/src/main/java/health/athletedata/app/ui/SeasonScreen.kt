@@ -146,8 +146,7 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
         val prediction by vm.prediction.collectAsState()
         LoadContent(state, Modifier, onRetry = { vm.loadSeason(force = true) }) { season ->
             // Lauf-Prognose für die Laufdistanz des Zielrennens
-            val runKm = health.athletedata.app.Progress.raceTargets(season.raceName, season.raceType)["run"]?.raceKm
-            val dist = when { runKm == null -> null; runKm >= 40 -> "marathon"; runKm >= 20 -> "half"; runKm >= 9 -> "10k"; else -> "5k" }
+            val dist = health.athletedata.app.SeasonHistory.predictionDistance(season.raceName, season.raceType)
             LaunchedEffect(dist) { dist?.let { vm.loadPrediction(it, season.raceName) }; vm.loadPerf() }
             val perf by vm.perf.collectAsState()
             val dists by vm.raceDist.collectAsState()
@@ -166,12 +165,8 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
                     ))
                 }
             val estimate = androidx.compose.runtime.remember(perf, pred, season, dists) {
-                val d = vm.distancesFor(main)
-                // Für die Laufstrecke des Hauptrennens die Prognose von athletedata nutzen, wenn sie zur Distanz passt
-                val band = health.athletedata.app.TriEstimate.parseHms(pred?.low)?.let { lo ->
-                    health.athletedata.app.TriEstimate.parseHms(pred?.high)?.let { hi -> lo to hi }
-                }?.takeIf { d != null && kotlin.math.abs(d.runKm - (targetsRunKm(pred?.distance) ?: 0.0)) < 1.0 }
-                estimateFor(main, d, band)
+                // Gleiche Rechnung wie im Hintergrund-Check (SeasonHistory)
+                health.athletedata.app.SeasonHistory.estimate(main, vm.distancesFor(main), perf, weight, pred?.low, pred?.high, pred?.distance)
             }
             val prep = androidx.compose.runtime.remember(perf, season, dists) {
                 season.otherRaces.associateWith { r -> vm.distancesFor(r).let { d -> d to estimateFor(r, d, null) } }
@@ -420,6 +415,3 @@ private fun ArcChart(s: Season, today: LocalDate) {
     }
 }
 
-private fun targetsRunKm(distance: String?) = when (distance) {
-    "marathon" -> 42.2; "half" -> 21.1; "10k" -> 10.0; "5k" -> 5.0; else -> null
-}

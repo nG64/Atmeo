@@ -646,6 +646,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     ?: throw McpException(t("Kein Zielrennen gefunden. Du kannst es in den Einstellungen eintragen.", "No goal race found. You can enter one in the settings."))
             }.onSuccess {
                 _season.value = Load.Ok(it)
+                SeasonHistory.saveMainRace(prefs, it)
                 health.athletedata.app.widget.TodayWidget.refresh(getApplication())
             }
                 .onFailure { e ->
@@ -1029,11 +1030,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Merkt sich die Mitte der Zielzeit-Schätzung (eine pro Tag) für den Verlauf. */
     fun rememberEstimate(raceDate: String, sec: Double): List<Pair<String, Double>> {
-        val key = "tri_est_$raceDate"
-        val hist = runCatching { JSONObject(prefs.getString(key, "{}")!!) }.getOrDefault(JSONObject())
-        hist.put(java.time.LocalDate.now().toString(), sec)
-        prefs.edit().putString(key, hist.toString()).apply()
-        return hist.keys().asSequence().map { it to hist.optDouble(it) }.sortedBy { it.first }.toList()
+        return SeasonHistory.rememberEstimate(prefs, raceDate, sec)
     }
 
     fun loadPrediction(distance: String, race: String?) {
@@ -1052,11 +1049,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val args = JSONObject().put("distance", distance); race?.let { args.put("race", it) }
                 val o = fetch("pred_$distance", "get_race_prediction", args)
-                hms(o.optString("centre"))?.let { sec ->
-                    val hist = runCatching { JSONObject(prefs.getString("pred_hist_$distance", "{}")!!) }.getOrDefault(JSONObject())
-                    hist.put(java.time.LocalDate.now().toString(), sec)
-                    prefs.edit().putString("pred_hist_$distance", hist.toString()).apply()
-                }
+                hms(o.optString("centre"))?.let { sec -> SeasonHistory.rememberPrediction(prefs, distance, sec) }
                 build(o)?.let { _prediction.value = it }
             }
         }
