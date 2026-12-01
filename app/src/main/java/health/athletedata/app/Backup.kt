@@ -1,0 +1,75 @@
+package health.athletedata.app
+
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Sicherung der eigenen Eingaben als Datei (für ein neues Handy). Der API-Key und interne Merker
+ * (z. B. welche Benachrichtigungen schon kamen) sind bewusst nicht enthalten.
+ */
+object Backup {
+    private val skipExact = setOf("api_key", "shortcut_token", "n_new_hours", "n_seeded", "n_milestones_seeded", "n_known_day", "n_known_ids", "n_seen_milestones", "n_last_run")
+    private val skipPrefix = listOf("n_last_", "crash_")
+
+    fun included(key: String) = key !in skipExact && skipPrefix.none { key.startsWith(it) }
+
+    fun export(p: SharedPreferences, now: Long = System.currentTimeMillis()): JSONObject {
+        val data = JSONObject()
+        p.all.forEach { (k, v) ->
+            if (!included(k) || v == null) return@forEach
+            val e = when (v) {
+                is String -> JSONObject().put("t", "s").put("v", v)
+                is Boolean -> JSONObject().put("t", "b").put("v", v)
+                is Int -> JSONObject().put("t", "i").put("v", v)
+                is Long -> JSONObject().put("t", "l").put("v", v)
+                is Float -> JSONObject().put("t", "f").put("v", v.toDouble())
+                is Set<*> -> JSONObject().put("t", "set").put("v", JSONArray(v.map { it.toString() }))
+                else -> null
+            } ?: return@forEach
+            data.put(k, e)
+        }
+        return JSONObject().put("atmeo_backup", 1).put("created", now).put("prefs", data)
+    }
+
+    /** Was steckt in der Datei? Für die Rückfrage vor dem Import. Null, wenn es keine atmeo-Sicherung ist. */
+    fun summary(json: JSONObject): List<String>? {
+        if (json.optInt("atmeo_backup") != 1) return null
+        val keys = json.optJSONObject("prefs")?.keys()?.asSequence()?.toList().orEmpty()
+        fun has(vararg pre: String) = keys.any { k -> pre.any { k.startsWith(it) } }
+        return listOfNotNull(
+            if (has("food_favorites")) t("Favoriten (Mahlzeiten)", "Favourites (meals)") else null,
+            if (has("pack_")) t("Packliste", "Packing list") else null,
+            if (has("pool")) t("Schwimmzeiten", "Swim times") else null,
+            if (has("wake_time")) t("Weckzeit", "Wake-up time") else null,
+            if (has("fuel", "sweat")) t("Verpflegung & Schweißtests", "Fueling & sweat tests") else null,
+            if (has("race_dist_", "race_start_", "race_temp_")) t("Renndaten", "Race data") else null,
+            if (has("notes")) t("Notizen", "Notes") else null,
+            if (has("n_")) t("Benachrichtigungen", "Notifications") else null,
+            if (has("theme", "lang")) t("Design & Sprache", "Design & language") else null,
+            if (has("tri_est_", "pred_hist_")) t("Verlauf der Schätzungen", "Estimate history") else null,
+        )
+    }
+
+    /** Schreibt die Sicherung zurück; vorhandene Werte mit gleichem Schlüssel werden ersetzt. Gibt die Anzahl zurück. */
+    fun restore(p: SharedPreferences, json: JSONObject): Int {
+        val data = json.optJSONObject("prefs") ?: return 0
+        val e = p.edit(); var n = 0
+        data.keys().forEach { k ->
+            if (!included(k)) return@forEach
+            val o = data.optJSONObject(k) ?: return@forEach
+            when (o.optString("t")) {
+                "s" -> e.putString(k, o.optString("v"))
+                "b" -> e.putBoolean(k, o.optBoolean("v"))
+                "i" -> e.putInt(k, o.optInt("v"))
+                "l" -> e.putLong(k, o.optLong("v"))
+                "f" -> e.putFloat(k, o.optDouble("v").toFloat())
+                "set" -> e.putStringSet(k, o.optJSONArray("v")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet())
+                else -> return@forEach
+            }
+            n++
+        }
+        e.apply()
+        return n
+    }
+}

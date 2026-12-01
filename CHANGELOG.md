@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.18.0 – Sicherung, Infekt-Warnung, Schlaf-Regelmäßigkeit
+
+- Einstellungen: Sichern & übertragen – eigene Eingaben als Datei exportieren und auf einem neuen Handy importieren (ohne API-Key)
+- Heute: Infekt-Frühwarnung, wenn athletedata ein Krankheits-Signal meldet oder Ruhepuls, HRV und Atemfrequenz auffällig sind – mit Benachrichtigung und „Notiz anlegen“
+- Schlaf: Regelmäßigkeit der letzten 14 Nächte (kompakt) mit Hinweis zum Wochenende
+- Übersicht: Vorjahresvergleich auch bei leerer Vorjahreswoche (Schnitt der Wochen drumherum)
+- Verlauf von Zielzeit und Lauf-Prognose wird täglich im Hintergrund gespeichert
+
 ## 3.17.1 – Verlauf der Schätzungen
 
 - Saison: Verlauf von Zielzeit und Lauf-Prognose erst ab 7 gespeicherten Tagen, vorher ein kurzer Hinweis

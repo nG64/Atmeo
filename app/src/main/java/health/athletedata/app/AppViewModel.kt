@@ -1324,6 +1324,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _sessionDetails.value = details
             val kcal = details.mapNotNull { (k, v) -> v.optDouble("energy_kcal").takeIf { !it.isNaN() }?.let { k to it } }.toMap()
             daily30 = daily.await() ?: cached("daily30")?.first
+            _infection.value = Infection.check(daily30)
             build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily30, kcal)
             buildRaceWeek()
           } finally { nutritionRefreshing.value = false }
@@ -1344,6 +1345,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var daily30: JSONObject? = null
+    private val _infection = MutableStateFlow<Infection.Warning?>(null)
+    /** Infekt-Frühwarnung für heute (null = alles normal). */
+    val infection: StateFlow<Infection.Warning?> = _infection
+
+    // ---------- Schlaf-Regelmäßigkeit (14 Nächte) ----------
+    private val _sleepRegularity = MutableStateFlow<SleepRegularity.Result?>(null)
+    val sleepRegularity: StateFlow<SleepRegularity.Result?> = _sleepRegularity
+    fun loadSleepRegularity() {
+        viewModelScope.launch {
+            cached("sleep_14")?.first?.let { _sleepRegularity.value = SleepRegularity.analyze(it) }
+            runCatching { fetch("sleep_14", "get_sleep", JSONObject().put("days", 14)) }.getOrNull()?.let { _sleepRegularity.value = SleepRegularity.analyze(it) }
+        }
+    }
+
+    // ---------- Sichern und übertragen ----------
+    fun exportBackup(): String = Backup.export(prefs).toString(2)
+    /** Liest eine Sicherung ein; danach muss die App neu starten, damit alle Bereiche die Werte übernehmen. */
+    fun restoreBackup(json: JSONObject): Int = Backup.restore(prefs, json).also { prefs.edit().putLong("backup_restored", System.currentTimeMillis()).apply() }
+    fun lastBackup(): Long = prefs.getLong("backup_exported", 0L)
+    fun markExported() { prefs.edit().putLong("backup_exported", System.currentTimeMillis()).apply() }
     private val _sessionDetails = MutableStateFlow<Map<String, JSONObject>>(emptyMap())
     /** get_activity_detail der weiteren Einheiten von heute (nach Quell-ID). */
     val sessionDetails: StateFlow<Map<String, JSONObject>> = _sessionDetails
@@ -1456,7 +1477,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val days = java.time.temporal.ChronoUnit.DAYS.between(start, today)
             val now = runCatching { fetch("week_now", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", today.toString())) }.getOrNull()
             val old = runCatching { fetch("week_ago", "get_analytics_summary", JSONObject().put("start", then.toString()).put("end", then.plusDays(days).toString())) }.getOrNull()
-            _yearAgo.value = Compare.yearAgo(now, old)
+            _yearAgo.value = Compare.yearAgo(now, old) ?: run {
+                // Vorjahreswoche leer: Schnitt von 5 Wochen drumherum gegen die letzten 4 Wochen
+                val from = then.minusWeeks(2); val to = then.plusWeeks(2).plusDays(6)
+                val around = runCatching { fetch("weeks_ago_around", "get_analytics_summary", JSONObject().put("start", from.toString()).put("end", to.toString())) }.getOrNull()
+                val recent = runCatching { fetch("weeks_recent4", "get_analytics_summary", JSONObject().put("start", today.minusDays(27).toString()).put("end", today.toString())) }.getOrNull()
+                val wf = java.time.temporal.WeekFields.ISO
+                Compare.yearAgoAround(recent, around, from.get(wf.weekOfWeekBasedYear()), to.get(wf.weekOfWeekBasedYear()), from.year)
+            }
         }
     }
 

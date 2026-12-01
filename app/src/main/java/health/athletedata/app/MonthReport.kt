@@ -13,7 +13,13 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /** Vergleich mit derselben Woche im Vorjahr. */
-data class YearAgo(val hoursThen: Double, val hoursNow: Double, val kmThen: Double?, val kmNow: Double?, val ctlThen: Double?, val ctlNow: Double?)
+data class YearAgo(
+    val hoursThen: Double, val hoursNow: Double, val kmThen: Double?, val kmNow: Double?, val ctlThen: Double?, val ctlNow: Double?,
+    /** Bei leerer Vorjahreswoche: Schnitt der Wochen drumherum, z. B. „Schnitt KW 47–51 2025“ (Werte dann pro Woche). */
+    val label: String? = null,
+    /** Auch drumherum kein Training gespeichert. */
+    val none: Boolean = false,
+)
 
 object Compare {
     private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
@@ -31,6 +37,18 @@ object Compare {
         val h0 = then?.optJSONObject("range_totals").d("hours")?.takeIf { it > 0 } ?: return null
         val h1 = now?.optJSONObject("range_totals").d("hours") ?: 0.0
         return YearAgo(h0, h1, totalKm(then), totalKm(now), ctlEnd(then), ctlEnd(now))
+    }
+
+    /**
+     * Ersatz, wenn die Vorjahreswoche leer war: Schnitt von 5 Vorjahreswochen um diesen Zeitpunkt gegen den Schnitt
+     * der letzten 4 Wochen (beides pro Woche). Ohne Training auch drumherum: none = true.
+     */
+    fun yearAgoAround(recent4: JSONObject?, around5: JSONObject?, fromWeek: Int, toWeek: Int, year: Int): YearAgo {
+        val h0 = around5?.optJSONObject("range_totals").d("hours") ?: 0.0
+        if (h0 <= 0) return YearAgo(0.0, 0.0, null, null, null, null, none = true)
+        val h1 = recent4?.optJSONObject("range_totals").d("hours") ?: 0.0
+        return YearAgo(h0 / 5, h1 / 4, totalKm(around5)?.div(5), totalKm(recent4)?.div(4), ctlEnd(around5), ctlEnd(recent4),
+            label = t("Schnitt KW $fromWeek–$toWeek $year", "Avg weeks $fromWeek–$toWeek $year"))
     }
 
     fun page(y: YearAgo, week: Int): RecapPage {

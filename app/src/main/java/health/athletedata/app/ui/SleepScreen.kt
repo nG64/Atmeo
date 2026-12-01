@@ -81,7 +81,10 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
         LoadContent(state, Modifier, onRetry = { vm.loadSleep(force = true) }) { data -> SlideNav(open) { nav ->
             val night = nav?.let { d -> nightsOf(data).firstOrNull { it.str("date") == d } }
             if (night != null) NightScreen(vm, night) { open = null }
-            else SleepContent(data, need) { open = it }
+            else {
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSleepRegularity() }
+                SleepContent(data, need, vm.sleepRegularity.collectAsState().value) { open = it }
+            }
         } }
     }
 }
@@ -103,7 +106,7 @@ fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
 }
 
 @Composable
-fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, onOpen: (String) -> Unit = {}) {
+fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: health.athletedata.app.SleepRegularity.Result? = null, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
             val list = (0 until (nights?.length() ?: 0)).map { nights!!.getJSONObject(it) }
             LazyColumn(
@@ -117,6 +120,7 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, onOpen: (String
                     item { Stages(list.first()) }
                     item { SleepChart(list.reversed()) }
                     item { SleepDebtCard(list.reversed(), sleepNeedMin) }
+                    regularity?.let { r -> item { SleepRegularityCard(r) } }
                     item { Averages(list) }
                     item { Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp)) }
                     item {

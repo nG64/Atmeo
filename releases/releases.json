@@ -490,7 +490,7 @@
   {
    "version": "3.17.1",
    "name": "atmeo",
-   "commit": null,
+   "commit": "083fd01747f74d707c04bd55f6af8faad8342306",
    "apk": "dist/atmeo.apk",
    "title": "Verlauf der Schätzungen",
    "changes": [
@@ -501,6 +501,28 @@
    "changes_en": [
     "Season: the history of the estimated finish time and run prediction appears after 7 saved days – before that a short note shows the progress (e.g. 2/7 days)",
     "Clearer heading: “History of your estimated finish time – a falling line means you're getting faster”"
+   ]
+  },
+  {
+   "version": "3.18.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Sicherung, Infekt-Warnung, Schlaf-Regelmäßigkeit",
+   "changes": [
+    "Einstellungen → Sichern & übertragen: deine eigenen Eingaben (Favoriten, Packliste, Schwimmzeiten, Weckzeit, Verpflegung, Renndaten, Benachrichtigungen …) als Datei exportieren und auf einem neuen Handy importieren – ohne API-Key",
+    "Heute: Infekt-Frühwarnung, wenn athletedata ein Krankheits-Signal meldet oder Ruhepuls, HRV und Atemfrequenz deutlich auffällig sind – mit Morgen-Benachrichtigung und „Notiz anlegen“",
+    "Schlaf: kompakte Karte zur Regelmäßigkeit deiner Einschlaf- und Aufstehzeiten über 14 Nächte, mit Hinweis, wenn das Wochenende stark abweicht",
+    "Übersicht: Vorjahresvergleich auch, wenn in der Vorjahreswoche nichts gespeichert war (Schnitt der Wochen drumherum)",
+    "Der Verlauf von Zielzeit und Lauf-Prognose wird jetzt täglich im Hintergrund gespeichert – auch ohne die Saison zu öffnen"
+   ],
+   "title_en": "Backup, infection warning, sleep regularity",
+   "changes_en": [
+    "Settings → Back up & transfer: export your own entries (favourites, packing list, swim times, wake-up time, fueling, race data, notifications …) as a file and import them on a new phone – without the API key",
+    "Today: infection early warning when athletedata reports an illness signal or resting HR, HRV and breathing rate are clearly unusual – with a morning notification and “Add a note”",
+    "Sleep: compact card on the regularity of your bed and wake-up times over 14 nights, with a hint when the weekend differs a lot",
+    "Overview: year-ago comparison even when nothing was stored in that week last year (average of the weeks around it)",
+    "The history of the finish-time estimate and run prediction is now saved daily in the background – even without opening the season"
    ]
   }
  ]

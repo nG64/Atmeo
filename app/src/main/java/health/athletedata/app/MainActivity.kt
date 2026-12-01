@@ -252,6 +252,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         val fuel by vm.fuel.collectAsState()
         SettingsDialog(
             onTools = { showSettings = false; showTools = true },
+            backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported),
             current = apiKey,
             notify = ns,
             onDismiss = { if (apiKey.isNotBlank()) showSettings = false },

@@ -331,7 +331,12 @@ private fun Line(label: String, value: String, color: Color) {
 @Composable
 fun YearAgoCard(y: YearAgo, week: Int, partial: Boolean = false) {
     DarkCard {
-        Caps(t("Vor einem Jahr · KW $week", "A year ago · week $week") + if (partial) t(" · Mo bis heute", " · Mon to today") else "")
+        if (y.none) {
+            Caps(t("Vor einem Jahr", "A year ago"))
+            Text(t("Um diese Zeit vor einem Jahr ist kein Training gespeichert.", "No training is stored for this time a year ago."), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            return@DarkCard
+        }
+        Caps(t("Vor einem Jahr · ", "A year ago · ") + (y.label ?: (t("KW $week", "week $week") + if (partial) t(" · Mo bis heute", " · Mon to today") else "")))
         Spacer(Modifier.height(6.dp))
         fun pct(a: Double, b: Double) = if (a > 0) ((b / a - 1) * 100).roundToInt() else 0
         @Composable fun row(label: String, a: String, b: String, p: Int?) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -340,9 +345,11 @@ fun YearAgoCard(y: YearAgo, week: Int, partial: Boolean = false) {
             Text(b, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             p?.let { Text("  " + (if (it >= 0) "+" else "") + "$it %", color = if (it >= 0) RecGreen else RecYellow, fontSize = 13.sp) }
         }
-        row(t("Stunden", "Hours"), f1(y.hoursThen), f1(y.hoursNow), pct(y.hoursThen, y.hoursNow))
+        row(if (y.label != null) t("Stunden pro Woche", "Hours per week") else t("Stunden", "Hours"), f1(y.hoursThen), f1(y.hoursNow), pct(y.hoursThen, y.hoursNow))
         if (y.kmThen != null && y.kmNow != null) row(t("Kilometer", "Kilometres"), "${y.kmThen.roundToInt()}", "${y.kmNow.roundToInt()}", pct(y.kmThen, y.kmNow))
         if (y.ctlThen != null && y.ctlNow != null) row("Fitness", "${y.ctlThen.roundToInt()}", "${y.ctlNow.roundToInt()}", null)
+        if (y.label != null) Text(t("In der Vorjahreswoche selbst war kein Training gespeichert – deshalb der Schnitt der Wochen drumherum, verglichen mit deinen letzten 4 Wochen.",
+            "No training was stored in that week last year – so this compares the weeks around it with your last 4 weeks."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

@@ -133,6 +133,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                     onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
                     openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false }),
                 onNutrition = onNutrition,
+                infection = vm.infection.collectAsState().value,
                 sessionDetails = vm.sessionDetails.collectAsState().value,
                 raceWeek = vm.raceWeek.collectAsState().value.also { androidx.compose.runtime.LaunchedEffect(season) { vm.buildRaceWeek() } },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
@@ -167,6 +168,7 @@ fun TodayContent(
     notes: NotesUi? = null,
     nutrition: NutritionUi? = null,
     raceWeek: RaceWeekUi? = null,
+    infection: health.athletedata.app.Infection.Warning? = null,
     onNutrition: () -> Unit = {},
     sessionDetails: Map<String, JSONObject> = emptyMap(),
     vacationUntil: java.time.LocalDate? = null,
@@ -179,6 +181,10 @@ fun TodayContent(
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
             warning?.let { WarningBanner(it) }
+            infection?.let { w -> InfectionCard(w, notes?.let { n -> {
+                n.onAdd(health.athletedata.app.Notes.Note(java.util.UUID.randomUUID().toString(), today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
+                    t("Infekt-Anzeichen (Ruhepuls/HRV auffällig)", "Signs of infection (resting HR/HRV unusual)")), false)
+            } }) }
             raceWeek?.let { RaceWeekCards(it, today) }
             recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }

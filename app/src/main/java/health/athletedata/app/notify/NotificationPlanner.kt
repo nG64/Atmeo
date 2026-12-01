@@ -134,6 +134,11 @@ object NotificationPlanner {
     }
 
     /** Frühwarnung als Benachrichtigung. */
+    fun infection(w: health.athletedata.app.Infection.Warning): Message = Message(Channels.HINTS, 4100,
+        t("🤒 Anzeichen für einen Infekt", "🤒 Signs of an infection"),
+        (if (w.byAthletedata) t("athletedata meldet ein Krankheits-Signal. ", "athletedata reports an illness signal. ") else "") +
+            w.signals.joinToString(" · ") { "${it.label} ${it.value}" } + t("\nHeute lieber locker oder Pause – viel trinken, früh ins Bett.", "\nBetter easy or rest today – drink plenty, go to bed early."))
+
     fun warning(w: health.athletedata.app.Weather.Warning): Message =
         Message(Channels.HINTS, 4000, "⚠️ " + w.title, w.text)
 
