@@ -99,6 +99,14 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
         }
 
+        // 3b. Infekt-Anzeichen (einmal am Tag, morgens ab 6 Uhr)
+        if (s.warning && now.hour >= 6 && prefs.getString("n_last_infection", null) != today) {
+            call("daily30", "get_daily_metrics", JSONObject().put("days", 30))?.let { health.athletedata.app.Infection.check(it) }?.let {
+                Notifier.show(applicationContext, NotificationPlanner.infection(it))
+                prefs.edit().putString("n_last_infection", today).apply()
+            }
+        }
+
         // 4. Pendel-Wetter für morgen
         if (!vacation && s.weather && now.hour >= s.weatherHour && prefs.getString("n_last_weather", null) != today) {
             val tomorrow = LocalDate.now().plusDays(1).toString()

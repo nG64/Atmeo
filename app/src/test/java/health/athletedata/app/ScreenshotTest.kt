@@ -392,6 +392,17 @@ class ScreenshotTest {
         shot("73_heute_ernaehrung_zeile") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.NutritionSummaryRow(day) {} } }
     }
 
+    @Test fun wellbeing() {
+        val w = Infection.check(WellbeingTest.daily(52.0, 38.0), java.time.LocalDate.parse("2026-12-01"))!!
+        val r = SleepRegularity.analyze(WellbeingTest.sleep())!!
+        shot("74_infekt_schlaf_vorjahr") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.InfectionCard(w) {}
+            health.athletedata.app.ui.SleepRegularityCard(r)
+            health.athletedata.app.ui.YearAgoCard(YearAgo(4.1, 11.3, 62.0, 262.0, 41.0, 71.0, label = "Schnitt KW 47–51 2025"), 49)
+            health.athletedata.app.ui.BackupCard({ "{}" }, { 0 }, 0L, {})
+        } }
+    }
+
     @Test fun coaching() {
         val c = CoachingTest
         val rw = health.athletedata.app.ui.RaceWeekUi(c.race, 4, RaceWeek.taper(c.daily(), c.plan(), c.race.date, c.today),

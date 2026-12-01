@@ -77,9 +77,10 @@ fun SettingsDialog(
     lock: Boolean = false,
     onLock: (Boolean) -> Unit = {},
     onTools: (() -> Unit)? = null,
+    backup: BackupUi? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup)
     }
 }
 
@@ -103,6 +104,7 @@ fun SettingsContent(
     lock: Boolean = false,
     onLock: (Boolean) -> Unit = {},
     onTools: (() -> Unit)? = null,
+    backup: BackupUi? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -280,6 +282,8 @@ fun SettingsContent(
                                 "Unlock with fingerprint, face or device PIN when opening. Content is then also hidden in the recent-apps view."), lk) { lk = it; onLock(it) }
                         }
                     }
+
+                    backup?.let { b -> BackupCard(b.export, b.restore, b.last, b.onExported) }
 
                     onTools?.let { open ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = open).padding(18.dp),
@@ -525,3 +529,59 @@ private fun StatusButton(label: String, onClick: () -> Unit) {
     Text(label, color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
 }
+
+/** Sichern & übertragen: eigene Eingaben als Datei exportieren und auf einem neuen Handy importieren (ohne API-Key). */
+@Composable
+fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, lastExport: Long, onExported: () -> Unit) {
+    val ctx = LocalContext.current
+    var msg by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<Pair<org.json.JSONObject, List<String>>?>(null) }
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        msg = runCatching {
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(onExport().toByteArray()) }
+            onExported(); t("✓ Gesichert", "✓ Saved")
+        }.getOrElse { t("Sichern fehlgeschlagen", "Saving failed") }
+    }
+    val open = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val json = org.json.JSONObject(ctx.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() })
+            val sum = health.athletedata.app.Backup.summary(json)
+            if (sum == null) msg = t("Das ist keine atmeo-Sicherung.", "This is not an atmeo backup.") else pending = json to sum
+        }.onFailure { msg = t("Datei konnte nicht gelesen werden.", "Could not read the file.") }
+    }
+    DarkCard {
+        Caps(t("Sichern & übertragen", "Back up & transfer"))
+        Text(t("Deine eigenen Eingaben als Datei – für ein neues Handy oder als Sicherung. Der API-Key ist aus Sicherheitsgründen nicht enthalten.",
+            "Your own entries as a file – for a new phone or as a backup. The API key is not included for security."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("Exportieren", "Export"), color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable { save.launch("atmeo-sicherung-${java.time.LocalDate.now()}.json") }.padding(horizontal = 14.dp, vertical = 8.dp))
+            Text(t("Importieren", "Import"), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+        Text(msg ?: (if (lastExport > 0) t("Zuletzt gesichert: ", "Last backup: ") + java.time.Instant.ofEpochMilli(lastExport).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }
+            else t("Noch nie gesichert", "Never backed up")), color = if (msg?.startsWith("✓") == true) RecGreen else TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+    pending?.let { (json, sum) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(t("Sicherung importieren?", "Import backup?")) },
+            text = { Text(t("Enthält: ", "Contains: ") + sum.joinToString(", ") + t(".\n\nGleiche Einstellungen auf diesem Handy werden ersetzt. Danach startet atmeo neu.", ".\n\nMatching settings on this phone are replaced. atmeo restarts afterwards.")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                onRestore(json); pending = null
+                // Neu starten, damit alle Bereiche die übernommenen Werte lesen
+                ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { i ->
+                    ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    Runtime.getRuntime().exit(0)
+                }
+            }) { Text(t("Importieren", "Import"), color = RecGreen) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) } },
+            containerColor = CardBg, titleContentColor = TextPrimary, textContentColor = TextSecondary,
+        )
+    }
+}
+
+/** Aktionen der Sicherungs-Karte. */
+class BackupUi(val export: () -> String, val restore: (org.json.JSONObject) -> Int, val last: Long, val onExported: () -> Unit)

@@ -46,6 +46,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Einheiten des Tages (antippbar), Plan, „Dein Tag“ mit Terminen, freier Zeit und passendem Bad-Fenster
 - Kurze Ernährungszeile, ein Tipp öffnet den Ernährungs-Tab
 - Notizen & Wehwehchen mit Verlauf (auf Wunsch an den athletedata-Coach), Meilensteine, Verläufe der wichtigsten Werte
+- Infekt-Frühwarnung aus Ruhepuls, HRV und Atemfrequenz
 - Rennwoche vor dem A-Rennen: Tapering-Check, Carb-Loading, Packliste und Ablauf am Renntag
 - Nach einem Rennen: Erholung mit HRV, Ruhepuls und Schlaf gegenüber deinem Normalwert
 
@@ -92,6 +93,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Letzte Nacht, Phasen, Dauer und jede Nacht im Detail mit Hypnogramm
 - Schlafschuld und Schlafbilanz pro Nacht (grün = mehr als nötig, gelb/rot = zu wenig)
 - Schlafenszeit-Tipp vor frühen Einheiten, Weckzeit frei einstellbar
+- Regelmäßigkeit der Schlafzeiten über 14 Nächte
 
 <table>
   <tr><td align="center" valign="top"><img src="screenshots/features/schlaf.png" width="220"><br><b>Schlaf</b><br><sub>Phasen, Dauer, Bilanz</sub></td><td align="center" valign="top"><img src="screenshots/features/nacht.png" width="220"><br><b>Eine Nacht</b><br><sub>Hypnogramm</sub></td><td align="center" valign="top"><img src="screenshots/features/verlauf_hrv.png" width="220"><br><b>Verläufe</b><br><sub>z. B. HRV</sub></td></tr>
@@ -164,6 +166,7 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 - Benachrichtigungen: Morgen-Briefing, neue Einheiten (direkt bewertbar), Erinnerung, Frühwarnung, Pendel-Wetter, Schlafenszeit, Eiweiß-Erinnerung, Wochenrückblick, Meilensteine – zeitnah auch bei ruhendem Handy, mit Status-Anzeige
 - Widgets: „Heute“ mit Kugeln, „Countdown“ mit eigenem Foto, „Nächste Einheit“ und „Mini-Countdown“
 - Sprache Deutsch oder Englisch, Design automatisch, hell oder dunkel, Ruhezeiten und Urlaubsmodus, Vorlesetexte für TalkBack
+- Sichern & übertragen: eigene Eingaben als Datei (ohne API-Key)
 - Einrichtungs-Assistent, optionale App-Sperre, Datenschutzerklärung in der App ([PRIVACY.md](PRIVACY.md))
 - Abkürzungen am App-Icon: Favorit eintragen, Mahlzeit eintragen, Wochenrückblick
 - Pull-to-Refresh, automatische Aktualisierung, Info-Fenster (ⓘ) mit Erklärungen überall
