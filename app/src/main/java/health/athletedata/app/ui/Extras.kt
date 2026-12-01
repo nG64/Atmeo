@@ -129,6 +129,9 @@ fun FuelingCard(a: Fueling.Advice?) {
     }
 }
 
+/** Ab so vielen gespeicherten Tagen wird ein Verlauf gezeigt. */
+const val HISTORY_MIN_DAYS = 7
+
 // ---------- Kalender-Check auf Heute ----------
 
 /** Termine heute, freie Zeit und – wenn geschwommen wird – wann das ins Bad passt. */
@@ -195,9 +198,15 @@ fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName:
         Text(t("So schnell könntest du $label heute frisch laufen", "How fast you could run $label today when fresh") + (raceName?.let { t(" – in $it nach Schwimmen und Rad deutlich langsamer.", " – much slower in $it after the swim and bike.") } ?: "."),
             color = TextSecondary, fontSize = 12.sp)
         p.note?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
-        if (p.history.size >= 2) {
+        if (p.history.size < HISTORY_MIN_DAYS) {
+            Spacer(Modifier.height(10.dp))
+            Text(t("atmeo merkt sich jeden Tag die Prognose – der Verlauf erscheint nach einer Woche (${p.history.size}/$HISTORY_MIN_DAYS Tage).",
+                "atmeo saves the prediction every day – the history appears after one week (${p.history.size}/$HISTORY_MIN_DAYS days)."),
+                color = TextSecondary, fontSize = 12.sp)
+        } else {
             Spacer(Modifier.height(12.dp))
-            Text(t("Verlauf (Mitte der Spanne)", "History (middle of range)"), color = TextSecondary, fontSize = 12.sp)
+            Text(t("Verlauf deiner Prognose – sinkt die Linie, wirst du schneller", "History of your prediction – a falling line means you're getting faster"),
+                color = TextSecondary, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             val pts = p.history.takeLast(30)
             LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
@@ -206,8 +215,6 @@ fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName:
             val diff = (first - last) / 60
             if (Math.abs(diff) >= 1) Text(if (diff > 0) t("▼ ${diff.toInt()} min schneller seit ${prettyDate(pts.first().first)}", "▼ ${diff.toInt()} min faster since ${prettyDate(pts.first().first)}") else t("▲ ${(-diff).toInt()} min langsamer seit ${prettyDate(pts.first().first)}", "▲ ${(-diff).toInt()} min slower since ${prettyDate(pts.first().first)}"),
                 color = if (diff > 0) RecGreen else RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        } else {
-            Text(t("Der Verlauf füllt sich, sobald die App die Prognose an mehreren Tagen geladen hat.", "The history fills up once the app has loaded the prediction on several days."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -408,9 +415,16 @@ fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Do
                     color = TextPrimary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
         }
-        if (history.size >= 2) {
+        // Verlauf erst ab einer Woche – vorher wäre es nur ein flacher Strich zwischen zwei Punkten
+        if (history.size < HISTORY_MIN_DAYS) {
             Spacer(Modifier.height(10.dp))
-            Text(t("Verlauf (Mitte der Spanne)", "History (middle of range)"), color = TextSecondary, fontSize = 12.sp)
+            Text(t("atmeo merkt sich jeden Tag deine geschätzte Zielzeit – der Verlauf erscheint nach einer Woche (${history.size}/$HISTORY_MIN_DAYS Tage).",
+                "atmeo saves your estimated finish time every day – the history appears after one week (${history.size}/$HISTORY_MIN_DAYS days)."),
+                color = TextSecondary, fontSize = 12.sp)
+        } else {
+            Spacer(Modifier.height(10.dp))
+            Text(t("Verlauf deiner geschätzten Zielzeit – sinkt die Linie, wirst du schneller", "History of your estimated finish time – a falling line means you're getting faster"),
+                color = TextSecondary, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             val pts = history.takeLast(30)
             LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
