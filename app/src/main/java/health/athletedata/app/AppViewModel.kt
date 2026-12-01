@@ -1288,9 +1288,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val foodOpen = MutableStateFlow(false)
     private var nutritionJob: Job? = null
 
+    /** Läuft gerade ein Neuladen der Ernährung (für „Ziehen zum Aktualisieren“). */
+    val nutritionRefreshing = MutableStateFlow(false)
+
+    fun refreshNutrition() {
+        nutritionRefreshing.value = true
+        nutritionJob?.cancel()
+        loadNutritionTrend(force = true)
+        // Heute neu laden: liefert die Einheiten des Tages und startet danach die Ernährung neu
+        loadToday(force = true)
+        // Sicherheitsnetz: Kreisel nie länger als 20 s stehen lassen
+        viewModelScope.launch { kotlinx.coroutines.delay(20_000); nutritionRefreshing.value = false }
+    }
+
     fun loadNutrition() {
         if (nutritionJob?.isActive == true) return
         nutritionJob = viewModelScope.launch {
+          try {
             val day = java.time.LocalDate.now()
             val zone = java.time.ZoneId.systemDefault()
             fun build(log: JSONObject?, targets: JSONObject?, daily: JSONObject?, kcal: Map<String, Double>) {
@@ -1319,6 +1333,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             daily30 = daily.await() ?: cached("daily30")?.first
             build(log.await() ?: cached("food")?.first, targets.await() ?: cached("food_targets")?.first, daily30, kcal)
             buildRaceWeek()
+          } finally { nutritionRefreshing.value = false }
         }
     }
 
