@@ -440,7 +440,7 @@
   {
    "version": "3.16.4",
    "name": "atmeo",
-   "commit": null,
+   "commit": "fa8f020828e542fd6b7a8105e0f93869e6ec365f",
    "apk": "dist/atmeo.apk",
    "title": "Fehlerbehebungen",
    "changes": [
@@ -459,6 +459,32 @@
     "Short tour and setup: texts now cross-fade correctly",
     "English: two texts were still German",
     "Under the hood: Android Lint without errors and part of the automatic checks"
+   ]
+  },
+  {
+   "version": "3.17.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Neue Bestwerte",
+   "changes": [
+    "Fortschritt → Bestwerte neu gestaltet: oben Highlight-Kacheln (Rad 20 min mit W/kg, Lauf 10 km, Schwimm-CSS) mit Trend",
+    "Umschalter Rad · Laufen · Schwimmen statt drei langer Tabellen",
+    "Leistungs- und Pace-Kurve: letzte 90 Tage gegen 12 Monate, 🏆 wo du gerade in Bestform bist",
+    "Jede Dauer mit Balken: wie nah am 12-Monats-Bestwert",
+    "Schwimmen als Kacheln (100–800 m), darunter am Stück, CSS und Schwelle",
+    "Ernährung: Ziehen zum Aktualisieren funktioniert jetzt",
+    "Absturz behoben, der bei bestimmten Texten mit automatischer Verkleinerung auftreten konnte; „Erneut versuchen“ auch auf Englisch"
+   ],
+   "title_en": "New bests",
+   "changes_en": [
+    "Progress → Bests redesigned: highlight tiles at the top (bike 20 min with W/kg, run 10 km, swim CSS) with trend",
+    "Switch bike · run · swim instead of three long tables",
+    "Power and pace curve: last 90 days against 12 months, 🏆 where you are at your best right now",
+    "Each duration with a bar: how close to your 12-month best",
+    "Swimming as tiles (100–800 m), with non-stop, CSS and threshold below",
+    "Nutrition: pull to refresh now works",
+    "Fixed a crash that could occur with certain auto-shrinking texts; “Try again” now in English too"
    ]
   }
  ]

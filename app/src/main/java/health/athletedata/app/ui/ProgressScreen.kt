@@ -80,7 +80,9 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                 0 -> TrainingScreen(vm, Modifier)
                 1 -> {
                     val s by vm.curves.collectAsState(); val sw by vm.swimBests.collectAsState(); val perf by vm.perf.collectAsState()
-                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { CurvesContent(it, sw, health.athletedata.app.TriEstimate.swimCss(perf)) }
+                    val season by vm.season.collectAsState()
+                    val kg = (season as? health.athletedata.app.Load.Ok)?.value?.history?.lastOrNull { it.weight != null }?.weight
+                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { BestsContent(it, sw, health.athletedata.app.TriEstimate.swimCss(perf), kg, perf) }
                 }
                 2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
                 3 -> {
@@ -106,7 +108,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
 }
 
 @Composable
-private fun Scroll(content: @Composable () -> Unit) {
+internal fun Scroll(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         content()
@@ -130,102 +132,6 @@ private fun pointsOf(o: JSONObject?): Map<Int, JSONObject> {
 }
 
 private fun paceText(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(Math.round(sec % 60).toInt().coerceAtMost(59))} /km"
-
-@Composable
-fun CurvesContent(c: JSONObject, swim: health.athletedata.app.SwimBests.Summary? = null, storedCss: Double? = null) = Scroll {
-    val p90 = pointsOf(c.optJSONObject("power90")); val p365 = pointsOf(c.optJSONObject("power365"))
-    if (p90.isNotEmpty() || p365.isNotEmpty()) {
-        DarkCard {
-            Caps(t("Rad · beste Leistung", "Bike · best power"), info = Info.BEST_POWER)
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("", Modifier.weight(1f))
-                Text(t("90 Tage", "90 days"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                Text(t("12 Monate", "12 months"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-            }
-            (p90.keys + p365.keys).toSortedSet().forEach { d ->
-                val a = p90[d]?.optDouble("bestValue"); val b = p365[d]?.optDouble("bestValue")
-                HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 8.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(durLabel(d), color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text(a?.let { "${it.fmt()} W" } ?: "–", color = if (a != null && b != null && a >= b - 0.5) RecGreen else TextPrimary,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                    Text(b?.let { "${it.fmt()} W" } ?: "–", color = TextSecondary, fontSize = 15.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(t("Grün = aktueller Wert ist auch dein bester der letzten 12 Monate.", "Green = current value is also your best of the last 12 months."), color = TextSecondary, fontSize = 11.sp)
-        }
-    }
-    val r90 = pointsOf(c.optJSONObject("pace90")); val r365 = pointsOf(c.optJSONObject("pace365"))
-    if (r90.isNotEmpty() || r365.isNotEmpty()) {
-        DarkCard {
-            Caps(t("Laufen · beste Pace", "Run · best pace"), info = Info.BEST_PACE)
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("", Modifier.weight(1f))
-                Text(t("90 Tage", "90 days"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
-                Text(t("12 Monate", "12 months"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
-            }
-            (r90.keys + r365.keys).toSortedSet().forEach { d ->
-                val a = r90[d]?.optDouble("bestValue")?.takeIf { !it.isNaN() }; val b = r365[d]?.optDouble("bestValue")?.takeIf { !it.isNaN() }
-                HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 8.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(durLabel(d), color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text(a?.let(::paceText) ?: "–", color = if (a != null && b != null && a <= b + 0.5) RecGreen else TextPrimary,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
-                    Text(b?.let(::paceText) ?: "–", color = TextSecondary, fontSize = 15.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
-                }
-            }
-        }
-    }
-    SwimBestsCard(swim, storedCss)
-}
-
-@Composable
-private fun SwimBestsCard(sw: health.athletedata.app.SwimBests.Summary?, storedCss: Double?) {
-    if (sw == null || (sw.total == 0 && sw.swims == 0)) return
-    fun mmss(sec: Double): String { val r = Math.round(sec).toInt(); return if (r >= 3600) "${r / 3600}:${"%02d".format(r % 3600 / 60)}:${"%02d".format(r % 60)}" else "${r / 60}:${"%02d".format(r % 60)}" }
-    fun per100(sec: Double) = mmss(sec) + " /100 m"
-    fun dist(m: Int) = if (m >= 1000 && m % 100 == 0) "${health.athletedata.app.Distances.fmt(m / 1000.0)} km" else "$m m"
-    DarkCard {
-        Caps(t("Schwimmen · beste Zeiten", "Swim · best times"), info = Info.BEST_SWIM)
-        if (sw.loaded < sw.total) Text(t("Lade Schwimmeinheiten ${sw.loaded}/${sw.total} …", "Loading swims ${sw.loaded}/${sw.total} …"), color = TextSecondary, fontSize = 11.sp,
-            modifier = Modifier.padding(top = 4.dp))
-        if (sw.best365.isEmpty() && sw.loaded >= sw.total) {
-            Text(t("Keine Bahnen mit Zeiten gefunden – Bestzeiten gibt es für Becken-Schwimmen mit Bahnerkennung der Uhr.",
-                "No timed lengths found – best times need pool swims with length detection on the watch."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            return@DarkCard
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("", Modifier.weight(1f))
-            Text(t("90 Tage", "90 days"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(96.dp), textAlign = TextAlign.End)
-            Text(t("12 Monate", "12 months"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-        }
-        health.athletedata.app.SwimBests.distances.filter { sw.best365.containsKey(it) }.forEach { d ->
-            val a = sw.best90[d]; val b = sw.best365[d]
-            HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(dist(d), color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
-                    Text(a?.let { mmss(it.sec) } ?: "–", color = if (a != null && b != null && a.sec <= b.sec + 0.5) RecGreen else TextPrimary,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    a?.let { Text(per100(it.pacePer100), color = TextSecondary, fontSize = 10.sp) }
-                }
-                Text(b?.let { mmss(it.sec) } ?: "–", color = TextSecondary, fontSize = 15.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        val longest = sw.longest90 ?: sw.longest365
-        MetricRow(
-            { m -> Metric(t("Am Stück", "Non-stop"), longest?.let { dist(it.distM) } ?: "–", m, size = 20, sub = longest?.let { per100(it.sec / it.distM * 100) }) },
-            { m -> Metric("CSS", sw.css?.let { mmss(it) } ?: "–", m, size = 20, sub = t("aus 200 + 400 m", "from 200 + 400 m"), info = Info.CSS) },
-            { m -> Metric(t("Schwelle", "Threshold"), storedCss?.let { mmss(it) } ?: "–", m, size = 20, sub = "athletedata") },
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(t("Nur Kraul-Bahnen am Stück ohne Pause, aus ${sw.swims} Einheiten. Grün = bester Wert der letzten 12 Monate.",
-            "Only freestyle lengths swum non-stop, from ${sw.swims} sessions. Green = best of the last 12 months."), color = TextSecondary, fontSize = 11.sp)
-    }
-}
 
 // ---------- Kraft ----------
 

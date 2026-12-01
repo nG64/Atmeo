@@ -145,7 +145,10 @@ class ScreenshotTest {
     @Test fun swimList() = shot("17b_schwimmen_liste") {
         health.athletedata.app.ui.SportSessionsContent("swim", 28, Progress.sessions(json("swim_sessions.json")))
     }
-    @Test fun curves() = shot("18_bestwerte") { health.athletedata.app.ui.CurvesContent(json("curves.json")) }
+    @Test fun curves() {
+        shot("18_bestwerte") { health.athletedata.app.ui.BestsContent(json("curves.json"), weightKg = 72.0) }
+        shot("18b_bestwerte_laufen") { health.athletedata.app.ui.BestsContent(json("curves.json"), startSport = 1) }
+    }
     @Test fun strength() = shot("19_kraft") {
         health.athletedata.app.ui.StrengthContent(Progress.strength(json("hevy.json").getJSONArray("workouts")))
     }
@@ -296,7 +299,7 @@ class ScreenshotTest {
     @Test fun swimBests() = shot("49_bestwerte_schwimmen") {
         val sw = SwimBests.parse(json("swim_detail.json"))!!
         val sum = SwimBests.summary(listOf(sw, sw.copy(date = "2026-06-01", lengths = sw.lengths.map { it.first to it.second * 1.05 })), java.time.LocalDate.parse("2026-11-29"), 2, 2)
-        health.athletedata.app.ui.CurvesContent(json("curves.json"), sum, 107.0)
+        health.athletedata.app.ui.BestsContent(json("curves.json"), sum, 107.0, startSport = 2)
     }
 
     @Test fun yearRecap() {

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloat
@@ -171,7 +172,9 @@ fun Caps(
 fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     var scale by remember(text, style) { mutableStateOf(1f) }
     Text(text, modifier = modifier, color = color, maxLines = 1, softWrap = false,
-        style = style.copy(fontSize = style.fontSize * scale, letterSpacing = style.letterSpacing * scale),
+        // Nur skalieren, was gesetzt ist – sonst Absturz bei Schriften ohne Zeichenabstand
+        style = style.copy(fontSize = if (style.fontSize.isSpecified) style.fontSize * scale else style.fontSize,
+            letterSpacing = if (style.letterSpacing.isSpecified) style.letterSpacing * scale else style.letterSpacing),
         onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.7f) scale -= 0.06f })
 }
 
@@ -393,7 +396,7 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
                 Text(state.message.take(600), color = TextPrimary)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
-                    Text("Erneut versuchen")
+                    Text(t("Erneut versuchen", "Try again"))
                 }
             }
         }

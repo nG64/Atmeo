@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.17.0 – Neue Bestwerte
+
+- Fortschritt → Bestwerte neu: Highlight-Kacheln (Rad 20 min mit W/kg, Lauf 10 km, Schwimm-CSS), Umschalter Rad · Laufen · Schwimmen, Kurve 90 Tage gegen 12 Monate, Balken je Dauer mit 🏆
+- Schwimmen als Kacheln (100–800 m), darunter am Stück, CSS und Schwelle
+- Ernährung: Ziehen zum Aktualisieren
+- Absturz behoben, der bei bestimmten Texten mit automatischer Verkleinerung auftreten konnte
+- „Erneut versuchen“ auch auf Englisch
+
 ## 3.16.4 – Fehlerbehebungen
 
 - Datenschutz: Keine Übertragung der App-Daten (inkl. API-Key) beim Umzug aufs neue Handy (Android 12+)
