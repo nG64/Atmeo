@@ -48,10 +48,13 @@ class LandingShots {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private fun json(name: String) = JSONObject(res(name))
 
+    private val dir get() = if (System.getenv("ATMEO_LANG") == "en") "landing_en" else "landing"
+
     @Before fun setup() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
         health.athletedata.app.ui.Motion.enabled = false
-        I18n.lang = "de"; health.athletedata.app.ui.ThemeState.mode = "dark"
+        // ATMEO_LANG=en erzeugt den kompletten Satz auf Englisch (z. B. für Vorstellungen) nach build/landing_en
+        I18n.lang = System.getenv("ATMEO_LANG") ?: "de"; health.athletedata.app.ui.ThemeState.mode = "dark"
     }
 
     private val tabs get() = listOf(
@@ -61,7 +64,7 @@ class LandingShots {
 
     @OptIn(ExperimentalMaterial3Api::class)
     private fun phone(file: String, tab: Int, title: String = tabs[tab].first, content: @Composable (Modifier) -> Unit) =
-        captureRoboImage("build/landing/$file.png") {
+        captureRoboImage("build/$dir/$file.png") {
             AthleteTheme {
                 val d = androidx.compose.ui.platform.LocalDensity.current
                 CompositionLocalProvider(
@@ -108,7 +111,7 @@ class LandingShots {
     @Test fun bigFont() {
         big = true
         try { today("big_1_heute"); phone("big_3_schlaf", 3) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SleepContent(json("sleep.json"), 496.0) } }
-            phone("big_5_saison", 0, "Saison") { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
+            phone("big_5_saison", 0, t("Saison", "Season")) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
         } finally { big = false }
     }
     private var big = false
@@ -119,12 +122,12 @@ class LandingShots {
         try {
             today("light_1_heute")
             plan2("light_2_plan")
-            phone("light_3_saison", 0, "Saison") { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
+            phone("light_3_saison", 0, t("Saison", "Season")) { m -> androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), null) } }
         } finally { health.athletedata.app.ui.ThemeState.mode = "dark" }
     }
 
     /** Dieselbe Startseite auf Englisch – zeigt die Sprachauswahl. */
-    @Test fun todayEnglish() { I18n.lang = "en"; try { today("1_today_en") } finally { I18n.lang = "de" } }
+    @Test fun todayEnglish() { val l = I18n.lang; I18n.lang = "en"; try { today("1_today_en") } finally { I18n.lang = l } }
 
     private fun today(file: String) = phone(file, 0) { m ->
         val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
@@ -165,13 +168,13 @@ class LandingShots {
         }
     }
 
-    @Test fun saison() = phone("5_saison", 0, "Saison") { m ->
+    @Test fun saison() = phone("5_saison", 0, t("Saison", "Season")) { m ->
         val p = AppViewModel.Prediction("marathon", "3h36m12s", "4h15m43s", "3h52m28s", null,
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), p) }
     }
 
-    @Test fun einheit() = phone("6_einheit", 0, "Einheit") { m ->
+    @Test fun einheit() = phone("6_einheit", 0, t("Einheit", "Session")) { m ->
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.ActivityContent(json("ride_detail.json")) }
     }
 
@@ -184,7 +187,7 @@ class LandingShots {
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.TrendsContent(JSONObject().put("rows", rows), 6, {}) }
     }
 
-    @Test fun rueckblick() = captureRoboImage("build/landing/8_rueckblick.png") {
+    @Test fun rueckblick() = captureRoboImage("build/$dir/8_rueckblick.png") {
         AthleteTheme {
             androidx.compose.foundation.layout.Box(Modifier.padding(top = 24.dp)) {
                 health.athletedata.app.ui.RecapStory(WeekRecap.pages(json("training.json"), json("sleep.json"), json("pmc.json"), LocalDate.parse("2026-11-16")))

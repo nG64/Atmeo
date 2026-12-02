@@ -386,7 +386,7 @@ private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalD
         Spacer(Modifier.height(10.dp))
         HorizontalDivider(color = Track, thickness = 0.5.dp)
         Spacer(Modifier.height(8.dp))
-        Text("👕 Anziehen", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(t("👕 Anziehen", "👕 What to wear"), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         val cl = w.clothing
         if (cl.map { it.second }.distinct().size == 1) Text(cl.first().second, color = TextPrimary, fontSize = 13.sp)
         else cl.forEach { (l, c) -> Text("$l: $c", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }

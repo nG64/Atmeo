@@ -150,7 +150,7 @@ object Share {
 
         val l = 76f; val r = W - 76f
         g.brand(l, 136f)
-        g.text("MEINE WOCHE · ${w.range}", l, 236f, 34f, GREY, g.semi, 0.15f)
+        g.text(t("MEINE WOCHE", "MY WEEK") + " · ${w.range}", l, 236f, 34f, GREY, g.semi, 0.15f)
         val hw = g.text(hm(w.hours * 60), l - 6f, 520f, 300f)
         g.text("h", l + hw + 14f, 510f, 90f, GREEN)
         g.text(t("${w.sessions} Einheiten", "${w.sessions} sessions") + (w.daysToRace?.let { t(" · noch $it Tage bis ${w.raceName ?: "zum Rennen"} 🏁", " · $it days to ${w.raceName ?: "race day"} 🏁") } ?: ""),
@@ -194,7 +194,7 @@ object Share {
             g.p.color = sportColors.getValue(k); c.drawArc(ring, ang, (sw - 3f).coerceAtLeast(1f), false, g.p); ang += sw
         }
         g.p.style = Paint.Style.FILL
-        g.text("SPORTARTEN", l + 186f, top + 60f, 26f, GREY, g.semi, 0.12f)
+        g.text(t("SPORTARTEN", "SPORTS"), l + 186f, top + 60f, 26f, GREY, g.semi, 0.12f)
         w.sports.take(3).forEachIndexed { i, (k, h) ->
             val y = top + 106f + i * 38f
             g.round(l + 186f, y - 18f, l + 202f, y - 2f, sportColors.getValue(k), 8f)
@@ -220,7 +220,7 @@ object Share {
         // Schlaf und Fitness
         g.tile(l, top, mid - 12f, top + 176f)
         g.tile(mid + 12f, top, r, top + 176f)
-        g.text("Ø SCHLAF", l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
+        g.text(t("Ø SCHLAF", "AVG SLEEP"), l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
         g.text(w.sleepAvgMin?.let { hm(it) + " h" } ?: "–", l + 32f, top + 136f, 68f)
         g.text("FITNESS", mid + 44f, top + 56f, 26f, GREY, g.semi, 0.12f)
         val fw = g.text(w.ctl?.let { Math.round(it).toString() } ?: "–", mid + 44f, top + 136f, 68f)
@@ -283,7 +283,7 @@ object Share {
         g.p.reset()
 
         val l = 80f; val r = W - 80f
-        g.text("atmeo · WOCHE ${w.weekNo}", l, 190f, 34f, GREEN, g.semi, 0.15f)
+        g.text(t("atmeo · WOCHE ${w.weekNo}", "atmeo · WEEK ${w.weekNo}"), l, 190f, 34f, GREEN, g.semi, 0.15f)
         w.motto.split("\n").forEachIndexed { i, line -> g.text(line, l, 400f + i * 170f, 196f, maxW = r - l) }
         val stats = listOf(hm(w.hours * 60) to t("TRAINING", "TRAINING"), w.sessions.toString() to t("EINHEITEN", "SESSIONS"), (w.ctl?.let { Math.round(it).toString() } ?: "–") to t("FITNESS", "FITNESS"))
         var x = l
@@ -299,7 +299,7 @@ object Share {
             val kw = g.text(f1(w.highlightKm), l - 4f, 1520f, 250f, sportColors.getValue(hlSport))
             g.text("km", l + kw + 16f, 1510f, 84f)
         } else {
-            g.text("TRAININGSZEIT", l, 1290f, 32f, GREY, g.semi, 0.12f)
+            g.text(t("TRAININGSZEIT", "TRAINING TIME"), l, 1290f, 32f, GREY, g.semi, 0.12f)
             val kw = g.text(hm(w.hours * 60), l - 4f, 1520f, 250f, GREEN)
             g.text("h", l + kw + 16f, 1510f, 84f)
         }
@@ -327,7 +327,7 @@ object Share {
         c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), g.p); g.p.shader = null
         val l = 84f; val r = W - 84f
         g.brand(l, 200f)
-        g.text("DEINE WOCHE · ${w.range}", l, 290f, 40f, GREY, g.semi, 0.08f)
+        g.text(t("DEINE WOCHE", "YOUR WEEK") + " · ${w.range}", l, 290f, 40f, GREY, g.semi, 0.08f)
         val hw = g.text(hm(w.hours * 60), l - 8f, 640f, 320f)
         g.text("h", l + hw + 18f, 640f, 90f, GREEN, g.semi)
         g.text(t("Trainingszeit diese Woche", "Training time this week"), l, 760f, 64f, WHITE, g.semi)
@@ -582,7 +582,7 @@ object Share {
                 if (w > 0) { g.round(x, y + 90f, x + w, y + 126f, colors[i % colors.size], if (w < 36f) w / 2 else 18f); x += w }
             }
             val top = zones.withIndex().maxByOrNull { it.value }!!
-            g.text("Meiste Zeit in Zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %", l + 36f, y + 178f, 34f, colors[top.index % colors.size], g.semi)
+            g.text(t("Meiste Zeit in Zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %", "Most time in zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %"), l + 36f, y + 178f, 34f, colors[top.index % colors.size], g.semi)
             y += 234f
         }
         zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))

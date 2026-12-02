@@ -197,7 +197,7 @@ private fun DisciplineCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(st.name, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", color = TextSecondary, fontSize = 12.sp)
+                Text(t("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", "${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % of your time"), color = TextSecondary, fontSize = 12.sp)
             }
             Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
         }
