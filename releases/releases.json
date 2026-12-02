@@ -4,7 +4,7 @@
   {
    "version": "3.18.0",
    "name": "atmeo",
-   "commit": null,
+   "commit": "89560a381c08048c8c62c7417f1eccec665da635",
    "apk": "dist/atmeo.apk",
    "title": "Sicherung, Infekt-Warnung, Schlaf-Regelmäßigkeit",
    "changes": [
