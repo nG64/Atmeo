@@ -90,6 +90,9 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
     val state by vm.today.collectAsState()
     // Geöffnete Einheit: "id|quelle|plantitel"
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // Aus einer Benachrichtigung: direkt die passende Seite öffnen
+    val navRequest by vm.todayNav.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(navRequest) { navRequest?.let { open = it; vm.todayNav.value = null } }
     val season by vm.season.collectAsState()
     val warning by vm.warning.collectAsState()
     val name by vm.name.collectAsState()
@@ -113,6 +116,9 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val swaps by vm.swapStatus.collectAsState()
             PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty(),
                 swap = SwapUi(swaps[health.athletedata.app.WatchPush.key(planSession)], onSwap = vm::swapSession)) { open = null }
+        } else if (planId != null) {
+            // Geplante Einheit (z. B. aus der Erinnerung) heute nicht mehr im Plan: zurück auf „Heute“
+            androidx.compose.runtime.LaunchedEffect(planId) { open = null }
         } else if (nav == "recap") {
             RecapScreen(vm) { open = null }
         } else if (nav == "season") {
@@ -447,7 +453,6 @@ data class Session(
     val extra: String?,
 )
 
-private fun prettyDistance(d: String?) = d?.replace(".", ",")?.replace(Regex("(\\d)(km|m)$"), "$1 $2")
 
 private fun extraOf(a: JSONObject?) = listOfNotNull(
     a?.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
@@ -462,7 +467,7 @@ private fun sessionsOf(json: JSONObject?, details: Map<String, JSONObject> = emp
     val main = Session(
         id = a.str("sourceActivityId"), source = a.str("source"), sport = a.str("sportType") ?: "",
         name = a.str("name") ?: "", minutes = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60),
-        distance = prettyDistance(a.str("distanceDisplay")),
+        distance = health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType")),
         extra = extraOf(a),
     )
     val others = json.optJSONArray("other_activities_on_date")
@@ -471,7 +476,7 @@ private fun sessionsOf(json: JSONObject?, details: Map<String, JSONObject> = emp
         Session(
             id = o.str("source_activity_id"), source = o.str("source"), sport = o.str("sport_type") ?: "",
             name = o.str("name") ?: "", minutes = durationToMin(o.str("duration_display")),
-            distance = prettyDistance(o.str("distance_display")),
+            distance = health.athletedata.app.Units.display(o.str("distance_display"), o.str("sport_type")),
             extra = extraOf(o.str("source_activity_id")?.let { details[it]?.optJSONObject("activity") }),
         )
     }
@@ -534,10 +539,13 @@ private fun SessionsCard(
         } else {
             Spacer(Modifier.height(12.dp))
             val totalMin = sessions.mapNotNull { it.minutes }.sum()
-            val totalKm = sessions.mapNotNull { s -> s.distance?.takeIf { it.endsWith("km") }?.removeSuffix(" km")?.replace(",", ".")?.toDoubleOrNull() }.sum()
+            // Gesamt-Distanz ohne Schwimmen (Meter und Kilometer zusammenzählen wäre irreführend); nur Schwimmen → in Metern
+            val swimOnly = sessions.isNotEmpty() && sessions.all { health.athletedata.app.Units.isSwim(it.sport) }
+            val totalKm = sessions.filter { swimOnly || !health.athletedata.app.Units.isSwim(it.sport) }
+                .mapNotNull { s -> s.distance?.let { d -> health.athletedata.app.Units.km(d.replace(".", "").replace(",", ".")) } }.sum()
             MetricRow(
                 { m -> Metric(t("Dauer", "Duration"), prettyDuration(totalMin), m) },
-                { m -> Metric(t("Distanz", "Distance"), if (totalKm > 0) "${totalKm.fmt(1)} km" else "–", m) },
+                { m -> Metric(t("Distanz", "Distance"), if (totalKm <= 0) "–" else if (swimOnly) health.athletedata.app.Units.meters(totalKm) else "${totalKm.fmt(1)} km", m) },
                 { m -> Metric(t("Sportarten", "Sports"), sessions.map { sport(it.sport).name }.distinct().size.toString(), m) },
             )
             Spacer(Modifier.height(8.dp))

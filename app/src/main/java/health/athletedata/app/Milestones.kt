@@ -59,8 +59,9 @@ object Milestones {
             val best = by.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
             val d = runCatching { LocalDate.parse(best.optString("date")) }.getOrNull() ?: return@mapNotNull null
             if (ChronoUnit.DAYS.between(d, today) !in 0..6) return@mapNotNull null
-            val km = Regex("([\\d.]+)\\s*km").find(best.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
-            Milestone("longest:$k:$d", "🏅", t("Längste $label seit $weeks Wochen: ${fmt(km)} km", "Longest $label in $weeks weeks: ${fmt(km)} km"),
+            val km = Units.km(best.optString("distance_display")) ?: return@mapNotNull null
+            val dist = if (k == "swim") Units.meters(km) else "${fmt(km)} km"
+            Milestone("longest:$k:$d", "🏅", t("Längste $label seit $weeks Wochen: $dist", "Longest $label in $weeks weeks: $dist"),
                 t("Am ${d.dayOfMonth}.${d.monthValue}. – stark!", "On ${d.dayOfMonth}/${d.monthValue} – strong!"))
         }
     }

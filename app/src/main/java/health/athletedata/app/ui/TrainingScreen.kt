@@ -188,6 +188,8 @@ private fun DisciplineCard(
     onClick: () -> Unit,
 ) {
     val st = sport(d.sport)
+    // Schwimmen in Metern
+    fun k(v: Double?) = if (health.athletedata.app.Units.isSwim(d.key)) v?.let { health.athletedata.app.Units.meters(it) } ?: "–" else kmTxt(v)
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(CardBg)
         .clickable(onClick = onClick).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,24 +205,24 @@ private fun DisciplineCard(
         }
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric(t("Pro Woche", "Per week"), if (d.kmPerWeek != null) kmTxt(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
+            { m -> Metric(t("Pro Woche", "Per week"), if (d.kmPerWeek != null) k(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
                 sub = if (d.kmPerWeek != null) "${d.hoursPerWeek.fmt(1)} h" else null) },
-            { m -> Metric(t("Längster Tag", "Longest day"), kmTxt(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
-            { m -> Metric(t("Gesamt", "Total"), if (d.totalKm != null) kmTxt(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
+            { m -> Metric(t("Längster Tag", "Longest day"), k(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
+            { m -> Metric(t("Gesamt", "Total"), if (d.totalKm != null) k(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
         )
         if (target != null && d.longestKm != null) {
             val pct = d.longestKm / target.longestTargetKm
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
                 Text(t("Für ${raceName ?: "dein Zielrennen"}", "For ${raceName ?: "your goal race"}"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(t("${kmTxt(d.longestKm)} von ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %", "${kmTxt(d.longestKm)} of ${kmTxt(target.longestTargetKm)} · ${(pct * 100).fmt()} %"),
+                Text(t("${k(d.longestKm)} von ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %", "${k(d.longestKm)} of ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %"),
                     color = if (pct >= 1) RecGreen else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(pct.toFloat(), st.color, height = 6.dp)
             if (target.longestTargetKm < target.raceKm) {
                 Spacer(Modifier.height(4.dp))
-                Text(t("Richtwert ${kmTxt(target.longestTargetKm)} – die volle Renndistanz (${kmTxt(target.raceKm)}) läuft man im Training nicht.", "Guide ${kmTxt(target.longestTargetKm)} – you don't run the full race distance (${kmTxt(target.raceKm)}) in training."),
+                Text(t("Richtwert ${k(target.longestTargetKm)} – die volle Renndistanz (${k(target.raceKm)}) läuft man im Training nicht.", "Guide ${k(target.longestTargetKm)} – you don't run the full race distance (${k(target.raceKm)}) in training."),
                     color = TextSecondary, fontSize = 11.sp)
             }
         }

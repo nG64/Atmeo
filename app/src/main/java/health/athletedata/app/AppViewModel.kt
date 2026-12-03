@@ -1330,6 +1330,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val recentFood: StateFlow<List<Pair<java.time.LocalDate, Nutrition.Favorite>>> = _recentFood
     val favorites = MutableStateFlow(Nutrition.loadFavorites(prefs))
     val foodOpen = MutableStateFlow(false)
+    /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
+    val todayNav = MutableStateFlow<String?>(null)
     private var nutritionJob: Job? = null
 
     /** Läuft gerade ein Neuladen der Ernährung (für „Ziehen zum Aktualisieren“). */

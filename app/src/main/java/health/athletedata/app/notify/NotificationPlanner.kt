@@ -137,12 +137,12 @@ object NotificationPlanner {
         val text = listOfNotNull(
             sport,
             prettyDuration(a.duration),
-            a.distance?.replace(".", ",")?.replace("km", " km"),
+            health.athletedata.app.Units.display(a.distance, a.sport),
             a.load?.let { t("Last ${r(it)}", "Load ${r(it)}") },
             a.source?.let { sources[it] ?: it.replaceFirstChar { c -> c.uppercase() } },
         ).joinToString(" · ")
         return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), t("Neue Einheit: ${a.name ?: sport ?: "Training"}", "New session: ${a.name ?: sport ?: "Training"}"),
-            text, rate = a.source to a.id)
+            text, open = "activity:${a.id}|${a.source.orEmpty()}", rate = a.source to a.id)
     }
 
     /** Erinnerung an offene, geplante Einheiten von heute – sonst null. */
@@ -152,7 +152,9 @@ object NotificationPlanner {
         val text = open.joinToString("\n") { p ->
             (p.str("title") ?: t("Einheit", "Session")) + (dur(p.num("targetDurationMin"))?.let { t(" · Ziel $it", " · target $it") } ?: "")
         }
-        return Message(Channels.REMINDERS, 3000, if (open.size == 1) t("Heute noch offen", "Still open today") else t("Heute noch ${open.size} Einheiten offen", "${open.size} sessions still open today"), text)
+        // Eine offene Einheit: direkt deren Details; mehrere: der Plan
+        val target = open.singleOrNull()?.str("session_id")?.let { "plansession:$it" } ?: "plan"
+        return Message(Channels.REMINDERS, 3000, if (open.size == 1) t("Heute noch offen", "Still open today") else t("Heute noch ${open.size} Einheiten offen", "${open.size} sessions still open today"), text, open = target)
     }
 
     /** Frühwarnung als Benachrichtigung. */
@@ -204,7 +206,7 @@ object NotificationPlanner {
     fun recap(pages: List<health.athletedata.app.RecapPage>): Message? {
         val first = pages.firstOrNull() ?: return null
         val more = listOfNotNull(
-            pages.firstOrNull { it.key == "highlight" }?.let { "${it.text.substringBefore(t(" am ", " on "))}: ${it.big} km" },
+            pages.firstOrNull { it.key == "highlight" }?.let { "${it.text.substringBefore(t(" am ", " on "))}: ${it.big} ${it.unit}" },
             pages.firstOrNull { it.key == "plan" }?.let { t("Plan zu ${it.big} % erfüllt", "Plan ${it.big} % completed") },
         )
         return Message(Channels.HIGHLIGHTS, 6000, t("📊 Dein Wochenrückblick", "📊 Your weekly recap"),
@@ -212,7 +214,7 @@ object NotificationPlanner {
     }
 
     fun milestone(m: health.athletedata.app.Milestone) =
-        Message(Channels.HIGHLIGHTS, 7000 + (m.id.hashCode() and 0xFFF), "${m.emoji} ${m.title}", m.text)
+        Message(Channels.HIGHLIGHTS, 7000 + (m.id.hashCode() and 0xFFF), "${m.emoji} ${m.title}", m.text, open = "progress")
 
     /** Zusatzzeilen fürs Morgen-Briefing: Termine/freie Zeit, Bad-Zeiten, Verpflegung bei langen Einheiten. */
     fun morningExtras(

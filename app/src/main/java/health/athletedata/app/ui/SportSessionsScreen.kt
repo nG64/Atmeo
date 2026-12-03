@@ -60,6 +60,7 @@ fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: (
 fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Session>, onOpen: (Progress.Session) -> Unit = {}) {
     val st = sport(sportKey)
     val longest = list.filter { it.km != null }.maxByOrNull { it.km!! }
+    val swim = health.athletedata.app.Units.isSwim(sportKey)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DarkCard {
@@ -75,10 +76,10 @@ fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Sessio
             }
             Spacer(Modifier.height(12.dp))
             MetricRow(
-                { m -> Metric(t("Gesamt", "Total"), list.mapNotNull { it.km }.sum().takeIf { it > 0 }?.let { "${it.fmt(if (it < 10) 1 else 0)} km" }
+                { m -> Metric(t("Gesamt", "Total"), list.mapNotNull { it.km }.sum().takeIf { it > 0 }?.let { if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 1 else 0)} km" }
                     ?: prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
                 { m -> Metric(t("Zeit", "Time"), prettyDuration(list.mapNotNull { it.minutes }.sum()), m, size = 18) },
-                { m -> Metric(t("Längste", "Longest"), longest?.km?.let { "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
+                { m -> Metric(t("Längste", "Longest"), longest?.km?.let { if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
             )
         }
         if (list.isEmpty()) Text(t("Keine Einheiten im Zeitraum.", "No sessions in this period."), color = TextSecondary)
@@ -96,7 +97,7 @@ fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Sessio
                         Text(prettyDate(s.date), color = TextSecondary, fontSize = 12.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        s.km?.let { Text("${it.fmt(if (it < 10) 2 else 1)} km", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                        s.km?.let { Text(if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 2 else 1)} km", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
                         Text(prettyDuration(s.minutes), color = TextSecondary, fontSize = 12.sp)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))

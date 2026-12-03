@@ -213,7 +213,7 @@ object Share {
             g.tile(l, top, r, top + 150f, shader = LinearGradient(l, 0f, r, 0f, 0x3A1ED67A, 0x0A1ED67A, Shader.TileMode.CLAMP))
             g.text("🏅", l + 34f, top + 104f, 74f, font = Typeface.DEFAULT)
             g.text("HIGHLIGHT", l + 140f, top + 56f, 26f, GREY, g.semi, 0.12f)
-            g.text("${w.highlightLabel} · ${f1(w.highlightKm)} km", l + 140f, top + 116f, 58f, maxW = r - l - 170f)
+            g.text("${w.highlightLabel} · ${hlDist(w)}", l + 140f, top + 116f, 58f, maxW = r - l - 170f)
             top += 174f
         }
 
@@ -333,7 +333,7 @@ object Share {
         g.text(t("Trainingszeit diese Woche", "Training time this week"), l, 760f, 64f, WHITE, g.semi)
         val stats = buildList {
             add(t("EINHEITEN", "SESSIONS") to w.sessions.toString())
-            if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to "${f1(w.highlightKm)} km")
+            if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to hlDist(w))
             if (w.planPct != null) add(t("PLAN ERFÜLLT", "PLAN DONE") to "${w.planPct} %")
             w.sleepAvgMin?.let { add(t("Ø SCHLAF", "AVG SLEEP") to hm(it) + " h") }
             w.ctl?.let { add(t("FITNESS", "FITNESS") to "${Math.round(it)} CTL") }
@@ -359,6 +359,9 @@ object Share {
     }
 
     // ---------- Jahr ----------
+
+    /** Highlight-Distanz: Schwimmen in Metern. */
+    private fun hlDist(w: WeekShare) = w.highlightKm?.let { if (w.highlightSport == "swim") Units.meters(it) else "${f1(it)} km" } ?: ""
 
     private fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
 
@@ -424,8 +427,9 @@ object Share {
         g.tile(l, top, mid - 12f, top + 176f)
         g.tile(mid + 12f, top, r, top + 176f)
         g.text(t("LÄNGSTER TAG", "LONGEST DAY"), l + 32f, top + 56f, 26f, GREY, g.semi, 0.12f)
-        val lw = g.text(y.longestKm?.let { f1(it) } ?: "–", l + 32f, top + 136f, 68f)
-        y.longestSport?.let { g.text(t("km ${sportNames[it]}", "km ${sportNames[it]}"), l + 44f + lw, top + 136f, 32f, GREY, g.semi, maxW = mid - l - lw - 70f) }
+        val swimLong = y.longestSport == "swim"
+        val lw = g.text(y.longestKm?.let { if (swimLong) Units.bigUnit(it, "swim").first else f1(it) } ?: "–", l + 32f, top + 136f, 68f)
+        y.longestSport?.let { val u = if (swimLong) "m" else "km"; g.text("$u ${sportNames[it]}", l + 44f + lw, top + 136f, 32f, GREY, g.semi, maxW = mid - l - lw - 70f) }
         g.text(t("STÄRKSTE WOCHE", "BIGGEST WEEK"), mid + 44f, top + 56f, 26f, GREY, g.semi, 0.12f)
         val bw = g.text(y.bestWeekHours?.let { f1(it) } ?: "–", mid + 44f, top + 136f, 68f)
         g.text("h", mid + 56f + bw, top + 136f, 32f, GREY, g.semi)
@@ -459,7 +463,7 @@ object Share {
         y.km.sortedByDescending { it.second }.forEach { (k, v) ->
             g.round(l, top, r, top + 8f, sportColors.getValue(k), 4f)
             g.text(sportNames[k] ?: k, l, top + 80f, 58f)
-            g.text("${int(v)} km", r, top + 80f, 58f, align = Paint.Align.RIGHT)
+            g.text(if (k == "swim") Units.meters(v) else "${int(v)} km", r, top + 80f, 58f, align = Paint.Align.RIGHT)
             top += 130f
         }
         if (y.totalKm > 0) g.text(t("Das sind ${f1(y.totalKm / 40075 * 100)} % einmal um die Erde.", "That's ${f1(y.totalKm / 40075 * 100)} % of the way around the Earth."),
@@ -481,7 +485,7 @@ object Share {
             add(t("STUNDEN", "HOURS") to int(y.hours))
             add(t("EINHEITEN", "SESSIONS") to y.sessions.toString())
             if (y.totalKm > 0) add(t("KILOMETER", "KILOMETRES") to int(y.totalKm))
-            if (y.longestKm != null) add(t("LÄNGSTER TAG", "LONGEST DAY") to "${f1(y.longestKm)} km")
+            if (y.longestKm != null) add(t("LÄNGSTER TAG", "LONGEST DAY") to (if (y.longestSport == "swim") Units.meters(y.longestKm) else "${f1(y.longestKm)} km"))
             y.bestWeekHours?.let { add(t("STÄRKSTE WOCHE", "BIGGEST WEEK") to "${f1(it)} h") }
             if (y.ctlStart != null && y.ctlEnd != null) add("FITNESS" to (if (y.ctlEnd >= y.ctlStart) "+" else "") + Math.round(y.ctlEnd - y.ctlStart))
         }.take(6)

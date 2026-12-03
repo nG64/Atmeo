@@ -11,7 +11,7 @@ object Progress {
         this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
 
     private fun km(display: String?): Double? =
-        display?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
+        display?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() } ?: Units.km(display)
 
     // ---------- Disziplinen ----------
 
