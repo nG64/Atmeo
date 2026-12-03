@@ -34,11 +34,19 @@ object RaceReport {
             val d = sec(s.optString("duration")) ?: return@mapNotNull null
             Leg(k, names[k]!!, d, km(s.optString("distance")), estimate?.leg(k)?.time)
         }
-        if (legs.size < 2) return null
+        // Triathlon braucht mindestens zwei Disziplinen; ein Lauf- oder Radrennen reicht mit einer
+        val tri = RaceDistances.detect(race.name, race.notes)?.let { it.swimKm > 0 && it.bikeKm > 0 } == true || multi != null
+        if (legs.isEmpty() || (legs.size < 2 && tri)) return null
         val sum = legs.sumOf { it.sec }
         val total = sec(multi?.optString("duration"))?.takeIf { it >= sum } ?: sum
         val trans = (total - sum).takeIf { multi != null && it > 30 }
         return Report(race, legs, trans, total, goalHours)
+    }
+
+    /** Zielspanne: ganze Stunden bei langen Rennen, sonst Stunden:Minuten (1:30–1:45 h). */
+    fun goal(g: Pair<Double, Double>): String {
+        val (a, b) = g
+        return if (a % 1.0 == 0.0 && b % 1.0 == 0.0) "${a.toInt()}–${b.toInt()} h" else "${hm(a * 3600)}–${hm(b * 3600)} h"
     }
 
     fun hm(sec: Double): String { val m = (sec / 60).roundToInt(); return "${m / 60}:${"%02d".format(m % 60)}" }
@@ -58,12 +66,35 @@ object RaceReport {
     fun page(r: Report): RecapPage = RecapPage(
         t("Im Ziel · ${r.race.name}", "Finished · ${r.race.name}"), hm(r.totalSec), "h",
         listOfNotNull(
-            r.goalHours?.let { (a, b) -> t("Ziel ${a.toInt()}–${b.toInt()} h", "Goal ${a.toInt()}–${b.toInt()} h") + if (r.inGoal == true) " ✓" else "" },
+            r.goalHours?.let { g -> t("Ziel ${goal(g)}", "Goal ${goal(g)}") + if (r.inGoal == true) " ✓" else "" },
             t("${r.race.date.dayOfMonth}.${r.race.date.monthValue}.${r.race.date.year}", "${r.race.date.year}-${"%02d".format(r.race.date.monthValue)}-${"%02d".format(r.race.date.dayOfMonth)}"),
         ).joinToString(" · "),
         r.legs.map { l -> (l.label + (l.km?.let { " " + Distances.fmt(it) + " km" } ?: "")) to hm(l.sec) } +
             listOfNotNull(r.transitionsSec?.let { t("Wechsel", "Transitions") to hm(it) }),
         0xFF1ED67A, key = "race")
+
+    /** Tage nur locker nach dem Rennen: Triathlon nach Distanz, Laufrennen nach Kilometern. */
+    fun easyDays(r: Report): Int {
+        if (r.legs.size >= 2) return (expectedDays(r.race) / 2.0).roundToInt().coerceAtLeast(2)
+        val l = r.legs.first(); val km = l.km ?: 0.0
+        return when (l.key) {
+            "run" -> when { km >= 40 -> 7; km >= 20 -> 3; km >= 9 -> 2; else -> 1 }
+            "ride" -> when { km >= 150 -> 3; else -> 2 }
+            else -> 1
+        }
+    }
+
+    /** Erholungsempfehlung für die Tage nach dem Rennen. */
+    fun advice(r: Report): String {
+        val n = easyDays(r)
+        val back = r.race.date.plusDays(n.toLong() + 1)
+        val day = back.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, I18n.locale)
+        return t("Erholung: $n ${if (n == 1) "Tag" else "Tage"} nur locker, keine harten Einheiten vor $day. HRV und Ruhepuls zeigen dir, wann es wieder geht.",
+            "Recovery: $n easy ${if (n == 1) "day" else "days"}, no hard sessions before $day. HRV and resting HR tell you when you're ready again.")
+    }
+
+    /** Am Tag nach dem Rennen und am Tag darauf auf „Heute“ zeigen. */
+    fun showOnToday(r: Race, today: LocalDate) = !r.date.isBefore(today.minusDays(2)) && r.date.isBefore(today)
 
     // ---------- Erholung nach dem Rennen ----------
 

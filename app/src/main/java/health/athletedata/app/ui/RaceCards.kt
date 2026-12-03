@@ -40,11 +40,11 @@ private val legColor get() = mapOf("swim" to Color(0xFF3FC1E8), "ride" to RecGre
 
 /** Rennbericht: Splits, Vergleich mit der Schätzung und Teilen-Karte. */
 @Composable
-fun RaceReportCard(r: RaceReport.Report) {
+fun RaceReportCard(r: RaceReport.Report, advice: String? = null, title: String? = null) {
     val ctx = LocalContext.current
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(t("Rennbericht", "Race report"), Modifier.weight(1f), info = Info.RACE_REPORT)
+            Caps(title ?: t("Rennbericht", "Race report"), Modifier.weight(1f), info = Info.RACE_REPORT)
             IconButton(onClick = { runCatching { Share.share(ctx, Share.page(ctx, RaceReport.page(r), null)) } }) {
                 Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
             }
@@ -54,8 +54,8 @@ fun RaceReportCard(r: RaceReport.Report) {
             Text(RaceReport.hm(r.totalSec), color = TextPrimary, fontSize = 46.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             Text(" h", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
-        r.goalHours?.let { (a, b) ->
-            Text(t("Ziel ${a.toInt()}–${b.toInt()} h", "Goal ${a.toInt()}–${b.toInt()} h") + if (r.inGoal == true) " ✓" else "",
+        r.goalHours?.let { g ->
+            Text(t("Ziel ${RaceReport.goal(g)}", "Goal ${RaceReport.goal(g)}") + if (r.inGoal == true) " ✓" else "",
                 color = if (r.inGoal == true) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(10.dp))
@@ -81,6 +81,10 @@ fun RaceReportCard(r: RaceReport.Report) {
                 Text(t("Wechsel", "Transitions"), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Text(RaceReport.hm(it), color = TextPrimary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
+        }
+        advice?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
 }

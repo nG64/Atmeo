@@ -95,9 +95,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun finishOnboarding() { prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
 
     /** Kurze Tour auf „Heute“ nach der Einrichtung – einmalig. */
-    val tourPending = MutableStateFlow(prefs.getBoolean("tour_pending", false))
-    fun startTour() { prefs.edit().putBoolean("tour_pending", true).apply(); tourPending.value = true }
-    fun finishTour() { prefs.edit().putBoolean("tour_pending", false).apply(); tourPending.value = false }
+    /** Bestehende Nutzer sehen die neuen Seiten der Tour einmal nach dem Update. */
+    private val tourUpdate = !prefs.getBoolean("tour_pending", false) && prefs.getString("api_key", "").orEmpty().isNotBlank() && prefs.getInt("tour_v", 0) < TOUR_VERSION
+    val tourPending = MutableStateFlow(prefs.getBoolean("tour_pending", false) || tourUpdate)
+    val tourOnlyNew = MutableStateFlow(tourUpdate)
+    fun startTour() { prefs.edit().putBoolean("tour_pending", true).apply(); tourOnlyNew.value = false; tourPending.value = true }
+    fun finishTour() { prefs.edit().putBoolean("tour_pending", false).putInt("tour_v", TOUR_VERSION).apply(); tourPending.value = false }
 
     /** Prüft einen API-Key, ohne ihn zu speichern: verbundene Apps oder Fehlermeldung. */
     fun checkKey(key: String, onResult: (Result<List<String>>) -> Unit) {
@@ -218,9 +221,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _today.value = Load.Error(errors.firstOrNull() ?: t("Keine Daten", "No data"))
             } else {
                 _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false, savedAt = null)
+                scheduleMorningRetry(cur)
                 prefetch()
                 health.athletedata.app.widget.TodayWidget.refresh(getApplication())
             }
+        }
+    }
+
+    private var morningRetry: Job? = null
+
+    /** Fehlt die letzte Nacht noch oder ist sie vorläufig, lädt Heute nach einer Weile leise neu. */
+    private fun scheduleMorningRetry(d: TodayData) {
+        morningRetry?.cancel()
+        val today = java.time.LocalDate.now()
+        val min = MorningData.retryMinutes(MorningData.state(d.readiness, d.sleep, today.toString())) ?: return
+        if (java.time.LocalTime.now().hour >= 14) return // nachmittags kommt die Nacht nicht mehr
+        morningRetry = viewModelScope.launch {
+            kotlinx.coroutines.delay(min * 60_000)
+            if (java.time.LocalDate.now() == today) loadToday(force = true)
         }
     }
 
@@ -429,6 +447,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _push.value = _push.value + (key to result.fold({ "ok" }, { errMsg(it) }))
             if (result.isSuccess) loadPlan(force = true)
+        }
+    }
+
+    /** Status des Tauschs je alter Einheit (WatchPush.key): "sending", "ok" oder Fehlermeldung. */
+    val swapStatus = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Schickt die Alternative auf die Uhr und entfernt die alte Einheit dort; der Plan bei athletedata bleibt. */
+    fun swapSession(old: JSONObject, alt: JSONObject) {
+        val key = WatchPush.key(old)
+        val args = WatchPush.args(alt) ?: return
+        if (swapStatus.value[key] == "sending") return
+        swapStatus.value = swapStatus.value + (key to "sending")
+        viewModelScope.launch {
+            val r = runCatching {
+                client.callTool("push_workout_to_watch", args)
+                val list = runCatching { client.callTool("list_workouts_on_watch") }.getOrNull()
+                SessionSwap.watchId(list, old)?.let { id ->
+                    runCatching { client.callTool("delete_workout_from_watch", JSONObject().put("workout_id", id).put("date", old.optString("date"))) }
+                }
+            }
+            swapStatus.value = swapStatus.value + (key to r.fold({ "ok" }, { errMsg(it) }))
+            if (r.isSuccess) loadPlan(force = true)
         }
     }
 
@@ -826,6 +866,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Reihenfolge der Tabs unten – an einer Stelle, damit Screens nicht mit festen Zahlen arbeiten. */
         const val TAB_TODAY = 0; const val TAB_PLAN = 1; const val TAB_NUTRITION = 2; const val TAB_SLEEP = 3; const val TAB_PROGRESS = 4
+        /** Version der Tour; steigt, wenn neue Seiten dazukommen. */
+        const val TOUR_VERSION = 2
     }
 
     fun onShow(tab: Int) {
@@ -1310,9 +1352,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val zone = java.time.ZoneId.systemDefault()
             fun build(log: JSONObject?, targets: JSONObject?, daily: JSONObject?, kcal: Map<String, Double>) {
                 val td = (_today.value as? Load.Ok)?.value
+                val sessions = runCatching { Nutrition.sessions(td?.activities, day, kcal) }.getOrDefault(emptyList())
                 _nutrition.value = runCatching {
-                    Nutrition.build(log, targets, daily, Nutrition.sessions(td?.activities, day, kcal), td?.plan, day, zone = zone)
+                    Nutrition.build(log, targets, daily, sessions, td?.plan, day, zone = zone)
                 }.getOrNull()
+                updateHydrationGoal(daily, sessions, td?.plan, day)
+                refreshNutritionWidget()
                 _recentFood.value = Nutrition.recent(log, day)
             }
             // Zuerst den Zwischenspeicher zeigen
@@ -1338,6 +1383,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
           } finally { nutritionRefreshing.value = false }
         }
     }
+
+    // ---------- Trinken ----------
+
+    val drinks = MutableStateFlow(Hydration.loadEntries(prefs))
+    val drinkSizes = MutableStateFlow(Hydration.loadCustom(prefs))
+    private val _hydrationGoal = MutableStateFlow<Hydration.Goal?>(null)
+    val hydrationGoal: StateFlow<Hydration.Goal?> = _hydrationGoal
+    private val _hydrationTip = MutableStateFlow<String?>(null)
+    val hydrationTip: StateFlow<String?> = _hydrationTip
+
+    private fun updateHydrationGoal(daily: JSONObject?, sessions: List<Nutrition.Session>, plan: JSONObject?, day: java.time.LocalDate) {
+        val done = sessions.sumOf { it.minutes }
+        val doneKeys = sessions.map { WeekShareBuilder.sportKey(it.sport) }.toSet()
+        val arr = plan?.optJSONArray("sessions")
+        val open = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it) }.filter {
+            it.optString("date") == day.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" &&
+                WeekShareBuilder.sportKey(it.optString("sport")) !in doneKeys
+        }.sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
+        val temp = _weather.value?.windows?.maxOfOrNull { it.tempMax }
+        val factor = RaceFuel.personalFactor(RaceFuel.loadTests(prefs))
+        _hydrationGoal.value = Hydration.goal(Nutrition.weight(daily), done + open, temp, factor)
+        _hydrationTip.value = Hydration.sessionTip(open, temp, factor)
+    }
+
+    fun addDrink(size: Hydration.Size) {
+        val e = Hydration.Entry(java.time.LocalDate.now().toString(), System.currentTimeMillis(), size.ml, size.name)
+        drinks.value = drinks.value + e
+        Hydration.saveEntries(prefs, drinks.value)
+        refreshNutritionWidget()
+    }
+
+    private fun refreshNutritionWidget() {
+        val d = _nutrition.value
+        health.athletedata.app.widget.NutritionWidgetSource.save(getApplication(), d?.eatenKcal, d?.need, d?.eatenProtein, d?.protein?.grams, _hydrationGoal.value?.ml)
+        viewModelScope.launch { health.athletedata.app.widget.NutritionWidget.refresh(getApplication()) }
+    }
+
+    /** Nimmt den letzten Eintrag von heute zurück. */
+    fun undoDrink() {
+        val today = java.time.LocalDate.now().toString()
+        val last = drinks.value.lastOrNull { it.date == today } ?: return
+        drinks.value = drinks.value - last
+        Hydration.saveEntries(prefs, drinks.value)
+        refreshNutritionWidget()
+    }
+
+    fun addDrinkSize(name: String, ml: Int) {
+        if (name.isBlank() || ml !in 50..3000) return
+        drinkSizes.value = drinkSizes.value.filterNot { it.de.equals(name.trim(), true) } + Hydration.Size("c_" + name.trim(), "⭐", name.trim(), name.trim(), ml)
+        Hydration.saveCustom(prefs, drinkSizes.value)
+    }
+
+    fun removeDrinkSize(s: Hydration.Size) { drinkSizes.value = drinkSizes.value - s; Hydration.saveCustom(prefs, drinkSizes.value) }
 
     /** Trägt eine Mahlzeit in athletedata ein; optional als Favorit merken. */
     fun logFood(f: Nutrition.Favorite, mealType: String, favorite: Boolean, onDone: (Boolean) -> Unit = {}) {

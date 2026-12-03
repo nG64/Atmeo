@@ -63,9 +63,12 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val extras = runCatching {
                 NotificationPlanner.morningExtras(plan(), LocalDate.now(), cal, health.athletedata.app.Pool.load(prefs), products)
             }.getOrDefault(emptyList())
-            NotificationPlanner.morning(readiness, plan(), today, extras)?.let {
+            val wake = maxOf(health.athletedata.app.Bedtime.loadWake(prefs), java.time.LocalTime.of(s.morningHour.coerceIn(0, 23), 0))
+            val sinceWake = java.time.Duration.between(wake, now).toMinutes()
+            val d = NotificationPlanner.morningDecision(readiness, plan(), today, extras, sinceWake, prefs.getString("n_morning_hint", null) == today)
+            d.message?.let {
                 Notifier.show(applicationContext, it)
-                prefs.edit().putString("n_last_morning", today).apply()
+                prefs.edit().putString(if (d.hint) "n_morning_hint" else "n_last_morning", today).apply()
             }
         }
 

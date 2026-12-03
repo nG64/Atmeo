@@ -1,6 +1,6 @@
 # Datenschutzerklärung für atmeo (Android-App)
 
-Stand: November 2026
+Stand: Dezember 2026
 
 1. Verantwortlich
 Stefan Kalnik (Entwickler der App). Kontakt: [E-Mail-Adresse ergänzen]
@@ -11,7 +11,7 @@ atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.
 3. Welche Daten die App verarbeitet
 • Dein API-Key für athletedata – nur auf deinem Handy, im privaten App-Speicher, ohne Backup.
 • Trainings-, Gesundheits-, Schlaf-, Ernährungs- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
-• Deine Eingaben in der App (z. B. Schwimmzeiten, Verpflegung, Renndistanzen, Schweißtests, Notizen, Hitze-Einheiten, Weckzeit) – nur auf dem Handy.
+• Deine Eingaben in der App (z. B. Schwimmzeiten, Verpflegung, Renndistanzen, Schweißtests, Notizen, Hitze-Einheiten, Weckzeit, Getränke) – nur auf dem Handy.
 • Wetter: Die App fragt das Wetter für deinen bei athletedata hinterlegten Ort oder einen von dir eingegebenen Rennort über athletedata ab.
 
 4. Was die App an athletedata sendet
@@ -39,7 +39,7 @@ Alle Werte und Empfehlungen dienen nur der Orientierung.
 
 # Privacy policy for atmeo (Android app)
 
-Last updated: November 2026
+Last updated: December 2026
 
 1. Controller
 Stefan Kalnik (developer of the app). Contact: [add e-mail address]
@@ -50,7 +50,7 @@ atmeo has no server of its own. The app shows data you stored at athletedata.hea
 3. Data the app processes
 • Your athletedata API key – only on your phone, in private app storage, without backup.
 • Training, health, sleep, nutrition and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
-• What you enter in the app (e.g. swim times, fueling, race distances, sweat tests, notes, heat sessions, wake-up time) – only on the phone.
+• What you enter in the app (e.g. swim times, fueling, race distances, sweat tests, notes, heat sessions, wake-up time, drinks) – only on the phone.
 • Weather: the app asks athletedata for the weather at the place stored in athletedata or a race location you enter.
 
 4. What the app sends to athletedata

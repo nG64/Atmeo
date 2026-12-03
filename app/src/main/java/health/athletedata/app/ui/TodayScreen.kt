@@ -110,7 +110,9 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             // Ob die Einheit auf der Uhr liegt, kommt aus dem Plan-Tab (wird dafür geladen)
             androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan() }
             val plan by vm.plan.collectAsState()
-            PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty()) { open = null }
+            val swaps by vm.swapStatus.collectAsState()
+            PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty(),
+                swap = SwapUi(swaps[health.athletedata.app.WatchPush.key(planSession)], onSwap = vm::swapSession)) { open = null }
         } else if (nav == "recap") {
             RecapScreen(vm) { open = null }
         } else if (nav == "season") {
@@ -121,11 +123,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             ActivityScreen(vm, sel[0], sel.getOrNull(1)?.ifEmpty { null }, sel.getOrNull(2)?.ifEmpty { null }) { open = null }
         } else {
             val refreshing = (state as? health.athletedata.app.Load.Ok)?.refreshing == true
+            val todaySwaps by vm.swapStatus.collectAsState()
             TodayContent(
                 data, refreshing,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
                 onDismissWarning = vm::dismissWarning,
+                onReload = { vm.loadToday(force = true) },
+                swap = { key: String, reason: String -> SwapUi(todaySwaps[key], reason, vm::swapSession) },
                 name = name, now = now, milestones = milestones, calendar = calendar, pool = pool,
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
@@ -140,6 +145,15 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 raceWeek = vm.raceWeek.collectAsState().value.also { androidx.compose.runtime.LaunchedEffect(season) { vm.buildRaceWeek() } },
                 notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
+                raceReport = (season as? health.athletedata.app.Load.Ok)?.value?.let { se ->
+                    val fresh = se.recentRaces.filter { health.athletedata.app.RaceReport.showOnToday(it, java.time.LocalDate.now()) }
+                    if (fresh.isEmpty()) return@let null
+                    androidx.compose.runtime.LaunchedEffect(fresh) { vm.loadRaceSessions(fresh) }
+                    val rs by vm.raceSessions.collectAsState()
+                    fresh.sortedByDescending { it.date }.firstNotNullOfOrNull { r ->
+                        health.athletedata.app.RaceReport.build(r, rs[r.date.toString()], null, if (r.date == se.raceDate) se.goalHours else null)
+                    }
+                },
                 recovery = (season as? health.athletedata.app.Load.Ok)?.value?.recentRaces?.takeIf { it.isNotEmpty() }?.let { races ->
                     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDaily() }
                     val daily by vm.daily.collectAsState()
@@ -176,7 +190,12 @@ fun TodayContent(
     sessionDetails: Map<String, JSONObject> = emptyMap(),
     vacationUntil: java.time.LocalDate? = null,
     recovery: health.athletedata.app.RaceReport.Recovery? = null,
+    onReload: () -> Unit = {},
+    swap: ((String, String) -> SwapUi)? = null,
+    raceReport: health.athletedata.app.RaceReport.Report? = null,
 ) {
+        val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString())
+        val missing = morning == health.athletedata.app.MorningData.State.MISSING
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,29 +208,49 @@ fun TodayContent(
                     t("Infekt-Anzeichen (Ruhepuls/HRV auffällig)", "Signs of infection (resting HR/HRV unusual)")), false)
             } }) }
             raceWeek?.let { RaceWeekCards(it, today) }
+            raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
+                t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
             recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
-            androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) { Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty()) }
-            data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
+            androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) {
+                if (missing && !refreshing) MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload)
+                else Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty(),
+                    provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
+            }
+            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
+            if (!missing && swap != null) health.athletedata.app.SessionSwap.suggest(data.readiness, data.plan, today.toString())?.let { s ->
+                var hidden by rememberSaveable { mutableStateOf(false) }
+                val ctx = data.readiness?.optJSONObject("context")
+                val reason = listOfNotNull(data.readiness.num("readiness_score")?.let { t("Bereitschaft ${it.fmt()}", "Readiness ${it.fmt()}") },
+                    ctx.num("hrv_z")?.takeIf { it <= -1 }?.let { t("HRV deutlich unter normal", "HRV clearly below normal") },
+                    ctx.num("rhr_z")?.takeIf { it >= 1 }?.let { t("Ruhepuls erhöht", "resting HR raised") }).joinToString(" · ")
+                if (!hidden) SwapCard(s, swap(health.athletedata.app.WatchPush.key(s), reason)) { hidden = true }
+            }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
             DayPlanCard(calendar, data.plan, pool, today)
-            NutritionSummaryRow(nutrition?.day, onNutrition)
+            androidx.compose.foundation.layout.Box(Modifier.tourTarget("nutrition")) { NutritionSummaryRow(nutrition?.day, onNutrition) }
             NotesCard(notes, today)
             MilestonesCard(milestones)
-            KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
+            if (!missing) KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
-            data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
+            if (!missing) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
             data.errors.forEach { Text(it, color = RecRed, fontSize = 12.sp) }
             Spacer(Modifier.height(16.dp))
         }
 }
 
 @Composable
-private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedToday: Boolean = false) {
+private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedToday: Boolean = false, provisional: Boolean = false) {
     val readiness = r.num("readiness_score")
     val sleepScore = sleep.num("score")
     val tsb = p.num("tsb")
+    var why by androidx.compose.runtime.remember { mutableStateOf(false) }
     DarkCard(padding = 16.dp) {
+        if (provisional) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+                Pill(t("VORLÄUFIG", "PROVISIONAL"), RecYellow, Modifier.clickable { why = !why })
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             DialStat(
                 t("Schlaf", "Sleep"), sleepScore.fmt(), "%", ((sleepScore ?: 0.0) / 100).toFloat(), SleepPurple, 94.dp, Modifier.weight(1f), orb = true,
@@ -229,6 +268,12 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
                 info = Info.FORM,
                 infoExtra = formExtra(tsb, r?.optJSONObject("context"), trainedToday),
             )
+        }
+        if (provisional && why) {
+            Spacer(Modifier.height(10.dp))
+            Text(t("Die Nacht ist noch nicht komplett übertragen. Die Werte können sich in der nächsten Stunde noch ändern.",
+                "Last night hasn't fully synced yet. The values may still change within the next hour."),
+                color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -581,6 +626,43 @@ private fun WarningBanner(w: health.athletedata.app.Weather.Warning, onDismiss: 
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, t("Ausblenden", "Dismiss"),
                 tint = TextSecondary, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+/** Statt Strichen: die letzte Nacht ist noch nicht bei athletedata angekommen. */
+@Composable
+private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?, onReload: () -> Unit) {
+    DarkCard(padding = 16.dp) {
+        Caps(t("Erholung", "Recovery"))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            Text("⌚", fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(t("Öffne die App deiner Uhr kurz, damit sie synchronisiert. atmeo lädt danach von selbst nach.",
+                    "Briefly open your watch's app so it syncs. atmeo reloads by itself afterwards."),
+                    color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        prev?.let { pv ->
+            val parts = listOfNotNull(
+                pv.readiness?.let { t("Bereitschaft ${it.fmt()}", "Readiness ${it.fmt()}") },
+                pv.hrv?.let { "HRV ${it.fmt()}" },
+                pv.restingHr?.let { t("Ruhepuls ${it.fmt()}", "Resting HR ${it.fmt()}") },
+            )
+            if (parts.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(if (pv.date == java.time.LocalDate.now().minusDays(1).toString()) t("Gestern", "Yesterday") else pv.date?.let { shortWeekday(it) } ?: t("Zuletzt", "Last"), color = TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(parts.joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedButton(onClick = onReload) { Text(t("Neu laden", "Reload")) }
     }
 }
 

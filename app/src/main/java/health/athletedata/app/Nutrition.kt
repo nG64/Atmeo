@@ -43,8 +43,11 @@ object Nutrition {
         val meals: List<Meal>,
         val tip: String?,
         val ownTargets: Boolean,
+        /** Erwarteter Verbrauch der heute noch geplanten Einheiten (Schätzung, fällt weg sobald erledigt). */
+        val planned: Double? = null,
+        val plannedLabel: String? = null,
     ) {
-        val burn: Double? get() = bmr?.let { it + (training ?: 0.0) + (everyday ?: 0.0) }
+        val burn: Double? get() = bmr?.let { it + (training ?: 0.0) + (everyday ?: 0.0) + (planned ?: 0.0) }
         val need: Double? get() = kcalGoal ?: burn
         val open: Double? get() = need?.let { it - eatenKcal }
         val hasMeals get() = meals.isNotEmpty()
@@ -112,9 +115,7 @@ object Nutrition {
         // Training: kcal der Einheiten minus Grundumsatz in der Zeit; fehlt der Wert, grob über die Dauer
         val perMin = (bmr ?: 1800.0) / 1440
         val trainingKcal = sessions.takeIf { it.isNotEmpty() }?.sumOf { s ->
-            s.kcal?.let { max(0.0, it - perMin * s.minutes) } ?: (s.minutes * when (s.sport.lowercase()) {
-                "ride", "cycling" -> 9.0; "run", "running" -> 11.0; "swim", "swimming" -> 9.0; "strength", "weighttraining" -> 5.0; else -> 6.0
-            })
+            s.kcal?.let { max(0.0, it - perMin * s.minutes) } ?: (s.minutes * perMinute(s.sport))
         }
         val everyday = active?.let { max(0.0, it - (trainingKcal ?: 0.0)) }
         val trainedMin = sessions.sumOf { it.minutes }
@@ -130,6 +131,14 @@ object Nutrition {
         val tomorrow = planRows.filter { it.optString("date") == today.plusDays(1).toString() && it.optString("sport") != "Rest" }
         val tomorrowMin = tomorrow.sumOf { it.d("targetDurationMin") ?: 0.0 }
         val hours = (trainedMin + openToday) / 60
+        // Noch offene Einheiten heute: erwarteter Verbrauch (ohne die, deren Sportart heute schon erledigt ist)
+        val doneKeys = sessions.map { WeekShareBuilder.sportKey(it.sport) }.toSet()
+        val stillOpen = planRows.filter { it.optString("date") == today.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" &&
+            (it.d("targetDurationMin") ?: 0.0) > 0 && WeekShareBuilder.sportKey(it.optString("sport")) !in doneKeys }
+        val plannedKcal = stillOpen.takeIf { it.isNotEmpty() }?.sumOf { (it.d("targetDurationMin") ?: 0.0) * perMinute(it.optString("sport")) }?.let { (it / 10).roundToInt() * 10.0 }
+        val plannedLabel = stillOpen.takeIf { it.isNotEmpty() }?.joinToString(" · ") {
+            (Share.sportNames[WeekShareBuilder.sportKey(it.optString("sport"))] ?: it.optString("sport")) + " " + (it.d("targetDurationMin") ?: 0.0).roundToInt() + " min"
+        }
         val strength = sessions.any { WeekShareBuilder.sportKey(it.sport) == "strength" } ||
             planRows.any { it.optString("date") == today.toString() && it.optString("sport").equals("Strength", true) }
 
@@ -152,7 +161,7 @@ object Nutrition {
             Target((w * gkg / 5).roundToInt() * 5.0, t("${fmt(gkg)} g pro kg · $de ($h h)", "${fmt(gkg)} g per kg · $en ($h h)"))
         }
         val need = targets?.optJSONObject("today")?.optJSONObject("targets")?.let { it.d("kcal") ?: it.d("calories") }
-            ?: bmr?.let { it + (trainingKcal ?: 0.0) + (everyday ?: 0.0) }
+            ?: bmr?.let { it + (trainingKcal ?: 0.0) + (everyday ?: 0.0) + (plannedKcal ?: 0.0) }
         val fat = ownG("fat")?.let { Target(it, t("Dein Ziel", "Your target")) } ?: weightKg?.let { w ->
             val rest = need?.let { (it - (protein?.grams ?: 0.0) * 4 - (carbs?.grams ?: 0.0) * 4) / 9 }
             Target(max(w, rest ?: w).roundToInt().toDouble(), t("Rest der Kalorien, mindestens 1 g pro kg", "Remaining calories, at least 1 g per kg"), min = w)
@@ -173,7 +182,13 @@ object Nutrition {
         return Day(bmr, trainingKcal, everyday, label, todayRow?.optBoolean("burnPartial") ?: true,
             kcal, p, c, f, protein, carbs, fat,
             targets?.optJSONObject("today")?.optJSONObject("targets")?.let { it.d("kcal") ?: it.d("calories") },
-            meals, tip, ownTargets)
+            meals, tip, ownTargets, plannedKcal, plannedLabel)
+    }
+
+    /** Grobe aktive kcal pro Minute je Sportart, wenn die Uhr nichts meldet oder die Einheit erst geplant ist. */
+    fun perMinute(sport: String): Double = when (sport.lowercase()) {
+        "ride", "cycling", "virtualride", "bike" -> 9.0; "run", "running", "trailrun" -> 11.0; "swim", "swimming" -> 9.0
+        "strength", "weighttraining" -> 5.0; else -> 6.0
     }
 
     private fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else String.format(I18n.locale, "%.1f", d)

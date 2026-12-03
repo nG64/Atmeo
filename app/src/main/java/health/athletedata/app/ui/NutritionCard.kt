@@ -319,6 +319,7 @@ private fun Balance(d: Nutrition.Day) {
         line(t("Grundumsatz", "Resting"), 0.0, bmr, Track, kcal(bmr))
         line(t("+ Training", "+ Training"), bmr, tr, LoadBlue, "+" + kcal(tr))
         line(t("+ Alltag", "+ Everyday"), bmr + tr, ev, Teal, "+" + kcal(ev))
+        d.planned?.let { pl -> line(t("+ Geplant", "+ Planned"), bmr + tr + ev, pl, RecGreen.copy(alpha = 0.45f), "≈ +" + kcal(pl)) }
         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Track))
         line(t("Verbrauch", "Burn"), 0.0, burn, TextSecondary.copy(alpha = 0.5f), kcal(burn), bold = true)
         if (d.kcalGoal != null) line(t("Dein Ziel", "Your target"), 0.0, d.kcalGoal, TextSecondary.copy(alpha = 0.3f), kcal(d.kcalGoal), bold = true)
@@ -327,6 +328,7 @@ private fun Balance(d: Nutrition.Day) {
         Spacer(Modifier.height(4.dp))
         Text(listOfNotNull(
             d.trainingLabel?.let { t("Training: $it.", "Training: $it.") },
+            d.plannedLabel?.let { t("Geplant: $it (geschätzt, wird nach der Einheit durch den echten Wert ersetzt).", "Planned: $it (estimated, replaced by the real value after the session).") },
             if (d.partial) t("Der Alltag zählt bis Mitternacht weiter.", "Everyday activity keeps counting until midnight.") else null,
         ).joinToString(" "), color = TextSecondary, fontSize = 11.sp)
     }
