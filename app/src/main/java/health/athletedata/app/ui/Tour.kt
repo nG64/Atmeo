@@ -83,8 +83,8 @@ fun TourOverlay(startDelayMs: Long = 700, onlyNew: Boolean = false, startAt: Int
         Triple("race", t("Dein Zielrennen", "Your goal race"), t("Countdown, Fitness und Phase – antippen öffnet die Saison mit Zielzeit und Verpflegung.", "Countdown, fitness and phase – tap to open the season with finish time and fueling.")),
         Triple("orbs", t("Die Kugeln", "The orbs"), t("Schlaf, Bereitschaft und Form. Je voller, desto besser – sie füllen sich jeden Morgen neu.", "Sleep, readiness and form. The fuller, the better – they refill every morning.")),
         Triple("info", t("Das ⓘ", "The ⓘ"), t("Steht an jedem Wert. Antippen erklärt, was er bedeutet und wie er berechnet wird.", "Next to every value. Tap it to learn what it means and how it is calculated.")),
-        Triple("nutrition", t("Ernährung im eigenen Tab", "Nutrition in its own tab"), t("Kalorien, Makros und Trinken für heute, deine Woche und der Trend. Mahlzeiten trägst du mit einem Tipp über Favoriten ein, Getränke mit typischen Mengen.",
-            "Calories, macros and drinks for today, your week and the trend. Log meals with one tap via favourites, drinks with typical amounts.")),
+        Triple("nutrition", t("Ernährung im eigenen Tab", "Nutrition in its own tab"), t("Hier unten: Kalorien, Makros und Trinken für heute, deine Woche und der Trend. Mahlzeiten trägst du mit einem Tipp über Favoriten ein, Getränke mit typischen Mengen.",
+            "Down here: calories, macros and drinks for today, your week and the trend. Log meals with one tap via favourites, drinks with typical amounts.")),
         Triple("extra", t("Karten nur bei Bedarf", "Cards only when needed"), t("Manche Karten erscheinen nur, wenn es etwas zu sagen gibt: Warnungen, Infekt-Anzeichen, Rennwoche, Rückblick nach dem Rennen oder ein Vorschlag zum Tauschen der Einheit. Warnungen blendest du mit ✕ für den Tag aus.",
             "Some cards only appear when there is something to say: warnings, signs of infection, race week, a review after a race or a suggestion to swap your session. Dismiss warnings for the day with ✕.")),
     )
