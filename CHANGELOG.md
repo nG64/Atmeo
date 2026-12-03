@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.20.1 – Android 16
+
+- Ausgerichtet auf Android 16 (API-Ebene 36), wie es Google Play jetzt verlangt
+- Rennen „open water“ werden als Schwimmen erkannt
+
 ## 3.20.0 – Alle Rennen, jede Sportart
 
 - Saison: neue Karte „Alle Rennen“ mit allen kommenden Rennen nach Datum, auch nach dem Zielrennen und weitere A-Rennen, mit Priorität, Countdown und Distanz
