@@ -3,6 +3,8 @@
 Alles, was für einen Eintrag im Play Store gebraucht wird: Texte, Grafiken, Formular-Antworten und eine Checkliste.
 Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 
+**Fertiges Paket für die Play Console:** Ordner `play/` – `Anleitung.html` (alle Felder zum Kopieren, Formular-Antworten, Ablauf), `texte/`, Store-Screenshots 1080 × 1920 in `screenshots/de` und `screenshots/en`, `icon_512.png` (mit Alpha), `feature_graphic.png`, `datenschutz.html`. Das `.aab` liegt am GitHub-Release bzw. wird lokal signiert gebaut.
+
 ## Stand der Vorbereitung
 
 - ✅ **Paket-ID:** `app.atmeo` (ab Version 3.9.0; der Code-Namespace bleibt `health.athletedata.app`, das sieht niemand).
@@ -63,7 +65,7 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 |---|---|---|
 | App-Symbol | `screenshots/store/icon_512.png` | 512 × 512 PNG |
 | Grafik für den Eintrag | `screenshots/store/feature_graphic.png` | 1024 × 500 |
-| Screenshots Handy | `screenshots/landing/1_heute.png` … `12_tauschen.png`, `1_today_en.png` | 2–8 Stück, mit Beispieldaten (Vorschlag: 1, 10, 2, 11, 12, 5, 4, 8) |
+| Screenshots Handy | `play/screenshots/de/01–08.jpg`, `play/screenshots/en/01–08.jpg` | 1080 × 1920 (Play erlaubt höchstens 2:1 – die Roh-Screens mit 1200 × 2598 sind zu schmal) |
 
 ## Formulare in der Play Console
 

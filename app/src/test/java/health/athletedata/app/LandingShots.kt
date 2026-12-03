@@ -133,8 +133,10 @@ class LandingShots {
         val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
             .put("recovery_components", JSONObject("{\"hrv\":12.9,\"rhr\":8.7,\"sleepContribution\":6.6,\"sleepDebt\":-7.3}"))
         val p = json("pmc.json").put("form_status", "slightly fresh").put("tsb", 10.9)
-        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(1)
         val today = LocalDate.now().toString()
+        // Daten von heute, damit „Heute“ die fertige Nacht zeigt und nicht den Hinweis „Nacht fehlt noch“
+        r.put("as_of", today)
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(1).put("date", today)
         val acts = JSONObject(res("activities.json").replace("TODAY", today))
         val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", LocalDate.now().plusDays(1).toString()))
         health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), m, onRetry = {}) {
@@ -222,6 +224,19 @@ class LandingShots {
         androidx.compose.foundation.layout.Column(m.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             health.athletedata.app.ui.SwapCard(hard, health.athletedata.app.ui.SwapUi(reason = t("Bereitschaft 38 · HRV deutlich unter normal", "Readiness 38 · HRV clearly below normal"))) {}
             health.athletedata.app.ui.RaceReportCard(rep, RaceReport.advice(rep), t("Rennen gestern", "Race yesterday"))
+        }
+    }
+
+    @Test fun rennen() = phone("13_rennen", 0, t("Saison", "Season")) { m ->
+        val races = listOf(
+            Race(t("Stadtlauf Halbmarathon", "City Half Marathon"), LocalDate.of(2027, 4, 11), "B", null),
+            Race(t("Radmarathon Musterberg", "Sample Hill Gran Fondo"), LocalDate.of(2027, 5, 16), "C", "160 km"),
+            Race("Langdistanz Musterstadt", LocalDate.of(2027, 7, 4), "A", null),
+            Race(t("Seequerung Freiwasser", "Lake crossing open water"), LocalDate.of(2027, 8, 1), "C", "3,8 km"),
+            Race(t("Herbstmarathon", "Autumn Marathon"), LocalDate.of(2027, 10, 3), "B", null),
+        )
+        androidx.compose.foundation.layout.Column(m.padding(horizontal = 16.dp)) {
+            health.athletedata.app.ui.AllRacesCard(races, LocalDate.of(2026, 12, 3), races.associateWith { RaceDistances.detect(it.name, it.notes) })
         }
     }
 }
