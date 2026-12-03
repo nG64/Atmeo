@@ -1,0 +1,27 @@
+atmeo brings together your training from Garmin, WHOOP, Withings, Hevy, Rouvy and more – through your athletedata.health account. Made for triathlon, running, cycling and swimming.
+
+★ TODAY
+Readiness, sleep and form as orbs, a clear recommendation for the day, your sessions, a calendar check and notes on niggles. If last night hasn't synced yet, atmeo says so honestly and reloads by itself.
+
+★ PLAN
+Weekly plan with interval graphics, commute weather with a clothing tip, swim times and fueling – and send sessions straight to your watch. If a hard session doesn't fit today, atmeo suggests two easier alternatives.
+
+★ NUTRITION
+Energy balance including planned training, macros explained, one-tap meal logging, drinks with typical amounts from a cup to a bike bottle.
+
+★ SLEEP
+Sleep stages, sleep debt, nightly balance, regularity and a bedtime tip before early sessions.
+
+★ PROGRESS
+Weekly and yearly recap as a story, sport split, bests for bike, run and swim, strength, body and trends over months.
+
+★ SEASON
+All your races at a glance – triathlon, running, cycling or swimming. Training arc to your goal race, estimated finish time, race fueling plan with sweat test, heat preparation, race week with packing list and a review with recovery advice after the race.
+
+★ ALSO
+German and English, widgets (today, nutrition, next session, countdown), timely notifications, explanations for every value, light and dark theme, optional app lock, backup without the API key.
+
+No server of its own, no tracking, no ads. Your data stays on your phone and at athletedata.
+
+Requires an athletedata.health account with your own API key.
+atmeo is not an official athletedata product and not medical advice.

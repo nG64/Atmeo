@@ -81,7 +81,7 @@ object RaceDistances {
             val km = num(m.groupValues[1]) ?: return null
             val low = text.lowercase()
             return when {
-                listOf("schwimm", "swim", "freiwasser", "seequerung").any { it in low } && km <= 25 -> Distances(km, 0.0, 0.0)
+                listOf("schwimm", "swim", "freiwasser", "open water", "seequerung").any { it in low } && km <= 25 -> Distances(km, 0.0, 0.0)
                 listOf("radrennen", "radmarathon", "rad ", "bike", "cycl", "rtf", "gran fondo", "jedermann").any { it in low } -> Distances(0.0, km, 0.0)
                 Regex("""lauf|\brun|marathon|trail""").containsMatchIn(low) && km <= 100 -> Distances(0.0, 0.0, km)
                 else -> null
