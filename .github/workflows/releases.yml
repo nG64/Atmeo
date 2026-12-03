@@ -3,6 +3,8 @@ name: Releases veröffentlichen
 # Legt für jede Version in releases/releases.json ein GitHub-Release mit Changelog und APK an.
 # Sind die Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD gesetzt, baut der Workflow die neueste Version
 # selbst und signiert APK und App-Bundle (.aab) mit dem festen atmeo-Schlüssel.
+# Ist das Secret PLAY_SERVICE_ACCOUNT_JSON gesetzt, geht das App-Bundle der neuesten Version danach
+# in den Google-Play-Track PLAY_TRACK (Repository-Variable, Standard: internal).
 on:
   workflow_dispatch:
   push:
@@ -57,3 +59,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
+      - name: Google Play hochladen
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'internal' }}
+          SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "Kein PLAY_SERVICE_ACCOUNT_JSON – Google Play übersprungen"; exit 0; fi
+          if [ -n "$SIGNED_DIR" ]; then export PLAY_AAB="$SIGNED_DIR/app.aab"; fi
+          pip install -q google-auth requests
+          python3 .github/upload_play.py
