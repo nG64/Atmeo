@@ -207,4 +207,21 @@ class LandingShots {
                 onSelect = {}, initiallyExpanded = listOf("f_SLEEP"))
         }
     }
+
+    @Test fun trinken() = phone("11_trinken", 2) { m ->
+        val entries = listOf(200, 500, 300, 500).mapIndexed { i, ml -> Hydration.Entry("2026-06-10", 1781078400000L + i * 3_600_000L, ml, Hydration.sizes.first { it.ml == ml }.name) }
+        val hyd = health.athletedata.app.ui.HydrationUi(Hydration.goal(75.0, 75.0, 24.0), entries, tip = Hydration.sessionTip(75.0, 24.0))
+        androidx.compose.foundation.layout.Column(m.padding(horizontal = 16.dp)) { health.athletedata.app.ui.HydrationCard(hyd) }
+    }
+
+    @Test fun tauschen() = phone("12_tauschen", 0) { m ->
+        val hard = JSONObject("""{"date":"2026-06-10","sport":"Run","title":"${t("Schwelle 5×4 min", "Threshold 5×4 min")}","targetDurationMin":60,"status":"planned",
+            "workoutBlocks":{"blocks":[{"kind":"interval","repeats":5,"work":{"kind":"steady","durationSec":240,"targetRpe":[7,8]},"rest":{"kind":"rest","durationSec":120}}]}}""")
+        val race = Race(t("Stadtlauf Halbmarathon", "City Half Marathon"), LocalDate.of(2026, 6, 9), "A", null)
+        val rep = RaceReport.build(race, JSONObject("""{"sessions":[{"date":"2026-06-09","sport":"Run","duration":"1:38:12","distance":"21.1 km"}]}"""), null, 1.5 to 1.75)!!
+        androidx.compose.foundation.layout.Column(m.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.SwapCard(hard, health.athletedata.app.ui.SwapUi(reason = t("Bereitschaft 38 · HRV deutlich unter normal", "Readiness 38 · HRV clearly below normal"))) {}
+            health.athletedata.app.ui.RaceReportCard(rep, RaceReport.advice(rep), t("Rennen gestern", "Race yesterday"))
+        }
+    }
 }

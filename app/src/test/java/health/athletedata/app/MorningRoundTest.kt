@@ -122,6 +122,7 @@ class MorningRoundTest {
         assertTrue(RaceReport.advice(r).startsWith("Erholung: 3 Tage nur locker"))
         assertTrue(RaceReport.showOnToday(race, LocalDate.parse("2026-06-08")))
         assertFalse(RaceReport.showOnToday(race, LocalDate.parse("2026-06-10")))
+        assertNotNull(RaceReport.build(Race("City Half Marathon", LocalDate.parse("2026-06-07"), "A", null), sessions))
         // Triathlon mit nur einer Disziplin: kein Bericht
         val tri = Race("Triathlon Mitteldistanz", LocalDate.parse("2026-06-07"), "A", "1,9 km Schwimmen, 90 km Rad, 21,1 km Laufen")
         assertNull(RaceReport.build(tri, sessions))

@@ -15,7 +15,7 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 - ⬜ **Play App Signing:** Beim ersten Upload in der Play Console „Google verwaltet den App-Signaturschlüssel“ wählen; `atmeo-upload.jks` ist dann der Upload-Schlüssel.
   Hinweis: Aus dem Play Store installierte Versionen sind von Google signiert – sie lassen sich nicht über GitHub-APKs aktualisieren (und umgekehrt).
 - ⬜ **Ziel-API prüfen:** `targetSdk = 35`; Google hebt die Mindest-Ziel-API jährlich an.
-- ⬜ **athletedata fragen**, ob eine veröffentlichte Dritt-App in Ordnung ist.
+- ✅ **athletedata gefragt:** Der Betreiber hat bestätigt, dass Apps auf dem MCP mit eigenem Key ausdrücklich erwünscht sind (keine feste Grenze bei normaler Nutzung). Offen: Wie bekommen Freunde/Nutzer ihren eigenen Key – das klären, bevor die App öffentlich wird.
 - ⬜ **Datenschutzerklärung öffentlich machen** (Repository ist privat – z. B. als Gist) und die Kontakt-E-Mail in Abschnitt 1 ergänzen.
 
 ## Store-Eintrag
@@ -30,13 +30,14 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 
 > atmeo bündelt dein Training aus Garmin, WHOOP, Withings, Hevy, Rouvy und weiteren Apps – über dein Konto bei athletedata.health.
 >
-> **Heute:** Bereitschaft, Schlaf und Form als Kugeln, Empfehlung für den Tag, deine Einheiten, Kalender-Check und Notizen zu Wehwehchen.
-> **Plan:** Wochenplan mit Intervall-Grafik, Pendel-Wetter mit Kleidungstipp, Schwimmzeiten, Verpflegung – und Einheiten direkt auf die Uhr senden.
+> **Heute:** Bereitschaft, Schlaf und Form als Kugeln, Empfehlung für den Tag, deine Einheiten, Kalender-Check und Notizen zu Wehwehchen. Fehlt die Nacht noch, sagt atmeo das klar und lädt von selbst nach.
+> **Plan:** Wochenplan mit Intervall-Grafik, Pendel-Wetter mit Kleidungstipp, Schwimmzeiten, Verpflegung – und Einheiten direkt auf die Uhr senden. Passt eine harte Einheit heute nicht, schlägt atmeo leichtere Alternativen vor.
+> **Ernährung:** Energiebilanz mit geplantem Training, Makros mit Erklärung, Mahlzeiten mit einem Tipp eintragen, Trinken mit typischen Mengen.
 > **Schlaf:** Phasen, Schlafschuld, Bilanz pro Nacht und ein Schlafenszeit-Tipp vor frühen Einheiten.
 > **Fortschritt:** Wochen- und Jahresrückblick als Story, Sportarten-Verteilung, Bestwerte für Rad, Laufen und Schwimmen, Kraft, Körper, Trends.
-> **Saison:** Trainingsbogen zum Zielrennen, geschätzte Zielzeit, Verpflegungsplan mit Schweißtest und Hitze-Vorbereitung.
+> **Saison:** Trainingsbogen zum Zielrennen, geschätzte Zielzeit, Verpflegungsplan mit Schweißtest, Hitze-Vorbereitung, Rennwoche und Rückblick mit Erholungsempfehlung nach dem Rennen.
 >
-> Deutsch und Englisch, Widgets, Benachrichtigungen, Erklärungen zu jedem Wert, optionale App-Sperre.
+> Deutsch und Englisch, Widgets (Heute, Ernährung, nächste Einheit, Countdown), Benachrichtigungen, Erklärungen zu jedem Wert, optionale App-Sperre.
 > Kein Tracking, keine Werbung. Voraussetzung: ein Konto bei athletedata.health.
 > Keine medizinische Beratung.
 
@@ -44,13 +45,14 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 
 > atmeo brings together your training from Garmin, WHOOP, Withings, Hevy, Rouvy and more – through your athletedata.health account.
 >
-> **Today:** readiness, sleep and form as orbs, a recommendation for the day, your sessions, a calendar check and notes on niggles.
-> **Plan:** weekly plan with interval graphics, commute weather with a clothing tip, swim times, fueling – and send sessions straight to your watch.
+> **Today:** readiness, sleep and form as orbs, a recommendation for the day, your sessions, a calendar check and notes on niggles. If last night hasn't synced yet, atmeo says so and reloads by itself.
+> **Plan:** weekly plan with interval graphics, commute weather with a clothing tip, swim times, fueling – and send sessions straight to your watch. If a hard session doesn't fit today, atmeo suggests easier alternatives.
+> **Nutrition:** energy balance including planned training, macros explained, one-tap meal logging, drinks with typical amounts.
 > **Sleep:** stages, sleep debt, nightly balance and a bedtime tip before early sessions.
 > **Progress:** weekly and yearly recap as a story, sport split, bests for bike, run and swim, strength, body, trends.
-> **Season:** training arc to your goal race, estimated finish time, race fueling plan with sweat test and heat preparation.
+> **Season:** training arc to your goal race, estimated finish time, race fueling plan with sweat test, heat preparation, race week and a review with recovery advice after the race.
 >
-> German and English, widgets, notifications, explanations for every value, optional app lock.
+> German and English, widgets (today, nutrition, next session, countdown), notifications, explanations for every value, optional app lock.
 > No tracking, no ads. Requires an athletedata.health account. Not medical advice.
 
 **Kategorie:** Gesundheit & Fitness · **Tags:** Triathlon, Training, Schlaf
@@ -61,7 +63,7 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 |---|---|---|
 | App-Symbol | `screenshots/store/icon_512.png` | 512 × 512 PNG |
 | Grafik für den Eintrag | `screenshots/store/feature_graphic.png` | 1024 × 500 |
-| Screenshots Handy | `screenshots/landing/1_heute.png` … `9_tools.png`, `1_today_en.png` | 2–8 Stück, mit Beispieldaten |
+| Screenshots Handy | `screenshots/landing/1_heute.png` … `12_tauschen.png`, `1_today_en.png` | 2–8 Stück, mit Beispieldaten (Vorschlag: 1, 10, 2, 11, 12, 5, 4, 8) |
 
 ## Formulare in der Play Console
 
@@ -82,6 +84,6 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
 2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
-3. Das `.aab` aus dem GitHub-Release (bzw. `atmeo-3.9.0.aab`) hochladen.
+3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.19.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.

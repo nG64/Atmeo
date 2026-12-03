@@ -35,7 +35,9 @@ object RaceReport {
             Leg(k, names[k]!!, d, km(s.optString("distance")), estimate?.leg(k)?.time)
         }
         // Triathlon braucht mindestens zwei Disziplinen; ein Lauf- oder Radrennen reicht mit einer
-        val tri = RaceDistances.detect(race.name, race.notes)?.let { it.swimKm > 0 && it.bikeKm > 0 } == true || multi != null
+        // „Half Marathon“ ist kein Triathlon, auch wenn „Half“ sonst für 70.3 steht
+        val marathon = race.name.contains("marathon", true) && !race.name.contains("tri", true)
+        val tri = multi != null || (!marathon && RaceDistances.detect(race.name, race.notes)?.let { it.swimKm > 0 && it.bikeKm > 0 } == true)
         if (legs.isEmpty() || (legs.size < 2 && tri)) return null
         val sum = legs.sumOf { it.sec }
         val total = sec(multi?.optString("duration"))?.takeIf { it >= sum } ?: sum
