@@ -2,21 +2,19 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.20.3",
+   "version": "3.20.4",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Tour passt",
+   "title": "Tour zeigt auf den Ernährungs-Tab",
    "changes": [
-    "Tour nach der Einrichtung: jede Seite scrollt ihr Element ins Bild",
-    "Die Hinweis-Karte verdeckt das erklärte Element nicht mehr",
-    "„Karten nur bei Bedarf“ hebt eine sichtbare Warnung hervor"
+    "Tour: „Ernährung im eigenen Tab“ hebt jetzt den Ernährungs-Tab unten hervor",
+    "Die Tour scrollt zu ihrem Element und verdeckt es nicht mehr (3.20.3)"
    ],
-   "title_en": "Tour fixed",
+   "title_en": "Tour points to the Nutrition tab",
    "changes_en": [
-    "Tour after setup: each page scrolls its element into view",
-    "The tip card no longer covers the element it explains",
-    "“Cards only when needed” highlights a visible warning"
+    "Tour: “Nutrition in its own tab” now highlights the Nutrition tab at the bottom",
+    "The tour scrolls to each element and no longer covers it (3.20.3)"
    ]
   }
  ]

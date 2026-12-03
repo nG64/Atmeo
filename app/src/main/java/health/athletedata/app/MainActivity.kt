@@ -1,5 +1,6 @@
 package health.athletedata.app
 
+import health.athletedata.app.ui.tourTarget
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -183,6 +184,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
+                        // Die Tour zeigt auf den Ernährungs-Tab unten
+                        modifier = if (i == 2) Modifier.tourTarget("nutrition") else Modifier,
                         selected = tab == i,
                         onClick = {
                             if (tab != i) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)

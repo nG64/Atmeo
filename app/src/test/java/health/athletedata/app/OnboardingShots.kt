@@ -4,6 +4,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
 import org.json.JSONObject
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import health.athletedata.app.ui.tourTarget
 import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +59,12 @@ class OnboardingShots {
             androidx.compose.foundation.layout.Box {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 30.dp)) {
                     health.athletedata.app.ui.TodayContent(TodayData(r, p, sl, emptyList(), null, null), name = "Alex", season = season(), hour = 7, warning = w)
+                }
+                // Platzhalter für die Navigationsleiste mit dem Ernährungs-Tab
+                androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().height(80.dp).background(health.athletedata.app.ui.CardBg)) {
+                    repeat(5) { k -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().then(if (k == 2) androidx.compose.ui.Modifier.tourTarget("nutrition") else androidx.compose.ui.Modifier), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        androidx.compose.material3.Text(listOf("Heute", "Plan", "Ernährung", "Schlaf", "Fortschritt")[k], color = health.athletedata.app.ui.TextSecondary, fontSize = 12.sp)
+                    } }
                 }
                 health.athletedata.app.ui.TourOverlay(0, startAt = page) {}
             }

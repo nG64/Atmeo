@@ -229,7 +229,7 @@ fun TodayContent(
             }
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
             DayPlanCard(calendar, data.plan, pool, today)
-            androidx.compose.foundation.layout.Box(Modifier.tourTarget("nutrition")) { NutritionSummaryRow(nutrition?.day, onNutrition) }
+            NutritionSummaryRow(nutrition?.day, onNutrition)
             NotesCard(notes, today)
             MilestonesCard(milestones)
             if (!missing) KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
