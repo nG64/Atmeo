@@ -266,11 +266,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Warnung für heute ausblenden; eine andere Warnung oder ein neuer Tag zeigt sie wieder. */
+    fun dismissWarning() {
+        val w = _warning.value ?: return
+        prefs.edit().putString("warn_dismissed", Weather.dismissKey(w, java.time.LocalDate.now().toString())).apply()
+        _warning.value = null
+    }
+
     fun loadWarning() {
         viewModelScope.launch {
             runCatching {
                 val a = fetch("anomalies", "get_anomalies", JSONObject().put("days", 7))
-                _warning.value = Weather.warning(a, java.time.LocalDate.now().toString())
+                val today = java.time.LocalDate.now().toString()
+                _warning.value = Weather.warning(a, today)?.takeUnless { prefs.getString("warn_dismissed", null) == Weather.dismissKey(it, today) }
             }
         }
     }
