@@ -40,39 +40,47 @@ def ok(r):
 
 import re
 want = int(re.search(r"versionCode\s*=\s*(\d+)", open("app/build.gradle.kts").read()).group(1))
-edit = ok(requests.post(f"{API}/edits", headers=h))["id"]
-known = [b["versionCode"] for b in ok(requests.get(f"{API}/edits/{edit}/bundles", headers=h)).get("bundles", [])]
 print(f"Google Play: Track {TRACK}")
-if want in known:
-    # Schon hochgeladen (z. B. im internen Test): nicht erneut hochladen, nur in den gewählten Track setzen
-    t = requests.get(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h)
-    track = t.json() if t.status_code == 200 else {}
-    if any(str(want) in r.get("versionCodes", []) for r in track.get("releases", [])):
-        print(f"Google Play: versionCode {want} ist schon im Track {TRACK} – nichts zu tun")
-        requests.delete(f"{API}/edits/{edit}", headers=h)
-        sys.exit(0)
-    code = want
-else:
-    with open(AAB, "rb") as f:
-        bundle = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
-                                  headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))
-    code = bundle["versionCode"]
-def put(status):
-    return requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
+
+
+def publish(status):
+    """Ein Edit: Bundle hochladen (falls neu), Track setzen, abschließen. Gibt die Fehlermeldung zurück oder None."""
+    edit = ok(requests.post(f"{API}/edits", headers=h))["id"]
+    known = [b["versionCode"] for b in ok(requests.get(f"{API}/edits/{edit}/bundles", headers=h)).get("bundles", [])]
+    if want in known:
+        t = requests.get(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h)
+        track = t.json() if t.status_code == 200 else {}
+        if any(str(want) in r.get("versionCodes", []) for r in track.get("releases", [])):
+            print(f"Google Play: versionCode {want} ist schon im Track {TRACK} – nichts zu tun")
+            requests.delete(f"{API}/edits/{edit}", headers=h)
+            sys.exit(0)
+        code = want
+    else:
+        with open(AAB, "rb") as f:
+            code = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
+                                    headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))["versionCode"]
+    r = requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
         "track": TRACK,
         "releases": [{"name": f'{rel["version"]} ({code})', "versionCodes": [str(code)], "status": status, "releaseNotes": notes}],
     })
+    if r.status_code < 300:
+        r = requests.post(f"{API}/edits/{edit}:commit", headers=h)
+    if r.status_code < 300:
+        return None
+    requests.delete(f"{API}/edits/{edit}", headers=h)
+    return r.text
 
 
 status = "completed"
-r = put(status)
-if r.status_code == 400 and "status draft" in r.text:
+err = publish(status)
+if err and "status draft" in err:
     # App noch nicht geprüft/veröffentlicht: außerhalb des internen Tests nur Entwürfe erlaubt
     status = "draft"
-    r = put(status)
-ok(r)
-ok(requests.post(f"{API}/edits/{edit}:commit", headers=h))
+    err = publish(status)
+if err:
+    print(err, file=sys.stderr)
+    sys.exit(1)
 if status == "draft":
-    print(f"Google Play: {rel['version']} ({code}) als ENTWURF im Track {TRACK} – in der Play Console prüfen und einführen")
+    print(f"Google Play: {rel['version']} ({want}) als ENTWURF im Track {TRACK} – in der Play Console prüfen und einführen")
 else:
-    print(f"Google Play: {rel['version']} ({code}) im Track {TRACK} veröffentlicht")
+    print(f"Google Play: {rel['version']} ({want}) im Track {TRACK} veröffentlicht")
