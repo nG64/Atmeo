@@ -2,25 +2,21 @@
  "prune_others": true,
  "releases": [
   {
-   "version": "3.18.0",
+   "version": "3.18.1",
    "name": "atmeo",
-   "commit": "89560a381c08048c8c62c7417f1eccec665da635",
+   "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Sicherung, Infekt-Warnung, Schlaf-Regelmäßigkeit",
+   "title": "Warnung ausblenden, Englisch",
    "changes": [
-    "Einstellungen → Sichern & übertragen: deine eigenen Eingaben (Favoriten, Packliste, Schwimmzeiten, Weckzeit, Verpflegung, Renndaten, Benachrichtigungen …) als Datei exportieren und auf einem neuen Handy importieren – ohne API-Key",
-    "Heute: Infekt-Frühwarnung, wenn athletedata ein Krankheits-Signal meldet oder Ruhepuls, HRV und Atemfrequenz deutlich auffällig sind – mit Morgen-Benachrichtigung und „Notiz anlegen“",
-    "Schlaf: kompakte Karte zur Regelmäßigkeit deiner Einschlaf- und Aufstehzeiten über 14 Nächte, mit Hinweis, wenn das Wochenende stark abweicht",
-    "Übersicht: Vorjahresvergleich auch, wenn in der Vorjahreswoche nichts gespeichert war (Schnitt der Wochen drumherum)",
-    "Der Verlauf von Zielzeit und Lauf-Prognose wird jetzt täglich im Hintergrund gespeichert – auch ohne die Saison zu öffnen"
+    "Heute: Warnungen (z. B. „Schlaf-Score auffällig“) lassen sich mit ✕ für den Tag ausblenden – eine neue Warnung oder der nächste Tag zeigt sie wieder",
+    "Englisch: Teilen-Karten, Anteil der Trainingszeit und Kleidungstipp jetzt übersetzt",
+    "Enthält alles aus 3.18.0: Sichern & übertragen, Infekt-Frühwarnung, Schlaf-Regelmäßigkeit, Vorjahresvergleich ohne Lücke"
    ],
-   "title_en": "Backup, infection warning, sleep regularity",
+   "title_en": "Dismiss warnings, English fixes",
    "changes_en": [
-    "Settings → Back up & transfer: export your own entries (favourites, packing list, swim times, wake-up time, fueling, race data, notifications …) as a file and import them on a new phone – without the API key",
-    "Today: infection early warning when athletedata reports an illness signal or resting HR, HRV and breathing rate are clearly unusual – with a morning notification and “Add a note”",
-    "Sleep: compact card on the regularity of your bed and wake-up times over 14 nights, with a hint when the weekend differs a lot",
-    "Overview: year-ago comparison even when nothing was stored in that week last year (average of the weeks around it)",
-    "The history of the finish-time estimate and run prediction is now saved daily in the background – even without opening the season"
+    "Today: warnings (e.g. “Sleep score unusual”) can be dismissed for the day with ✕ – a new warning or the next day shows them again",
+    "English: share cards, share of training time and clothing tip are now translated",
+    "Includes everything from 3.18.0: back up & transfer, infection early warning, sleep regularity, year-ago comparison without gaps"
    ]
   }
  ]

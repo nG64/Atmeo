@@ -99,6 +99,9 @@ object Weather {
 
     data class Warning(val title: String, val text: String, val dates: List<String>)
 
+    /** Schlüssel für „heute weggeklickt“: gleicher Tag und gleiche Warnung. */
+    fun dismissKey(w: Warning, today: String) = "$today|${w.title}|${w.dates.joinToString(",")}"
+
     private val metricDe get() = mapOf("hrv" to "HRV", "rhr" to t("Ruhepuls", "Resting HR"), "sleep_score" to t("Schlaf-Score", "Sleep score"), "sleepScore" to t("Schlaf-Score", "Sleep score"))
 
     /** Ungünstige Ausreißer der letzten [days] Tage: HRV runter, Ruhepuls rauf, Schlaf-Score runter. */

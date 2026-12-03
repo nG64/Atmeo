@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -124,6 +125,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 data, refreshing,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
+                onDismissWarning = vm::dismissWarning,
                 name = name, now = now, milestones = milestones, calendar = calendar, pool = pool,
                 onSeason = { open = "season" },
                 onOpen = { s, planTitle -> open = "${s.id}|${s.source ?: ""}|${planTitle ?: ""}" },
@@ -154,6 +156,7 @@ fun TodayContent(
     refreshing: Boolean = false,
     season: health.athletedata.app.Season? = null,
     warning: health.athletedata.app.Weather.Warning? = null,
+    onDismissWarning: () -> Unit = {},
     name: String? = null,
     now: health.athletedata.app.Greeting.Now? = null,
     milestones: List<health.athletedata.app.Milestone> = emptyList(),
@@ -180,7 +183,7 @@ fun TodayContent(
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
-            warning?.let { WarningBanner(it) }
+            warning?.let { WarningBanner(it, onDismissWarning) }
             infection?.let { w -> InfectionCard(w, notes?.let { n -> {
                 n.onAdd(health.athletedata.app.Notes.Note(java.util.UUID.randomUUID().toString(), today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
                     t("Infekt-Anzeichen (Ruhepuls/HRV auffällig)", "Signs of infection (resting HR/HRV unusual)")), false)
@@ -560,7 +563,7 @@ internal fun formExtra(startOfDay: Double?, ctx: JSONObject?, trainedToday: Bool
 }
 
 @Composable
-private fun WarningBanner(w: health.athletedata.app.Weather.Warning) {
+private fun WarningBanner(w: health.athletedata.app.Weather.Warning, onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
             .background(RecYellow.copy(alpha = 0.14f)).padding(16.dp),
@@ -574,6 +577,10 @@ private fun WarningBanner(w: health.athletedata.app.Weather.Warning) {
             Text(w.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
         }
         InfoIcon(Info.WARNING)
+        androidx.compose.material3.IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, t("Ausblenden", "Dismiss"),
+                tint = TextSecondary, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

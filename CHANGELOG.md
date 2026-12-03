@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.18.1 – Warnung ausblenden, Englisch
+
+- Heute: Warnungen (z. B. „Schlaf-Score auffällig“) lassen sich mit ✕ für den Tag ausblenden; eine neue Warnung oder der nächste Tag zeigt sie wieder
+- Englisch: Teilen-Karten, Anteil der Trainingszeit und Kleidungstipp übersetzt
+
 ## 3.18.0 – Sicherung, Infekt-Warnung, Schlaf-Regelmäßigkeit
 
 - Einstellungen: Sichern & übertragen – eigene Eingaben als Datei exportieren und auf einem neuen Handy importieren (ohne API-Key)
