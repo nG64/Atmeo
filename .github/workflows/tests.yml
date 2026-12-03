@@ -24,7 +24,7 @@ jobs:
       - name: Tests
         run: |
           chmod +x gradlew
-          # Ein zweiter Versuch nur, falls Robolectric seine Android-Bibliothek nicht herunterladen konnte (Netzwerk)
+          # Robolectrics Android-Bibliothek kommt über Gradle (Google-Spiegel, Cache); ein zweiter Versuch nur bei Netzwerkfehlern
           ./gradlew testReleaseUnitTest --no-daemon || ./gradlew testReleaseUnitTest --no-daemon
       - name: Lint
         run: ./gradlew lintRelease --no-daemon
