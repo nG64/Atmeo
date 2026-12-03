@@ -17,7 +17,8 @@ AAB = os.environ.get("PLAY_AAB", "dist/atmeo.aab")
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
 UPLOAD = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PACKAGE}"
 
-info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
+# strict=False: beim Kopieren ins Secret werden die \n im Schlüssel oft zu echten Zeilenumbrüchen
+info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"].strip(), strict=False)
 cred = service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/androidpublisher"])
 cred.refresh(Request())
 h = {"Authorization": f"Bearer {cred.token}"}
