@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -404,8 +406,10 @@ private fun MacroChip(label: String, grams: Double?, color: Color) {
 
 @Composable
 fun FoodSheet(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), onClose: () -> Unit) {
+    // Abstände der Systemleisten aus dem App-Fenster lesen – im Dialogfenster selbst kommen sie nicht zuverlässig an
+    val bars = androidx.compose.foundation.layout.WindowInsets.systemBars.asPaddingValues()
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).padding(bars).imePadding()) {
             FoodSheetContent(ui, today, onClose)
         }
     }

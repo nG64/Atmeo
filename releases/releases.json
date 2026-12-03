@@ -2,19 +2,19 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.20.1",
+   "version": "3.20.2",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Android 16",
+   "title": "Einstellungen frei",
    "changes": [
-    "Ausgerichtet auf Android 16 (API-Ebene 36), wie es Google Play jetzt verlangt",
-    "Rennen mit „open water“ im Namen werden als Schwimmen erkannt"
+    "Einstellungen: der Speichern-Knopf liegt jetzt sicher über der Navigationsleiste (Vollbild-Ansicht statt Dialog)",
+    "„Mahlzeit eintragen“ hält ebenfalls Abstand zu Status- und Navigationsleiste"
    ],
-   "title_en": "Android 16",
+   "title_en": "Settings fixed",
    "changes_en": [
-    "Targets Android 16 (API level 36), as Google Play now requires",
-    "Races with “open water” in the name are recognised as swimming"
+    "Settings: the Save button now sits safely above the navigation bar (full-screen view instead of a dialog)",
+    "“Log a meal” also keeps clear of the status and navigation bars"
    ]
   }
  ]
