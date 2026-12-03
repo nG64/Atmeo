@@ -57,7 +57,8 @@ jobs:
       - name: Releases mit Changelog und APK anlegen
         run: python3 .github/publish_releases.py
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Optional eigener Token (Secret RELEASE_TOKEN, Fine-grained, Contents: Read and write), falls der Standard-Token keine Releases anlegen darf
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
       - name: Google Play hochladen
         env:
