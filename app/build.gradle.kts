@@ -16,15 +16,15 @@ val copyRobolectricJars by tasks.registering(Copy::class) {
 
 android {
     namespace = "health.athletedata.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Paket-ID im Play Store (der Code-Namespace bleibt health.athletedata.app)
         applicationId = "app.atmeo"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 59
-        versionName = "3.20.0"
+        targetSdk = 36
+        versionCode = 60
+        versionName = "3.20.1"
     }
 
     // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.

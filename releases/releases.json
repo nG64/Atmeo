@@ -2,27 +2,19 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.20.0",
+   "version": "3.20.1",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Alle Rennen, jede Sportart",
+   "title": "Android 16",
    "changes": [
-    "Saison: neue Karte „Alle Rennen“ mit allen kommenden Events nach Datum, auch nach dem Zielrennen, mit Priorität, Countdown und Distanz",
-    "Distanz wählen: erst die Sportart (Triathlon, Laufen, Rad, Schwimmen), dann die Schnellauswahl wie 10 km, Halbmarathon, Marathon, 100 km Rad oder 3,8 km Schwimmen",
-    "Das Zielrennen muss kein Triathlon sein, auch in der Einrichtung",
-    "Geschätzte Zielzeit und Erholung nach dem Rennen jetzt auch für Lauf-, Rad- und Schwimmrennen",
-    "Ein Radmarathon wird nicht mehr als Laufmarathon erkannt",
-    "Einstellungen: der Speichern-Knopf wird nicht mehr von der Navigationsleiste verdeckt"
+    "Ausgerichtet auf Android 16 (API-Ebene 36), wie es Google Play jetzt verlangt",
+    "Rennen mit „open water“ im Namen werden als Schwimmen erkannt"
    ],
-   "title_en": "All races, any sport",
+   "title_en": "Android 16",
    "changes_en": [
-    "Season: new “All races” card with every upcoming event by date, including those after your goal race, with priority, countdown and distance",
-    "Choose a distance: first the sport (triathlon, running, cycling, swimming), then quick picks like 10 km, half marathon, marathon, 100 km bike or 3.8 km swim",
-    "Your goal race doesn't have to be a triathlon, also during setup",
-    "Estimated finish time and post-race recovery now also for running, cycling and swimming races",
-    "A cycling marathon is no longer mistaken for a running marathon",
-    "Settings: the Save button is no longer hidden behind the navigation bar"
+    "Targets Android 16 (API level 36), as Google Play now requires",
+    "Races with “open water” in the name are recognised as swimming"
    ]
   }
  ]

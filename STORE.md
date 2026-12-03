@@ -16,7 +16,7 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 - ⬜ **GitHub-Secrets anlegen:** Repository → Settings → Secrets and variables → Actions → *New repository secret* (zweimal).
 - ⬜ **Play App Signing:** Beim ersten Upload in der Play Console „Google verwaltet den App-Signaturschlüssel“ wählen; `atmeo-upload.jks` ist dann der Upload-Schlüssel.
   Hinweis: Aus dem Play Store installierte Versionen sind von Google signiert – sie lassen sich nicht über GitHub-APKs aktualisieren (und umgekehrt).
-- ⬜ **Ziel-API prüfen:** `targetSdk = 35`; Google hebt die Mindest-Ziel-API jährlich an.
+- ✅ **Ziel-API:** `targetSdk = 36` (Android 16, ab 3.20.1); Google hebt die Mindest-Ziel-API jährlich an.
 - ✅ **athletedata gefragt:** Der Betreiber hat bestätigt, dass Apps auf dem MCP mit eigenem Key ausdrücklich erwünscht sind (keine feste Grenze bei normaler Nutzung). Offen: Wie bekommen Freunde/Nutzer ihren eigenen Key – das klären, bevor die App öffentlich wird.
 - ⬜ **Datenschutzerklärung öffentlich machen** (Repository ist privat – z. B. als Gist) und die Kontakt-E-Mail in Abschnitt 1 ergänzen.
 
@@ -86,6 +86,6 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
 2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
-3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.20.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
+3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.20.1.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.
