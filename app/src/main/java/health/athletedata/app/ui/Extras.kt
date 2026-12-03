@@ -338,19 +338,31 @@ fun PrepRacesCard(
     }
 }
 
-/** Distanz wählen: Standard-Distanzen als Chips oder eigene Werte (Schwimmen / Rad / Laufen in km). */
+/** Distanz wählen: erst die Sportart, dann Standard-Distanzen als Chips oder eigene Werte in km. */
 @Composable
 fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifier = Modifier, onPick: (health.athletedata.app.Distances?) -> Unit) {
+    var sport by remember { mutableStateOf(current?.sport ?: "tri") }
     var custom by remember { mutableStateOf(false) }
-    var sw by remember { mutableStateOf(current?.swimKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
-    var bi by remember { mutableStateOf(current?.bikeKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
-    var ru by remember { mutableStateOf(current?.runKm?.let { health.athletedata.app.Distances.fmt(it) } ?: "") }
+    fun f(v: Double?) = v?.takeIf { it > 0 }?.let { health.athletedata.app.Distances.fmt(it) } ?: ""
+    var sw by remember { mutableStateOf(f(current?.swimKm)) }
+    var bi by remember { mutableStateOf(f(current?.bikeKm)) }
+    var ru by remember { mutableStateOf(f(current?.runKm)) }
     Column(modifier) {
         Text(t("Welche Distanz startest du?", "Which distance are you racing?"), color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            (health.athletedata.app.RaceDistances.presets.map { it.first to it.second } + (t("Eigene", "Custom") to null)).forEach { (label, d) ->
+            health.athletedata.app.RaceDistances.sports.forEach { (key, label) ->
+                val sel = sport == key
+                Text(label, color = if (sel) OnText else TextPrimary, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) TextPrimary else CardBg2).clickable { sport = key; custom = false }
+                        .padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (health.athletedata.app.RaceDistances.presetsFor(sport).map { it.label to it.d } + (t("Eigene", "Custom") to null)).forEach { (label, d) ->
                 Text(label, color = TextPrimary, fontSize = 13.sp,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { if (d == null) custom = true else onPick(d) }
                         .padding(horizontal = 10.dp, vertical = 6.dp))
@@ -358,20 +370,31 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
         }
         if (custom) {
             Spacer(Modifier.height(8.dp))
+            val fields = listOfNotNull(
+                if (sport == "tri" || sport == "swim") Triple(t("Schwimmen", "Swim"), sw) { v: String -> sw = v } else null,
+                if (sport == "tri" || sport == "ride") Triple(t("Rad", "Bike"), bi) { v: String -> bi = v } else null,
+                if (sport == "tri" || sport == "run") Triple(t("Laufen", "Run"), ru) { v: String -> ru = v } else null,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(Triple(t("Schwimmen", "Swim"), sw) { v: String -> sw = v }, Triple(t("Rad", "Bike"), bi) { v: String -> bi = v }, Triple(t("Laufen", "Run"), ru) { v: String -> ru = v })
-                    .forEach { (label, v, set) ->
-                        OutlinedTextField(v, set, label = { Text(label, fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
-                            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
-                    }
+                fields.forEach { (label, v, set) ->
+                    OutlinedTextField(v, set, label = { Text(label, fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
+                }
                 Text("OK", color = RecGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                    val a = sw.replace(',', '.').toDoubleOrNull(); val b = bi.replace(',', '.').toDoubleOrNull(); val c = ru.replace(',', '.').toDoubleOrNull()
-                    if (a != null && b != null && c != null && a > 0 && b > 0 && c > 0) onPick(health.athletedata.app.Distances(a, b, c))
+                    fun n(s: String) = s.replace(',', '.').toDoubleOrNull()
+                    val d = when (sport) {
+                        "run" -> n(ru)?.takeIf { it > 0 }?.let { health.athletedata.app.Distances(0.0, 0.0, it) }
+                        "ride" -> n(bi)?.takeIf { it > 0 }?.let { health.athletedata.app.Distances(0.0, it, 0.0) }
+                        "swim" -> n(sw)?.takeIf { it > 0 }?.let { health.athletedata.app.Distances(it, 0.0, 0.0) }
+                        else -> { val a = n(sw); val b = n(bi); val c = n(ru)
+                            if (a != null && b != null && c != null && a > 0 && b > 0 && c > 0) health.athletedata.app.Distances(a, b, c) else null }
+                    }
+                    d?.let(onPick)
                 }.padding(8.dp))
             }
-            Text(t("in km, z. B. 0,8 · 40 · 10", "in km, e.g. 0.8 · 40 · 10"), color = TextSecondary, fontSize = 11.sp)
+            Text(if (sport == "tri") t("in km, z. B. 0,8 · 40 · 10", "in km, e.g. 0.8 · 40 · 10") else t("in km", "in km"), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }

@@ -639,7 +639,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } ?: points.lastOrNull { it.ctl != null }?.ctl ?: return null
         return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan),
             g.others.filter { it.date.isBefore(date) && !it.date.isBefore(today) }, g.goalHours,
-            (g.others + Race(name, date, "A", g.type, target)).filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(30)) })
+            (g.others + Race(name, date, "A", g.type, target)).filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(30)) },
+            (g.others + Race(name, date, "A", g.type, target)).filter { !it.date.isBefore(today) }.distinctBy { it.name to it.date }.sortedBy { it.date })
     }
 
     private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {

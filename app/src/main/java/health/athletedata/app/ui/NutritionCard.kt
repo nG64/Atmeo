@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -401,8 +404,10 @@ private fun MacroChip(label: String, grams: Double?, color: Color) {
 
 @Composable
 fun FoodSheet(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), onClose: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        FoodSheetContent(ui, today, onClose)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
+            FoodSheetContent(ui, today, onClose)
+        }
     }
 }
 

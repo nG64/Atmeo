@@ -1,22 +1,28 @@
 {
- "prune_others": true,
+ "keep_latest": 5,
  "releases": [
   {
-   "version": "3.19.1",
+   "version": "3.20.0",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Lade-Leiste",
+   "title": "Alle Rennen, jede Sportart",
    "changes": [
-    "Neu laden: statt des drehenden Kreises läuft überall eine grüne Leiste oben durch, beim Herunterziehen wächst sie von der Mitte aus",
-    "Werkzeuge, Schlafverlauf und Teilen-Vorschauen laden ebenfalls mit der Leiste",
-    "Rückblick nach dem Rennen: Halbmarathons mit „Half Marathon“ im Namen bekommen jetzt einen Bericht"
+    "Saison: neue Karte „Alle Rennen“ mit allen kommenden Events nach Datum, auch nach dem Zielrennen, mit Priorität, Countdown und Distanz",
+    "Distanz wählen: erst die Sportart (Triathlon, Laufen, Rad, Schwimmen), dann die Schnellauswahl wie 10 km, Halbmarathon, Marathon, 100 km Rad oder 3,8 km Schwimmen",
+    "Das Zielrennen muss kein Triathlon sein, auch in der Einrichtung",
+    "Geschätzte Zielzeit und Erholung nach dem Rennen jetzt auch für Lauf-, Rad- und Schwimmrennen",
+    "Ein Radmarathon wird nicht mehr als Laufmarathon erkannt",
+    "Einstellungen: der Speichern-Knopf wird nicht mehr von der Navigationsleiste verdeckt"
    ],
-   "title_en": "Loading bar",
+   "title_en": "All races, any sport",
    "changes_en": [
-    "Refresh: instead of the spinning circle, a green bar runs along the top everywhere; when you pull down it grows from the centre",
-    "Tools, sleep timeline and share previews also load with the bar",
-    "Race review: half marathons with “Half Marathon” in the name now get a report"
+    "Season: new “All races” card with every upcoming event by date, including those after your goal race, with priority, countdown and distance",
+    "Choose a distance: first the sport (triathlon, running, cycling, swimming), then quick picks like 10 km, half marathon, marathon, 100 km bike or 3.8 km swim",
+    "Your goal race doesn't have to be a triathlon, also during setup",
+    "Estimated finish time and post-race recovery now also for running, cycling and swimming races",
+    "A cycling marathon is no longer mistaken for a running marathon",
+    "Settings: the Save button is no longer hidden behind the navigation bar"
    ]
   }
  ]

@@ -1,7 +1,8 @@
 """Gleicht die GitHub-Releases mit releases/releases.json ab.
 
 - Jede Version in "releases" bekommt ein Release mit Changelog und APK (fehlende werden angelegt).
-- Ist "prune_others" true, werden alle anderen Releases samt Tag gelöscht.
+- Ist "keep_latest" gesetzt (z. B. 5), bleiben die neuesten so vielen Versionen online, ältere werden samt Tag gelöscht.
+- Ist "prune_others" true (ohne "keep_latest"), werden alle anderen Releases samt Tag gelöscht.
 - "commit": null bedeutet der Commit, der den Workflow ausgelöst hat; die APK kommt aus "apk" in diesem Commit.
 """
 import json
@@ -21,7 +22,17 @@ existing = subprocess.run(
     capture_output=True, text=True, check=True,
 ).stdout.split()
 
-if cfg.get("prune_others"):
+def vkey(tag):
+    return tuple(int(x) if x.isdigit() else 0 for x in tag.lstrip("v").split("."))
+
+keep = cfg.get("keep_latest")
+if keep:
+    newest = sorted(set(existing) | wanted, key=vkey, reverse=True)[: int(keep)]
+    for tag in existing:
+        if tag not in newest and tag not in wanted:
+            subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"], check=True)
+            print("gelöscht (älter als die letzten", keep, "):", tag)
+elif cfg.get("prune_others"):
     for tag in existing:
         if tag not in wanted:
             subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"], check=True)

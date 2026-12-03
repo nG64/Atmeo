@@ -108,9 +108,12 @@ object RaceReport {
     )
 
     /** Erwartete Erholungsdauer grob nach Renndistanz (Radstrecke). */
-    fun expectedDays(r: Race) = when (val bike = RaceDistances.detect(r.name, r.notes)?.bikeKm) {
+    fun expectedDays(r: Race, d: Distances? = RaceDistances.detect(r.name, r.notes)) = when (d?.sport) {
         null -> 7
-        else -> when { bike >= 150 -> 14; bike >= 80 -> 7; bike >= 35 -> 4; else -> 2 }
+        "run" -> when { d.runKm >= 40 -> 10; d.runKm >= 20 -> 5; d.runKm >= 10 -> 3; else -> 2 }
+        "ride" -> if (d.bikeKm >= 150) 4 else 2
+        "swim" -> 2
+        else -> when { d.bikeKm >= 150 -> 14; d.bikeKm >= 80 -> 7; d.bikeKm >= 35 -> 4; else -> 2 }
     }
 
     /** Aus get_daily_metrics (mit hrvBaseline60d / rhrBaseline60d); null, wenn kein Rennen in den letzten 14 Tagen. */
