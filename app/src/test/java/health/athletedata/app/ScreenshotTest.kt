@@ -451,6 +451,12 @@ class ScreenshotTest {
         saveBitmap("47_widget_kugeln", b)
     }
 
+    @Test fun refreshBar() = shot("84_neu_laden_leiste") {
+        health.athletedata.app.ui.PullRefresh(true, {}) {
+            TodayContent(TodayData(json("readiness.json"), json("pmc.json"), null, emptyList()))
+        }
+    }
+
     @Test fun morningRound() {
         val today = java.time.LocalDate.now()
         val r = json("readiness.json").put("as_of", today.minusDays(1).toString())

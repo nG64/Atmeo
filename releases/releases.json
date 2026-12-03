@@ -2,31 +2,21 @@
  "prune_others": true,
  "releases": [
   {
-   "version": "3.19.0",
+   "version": "3.19.1",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Morgen-Daten, Trinken, Einheit tauschen",
+   "title": "Lade-Leiste",
    "changes": [
-    "Heute: Fehlt die letzte Nacht noch, zeigt atmeo einen klaren Hinweis mit den Werten vom Vortag statt Strichen und lädt von selbst nach",
-    "„Vorläufig“ an Schlaf und Bereitschaft, solange athletedata die Nacht noch nachrechnet – und das Morgen-Briefing wartet, bis die Daten da sind",
-    "Ernährung: geplante Einheiten zählen morgens schon in den Tagesbedarf",
-    "Trinken: Tagesziel aus Gewicht, Training, Temperatur und Schweißtest; eintragen mit Tasse ☕, Glas 🥛, Becher 🥤, Flasche 🍶, Radflasche 🚴, Groß 🧴 oder eigener Menge",
-    "Neues Widget „Ernährung“ mit Kalorien, Eiweiß, Trinken und Schnell-Eintrag",
-    "Einheit tauschen: zwei leichtere Alternativen direkt auf die Uhr, bei schlechter Erholung schlägt atmeo das von selbst vor",
-    "Rückblick nach dem Rennen auf Heute – jetzt auch für Lauf- und Radrennen, mit Erholungsempfehlung",
-    "Einführung um Ernährung und Bedarfs-Karten ergänzt, schnellerer App-Start"
+    "Neu laden: statt des drehenden Kreises läuft überall eine grüne Leiste oben durch, beim Herunterziehen wächst sie von der Mitte aus",
+    "Werkzeuge, Schlafverlauf und Teilen-Vorschauen laden ebenfalls mit der Leiste",
+    "Rückblick nach dem Rennen: Halbmarathons mit „Half Marathon“ im Namen bekommen jetzt einen Bericht"
    ],
-   "title_en": "Morning data, drinks, session swap",
+   "title_en": "Loading bar",
    "changes_en": [
-    "Today: if last night is still missing, atmeo shows a clear hint with yesterday's values instead of dashes and reloads by itself",
-    "“Provisional” on sleep and readiness while athletedata is still processing the night – and the morning briefing waits until the data is there",
-    "Nutrition: planned sessions already count towards the day's needs in the morning",
-    "Drinks: daily goal from weight, training, temperature and sweat test; log with cup ☕, glass 🥛, tumbler 🥤, bottle 🍶, bike bottle 🚴, large 🧴 or a custom amount",
-    "New “Nutrition” widget with calories, protein, drinks and quick logging",
-    "Swap session: two easier alternatives straight to your watch, suggested automatically when recovery is low",
-    "Race review on Today the day after – now also for running and cycling races, with a recovery recommendation",
-    "Intro extended with nutrition and on-demand cards, faster app start"
+    "Refresh: instead of the spinning circle, a green bar runs along the top everywhere; when you pull down it grows from the centre",
+    "Tools, sleep timeline and share previews also load with the bar",
+    "Race review: half marathons with “Half Marathon” in the name now get a report"
    ]
   }
  ]

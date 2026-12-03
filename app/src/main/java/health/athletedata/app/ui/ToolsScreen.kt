@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -353,7 +352,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
         ) { Text(if (writing) t("Ausführen", "Run") else t("Abrufen", "Fetch"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 
         when (val r = result) {
-            Load.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RecGreen) }
+            Load.Loading -> LoadingBar(Modifier.padding(vertical = 12.dp))
             is Load.Error -> DarkCard { Caps(t("Fehler", "Error"), color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = 13.sp) }
             is Load.Ok -> DarkCard {
                 Caps(t("Ergebnis", "Result"))

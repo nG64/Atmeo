@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,7 +110,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                     is Load.Ok -> Hypnogram(timeline.value)
                     is Load.Error -> Text(t("Verlauf nicht verfügbar.", "History not available."), color = TextSecondary, fontSize = 13.sp)
                     else -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = SleepPurple, modifier = Modifier.size(28.dp))
+                        LoadingBar(Modifier.fillMaxWidth(0.5f))
                     }
                 }
             }

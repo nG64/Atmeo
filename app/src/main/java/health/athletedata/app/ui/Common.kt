@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -406,28 +405,45 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
     }
 }
 
-/** Zum Aktualisieren nach unten ziehen. Hintergrund-Aktualisierungen zeigen nur eine dünne Linie. */
+/** Laufende grüne Leiste statt drehendem Kreis – überall, wo die App lädt. */
+@Composable
+fun LoadingBar(modifier: Modifier = Modifier, color: Color = RecGreen, height: androidx.compose.ui.unit.Dp = 3.dp) {
+    androidx.compose.material3.LinearProgressIndicator(
+        color = color, trackColor = Color.Transparent,
+        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp,
+        modifier = modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)),
+    )
+}
+
+/**
+ * Zum Aktualisieren nach unten ziehen. Beim Ziehen wächst eine grüne Linie von der Mitte aus,
+ * beim Laden läuft sie oben durch – kein drehender Kreis.
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PullRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = pulled && refreshing,
         onRefresh = {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             pulled = true; onRefresh()
         },
+        state = state,
         modifier = modifier.fillMaxSize(),
+        indicator = {
+            if (refreshing) LoadingBar(Modifier.align(Alignment.TopCenter))
+            else {
+                val f = state.distanceFraction.coerceIn(0f, 1f)
+                if (f > 0f) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(f).height(3.dp).clip(RoundedCornerShape(50))
+                    .background(RecGreen.copy(alpha = 0.35f + 0.65f * f)))
+            }
+        },
     ) {
         content()
-        if (refreshing && !pulled) {
-            androidx.compose.material3.LinearProgressIndicator(
-                color = RecGreen, trackColor = Color.Transparent,
-                modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
-            )
-        }
     }
 }
 

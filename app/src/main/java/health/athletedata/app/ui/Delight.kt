@@ -280,7 +280,7 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
                         ) {
                             Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
                                 preview.value?.let { androidx.compose.foundation.Image(it, o.title, Modifier.fillMaxSize()) }
-                                    ?: androidx.compose.material3.CircularProgressIndicator(color = TextSecondary, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                                    ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(o.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

@@ -84,6 +84,6 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
 2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
-3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.19.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
+3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.19.1.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.

@@ -125,7 +125,7 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.62f).aspectRatio(9f / 16f).align(Alignment.CenterHorizontally)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
                 preview.value?.let { androidx.compose.foundation.Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize()) }
-                    ?: androidx.compose.material3.CircularProgressIndicator(color = TextSecondary, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                    ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
             }
             Spacer(Modifier.height(12.dp))
             when {

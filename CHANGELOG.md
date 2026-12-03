@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.19.1 – Lade-Leiste
+
+- Neu laden: statt des drehenden Kreises läuft überall eine grüne Leiste oben durch; beim Herunterziehen wächst sie von der Mitte aus
+- Auch Werkzeuge, Schlafverlauf und Teilen-Vorschauen laden mit der Leiste
+- Rückblick nach dem Rennen: „Half Marathon“ im Namen wird nicht mehr als Halbdistanz-Triathlon erkannt
+
 ## 3.19.0 – Morgen-Daten, Trinken, Einheit tauschen
 
 - Heute: Fehlt die letzte Nacht noch, steht ein klarer Hinweis mit den Werten vom Vortag und „Neu laden“ statt Strichen; atmeo lädt alle 15 Minuten leise nach
