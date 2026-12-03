@@ -588,21 +588,26 @@ private fun RaceCard(s: Season, reduce: Boolean, onEdit: () -> Unit) {
 private fun RaceForm(vm: AppViewModel, current: Season?, onSaved: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(current?.raceName ?: "") }
     var date by rememberSaveable { mutableStateOf(current?.raceDate?.let { "%02d.%02d.%d".format(it.dayOfMonth, it.monthValue, it.year) } ?: "") }
+    var sport by rememberSaveable { mutableStateOf("tri") }
     var dist by rememberSaveable { mutableStateOf(3) }
-    val targets = listOf(60, 75, 90, 105)   // grobe Ziel-Fitness je Distanz, falls athletedata keine liefert
+    val presets = RaceDistances.presetsFor(sport)
     val colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(name, { name = it }, label = { Text(t("Name des Rennens", "Race name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = colors)
         OutlinedTextField(date, { date = it }, label = { Text(t("Datum (TT.MM.JJJJ)", "Date (DD.MM.YYYY)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = colors)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RaceDistances.presets.forEachIndexed { i, (l, _) -> Chip(l, dist == i, small = true) { dist = i } }
+            RaceDistances.sports.forEach { (k, l) -> Chip(l, sport == k, small = true) { sport = k; dist = if (k == "tri") 3 else 2 } }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            presets.forEachIndexed { i, p -> Chip(p.label, dist == i, small = true) { dist = i } }
         }
         val parsed = runCatching { val (d, m, y) = date.split('.').map { it.trim().toInt() }; LocalDate.of(if (y < 100) 2000 + y else y, m, d) }.getOrNull()
         val ok = name.isNotBlank() && parsed != null && parsed.isAfter(LocalDate.now())
         Button(onClick = {
-            vm.setDistances(Race(name.trim(), parsed!!, "A", null), RaceDistances.presets[dist].second)
-            vm.saveSeasonOverrides(AppViewModel.SeasonOverrides(name.trim(), date.trim(), if (current == null) targets[dist].toString() else ""))
+            val p = presets[dist.coerceIn(0, presets.lastIndex)]
+            vm.setDistances(Race(name.trim(), parsed!!, "A", null), p.d)
+            vm.saveSeasonOverrides(AppViewModel.SeasonOverrides(name.trim(), date.trim(), if (current == null) p.targetCtl.toString() else ""))
             onSaved()
         }, enabled = ok, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(t("Übernehmen", "Save"), fontWeight = FontWeight.Bold) }

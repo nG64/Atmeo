@@ -21,7 +21,11 @@ object Progress {
     /** Zieldistanzen je Sportart aus Name/Art des Zielrennens; leer, wenn unbekannt. */
     fun raceTargets(raceName: String?, raceType: String?): Map<String, RaceTarget> {
         val t = "${raceName.orEmpty()} ${raceType.orEmpty()}".lowercase()
+        val triWords = listOf("tri", "ironman", "langdistanz", "mitteldistanz", "kurzdistanz", "olymp", "sprint", "70.3", "140.6", "schwimm", "swim")
+        val runOnly = triWords.none { it in t } && listOf("radmarathon", "rad-marathon", "bike", "mtb", "cycl", "inline", "skate").none { it in t }
         return when {
+            runOnly && listOf("halbmarathon", "half marathon", "halfmarathon").any { it in t } -> mapOf("run" to RaceTarget(21.1, 18.0))
+            runOnly && "marathon" in t -> mapOf("run" to RaceTarget(42.2, 32.0))
             listOf("langdistanz", "ironman", "140.6", "challenge roth", "full distance").any { it in t } && !t.contains("70.3") ->
                 mapOf("swim" to RaceTarget(3.8, 3.8), "ride" to RaceTarget(180.0, 180.0), "run" to RaceTarget(42.2, 30.0))
             listOf("mitteldistanz", "70.3", "half").any { it in t } ->
@@ -30,8 +34,6 @@ object Progress {
                 mapOf("swim" to RaceTarget(1.5, 1.5), "ride" to RaceTarget(40.0, 40.0), "run" to RaceTarget(10.0, 10.0))
             listOf("sprint").any { it in t } ->
                 mapOf("swim" to RaceTarget(0.75, 0.75), "ride" to RaceTarget(20.0, 20.0), "run" to RaceTarget(5.0, 5.0))
-            listOf("halbmarathon", "half marathon").any { it in t } -> mapOf("run" to RaceTarget(21.1, 18.0))
-            listOf("marathon").any { it in t } -> mapOf("run" to RaceTarget(42.2, 32.0))
             else -> emptyMap()
         }
     }

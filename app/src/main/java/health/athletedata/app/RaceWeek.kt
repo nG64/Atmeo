@@ -63,7 +63,12 @@ object RaceWeek {
     /** Art des Rennens aus Name und Notiz; im Zweifel Triathlon. */
     fun kind(r: Race): Kind {
         val txt = "${r.name} ${r.notes.orEmpty()}".lowercase()
-        if (RaceDistances.detect(r.name, r.notes) != null || listOf("tri", "ironman", "distanz", "70.3").any { it in txt }) return Kind.TRI
+        when (RaceDistances.detect(r.name, r.notes)?.sport) {
+            "run" -> return Kind.RUN
+            "ride" -> return Kind.BIKE
+            "tri" -> return Kind.TRI
+        }
+        if (listOf("tri", "ironman", "distanz", "70.3").any { it in txt }) return Kind.TRI
         if (listOf("marathon", "lauf", "run", "10k", "10 km", "5k", "trail").any { it in txt }) return Kind.RUN
         if (listOf("rad", "bike", "fondo", "rtf", "zeitfahren", "cycl").any { it in txt }) return Kind.BIKE
         return Kind.TRI

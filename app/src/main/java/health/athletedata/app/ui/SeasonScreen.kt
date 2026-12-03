@@ -200,7 +200,8 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
                     health.athletedata.app.RaceReport.build(r, raceSessions[r.date.toString()], if (main) estimate else prep[r]?.second, if (main) season.goalHours else null)
                 }
             }
-            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports)
+            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports,
+                androidx.compose.runtime.remember(season, dists) { season.upcomingRaces.associateWith { vm.distancesFor(it) } })
         }
     }
 }
@@ -217,6 +218,7 @@ fun SeasonContent(
     heat: health.athletedata.app.AppViewModel.Heat? = null,
     onHeatAdd: (String) -> Unit = {}, onHeatIndoor: (Boolean) -> Unit = {},
     reports: List<health.athletedata.app.RaceReport.Report> = emptyList(),
+    raceDistances: Map<health.athletedata.app.Race, health.athletedata.app.Distances?> = emptyMap(),
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -250,6 +252,7 @@ fun SeasonContent(
                 }
             }
         }
+        AllRacesCard(s.upcomingRaces, today, raceDistances, onDistances)
         PrepRacesCard(s, today, prep, onDistances, fuel)
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
         RaceFuelCard(fuel)

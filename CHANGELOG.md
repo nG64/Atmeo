@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.20.0 – Alle Rennen, jede Sportart
+
+- Saison: neue Karte „Alle Rennen“ mit allen kommenden Rennen nach Datum, auch nach dem Zielrennen und weitere A-Rennen, mit Priorität, Countdown und Distanz
+- Distanz wählen: erst die Sportart (Triathlon, Laufen, Rad, Schwimmen), dann die Schnellauswahl, z. B. 5 km, 10 km, Halbmarathon, Marathon, 100 km Rad oder 3,8 km Schwimmen; eigene Werte je Sportart
+- Einrichtung: das Zielrennen kann auch ein Lauf-, Rad- oder Schwimmrennen sein
+- Geschätzte Zielzeit auch für Lauf-, Rad- und Schwimmrennen (ohne Wechsel und ohne Ermüdungszuschlag)
+- Erkennung aus dem Namen: Halbmarathon, Marathon, Radrennen und Freiwasser-Schwimmen; ein Radmarathon zählt nicht mehr als Lauf
+- Erholung nach dem Rennen richtet sich bei Läufen nach der Laufdistanz (z. B. Marathon etwa 10 Tage)
+- Einstellungen und „Mahlzeit eintragen“: der Speichern-Knopf liegt nicht mehr unter der Navigationsleiste
+- GitHub: die letzten 5 Versionen bleiben als Release online
+
 ## 3.19.1 – Lade-Leiste
 
 - Neu laden: statt des drehenden Kreises läuft überall eine grüne Leiste oben durch; beim Herunterziehen wächst sie von der Mitte aus

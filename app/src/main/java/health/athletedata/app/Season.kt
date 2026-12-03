@@ -49,6 +49,8 @@ data class Season(
     val goalHours: Pair<Double, Double>? = null,
     /** Rennen der letzten 30 Tage (für Rennbericht und Erholung). */
     val recentRaces: List<Race> = emptyList(),
+    /** Alle kommenden Rennen (auch nach dem Zielrennen), nach Datum. */
+    val upcomingRaces: List<Race> = emptyList(),
 ) {
     val phases: List<PhaseRange> get() = Season.phases(raceDate, seasonStart)
     val peakEnd: LocalDate get() = raceDate.minusDays(14)
@@ -141,7 +143,7 @@ data class Season(
                 type = memo.type?.takeIf { memo.name == null || a.name.contains(memo.name, true) || memo.name.contains(a.name, true) },
                 date = a.date,
                 targetCtl = a.targetCtl ?: memo.targetCtl,
-                others = races.filter { it != a && it.date.isBefore(a.date) },
+                others = races.filter { it != a },
                 goalHours = goalHours(a.notes) ?: gh,
             )
         }

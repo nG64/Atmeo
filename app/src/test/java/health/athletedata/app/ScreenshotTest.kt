@@ -451,6 +451,20 @@ class ScreenshotTest {
         saveBitmap("47_widget_kugeln", b)
     }
 
+    @Test fun allRaces() = shot("85_alle_rennen") {
+        val races = listOf(
+            Race("Stadtlauf Halbmarathon", java.time.LocalDate.of(2027, 4, 11), "B", null),
+            Race("Langdistanz Musterstadt", java.time.LocalDate.of(2027, 7, 4), "A", null),
+            Race("Radmarathon Musterberg", java.time.LocalDate.of(2027, 8, 22), "C", null),
+            Race("Herbstmarathon", java.time.LocalDate.of(2027, 10, 3), "B", null),
+        )
+        val dists = races.associateWith { RaceDistances.detect(it.name, it.notes) }
+        androidx.compose.foundation.layout.Column(Modifier.padding(vertical = 16.dp)) {
+            health.athletedata.app.ui.AllRacesCard(races, java.time.LocalDate.of(2026, 12, 3), dists)
+            health.athletedata.app.ui.DarkCard { health.athletedata.app.ui.DistancePicker(Distances(0.0, 0.0, 21.1)) {} }
+        }
+    }
+
     @Test fun refreshBar() = shot("84_neu_laden_leiste") {
         health.athletedata.app.ui.PullRefresh(true, {}) {
             TodayContent(TodayData(json("readiness.json"), json("pmc.json"), null, emptyList()))
