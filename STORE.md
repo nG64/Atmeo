@@ -18,7 +18,7 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
   Hinweis: Aus dem Play Store installierte Versionen sind von Google signiert – sie lassen sich nicht über GitHub-APKs aktualisieren (und umgekehrt).
 - ✅ **Ziel-API:** `targetSdk = 36` (Android 16, ab 3.20.1); Google hebt die Mindest-Ziel-API jährlich an.
 - ✅ **athletedata gefragt:** Der Betreiber hat bestätigt, dass Apps auf dem MCP mit eigenem Key ausdrücklich erwünscht sind (keine feste Grenze bei normaler Nutzung). Offen: Wie bekommen Freunde/Nutzer ihren eigenen Key – das klären, bevor die App öffentlich wird.
-- ⬜ **Datenschutzerklärung öffentlich machen** (Repository ist privat – z. B. als Gist) und die Kontakt-E-Mail in Abschnitt 1 ergänzen.
+- ⬜ **Datenschutzerklärung öffentlich machen** (Repository ist privat – z. B. als Gist) (Kontakt-E-Mail atmeosupport@gmail.com ist eingetragen; Text für den Gist: `play/datenschutz.md`).
 
 ## Store-Eintrag
 
