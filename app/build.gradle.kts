@@ -23,8 +23,8 @@ android {
         applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 64
-        versionName = "3.21.0"
+        versionCode = 65
+        versionName = "3.22.0"
     }
 
     // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.
@@ -87,6 +87,8 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Google Play In-App Updates (Hinweis auf neue Versionen aus dem Play Store)
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")

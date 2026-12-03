@@ -209,6 +209,14 @@ class ScreenshotTest {
         saveBitmap("32d_teilen_schwimmen", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(swimJson())))
     }
 
+    @Test fun updateBanner() = shot("86_update_hinweis") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(vertical = 40.dp)) {
+            listOf(UpdateState.Available(65), UpdateState.Downloading(62), UpdateState.Ready).forEach {
+                health.athletedata.app.ui.UpdateBanner(it, {}, {}, {})
+            }
+        }
+    }
+
     @Test fun activitySwim() = shot("32e_einheit_schwimmen") { health.athletedata.app.ui.ActivityContent(swimJson()) }
 
     @Test fun shareWeek() {

@@ -225,6 +225,19 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             3 -> SleepScreen(vm, mod)
             4 -> ProgressScreen(vm, mod)
         } }
+        // Update-Hinweis aus Google Play, unten über der Navigationsleiste
+        if (!showRecap && !showYear && !showTools) {
+            val updCtx = androidx.compose.ui.platform.LocalContext.current
+            val updates = androidx.compose.runtime.remember { health.athletedata.app.AppUpdates.get(updCtx) }
+            val updateState by updates.state.collectAsState()
+            val updateLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+            ) { updates.onFlowResult(it.resultCode == android.app.Activity.RESULT_OK) }
+            LaunchedEffect(Unit) { updates.check() }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                health.athletedata.app.ui.UpdateBanner(updateState, onUpdate = { updates.start(updateLauncher) }, onLater = { updates.later() }, onRestart = { updates.restart() })
+            }
+        }
         // Tools als Untermenü der Einstellungen
         if (showTools) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(androidx.compose.ui.Modifier.background(Bg)).padding(padding)) {
             androidx.activity.compose.BackHandler { showTools = false }

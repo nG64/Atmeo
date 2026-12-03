@@ -28,6 +28,7 @@ object AppInfo {
         "Jetpack Compose, Material 3 & Material Icons" to "Apache License 2.0",
         "AndroidX (Activity, Lifecycle, Core, SplashScreen, WorkManager, Glance, Biometric, Fragment)" to "Apache License 2.0",
         "Kotlin & Kotlin Coroutines" to "Apache License 2.0",
+        "Google Play In-App Updates" to "Play Core Software Development Kit Terms of Service",
         "OkHttp" to "Apache License 2.0",
         t("Barlow Condensed (Schrift, Jeremy Tribby)", "Barlow Condensed (font, Jeremy Tribby)") to "SIL Open Font License 1.1",
     )
