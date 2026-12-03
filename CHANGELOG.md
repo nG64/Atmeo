@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.22.0 – Update-Hinweis
+
+- Neue Version im Play Store: unten erscheint „Update verfügbar“; das Update lädt im Hintergrund, danach „Neu starten“ zum Installieren (Google Play In-App Updates)
+- Geprüft wird beim Öffnen der App, höchstens einmal am Tag; „Später“ blendet den Hinweis für diese Version 3 Tage aus
+- Einstellungen → Über die App: „Nach Updates suchen“
+- Bei Installation über GitHub (APK) erscheint kein Hinweis; es werden keine Daten verschickt
+- Automatischer Play-Upload: mehrere Tracks auf einmal möglich (z. B. internal,alpha)
+
 ## 3.21.0 – Schwimmen in Metern, Benachrichtigungen mit Ziel
 
 - Schwimmen: Distanzen in Metern statt Kilometern (z. B. 1.850 m) – auf Heute, in den Einheiten-Details, in der Einheiten-Liste, in Fortschritt, Rückblicken, Meilensteinen und Benachrichtigungen

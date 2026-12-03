@@ -39,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -394,6 +395,23 @@ private fun AboutCard() {
         Text("atmeo", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
         Text("ATHLETE METRICS", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
         Text("Version $version", color = TextSecondary, fontSize = 12.sp)
+        // Nach Updates suchen (Google Play)
+        val updates = remember { health.athletedata.app.AppUpdates.get(ctx) }
+        val us by updates.state.collectAsState()
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { updates.clearResult() } }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(when (us) {
+                health.athletedata.app.UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
+                health.athletedata.app.UpdateState.UpToDate -> t("✓ Aktuell", "✓ Up to date")
+                health.athletedata.app.UpdateState.Unavailable -> t("Nur bei Installation über Google Play", "Only when installed from Google Play")
+                is health.athletedata.app.UpdateState.Available, is health.athletedata.app.UpdateState.Downloading, health.athletedata.app.UpdateState.Ready -> t("Update verfügbar – Hinweis unten", "Update available – see below")
+                else -> ""
+            }, color = if (us == health.athletedata.app.UpdateState.UpToDate) RecGreen else TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { updates.check(manual = true) }, enabled = us != health.athletedata.app.UpdateState.Checking) {
+                Text(t("Nach Updates suchen", "Check for updates"), color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))

@@ -2,23 +2,21 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.21.0",
+   "version": "3.22.0",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Schwimmen in Metern, Benachrichtigungen mit Ziel",
+   "title": "Update-Hinweis",
    "changes": [
-    "Schwimmen: Distanzen in Metern (z. B. 1.850 m) – in der App, in Rückblicken und auf den Teilen-Bildern",
-    "Teilen-Bild einer Schwimm-Einheit mit Pace pro 100 m",
-    "„Neue Einheit“ öffnet direkt die Details der Einheit",
-    "„Heute noch offen“ öffnet die geplante Einheit, Meilensteine öffnen Fortschritt"
+    "Neue Version im Play Store: Hinweis „Update verfügbar“, Laden im Hintergrund, dann „Neu starten“",
+    "Höchstens einmal am Tag geprüft; „Später“ blendet den Hinweis 3 Tage aus",
+    "Einstellungen: „Nach Updates suchen“"
    ],
-   "title_en": "Swimming in metres, notifications that open the right page",
+   "title_en": "Update notice",
    "changes_en": [
-    "Swimming: distances in metres (e.g. 1,850 m) – in the app, in recaps and on share images",
-    "Share image of a swim with pace per 100 m",
-    "“New session” opens the session's details directly",
-    "“Still open today” opens the planned session, milestones open Progress"
+    "New version on the Play Store: “Update available” notice, downloads in the background, then “Restart”",
+    "Checked at most once a day; “Later” hides the notice for 3 days",
+    "Settings: “Check for updates”"
    ]
   }
  ]

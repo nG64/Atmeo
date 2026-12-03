@@ -86,13 +86,13 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
 2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
-3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.21.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
+3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.22.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.
 
 ## Automatisch zu Google Play hochladen
 
-Der Workflow „Releases veröffentlichen“ lädt das App-Bundle der neuesten Version (`dist/atmeo.aab`) in Google Play hoch, sobald das Secret `PLAY_SERVICE_ACCOUNT_JSON` gesetzt ist. Ziel ist der Track `internal`; ein anderer Track wird über die Repository-Variable `PLAY_TRACK` gesetzt (`alpha` = geschlossener Test, `production`). Versionshinweise DE/EN kommen aus `releases/releases.json`. Ist die versionCode schon hochgeladen, wird sie nur in den gewählten Track gesetzt. Solange die App noch nie veröffentlicht wurde, erlaubt Google außerhalb des internen Tests nur Entwürfe: der Workflow legt dann einen Entwurf an, den du in der Play Console einführst.
+Der Workflow „Releases veröffentlichen“ lädt das App-Bundle der neuesten Version (`dist/atmeo.aab`) in Google Play hoch, sobald das Secret `PLAY_SERVICE_ACCOUNT_JSON` gesetzt ist. Ziel ist der Track `internal`; ein anderer Track wird über die Repository-Variable `PLAY_TRACK` gesetzt (`alpha` = geschlossener Test, `production`; mehrere mit Komma, z. B. `internal,alpha`). Versionshinweise DE/EN kommen aus `releases/releases.json`. Ist die versionCode schon hochgeladen, wird sie nur in den gewählten Track gesetzt. Solange die App noch nie veröffentlicht wurde, erlaubt Google außerhalb des internen Tests nur Entwürfe: der Workflow legt dann einen Entwurf an, den du in der Play Console einführst.
 
 Einmalig einrichten:
 1. Google Cloud Console → Projekt anlegen → „Google Play Android Developer API“ aktivieren.
