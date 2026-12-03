@@ -57,9 +57,22 @@ else:
         bundle = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
                                   headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))
     code = bundle["versionCode"]
-ok(requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
-    "track": TRACK,
-    "releases": [{"name": f'{rel["version"]} ({code})', "versionCodes": [str(code)], "status": "completed", "releaseNotes": notes}],
-}))
+def put(status):
+    return requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
+        "track": TRACK,
+        "releases": [{"name": f'{rel["version"]} ({code})', "versionCodes": [str(code)], "status": status, "releaseNotes": notes}],
+    })
+
+
+status = "completed"
+r = put(status)
+if r.status_code == 400 and "status draft" in r.text:
+    # App noch nicht geprüft/veröffentlicht: außerhalb des internen Tests nur Entwürfe erlaubt
+    status = "draft"
+    r = put(status)
+ok(r)
 ok(requests.post(f"{API}/edits/{edit}:commit", headers=h))
-print(f"Google Play: {rel['version']} ({code}) im Track {TRACK} veröffentlicht")
+if status == "draft":
+    print(f"Google Play: {rel['version']} ({code}) als ENTWURF im Track {TRACK} – in der Play Console prüfen und einführen")
+else:
+    print(f"Google Play: {rel['version']} ({code}) im Track {TRACK} veröffentlicht")
