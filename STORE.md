@@ -89,3 +89,13 @@ oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
 3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.20.4.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.
+
+## Automatisch zu Google Play hochladen
+
+Der Workflow „Releases veröffentlichen“ lädt das App-Bundle der neuesten Version (`dist/atmeo.aab`) in Google Play hoch, sobald das Secret `PLAY_SERVICE_ACCOUNT_JSON` gesetzt ist. Ziel ist der Track `internal`; ein anderer Track wird über die Repository-Variable `PLAY_TRACK` gesetzt (`alpha` = geschlossener Test, `production`). Versionshinweise DE/EN kommen aus `releases/releases.json`. Ist die versionCode schon hochgeladen, passiert nichts.
+
+Einmalig einrichten:
+1. Google Cloud Console → Projekt anlegen → „Google Play Android Developer API“ aktivieren.
+2. IAM → Dienstkonten → Dienstkonto anlegen → Schlüssel → JSON herunterladen.
+3. Play Console → Nutzer und Berechtigungen → Neue Nutzer einladen → E-Mail des Dienstkontos → App atmeo → Rechte „Releases verwalten“ (Test-Tracks, ggf. Produktion).
+4. GitHub → Repository → Settings → Secrets and variables → Actions → New repository secret `PLAY_SERVICE_ACCOUNT_JSON` = Inhalt der JSON-Datei.

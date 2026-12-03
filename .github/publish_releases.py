@@ -72,6 +72,13 @@ for r in releases:
     else:
         with open(apk, "wb") as f:
             f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
+        # Liegt das App-Bundle im Commit (dist/atmeo.aab), kommt es mit ins Release
+        bundle = subprocess.run(["git", "show", f'{commit}:{r.get("aab", "dist/atmeo.aab")}'], capture_output=True)
+        if bundle.returncode == 0 and bundle.stdout:
+            aab = os.path.join(tmp, f"{name}-{v}.aab")
+            with open(aab, "wb") as f:
+                f.write(bundle.stdout)
+            assets.append(aab)
     subprocess.run(
         ["gh", "release", "create", tag, *assets, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],

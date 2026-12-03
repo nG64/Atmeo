@@ -5,6 +5,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 ## 3.20.4 – Tour zeigt auf den Ernährungs-Tab
 
 - Tour: die Seite „Ernährung im eigenen Tab“ hebt jetzt den Ernährungs-Tab unten in der Navigationsleiste hervor, die Sprechblase steht direkt darüber
+- GitHub-Releases enthalten jetzt auch das App-Bundle (.aab); optional automatischer Upload zu Google Play (siehe STORE.md)
 
 ## 3.20.3 – Tour passt
 

@@ -1,0 +1,57 @@
+"""Lädt das App-Bundle der neuesten Version in einen Google-Play-Track hoch.
+
+Braucht das Secret PLAY_SERVICE_ACCOUNT_JSON (Dienstkonto mit Release-Rechten in der Play Console).
+Track per PLAY_TRACK (Standard: internal). Versionshinweise DE/EN kommen aus releases/releases.json.
+"""
+import json
+import os
+import sys
+
+import requests
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request
+
+PACKAGE = os.environ.get("PLAY_PACKAGE", "app.atmeo")
+TRACK = os.environ.get("PLAY_TRACK", "internal")
+AAB = os.environ.get("PLAY_AAB", "dist/atmeo.aab")
+API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
+UPLOAD = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PACKAGE}"
+
+info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
+cred = service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/androidpublisher"])
+cred.refresh(Request())
+h = {"Authorization": f"Bearer {cred.token}"}
+
+data = json.load(open("releases/releases.json", encoding="utf-8"))
+rel = data["releases"][-1]
+notes = [
+    {"language": "de-DE", "text": "\n".join("• " + c for c in rel["changes"])[:500]},
+    {"language": "en-US", "text": "\n".join("• " + c for c in rel.get("changes_en", rel["changes"]))[:500]},
+]
+
+
+def ok(r):
+    if r.status_code >= 300:
+        print(r.status_code, r.text, file=sys.stderr)
+        sys.exit(1)
+    return r.json() if r.text else {}
+
+
+import re
+want = int(re.search(r"versionCode\s*=\s*(\d+)", open("app/build.gradle.kts").read()).group(1))
+edit = ok(requests.post(f"{API}/edits", headers=h))["id"]
+known = [b["versionCode"] for b in ok(requests.get(f"{API}/edits/{edit}/bundles", headers=h)).get("bundles", [])]
+if want in known:
+    print(f"Google Play: versionCode {want} ist schon hochgeladen – nichts zu tun")
+    requests.delete(f"{API}/edits/{edit}", headers=h)
+    sys.exit(0)
+with open(AAB, "rb") as f:
+    bundle = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
+                              headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))
+code = bundle["versionCode"]
+ok(requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
+    "track": TRACK,
+    "releases": [{"name": f'{rel["version"]} ({code})', "versionCodes": [str(code)], "status": "completed", "releaseNotes": notes}],
+}))
+ok(requests.post(f"{API}/edits/{edit}:commit", headers=h))
+print(f"Google Play: {rel['version']} ({code}) im Track {TRACK} veröffentlicht")
