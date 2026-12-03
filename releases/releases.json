@@ -2,21 +2,31 @@
  "prune_others": true,
  "releases": [
   {
-   "version": "3.18.1",
+   "version": "3.19.0",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Warnung ausblenden, Englisch",
+   "title": "Morgen-Daten, Trinken, Einheit tauschen",
    "changes": [
-    "Heute: Warnungen (z. B. „Schlaf-Score auffällig“) lassen sich mit ✕ für den Tag ausblenden – eine neue Warnung oder der nächste Tag zeigt sie wieder",
-    "Englisch: Teilen-Karten, Anteil der Trainingszeit und Kleidungstipp jetzt übersetzt",
-    "Enthält alles aus 3.18.0: Sichern & übertragen, Infekt-Frühwarnung, Schlaf-Regelmäßigkeit, Vorjahresvergleich ohne Lücke"
+    "Heute: Fehlt die letzte Nacht noch, zeigt atmeo einen klaren Hinweis mit den Werten vom Vortag statt Strichen und lädt von selbst nach",
+    "„Vorläufig“ an Schlaf und Bereitschaft, solange athletedata die Nacht noch nachrechnet – und das Morgen-Briefing wartet, bis die Daten da sind",
+    "Ernährung: geplante Einheiten zählen morgens schon in den Tagesbedarf",
+    "Trinken: Tagesziel aus Gewicht, Training, Temperatur und Schweißtest; eintragen mit Tasse ☕, Glas 🥛, Becher 🥤, Flasche 🍶, Radflasche 🚴, Groß 🧴 oder eigener Menge",
+    "Neues Widget „Ernährung“ mit Kalorien, Eiweiß, Trinken und Schnell-Eintrag",
+    "Einheit tauschen: zwei leichtere Alternativen direkt auf die Uhr, bei schlechter Erholung schlägt atmeo das von selbst vor",
+    "Rückblick nach dem Rennen auf Heute – jetzt auch für Lauf- und Radrennen, mit Erholungsempfehlung",
+    "Einführung um Ernährung und Bedarfs-Karten ergänzt, schnellerer App-Start"
    ],
-   "title_en": "Dismiss warnings, English fixes",
+   "title_en": "Morning data, drinks, session swap",
    "changes_en": [
-    "Today: warnings (e.g. “Sleep score unusual”) can be dismissed for the day with ✕ – a new warning or the next day shows them again",
-    "English: share cards, share of training time and clothing tip are now translated",
-    "Includes everything from 3.18.0: back up & transfer, infection early warning, sleep regularity, year-ago comparison without gaps"
+    "Today: if last night is still missing, atmeo shows a clear hint with yesterday's values instead of dashes and reloads by itself",
+    "“Provisional” on sleep and readiness while athletedata is still processing the night – and the morning briefing waits until the data is there",
+    "Nutrition: planned sessions already count towards the day's needs in the morning",
+    "Drinks: daily goal from weight, training, temperature and sweat test; log with cup ☕, glass 🥛, tumbler 🥤, bottle 🍶, bike bottle 🚴, large 🧴 or a custom amount",
+    "New “Nutrition” widget with calories, protein, drinks and quick logging",
+    "Swap session: two easier alternatives straight to your watch, suggested automatically when recovery is low",
+    "Race review on Today the day after – now also for running and cycling races, with a recovery recommendation",
+    "Intro extended with nutrition and on-demand cards, faster app start"
    ]
   }
  ]

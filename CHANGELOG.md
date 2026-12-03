@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.19.0 – Morgen-Daten, Trinken, Einheit tauschen
+
+- Heute: Fehlt die letzte Nacht noch, steht ein klarer Hinweis mit den Werten vom Vortag und „Neu laden“ statt Strichen; atmeo lädt alle 15 Minuten leise nach
+- Heute und Schlaf: „vorläufig“, solange athletedata die Nacht noch nachrechnet
+- Morgen-Briefing wartet, bis die Nacht berechnet ist; fehlt sie 2 Stunden nach dem Wecken noch, kommt ein kurzer Hinweis
+- Ernährung: geplante Einheiten zählen morgens schon in den Tagesbedarf (Schätzung, nach der Einheit ersetzt durch den echten Wert)
+- Ernährung: Trinken mit Tagesziel aus Gewicht, Training, Temperatur und Schweißtest; Eintragen mit Tasse, Glas, Becher, Flasche, Radflasche, Groß oder eigener Menge
+- Neues Widget „Ernährung“: Kalorien, Eiweiß und Trinken von heute, mit Schnell-Eintrag
+- Einheit tauschen: zwei leichtere Alternativen, direkt auf die Uhr; Vorschlag erscheint von selbst bei schlechter Erholung und fordernder Einheit
+- Rückblick nach dem Rennen auf Heute (auch Lauf- und Radrennen): Ergebnis, Ziel und Erholungsempfehlung
+- Einführung: neue Seiten zu Ernährung und zu Karten, die nur bei Bedarf erscheinen (einmal nach dem Update, mit „Überspringen“)
+- Schnellerer App-Start durch ein vorab kompiliertes Startprofil
+
 ## 3.18.1 – Warnung ausblenden, Englisch
 
 - Heute: Warnungen (z. B. „Schlaf-Score auffällig“) lassen sich mit ✕ für den Tag ausblenden; eine neue Warnung oder der nächste Tag zeigt sie wieder

@@ -82,7 +82,11 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open) { nav ->
         val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
         val push by vm.push.collectAsState()
-        if (sel != null) PlanSessionScreen(sel, data.onWatch, push[health.athletedata.app.WatchPush.key(sel)], vm::pushToWatch) { open = null }
+        if (sel != null) {
+            val swaps by vm.swapStatus.collectAsState()
+            PlanSessionScreen(sel, data.onWatch, push[health.athletedata.app.WatchPush.key(sel)], vm::pushToWatch,
+                SwapUi(swaps[health.athletedata.app.WatchPush.key(sel)], onSwap = vm::swapSession)) { open = null }
+        }
         else PlanContent(data, weather = weather) { open = it.optString("session_id") }
     } }
 }
@@ -236,20 +240,21 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
 }
 
 @Composable
-fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, onBack: () -> Unit) {
+fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps("Plan")
         }
-        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush)
+        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush, swap = swap)
     }
 }
 
 @Composable
 fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now(),
-                       pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null) {
+                       pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null) {
+    var swapOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(swap?.status != null) }
     val st = sport(s.optString("sport"))
     val segs = Workout.segments(s)
     val steps = Workout.steps(s)
@@ -282,6 +287,10 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 { m -> Metric(t("Belastung", "Load"), s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
             )
             SwimHint(s, today, Modifier.padding(top = 10.dp))
+            if (swap != null && !swapOpen && health.athletedata.app.WatchPush.args(s, today) != null && health.athletedata.app.SessionSwap.alternatives(s).isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.TextButton(onClick = { swapOpen = true }) { Text(t("⇄ Einheit tauschen", "⇄ Swap session")) }
+            }
             if (!watch && onPush != null && health.athletedata.app.WatchPush.args(s, today) != null) {
                 Spacer(Modifier.height(12.dp))
                 when (pushStatus) {
@@ -299,6 +308,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 }
             }
         }
+        if (swap != null && swapOpen) SwapCard(s, swap) { swapOpen = false }
         if (s.optString("status") != "completed") SessionFueling(s)
 
         if (segs.size > 1) {

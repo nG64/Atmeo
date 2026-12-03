@@ -1,0 +1,15 @@
+# Startpfad von atmeo vorab kompilieren (App-Start und „Heute“ ohne JIT-Ruckler).
+# Compose, Glance und WorkManager bringen ihre eigenen Profile mit.
+HSPLhealth/athletedata/app/MainActivity**->**(**)**
+HSPLhealth/athletedata/app/AppViewModel**->**(**)**
+HSPLhealth/athletedata/app/McpClient**->**(**)**
+HSPLhealth/athletedata/app/DiskCache**->**(**)**
+HSPLhealth/athletedata/app/I18n**->**(**)**
+HSPLhealth/athletedata/app/MorningData**->**(**)**
+HSPLhealth/athletedata/app/Nutrition**->**(**)**
+HSPLhealth/athletedata/app/Greeting**->**(**)**
+HSPLhealth/athletedata/app/ui/TodayScreenKt**->**(**)**
+HSPLhealth/athletedata/app/ui/CommonKt**->**(**)**
+HSPLhealth/athletedata/app/ui/ThemeKt**->**(**)**
+HSPLhealth/athletedata/app/ui/NutritionCardKt**->**(**)**
+Lhealth/athletedata/app/**;

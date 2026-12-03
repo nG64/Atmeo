@@ -59,6 +59,28 @@ object NotificationPlanner {
         return (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.str("date") == today }
     }
 
+    /** Ergebnis der Morgen-Prüfung: [message] zeigen; [hint] = nur Hinweis, das echte Briefing kommt später. */
+    data class Morning(val message: Message?, val hint: Boolean = false)
+
+    /**
+     * Wartet auf die Daten: fertig berechnet → Briefing; vorläufig → bis 60 min nach dem Wecken warten, dann mit „vorläufig“;
+     * fehlt die Nacht 2 h nach dem Wecken noch → einmal ein kurzer Hinweis (gleiche ID, das Briefing ersetzt ihn später).
+     */
+    fun morningDecision(readiness: JSONObject?, plan: JSONObject?, today: String, extras: List<String>, minutesSinceWake: Long, hintSent: Boolean): Morning {
+        val computed = readiness != null && readiness.str("as_of") == today && readiness.num("readiness_score") != null
+        if (!computed) {
+            if (minutesSinceWake < 120 || hintSent) return Morning(null)
+            val lines = mutableListOf(t("Öffne kurz die App deiner Uhr, damit sie synchronisiert.", "Briefly open your watch's app so it syncs."))
+            val todays = plannedToday(plan, today).filter { it.str("sport") != "Rest" }
+            if (todays.isNotEmpty()) lines += t("Geplant: ", "Planned: ") + todays.joinToString(", ") { it.str("title") ?: t("Einheit", "Session") }
+            return Morning(Message(Channels.MORNING, 1000, t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), lines.joinToString("\n")), hint = true)
+        }
+        val unscored = readiness!!.optJSONObject("adjusted_zones").str("signal_status") == "unscored"
+        if (unscored && minutesSinceWake < 60) return Morning(null)
+        val m = morning(readiness, plan, today, extras) ?: return Morning(null)
+        return Morning(if (unscored) m.copy(title = m.title + t(" · vorläufig", " · provisional")) else m)
+    }
+
     /** Morgen-Briefing, sobald die Bereitschaft für [today] berechnet ist – sonst null. */
     fun morning(readiness: JSONObject?, plan: JSONObject?, today: String, extras: List<String> = emptyList()): Message? {
         if (readiness == null || readiness.str("as_of") != today) return null

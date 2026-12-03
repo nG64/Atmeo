@@ -450,4 +450,29 @@ class ScreenshotTest {
         c.drawBitmap(health.athletedata.app.widget.OrbBitmap.render(ctx, 0.85f, 0xFF8E7DFF.toInt(), 130, "85", "%"), 200f, 35f, null)
         saveBitmap("47_widget_kugeln", b)
     }
+
+    @Test fun morningRound() {
+        val today = java.time.LocalDate.now()
+        val r = json("readiness.json").put("as_of", today.minusDays(1).toString())
+        shot("80_heute_nacht_fehlt") { TodayContent(TodayData(r, json("pmc.json"), null, emptyList()), today = today) }
+        val prov = json("readiness.json").put("as_of", today.toString()).put("adjusted_zones", JSONObject().put("signal_status", "unscored"))
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today.toString())
+        shot("81_heute_vorlaeufig") { TodayContent(TodayData(prov, json("pmc.json"), sleep, emptyList()), today = today) }
+        val d = java.time.LocalDate.parse("2026-06-10")
+        val plan = JSONObject("""{"sessions":[{"date":"2026-06-10","sport":"Ride","title":"Grundlage","targetDurationMin":75,"status":"planned"}]}""")
+        val day = Nutrition.build(NutritionTest.log(), NutritionTest.noTargets, NutritionTest.daily(), emptyList(), plan, d, zone = NutritionTest.zone)!!
+        val entries = listOf(200, 500, 300, 500).mapIndexed { i, ml -> Hydration.Entry("2026-06-10", 1781078400000L + i * 3_600_000L, ml, Hydration.sizes.first { it.ml == ml }.name) }
+        val hyd = health.athletedata.app.ui.HydrationUi(Hydration.goal(75.0, 75.0, 24.0), entries, tip = Hydration.sessionTip(75.0, 24.0))
+        shot("82_ernaehrung_geplant_trinken") {
+            health.athletedata.app.ui.NutritionContent(0, {}, health.athletedata.app.ui.NutritionUi(day), plan, today = d, hour = 12, hydration = hyd)
+        }
+        val hardRun = JSONObject("""{"date":"2026-06-10","sport":"Run","title":"Schwelle 5×4 min","targetDurationMin":60,"status":"planned",
+            "workoutBlocks":{"blocks":[{"kind":"interval","repeats":5,"work":{"kind":"steady","durationSec":240,"targetRpe":[7,8]},"rest":{"kind":"rest","durationSec":120}}]}}""")
+        val race = Race("Stadtlauf Halbmarathon", d.minusDays(1), "A", null)
+        val rep = RaceReport.build(race, JSONObject("""{"sessions":[{"date":"2026-06-09","sport":"Run","duration":"1:38:12","distance":"21.1 km"}]}"""), null, 1.5 to 1.75)!!
+        shot("83_tauschen_rennen") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.SwapCard(hardRun, health.athletedata.app.ui.SwapUi(reason = "Bereitschaft 38 · HRV deutlich unter normal")) {}
+            health.athletedata.app.ui.RaceReportCard(rep, RaceReport.advice(rep), "Rennen gestern")
+        } }
+    }
 }

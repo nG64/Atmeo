@@ -47,7 +47,11 @@ fun NutritionScreen(vm: AppViewModel, modifier: Modifier) {
     // Die Ränder der App (Titel- und Navigationsleiste) gelten auch hier
     androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
         PullRefresh(vm.nutritionRefreshing.collectAsState().value, { vm.refreshNutrition() }) {
-            NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend)
+            val drinks by vm.drinks.collectAsState()
+            val hydration = HydrationUi(vm.hydrationGoal.collectAsState().value, health.athletedata.app.Hydration.today(drinks),
+                vm.drinkSizes.collectAsState().value, vm.hydrationTip.collectAsState().value,
+                vm::addDrink, vm::undoDrink, vm::addDrinkSize, vm::removeDrinkSize)
+            NutritionContent(section, { section = it }, ui, (today as? Load.Ok)?.value?.plan, raceWeek, trend, hydration = hydration)
         }
     }
 }
@@ -57,6 +61,7 @@ fun NutritionContent(
     section: Int, onSection: (Int) -> Unit, ui: NutritionUi, plan: JSONObject?,
     raceWeek: RaceWeekUi? = null, trend: List<Nutrition.TrendWeek> = emptyList(),
     today: LocalDate = LocalDate.now(), hour: Int = java.time.LocalTime.now().hour, openExplain: String? = null,
+    hydration: HydrationUi? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         ChipRow(listOf(0 to t("Heute", "Today"), 1 to t("Woche", "Week"), 2 to "Trend"), section, onSection)
@@ -65,6 +70,7 @@ fun NutritionContent(
                 0 -> {
                     raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }
                     NutritionToday(ui, today, hour, openExplain)
+                    hydration?.let { HydrationCard(it) }
                     // Trend auch hier unten, damit er nicht hinter dem Knopf „Trend“ versteckt ist
                     if (trend.any { it.eaten != null }) NutritionTrendCard(trend, null)
                 }

@@ -160,6 +160,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "plan") { tab = 1; onOpened() }
         if (openRequest == "season") { tab = 0; onOpened() }
         if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
+        if (openRequest == "nutrition") { tab = 2; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -232,7 +233,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     }
     // Kurze Tour auf „Heute“ direkt nach der Einrichtung
     val tour by vm.tourPending.collectAsState()
-    if (tour && tab == 0 && !showRecap && !showYear && !showSettings) health.athletedata.app.ui.TourOverlay { vm.finishTour() }
+    val tourNew by vm.tourOnlyNew.collectAsState()
+    if (tour && tab == 0 && !showRecap && !showYear && !showSettings) health.athletedata.app.ui.TourOverlay(onlyNew = tourNew) { vm.finishTour() }
     }
 
     }
