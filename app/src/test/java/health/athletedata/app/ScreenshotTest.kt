@@ -198,6 +198,19 @@ class ScreenshotTest {
         saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
     }
 
+    /** Schwimm-Einheit (aus der Rad-Vorlage umgebaut): Distanz in Metern. */
+    private fun swimJson() = json("ride_detail.json").also { j ->
+        j.getJSONObject("activity").put("sportType", "Swim").put("distanceDisplay", "1.85km").put("durationDisplay", "48m10s").put("name", "Schwimmen Hallenbad")
+            .apply { listOf("avgPower", "normalizedPower", "maxPower", "powerZones", "elevationGainM").forEach { remove(it) } }
+    }
+
+    @Test fun shareSwim() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        saveBitmap("32d_teilen_schwimmen", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(swimJson())))
+    }
+
+    @Test fun activitySwim() = shot("32e_einheit_schwimmen") { health.athletedata.app.ui.ActivityContent(swimJson()) }
+
     @Test fun shareWeek() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),

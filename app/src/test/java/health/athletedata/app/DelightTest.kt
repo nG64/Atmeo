@@ -59,7 +59,7 @@ class DelightTest {
 
     @Test fun longestThisWeek() {
         val m = Milestones.longest(json("training.json"), LocalDate.parse("2026-11-24"))
-        assertEquals(listOf("Längste Radfahrt seit 2 Wochen: 152,7 km", "Längste Schwimmeinheit seit 2 Wochen: 4,0 km"), m.map { it.title })
+        assertEquals(listOf("Längste Radfahrt seit 2 Wochen: 152,7 km", "Längste Schwimmeinheit seit 2 Wochen: 4.000 m"), m.map { it.title })
     }
 
     @Test fun planStreakNeeds90() {

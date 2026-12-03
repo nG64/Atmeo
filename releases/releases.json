@@ -2,19 +2,23 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.20.4",
+   "version": "3.21.0",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Tour zeigt auf den Ernährungs-Tab",
+   "title": "Schwimmen in Metern, Benachrichtigungen mit Ziel",
    "changes": [
-    "Tour: „Ernährung im eigenen Tab“ hebt jetzt den Ernährungs-Tab unten hervor",
-    "Die Tour scrollt zu ihrem Element und verdeckt es nicht mehr (3.20.3)"
+    "Schwimmen: Distanzen in Metern (z. B. 1.850 m) – in der App, in Rückblicken und auf den Teilen-Bildern",
+    "Teilen-Bild einer Schwimm-Einheit mit Pace pro 100 m",
+    "„Neue Einheit“ öffnet direkt die Details der Einheit",
+    "„Heute noch offen“ öffnet die geplante Einheit, Meilensteine öffnen Fortschritt"
    ],
-   "title_en": "Tour points to the Nutrition tab",
+   "title_en": "Swimming in metres, notifications that open the right page",
    "changes_en": [
-    "Tour: “Nutrition in its own tab” now highlights the Nutrition tab at the bottom",
-    "The tour scrolls to each element and no longer covers it (3.20.3)"
+    "Swimming: distances in metres (e.g. 1,850 m) – in the app, in recaps and on share images",
+    "Share image of a swim with pace per 100 m",
+    "“New session” opens the session's details directly",
+    "“Still open today” opens the planned session, milestones open Progress"
    ]
   }
  ]

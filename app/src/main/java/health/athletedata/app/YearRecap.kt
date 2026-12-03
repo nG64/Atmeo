@@ -9,7 +9,7 @@ object YearRecap {
     private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
     private fun f1(d: Double) = String.format(I18n.locale, "%.1f", d)
     private fun int(d: Double) = String.format(I18n.locale, "%,d", Math.round(d))
-    private fun km(s: String?) = s?.let { Regex("([\\d.]+)\\s*km").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
+    private fun km(s: String?) = Units.km(s)
     private fun date(s: String?) = runCatching { LocalDate.parse(s) }.getOrNull()
     private fun day(d: LocalDate) = if (I18n.en) "${d.dayOfMonth} ${months[d.monthValue - 1]}" else "${d.dayOfMonth}. ${months[d.monthValue - 1]}"
     private val months get() = if (I18n.en) listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -50,22 +50,25 @@ object YearRecap {
             val total = kms.sumOf { it.second }
             pages += RecapPage(t("Kilometer", "Kilometres"), int(total), "km",
                 t("Das sind ${f1(total / 40075 * 100)} % einmal um die Erde.", "That's ${f1(total / 40075 * 100)} % of the way around the Earth."),
-                kms.map { (s, k) -> (sportName[s] ?: s) to "${int(k)} km · ${int(by.d(s) ?: 0.0)} h" } +
+                kms.map { (s, k) -> (sportName[s] ?: s) to "${if (s == "Swim") Units.meters(k) else int(k) + " km"} · ${int(by.d(s) ?: 0.0)} h" } +
                     listOfNotNull(by.d("Strength")?.takeIf { it >= 1 }?.let { t("Kraft", "Strength") to "${int(it)} h" }),
                 0xFF3D8BFF, key = "km")
         }
 
         // Längste Tage
         val rec = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
+        var swimLabel: String? = null
         val longest = listOf("ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"), "swim" to t("Schwimmen", "Swim")).mapNotNull { (k, label) ->
             val b = rec?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
             val v = km(b.optString("distance_display")) ?: return@mapNotNull null
-            Triple(label, v, date(b.optString("date")))
-        }
+            Triple(label, v, date(b.optString("date"))) to k
+        }.let { l -> l.map { it.first }.also { swimLabel = l.firstOrNull { it.second == "swim" }?.first?.first } }
+        fun dist(label: String, v: Double) = if (label == swimLabel) Units.meters(v) else f1(v).removeSuffix(",0").removeSuffix(".0") + " km"
         longest.firstOrNull()?.let { top ->
-            pages += RecapPage(t("Längster Tag", "Longest day"), f1(top.second).removeSuffix(",0").removeSuffix(".0"), "km",
+            val (big, unit) = if (top.first == swimLabel) Units.bigUnit(top.second, "swim") else f1(top.second).removeSuffix(",0").removeSuffix(".0") to "km"
+            pages += RecapPage(t("Längster Tag", "Longest day"), big, unit,
                 t("${top.first}" + (top.third?.let { " am ${day(it)}" } ?: ""), top.first + (top.third?.let { " on ${day(it)}" } ?: "")),
-                longest.drop(1).map { (l, v, d) -> l to (f1(v).removeSuffix(",0").removeSuffix(".0") + " km" + (d?.let { " · ${day(it)}" } ?: "")) },
+                longest.drop(1).map { (l, v, d) -> l to (dist(l, v) + (d?.let { " · ${day(it)}" } ?: "")) },
                 0xFFFFC53D, key = "longest")
         }
 

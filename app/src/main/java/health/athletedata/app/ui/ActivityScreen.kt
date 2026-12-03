@@ -164,8 +164,12 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
     val st = sport(a.str("sportType") ?: "")
     val key = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType"))
     val min = durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)
-    val km = a.str("distanceDisplay")?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
+    val swim = health.athletedata.app.Units.isSwim(a.str("sportType")) || key == "swim"
+    val km = if (swim) health.athletedata.app.Units.km(a.str("distanceDisplay"))
+        else a.str("distanceDisplay")?.let { Regex("([\\d.,]+)\\s*km").find(it)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() }
     val (big, unit) = when {
+        // Schwimmen in Metern: „1.850 m“
+        swim && km != null && km > 0 -> health.athletedata.app.Units.bigUnit(km, "swim")
         km != null && km >= 0.1 -> (if (km >= 100) km.fmt() else km.fmt(if (km < 10) 2 else 1)).replace('.', ',') to "km"
         min != null -> prettyDuration(min).removeSuffix(" h").removeSuffix(" min") to (if (min >= 60) "h" else "min")
         else -> "–" to ""
@@ -176,6 +180,9 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         a.num("normalizedPower")?.let { add("NP" to it.fmt()) }
         a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to it.fmt()) }
         if (key == "ride" && km != null && min != null && min > 0) add(t("Schnitt", "Speed") to (km / (min / 60)).fmt(1).replace('.', ','))
+        if (swim && km != null && min != null && km > 0) {
+            val p = min * 60 / (km * 10); add(t("Pace /100 m", "Pace /100 m") to "%d:%02d".format((p / 60).toInt(), Math.round(p % 60).toInt().coerceAtMost(59)))
+        }
         if (key == "run" && km != null && min != null && km > 0) {
             val p = min / km; add("Pace" to "%d:%02d".format(p.toInt(), Math.round((p - p.toInt()) * 60).toInt()))
         }
@@ -271,7 +278,7 @@ fun ActivityContent(
         // Kennzahlen
         val stats = buildList {
             add(t("Dauer", "Duration") to prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)))
-            a.str("distanceDisplay")?.let { add(t("Distanz", "Distance") to it.replace(".", ",").replace("km", " km")) }
+            health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType"))?.let { add(t("Distanz", "Distance") to it) }
             a.num("trainingLoad")?.let { add(t("Belastung", "Load") to it.fmt()) }
             a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to "${it.fmt()} bpm") }
             a.num("maxHr")?.let { add(t("Max. Puls", "Max HR") to "${it.fmt()} bpm") }

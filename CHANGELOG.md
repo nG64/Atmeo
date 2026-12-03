@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.21.0 – Schwimmen in Metern, Benachrichtigungen mit Ziel
+
+- Schwimmen: Distanzen in Metern statt Kilometern (z. B. 1.850 m) – auf Heute, in den Einheiten-Details, in der Einheiten-Liste, in Fortschritt, Rückblicken, Meilensteinen und Benachrichtigungen
+- Teilen-Bilder: Schwimm-Einheiten mit großer Meter-Zahl und Pace pro 100 m; Wochen- und Jahres-Bilder zeigen Schwimm-Distanzen in Metern
+- Heute: die Gesamt-Distanz zählt Schwimmen nicht mehr zu den Kilometern dazu; nur Schwimmen → Gesamt in Metern
+- Rennen bleiben in Kilometern (z. B. 3,8 / 180 / 42,2 km)
+- Benachrichtigung „Neue Einheit“ öffnet direkt die Details der Einheit
+- „Heute noch offen“ öffnet die geplante Einheit (bei mehreren den Plan), Meilensteine öffnen Fortschritt
+
 ## 3.20.4 – Tour zeigt auf den Ernährungs-Tab
 
 - Tour: die Seite „Ernährung im eigenen Tab“ hebt jetzt den Ernährungs-Tab unten in der Navigationsleiste hervor, die Sprechblase steht direkt darüber

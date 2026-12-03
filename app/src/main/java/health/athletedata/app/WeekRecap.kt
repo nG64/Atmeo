@@ -35,7 +35,7 @@ object WeekRecap {
         val dist = t.optJSONObject("by_sport_distance_display")
         if (by != null && by.length() > 0) {
             val lines = by.keys().asSequence().map { it to (by.d(it) ?: 0.0) }.sortedByDescending { it.second }.map { (s, h) ->
-                (sportDe[s] ?: s) to (hm(h) + " h" + (dist?.optString(s)?.takeIf { it.isNotBlank() }?.let { " · " + it.replace("km", " km").replace('.', ',') } ?: ""))
+                (sportDe[s] ?: s) to (hm(h) + " h" + (dist?.optString(s)?.takeIf { it.isNotBlank() }?.let { " · " + (Units.display(it, s) ?: it) } ?: ""))
             }.toList()
             pages += RecapPage(t("Sportarten", "Sports"), lines.size.toString(), if (lines.size == 1) t("Sportart", "Sport") else t("Sportarten", "Sports"), t("So hast du deine Zeit verteilt.", "How you spent your time."), lines, 0xFF3D8BFF, key = "sports")
         }
@@ -44,13 +44,16 @@ object WeekRecap {
         val highlight = listOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen").mapNotNull { (k, l0) ->
             val l = when (k) { "ride" -> t(l0, "Longest ride"); "run" -> t(l0, "Longest run"); else -> t(l0, "Longest swim") }
             val b = best?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
-            val km = Regex("([\\d.]+)\\s*km").find(b.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            val km = Units.km(b.optString("distance_display")) ?: return@mapNotNull null
             Triple(l, km, b.optString("date")) to k
-        }.maxByOrNull { (tr, k) -> if (k == "ride") tr.second / 4 else if (k == "swim") tr.second * 4 else tr.second }?.first
+        }.maxByOrNull { (tr, k) -> if (k == "ride") tr.second / 4 else if (k == "swim") tr.second * 4 else tr.second }
+        val highlightSport = highlight?.second
         if (highlight != null) {
-            val d = runCatching { LocalDate.parse(highlight.third) }.getOrNull()
-            pages += RecapPage("Highlight", f1(highlight.second).removeSuffix(",0").removeSuffix(".0"), "km",
-                highlight.first + (d?.let { t(" am ${weekday(it)}", " on ${weekday(it)}") } ?: ""), color = 0xFFFFC53D, key = "highlight")
+            val (lbl, km, date) = highlight.first
+            val d = runCatching { LocalDate.parse(date) }.getOrNull()
+            val (hlBig, hlUnit) = if (highlightSport == "swim") Units.bigUnit(km, "swim") else f1(km).removeSuffix(",0").removeSuffix(".0") to "km"
+            pages += RecapPage("Highlight", hlBig, hlUnit,
+                lbl + (d?.let { t(" am ${weekday(it)}", " on ${weekday(it)}") } ?: ""), color = 0xFFFFC53D, key = "highlight")
         }
 
         summary.optJSONObject("plan_adherence")?.takeIf { it.optInt("planned_graded") > 0 }?.let { a ->
@@ -152,7 +155,7 @@ object WeekShareBuilder {
         val best = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
         val hl = listOf("ride", "run", "swim").mapNotNull { k ->
             val b = best?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
-            val km = Regex("([\\d.]+)\\s*km").find(b.optString("distance_display"))?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            val km = Units.km(b.optString("distance_display")) ?: return@mapNotNull null
             Triple(k, km, if (k == "ride") km / 4 else if (k == "swim") km * 4 else km)
         }.maxByOrNull { it.third }
         val labels = mapOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen")

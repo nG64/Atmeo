@@ -162,6 +162,10 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "season") { tab = 0; onOpened() }
         if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
         if (openRequest == "nutrition") { tab = 2; onOpened() }
+        // Neue Einheit → Details der Einheit; offene geplante Einheit → deren Details
+        if (openRequest?.startsWith("activity:") == true) { tab = 0; vm.todayNav.value = openRequest.removePrefix("activity:") + "|"; onOpened() }
+        if (openRequest?.startsWith("plansession:") == true) { tab = 0; vm.todayNav.value = "plan:" + openRequest.removePrefix("plansession:"); onOpened() }
+        if (openRequest == "progress") { tab = 4; onOpened() }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
