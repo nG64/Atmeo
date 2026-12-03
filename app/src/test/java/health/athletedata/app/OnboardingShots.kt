@@ -43,16 +43,23 @@ class OnboardingShots {
         I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         AthleteTheme { health.athletedata.app.ui.FinishOverlay(true) {} }
     }
-    @Test fun s7() = captureRoboImage("build/onboarding/7.png") {
+    private fun tour(file: String, page: Int, warn: Boolean) = captureRoboImage("build/onboarding/$file.png") {
         I18n.lang = "de"; health.athletedata.app.ui.Motion.enabled = false; health.athletedata.app.ui.ThemeState.mode = "dark"
         val r = JSONObject(javaClass.classLoader!!.getResource("readiness.json")!!.readText()).put("readiness_score", 83).put("recovery_score", 86)
         val p = JSONObject(javaClass.classLoader!!.getResource("pmc.json")!!.readText())
         val sl = JSONObject(javaClass.classLoader!!.getResource("sleep.json")!!.readText()).getJSONArray("nights").getJSONObject(1)
+        val w = if (warn) Weather.Warning("Schlaf-Score auffällig", "Schlaf-Score liegt deutlich außerhalb deines Normalbereichs. Achte auf Anzeichen wie Halskratzen oder Müdigkeit und trainiere heute eher locker.", emptyList()) else null
         AthleteTheme {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 30.dp)) {
-                health.athletedata.app.ui.TodayContent(TodayData(r, p, sl, emptyList(), null, null), name = "Alex", season = season(), hour = 7)
-                health.athletedata.app.ui.TourOverlay(0) {}
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 30.dp)) {
+                    health.athletedata.app.ui.TodayContent(TodayData(r, p, sl, emptyList(), null, null), name = "Alex", season = season(), hour = 7, warning = w)
+                }
+                health.athletedata.app.ui.TourOverlay(0, startAt = page) {}
             }
         }
     }
+    @Test fun s7() = tour("7", 0, false)
+    @Test fun tour4() = tour("7d", 2, true)
+    @Test fun tour5() = tour("7e", 4, true)
+    @Test fun tour5ohne() = tour("7f", 4, false)
 }

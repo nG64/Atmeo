@@ -2,19 +2,21 @@
  "keep_latest": 5,
  "releases": [
   {
-   "version": "3.20.2",
+   "version": "3.20.3",
    "name": "atmeo",
    "commit": null,
    "apk": "dist/atmeo.apk",
-   "title": "Einstellungen frei",
+   "title": "Tour passt",
    "changes": [
-    "Einstellungen: der Speichern-Knopf liegt jetzt sicher über der Navigationsleiste (Vollbild-Ansicht statt Dialog)",
-    "„Mahlzeit eintragen“ hält ebenfalls Abstand zu Status- und Navigationsleiste"
+    "Tour nach der Einrichtung: jede Seite scrollt ihr Element ins Bild",
+    "Die Hinweis-Karte verdeckt das erklärte Element nicht mehr",
+    "„Karten nur bei Bedarf“ hebt eine sichtbare Warnung hervor"
    ],
-   "title_en": "Settings fixed",
+   "title_en": "Tour fixed",
    "changes_en": [
-    "Settings: the Save button now sits safely above the navigation bar (full-screen view instead of a dialog)",
-    "“Log a meal” also keeps clear of the status and navigation bars"
+    "Tour after setup: each page scrolls its element into view",
+    "The tip card no longer covers the element it explains",
+    "“Cards only when needed” highlights a visible warning"
    ]
   }
  ]

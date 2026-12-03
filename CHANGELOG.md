@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.20.3 – Tour passt
+
+- Tour nach der Einrichtung: jede Seite scrollt ihr Element ins Bild, z. B. die Ernährung weiter unten
+- Hinweis-Karte liegt unter oder über dem Element – je nachdem, wo Platz ist – und verdeckt es nicht mehr
+- „Karten nur bei Bedarf“ hebt eine gerade sichtbare Warnung hervor; ohne solche Karte steht der Hinweis mittig
+
 ## 3.20.2 – Einstellungen frei
 
 - Einstellungen öffnen jetzt als Vollbild-Ansicht im App-Fenster statt als Dialog: der Speichern-Knopf liegt sicher über der Navigationsleiste, auch bei Gesten- oder Tasten-Navigation

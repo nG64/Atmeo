@@ -202,11 +202,12 @@ fun TodayContent(
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
-            warning?.let { WarningBanner(it, onDismissWarning) }
-            infection?.let { w -> InfectionCard(w, notes?.let { n -> {
+            // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
+            warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
+            infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionCard(w, notes?.let { n -> {
                 n.onAdd(health.athletedata.app.Notes.Note(java.util.UUID.randomUUID().toString(), today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
                     t("Infekt-Anzeichen (Ruhepuls/HRV auffällig)", "Signs of infection (resting HR/HRV unusual)")), false)
-            } }) }
+            } }) } }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
