@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,8 +52,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
@@ -81,11 +80,16 @@ fun SettingsDialog(
     onTools: (() -> Unit)? = null,
     backup: BackupUi? = null,
 ) {
-    // Randlos wie die App; Statusleiste und Navigationsleiste (Gesten oder Tasten) halten Abstand
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
+    // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
+    // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
+    androidx.activity.compose.BackHandler { onDismiss() }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize().background(Bg)
+            // Berührungen nicht an die App dahinter durchreichen
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            .systemBarsPadding().imePadding(),
+    ) {
         SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup)
-        }
     }
 }
 
