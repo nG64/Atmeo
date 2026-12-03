@@ -4,6 +4,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Android-Bibliotheken für Robolectric (SDK 34 für die Tests, 35 als Standard ohne @Config)
+// Zwei getrennte Konfigurationen, sonst nimmt Gradle bei zwei Versionen desselben Moduls nur die neueste.
+val robolectricSdk34: Configuration by configurations.creating { isTransitive = false }
+val robolectricSdk35: Configuration by configurations.creating { isTransitive = false }
+val robolectricDir = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricSdk34, robolectricSdk35)
+    into(robolectricDir)
+}
+
 android {
     namespace = "health.athletedata.app"
     compileSdk = 35
@@ -46,7 +56,14 @@ android {
     buildFeatures { compose = true }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
+        unitTests.all {
+            it.systemProperty("roborazzi.test.record", "true")
+            // Robolectric lädt seine Android-Bibliothek nicht selbst aus dem Netz, sondern nimmt die von Gradle
+            // (mit Wiederholungen und Cache in GitHub Actions) – siehe robolectricSdk34/35 unten.
+            it.dependsOn(copyRobolectricJars)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
+        }
     }
 }
 
@@ -77,4 +94,6 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
