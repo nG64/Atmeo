@@ -42,14 +42,21 @@ import re
 want = int(re.search(r"versionCode\s*=\s*(\d+)", open("app/build.gradle.kts").read()).group(1))
 edit = ok(requests.post(f"{API}/edits", headers=h))["id"]
 known = [b["versionCode"] for b in ok(requests.get(f"{API}/edits/{edit}/bundles", headers=h)).get("bundles", [])]
+print(f"Google Play: Track {TRACK}")
 if want in known:
-    print(f"Google Play: versionCode {want} ist schon hochgeladen – nichts zu tun")
-    requests.delete(f"{API}/edits/{edit}", headers=h)
-    sys.exit(0)
-with open(AAB, "rb") as f:
-    bundle = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
-                              headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))
-code = bundle["versionCode"]
+    # Schon hochgeladen (z. B. im internen Test): nicht erneut hochladen, nur in den gewählten Track setzen
+    t = requests.get(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h)
+    track = t.json() if t.status_code == 200 else {}
+    if any(str(want) in r.get("versionCodes", []) for r in track.get("releases", [])):
+        print(f"Google Play: versionCode {want} ist schon im Track {TRACK} – nichts zu tun")
+        requests.delete(f"{API}/edits/{edit}", headers=h)
+        sys.exit(0)
+    code = want
+else:
+    with open(AAB, "rb") as f:
+        bundle = ok(requests.post(f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
+                                  headers={**h, "Content-Type": "application/octet-stream"}, data=f, timeout=600))
+    code = bundle["versionCode"]
 ok(requests.put(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h, json={
     "track": TRACK,
     "releases": [{"name": f'{rel["version"]} ({code})', "versionCodes": [str(code)], "status": "completed", "releaseNotes": notes}],
