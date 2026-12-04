@@ -5,6 +5,7 @@ Track per PLAY_TRACK (Standard: internal). Versionshinweise DE/EN kommen aus rel
 """
 import json
 import os
+import re
 import sys
 
 import requests
@@ -25,7 +26,10 @@ cred.refresh(Request())
 h = {"Authorization": f"Bearer {cred.token}"}
 
 data = json.load(open("releases/releases.json", encoding="utf-8"))
-rel = data["releases"][-1]
+_gradle = open("app/build.gradle.kts", encoding="utf-8").read()
+_vname = re.search(r'versionName\s*=\s*"([^"]+)"', _gradle).group(1)
+# Eintrag zur gebauten Version (die Liste kann neueste zuerst oder zuletzt führen)
+rel = next((r for r in data["releases"] if r.get("version") == _vname), data["releases"][0])
 notes = [
     {"language": "de-DE", "text": "\n".join("• " + c for c in rel["changes"])[:500]},
     {"language": "en-US", "text": "\n".join("• " + c for c in rel.get("changes_en", rel["changes"]))[:500]},
@@ -50,7 +54,8 @@ def publish(status, TRACK):
     if want in known:
         t = requests.get(f"{API}/edits/{edit}/tracks/{TRACK}", headers=h)
         track = t.json() if t.status_code == 200 else {}
-        if any(str(want) in r.get("versionCodes", []) for r in track.get("releases", [])):
+        name = f'{rel["version"]} ({want})'
+        if any(str(want) in r.get("versionCodes", []) and r.get("name") == name for r in track.get("releases", [])):
             print(f"Google Play: versionCode {want} ist schon im Track {TRACK} – nichts zu tun")
             requests.delete(f"{API}/edits/{edit}", headers=h)
             return "skip"
