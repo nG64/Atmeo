@@ -2,6 +2,22 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.23.2",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Infekt-Karte: Notiz anlegen",
+   "changes": [
+    "„Notiz anlegen“ öffnet das Notiz-Fenster mit Vorschlag, Stärke und Text änderbar",
+    "Danach zeigt die Karte „✓ Notiz für heute angelegt“"
+   ],
+   "title_en": "Infection card: add a note",
+   "changes_en": [
+    "“Add a note” opens the note window with a suggestion; severity and text can be changed",
+    "Afterwards the card shows “✓ Note added for today”"
+   ]
+  },
+  {
    "version": "3.23.1",
    "name": "atmeo",
    "commit": null,
