@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.23.2 – Infekt-Karte: Notiz anlegen
+
+- „Notiz anlegen“ in der Infekt-Karte öffnet jetzt das Notiz-Fenster mit Vorschlag (Krank, Stärke 2, „Infekt-Anzeichen: Ruhepuls/HRV auffällig“) – Stärke, Text und „An den Coach senden“ lassen sich anpassen
+- Vorher wurde die Notiz still im Hintergrund gespeichert (ohne Rückmeldung, nicht an den Coach, bei mehrfachem Tippen doppelt)
+- Danach zeigt die Karte „✓ Notiz für heute angelegt“
+
 ## 3.23.1 – Einstellungen scrollen sofort
 
 - Einstellungen: ruhiges Wischen scrollt jetzt sofort – vorher musste man nach dem Öffnen und nach jedem Richtungswechsel kurz warten bzw. neu ansetzen

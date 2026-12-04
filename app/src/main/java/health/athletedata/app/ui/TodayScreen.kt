@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
@@ -210,10 +211,7 @@ fun TodayContent(
             vacationUntil?.let { VacationBanner(it) }
             // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
             warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
-            infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionCard(w, notes?.let { n -> {
-                n.onAdd(health.athletedata.app.Notes.Note(java.util.UUID.randomUUID().toString(), today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
-                    t("Infekt-Anzeichen (Ruhepuls/HRV auffällig)", "Signs of infection (resting HR/HRV unusual)")), false)
-            } }) } }
+            infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
@@ -687,4 +685,21 @@ fun VacationBanner(until: java.time.LocalDate) {
             Text(t("Erinnerungen und Warnungen pausieren.", "Reminders and warnings are paused."), color = TextSecondary, fontSize = 12.sp)
         }
     }
+}
+
+/** Infekt-Karte: „Notiz anlegen“ öffnet das Notiz-Fenster mit Vorschlag; ist heute schon eine Krank-Notiz da, zeigt der Knopf das an. */
+@Composable
+fun InfectionWithNote(
+    w: health.athletedata.app.Infection.Warning, notes: NotesUi?, today: java.time.LocalDate,
+    /** Notiz-Fenster (für Tests austauschbar): Vorschlag, Speichern, Schließen. */
+    dialog: @Composable (health.athletedata.app.Notes.Note, (health.athletedata.app.Notes.Note, Boolean) -> Unit, () -> Unit) -> Unit =
+        { d, save, close -> NoteDialog(null, emptyList(), save, close, draft = d) },
+) {
+    var noteOpen by remember { mutableStateOf(false) }
+    val done = notes?.notes?.any { it.kind == health.athletedata.app.Notes.Kind.ILL && it.date == today.toString() } == true
+    InfectionCard(w, notes?.let { { noteOpen = true } }, noted = done)
+    if (noteOpen && notes != null) dialog(
+        health.athletedata.app.Notes.Note("", today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
+            t("Infekt-Anzeichen: Ruhepuls/HRV auffällig", "Signs of infection: resting HR/HRV unusual")),
+        { n, send -> notes.onAdd(n, send); noteOpen = false }, { noteOpen = false })
 }

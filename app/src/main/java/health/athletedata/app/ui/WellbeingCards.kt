@@ -32,7 +32,7 @@ import health.athletedata.app.t
 
 /** Infekt-Frühwarnung auf „Heute“ – erscheint nur, wenn mehrere Zeichen zusammenkommen. */
 @Composable
-fun InfectionCard(w: Infection.Warning, onNote: (() -> Unit)? = null) {
+fun InfectionCard(w: Infection.Warning, onNote: (() -> Unit)? = null, noted: Boolean = false) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
         .background(Brush.linearGradient(listOf(RecRed.copy(alpha = 0.22f), CardBg))).padding(18.dp)) {
         Caps(t("Anzeichen für einen Infekt", "Signs of an infection"), color = RecRed, info = Info.INFECTION)
@@ -50,7 +50,9 @@ fun InfectionCard(w: Infection.Warning, onNote: (() -> Unit)? = null) {
             "An infection often shows like this 1–2 days before you notice it. Drink plenty, go to bed early, no hard sessions. If you feel fine and the values are normal tomorrow, all is well."),
             color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
         onNote?.let {
-            Text(t("Notiz anlegen", "Add a note"), color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            if (noted) Text(t("✓ Notiz für heute angelegt", "✓ Note added for today"), color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = it).padding(vertical = 8.dp))
+            else Text(t("Notiz anlegen", "Add a note"), color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable(onClick = it).padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }

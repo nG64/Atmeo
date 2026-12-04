@@ -77,16 +77,17 @@ fun NotesCard(ui: NotesUi?, today: LocalDate = LocalDate.now()) {
             }
         }
     }
-    if (adding) NoteDialog(edit, ui.notes.filter { edit != null && it.topic == edit!!.topic }, { n, send -> ui.onAdd(n, send); adding = false }) { adding = false }
+    if (adding) NoteDialog(edit, ui.notes.filter { edit != null && it.topic == edit!!.topic }, { n, send -> ui.onAdd(n, send); adding = false }, { adding = false })
 }
 
+/** Notiz-Fenster. [draft]: Vorschlag für eine neue Notiz (z. B. aus der Infekt-Karte), alles noch änderbar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note, Boolean) -> Unit, onDismiss: () -> Unit) {
-    var kind by remember { mutableStateOf(base?.kind ?: Notes.Kind.PAIN) }
-    var area by remember { mutableStateOf(base?.area) }
-    var sev by remember { mutableStateOf(base?.severity?.takeIf { it > 0 } ?: 2) }
-    var text by remember { mutableStateOf("") }
+fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note, Boolean) -> Unit, onDismiss: () -> Unit, draft: Notes.Note? = null) {
+    var kind by remember { mutableStateOf(base?.kind ?: draft?.kind ?: Notes.Kind.PAIN) }
+    var area by remember { mutableStateOf(base?.area ?: draft?.area) }
+    var sev by remember { mutableStateOf(base?.severity?.takeIf { it > 0 } ?: draft?.severity?.takeIf { it > 0 } ?: 2) }
+    var text by remember { mutableStateOf(draft?.text.orEmpty()) }
     var send by remember { mutableStateOf(true) }
     @Composable fun chip(label: String, sel: Boolean, color: Color = TextPrimary, onClick: () -> Unit) =
         Text(label, color = if (sel) OnText else TextPrimary, fontSize = 13.sp,
