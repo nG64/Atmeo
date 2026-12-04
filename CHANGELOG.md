@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.23.0 – Demo-Modus
+
+- Neu beim Start: „Ohne Konto ausprobieren (Demo)“ – die App läuft ohne athletedata-Konto und API-Key mit erfundenen Beispieldaten (Athletin „Alex“, Rennen „Langdistanz Musterstadt“)
+- Alle Tabs sind gefüllt: Bereitschaft, Schlaf, Plan, Einheiten mit Details, Ernährung mit Mahlzeiten, Fortschritt, Bestwerte, Kraft, Rückblicke; die Daten rücken jeden Tag mit
+- Aktionen funktionieren lokal (Mahlzeit eintragen, Einheit bewerten, auf die Uhr senden) und zeigen „Gespeichert (Demo – nichts gesendet)“
+- Im Demo-Modus geht keine Anfrage an athletedata, nichts wird zwischengespeichert, Benachrichtigungen und Widgets bleiben leer
+- Gelber Balken oben und Einstellungen → „Demo beenden“: zurück zur Einrichtung, von der Demo bleibt nichts zurück; eigenen API-Key eintragen beendet die Demo ebenfalls
+- Für die Prüfung im Play Store: Anleitung für „App-Zugriff“ in STORE.md
+
 ## 3.22.0 – Update-Hinweis
 
 - Neue Version im Play Store: unten erscheint „Update verfügbar“; das Update lädt im Hintergrund, danach „Neu starten“ zum Installieren (Google Play In-App Updates)

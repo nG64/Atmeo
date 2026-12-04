@@ -2,6 +2,24 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.23.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Demo-Modus",
+   "changes": [
+    "„Ohne Konto ausprobieren (Demo)“: die App mit Beispieldaten testen, ohne API-Key",
+    "Alle Tabs gefüllt, Aktionen funktionieren lokal – nichts wird gesendet",
+    "„Demo beenden“ oben oder in den Einstellungen; eigener Key beendet die Demo"
+   ],
+   "title_en": "Demo mode",
+   "changes_en": [
+    "“Try without an account (demo)”: try the app with sample data, no API key needed",
+    "All tabs filled, actions work locally – nothing is sent",
+    "“Exit” at the top or in the settings; entering your own key ends the demo"
+   ]
+  },
+  {
    "version": "3.22.0",
    "name": "atmeo",
    "commit": null,

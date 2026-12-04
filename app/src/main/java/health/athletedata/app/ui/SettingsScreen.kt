@@ -80,6 +80,8 @@ fun SettingsDialog(
     onLock: (Boolean) -> Unit = {},
     onTools: (() -> Unit)? = null,
     backup: BackupUi? = null,
+    demo: Boolean = false,
+    onEndDemo: () -> Unit = {},
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
     // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
@@ -90,7 +92,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo)
     }
 }
 
@@ -115,6 +117,8 @@ fun SettingsContent(
     onLock: (Boolean) -> Unit = {},
     onTools: (() -> Unit)? = null,
     backup: BackupUi? = null,
+    demo: Boolean = false,
+    onEndDemo: () -> Unit = {},
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -130,7 +134,19 @@ fun SettingsContent(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(t("Einstellungen", "Settings"), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                        if (current.isNotBlank()) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
+                        if (current.isNotBlank() || demo) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
+                    }
+
+                    if (demo) DarkCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t("Demo-Modus aktiv", "Demo mode active"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(t("Beispieldaten von Alex. Nichts wird gesendet.", "Sample data from Alex. Nothing is sent."), color = TextSecondary, fontSize = 12.sp)
+                            }
+                            androidx.compose.material3.OutlinedButton(onClick = onEndDemo, shape = RoundedCornerShape(10.dp)) {
+                                Text(t("Demo beenden", "Exit demo"), color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
                     }
 
                     DarkCard {
@@ -188,6 +204,7 @@ fun SettingsContent(
                         Caps(t("athletedata verbinden", "Connect athletedata"))
                         Spacer(Modifier.height(8.dp))
                         Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = 13.sp)
+                        if (demo) Text(t("Eintragen und speichern beendet die Demo.", "Entering and saving it ends the demo."), color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = key, onValueChange = { key = it }, label = { Text("API-Key") }, singleLine = true,

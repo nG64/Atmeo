@@ -138,7 +138,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         val perm = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
         ) { }
-        health.athletedata.app.ui.OnboardingScreen(vm) { wants ->
+        val act0 = ctx0 as? androidx.activity.ComponentActivity
+        health.athletedata.app.ui.OnboardingScreen(vm, onDemo = { vm.startDemo(); act0?.let { restartFresh(it) } }) { wants ->
             if (wants && android.os.Build.VERSION.SDK_INT >= 33 && !health.athletedata.app.notify.Notifier.canPost(ctx0))
                 perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             vm.loadToday(force = true)
@@ -146,9 +147,14 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         return
     }
     val apiKey by vm.apiKey.collectAsState()
+    val demo by vm.demo.collectAsState()
+    // Demo-Modus zählt wie ein Key: Daten laden, Einstellungen nicht erzwingen
+    val ready = apiKey.isNotBlank() || demo
+    val act = androidx.compose.ui.platform.LocalContext.current as? androidx.activity.ComponentActivity
+    fun endDemo() { vm.endDemo(); act?.let { restartFresh(it) } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var showSettings by rememberSaveable { mutableStateOf(apiKey.isBlank()) }
+    var showSettings by rememberSaveable { mutableStateOf(!ready) }
     val poolDays by vm.pool.collectAsState()
     val products by vm.products.collectAsState()
     var showRecap by rememberSaveable { mutableStateOf(false) }
@@ -176,13 +182,17 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     Scaffold(
         containerColor = Bg,
         topBar = {
+            androidx.compose.foundation.layout.Column {
+            if (demo) health.athletedata.app.ui.DemoBar(onEnd = ::endDemo)
             TopAppBar(
+                windowInsets = if (demo) androidx.compose.foundation.layout.WindowInsets(0) else TopAppBarDefaults.windowInsets,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
                 title = { Text(tabs[tab].title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
                 actions = {
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, t("Einstellungen", "Settings")) }
                 },
             )
+            }
         },
         bottomBar = {
             NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
@@ -208,9 +218,9 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         },
     ) { padding ->
         val mod = Modifier.padding(padding)
-        if (apiKey.isNotBlank()) {
+        if (ready) {
             // Beim Tab-Wechsel und jedes Mal, wenn die App wieder geöffnet wird, veraltete Daten neu laden.
-            androidx.lifecycle.compose.LifecycleResumeEffect(tab, apiKey) {
+            androidx.lifecycle.compose.LifecycleResumeEffect(tab, apiKey, demo) {
                 vm.onShow(tab)
                 onPauseOrDispose { }
             }
@@ -277,9 +287,13 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported),
             current = apiKey,
             notify = ns,
-            onDismiss = { if (apiKey.isNotBlank()) showSettings = false },
+            onDismiss = { if (ready) showSettings = false },
+            demo = demo,
+            onEndDemo = { showSettings = false; endDemo() },
             onSave = { k, n ->
+                val leaveDemo = demo && k.isNotBlank()
                 vm.saveSettings(k, n)
+                if (leaveDemo) act?.let { restartFresh(it) }
                 if (n.anyEnabled) askPermissionIfNeeded()
                 showSettings = false
             },
@@ -298,4 +312,10 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             onLock = { AppLock.set(ctx, it); onLockChanged() },
         )
     }
+}
+
+/** Baut die App mit frischem ViewModel neu auf (Demo starten oder beenden). */
+fun restartFresh(activity: androidx.activity.ComponentActivity) {
+    activity.viewModelStore.clear()
+    activity.recreate()
 }

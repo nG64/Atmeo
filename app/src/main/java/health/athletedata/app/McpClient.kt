@@ -27,6 +27,8 @@ class McpClient(
     private val apiKeyProvider: () -> String,
     private val endpoint: String = DEFAULT_ENDPOINT,
     private val sessionStore: SessionStore? = null,
+    /** Im Demo-Modus gesetzt: Antworten kommen aus den eingebauten Beispieldaten, ohne Netz. */
+    private val demo: () -> Demo? = { null },
 ) {
     /** Merkt sich die Server-Sitzung über App-Starts hinweg, damit nicht jedes Mal neu initialisiert wird. */
     interface SessionStore {
@@ -86,6 +88,7 @@ class McpClient(
     }
 
     suspend fun listTools(): List<ToolInfo> {
+        demo()?.let { d -> return d.toolNames().map { ToolInfo(it, "", null) } }
         ensureInitialized()
         val out = mutableListOf<ToolInfo>()
         var cursor: String? = null
@@ -105,6 +108,7 @@ class McpClient(
 
     /** Ruft ein Tool auf und liefert den Text-Inhalt (meist JSON) zurück. */
     suspend fun callToolText(name: String, args: JSONObject = JSONObject()): String {
+        demo()?.let { d -> return withContext(Dispatchers.IO) { kotlinx.coroutines.delay(150); d.respond(name, args) } }
         ensureInitialized()
         val result = rpc("tools/call", JSONObject().put("name", name).put("arguments", args))
         val content = result.optJSONArray("content") ?: JSONArray()

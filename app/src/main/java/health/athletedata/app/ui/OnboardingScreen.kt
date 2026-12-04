@@ -146,6 +146,8 @@ fun OnboardingScreen(
     vm: AppViewModel,
     /** Nur für Vorschau-Bilder: Schritt, Key, verbundene Apps und Zielrennen vorgeben. */
     previewStep: Int = 0, previewKey: String = "", previewApps: List<String>? = null, previewSeason: Load<Season>? = null,
+    /** „Ohne Konto ausprobieren“: startet den Demo-Modus. */
+    onDemo: () -> Unit = {},
     onDone: (wantsNotifications: Boolean) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -203,6 +205,13 @@ fun OnboardingScreen(
                         3 -> RaceStep(vm, previewSeason, reduce)
                         else -> NotifyStep(vm, reduce) { toast = it }
                     }
+                }
+            }
+            // Ohne athletedata-Konto ausprobieren – auch für die Prüfung im Play Store
+            AnimatedVisibility(step == 0, enter = fadeIn(), exit = fadeOut()) {
+                androidx.compose.material3.OutlinedButton(onClick = onDemo, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, RecGreen.copy(alpha = 0.45f))) {
+                    Text(t("Ohne Konto ausprobieren (Demo)", "Try without an account (demo)"), color = RecGreen, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
