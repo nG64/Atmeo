@@ -129,7 +129,7 @@ class LandingShots {
     /** Dieselbe Startseite auf Englisch – zeigt die Sprachauswahl. */
     @Test fun todayEnglish() { val l = I18n.lang; I18n.lang = "en"; try { today("1_today_en") } finally { I18n.lang = l } }
 
-    private fun today(file: String) = phone(file, 0) { m ->
+    private fun today(file: String, demo: Boolean = false) = phone(file, 0) { m ->
         val r = json("readiness.json").put("readiness_score", 83).put("recovery_score", 86).put("verdict", "steady")
             .put("recovery_components", JSONObject("{\"hrv\":12.9,\"rhr\":8.7,\"sleepContribution\":6.6,\"sleepDebt\":-7.3}"))
         val p = json("pmc.json").put("form_status", "slightly fresh").put("tsb", 10.9)
@@ -139,9 +139,12 @@ class LandingShots {
         val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(1).put("date", today)
         val acts = JSONObject(res("activities.json").replace("TODAY", today))
         val plan = JSONObject(res("plan.json").replace("TODAY", today).replace("TOMORROW", LocalDate.now().plusDays(1).toString()))
-        health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), m, onRetry = {}) {
+        androidx.compose.foundation.layout.Column(m) {
+        if (demo) health.athletedata.app.ui.DemoBar(onEnd = {}, statusBar = false, modifier = Modifier.padding(bottom = 6.dp))
+        health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, plan)), Modifier, onRetry = {}) {
             health.athletedata.app.ui.TodayContent(it, name = "Alex", now = Greeting.Now(2.0, 3), hour = 7,
                 season = season(), milestones = listOf(Milestone("a", "⏳", t("Noch 217 Tage bis Langdistanz Musterstadt", "217 days to Langdistanz Musterstadt"), t("Jede Einheit bringt dich näher ran.", "Every session brings you closer."))))
+        }
         }
     }
 
@@ -174,6 +177,20 @@ class LandingShots {
         val p = AppViewModel.Prediction("marathon", "3h36m12s", "4h15m43s", "3h52m28s", null,
             listOf("2026-11-01" to 14400.0, "2026-11-08" to 14250.0, "2026-11-15" to 14100.0, "2026-11-22" to 14000.0, "2026-11-29" to 13948.0))
         androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.SeasonContent(season(), p) }
+    }
+
+    @Test fun demo() = today("15_demo", demo = true)
+
+    @Test fun schwimmen() = phone("14_schwimmen", 0, t("Einheit", "Session")) { m ->
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.ActivityContent(json("swim_detail.json")) }
+    }
+
+    @Test fun teilenSchwimmen() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val j = json("swim_detail.json")
+        val b = Share.activity(ctx, health.athletedata.app.ui.activityShareCard(j))
+        val f = java.io.File("build/$dir/16_teilen_schwimmen.png"); f.parentFile!!.mkdirs()
+        f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun einheit() = phone("6_einheit", 0, t("Einheit", "Session")) { m ->
