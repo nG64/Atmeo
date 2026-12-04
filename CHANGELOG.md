@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.23.1 – Einstellungen scrollen sofort
+
+- Einstellungen: ruhiges Wischen scrollt jetzt sofort – vorher musste man nach dem Öffnen und nach jedem Richtungswechsel kurz warten bzw. neu ansetzen
+
 ## 3.23.0 – Demo-Modus
 
 - Neu beim Start: „Ohne Konto ausprobieren (Demo)“ – die App läuft ohne athletedata-Konto und API-Key mit erfundenen Beispieldaten (Athletin „Alex“, Rennen „Langdistanz Musterstadt“)

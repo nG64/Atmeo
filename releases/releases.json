@@ -2,6 +2,20 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.23.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Einstellungen scrollen sofort",
+   "changes": [
+    "Einstellungen: ruhiges Wischen scrollt sofort, ohne Warten nach dem Öffnen oder beim Richtungswechsel"
+   ],
+   "title_en": "Settings scroll right away",
+   "changes_en": [
+    "Settings: a calm swipe scrolls right away, no waiting after opening or when changing direction"
+   ]
+  },
+  {
    "version": "3.23.0",
    "name": "atmeo",
    "commit": null,

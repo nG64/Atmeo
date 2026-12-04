@@ -88,8 +88,9 @@ fun SettingsDialog(
     androidx.activity.compose.BackHandler { onDismiss() }
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().background(Bg)
-            // Berührungen nicht an die App dahinter durchreichen
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            // Berührungen nicht an die App dahinter durchreichen: ein Zeiger-Empfänger genügt dafür.
+            // Nicht verbrauchen – sonst bricht das Scrollen der Liste ab, bis man neu ansetzt.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
         SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo)
