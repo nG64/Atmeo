@@ -44,7 +44,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val cache = DiskCache(app)
 
     val apiKey = MutableStateFlow(prefs.getString("api_key", "").orEmpty())
-    val client = McpClient(apiKeyProvider = { apiKey.value }, sessionStore = PrefsSessionStore(prefs))
+
+    /** Demo-Modus: Beispieldaten statt athletedata, nichts wird gesendet oder zwischengespeichert. */
+    val demo = MutableStateFlow(prefs.getBoolean(Demo.PREF, false))
+    private val demoData by lazy { Demo.fromAssets(app) }
+    val client = McpClient(apiKeyProvider = { apiKey.value }, sessionStore = PrefsSessionStore(prefs), demo = { if (demo.value) demoData else null })
+
+    /** Startet die Demo. Danach die Activity mit frischem ViewModel neu aufbauen. */
+    fun startDemo() {
+        Demo.begin(prefs)
+        demo.value = true
+    }
+
+    /** Beendet die Demo und stellt den Stand von vorher wieder her. Danach neu aufbauen. */
+    fun endDemo() {
+        Demo.end(prefs)
+        demo.value = false
+        onboarded.value = prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank()
+    }
 
     private val _today = MutableStateFlow<Load<TodayData>>(Load.Idle)
     val today: StateFlow<Load<TodayData>> = _today
@@ -83,6 +100,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val notifySettings = MutableStateFlow(health.athletedata.app.notify.NotifySettings.load(prefs))
 
     fun saveSettings(key: String, ns: health.athletedata.app.notify.NotifySettings) {
+        // Eigener Key im Demo-Modus: Demo beenden, dann mit dem Key normal weiter
+        if (demo.value && key.isNotBlank()) { endDemo(); prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
         if (key.trim() != apiKey.value) saveApiKey(key)
         ns.save(prefs)
         notifySettings.value = ns
@@ -91,7 +110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Einrichtungs-Assistent ----------
 
-    val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank())
+    val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank() || prefs.getBoolean(Demo.PREF, false))
     fun finishOnboarding() { prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
 
     /** Kurze Tour auf „Heute“ nach der Einrichtung – einmalig. */
@@ -148,11 +167,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Ruft ein Tool auf und speichert die Antwort im Cache. */
     private suspend fun fetch(cacheKey: String, name: String, args: JSONObject = JSONObject()): JSONObject {
         val res = client.callTool(name, args)
-        withContext(Dispatchers.IO) { cache.put(cacheKey, res.toString()) }
+        if (!demo.value) withContext(Dispatchers.IO) { cache.put(cacheKey, res.toString()) }
         return res
     }
 
-    private suspend fun cached(key: String): Pair<JSONObject, Long>? = withContext(Dispatchers.IO) {
+    private suspend fun cached(key: String): Pair<JSONObject, Long>? = if (demo.value) null else withContext(Dispatchers.IO) {
         cache.get(key)?.let { (txt, t) -> runCatching { JSONObject(txt) to t }.getOrNull() }
     }
 

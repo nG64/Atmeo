@@ -1,0 +1,11 @@
+{"sessions":[
+{"date":"2026-11-16","sport":"ride","name":"Arbeitsweg","distance":"30.1 km","duration":"1:12:00"},
+{"date":"2026-11-16","sport":"ride","name":"Arbeitsweg zurück","distance":"30.4 km","duration":"1:15:00"},
+{"date":"2026-11-17","sport":"run","name":"Lauf","distance":"10.5 km","duration":"58:10"},
+{"date":"2026-11-18","sport":"ride","name":"Arbeitsweg","distance":"30.2 km","duration":"1:10:00"},
+{"date":"2026-11-18","sport":"strength","name":"Kraft A","duration":"36:00"},
+{"date":"2026-11-19","sport":"swim","name":"Schwimmbad","distance":"2.20 km","duration":"1:07:15"},
+{"date":"2026-11-20","sport":"ride","name":"Arbeitsweg","distance":"60.4 km","duration":"2:25:00"},
+{"date":"2026-11-21","sport":"ride","name":"Lange Ausfahrt","distance":"152.7 km","duration":"5:40:00"},
+{"date":"2026-11-22","sport":"swim","name":"Schwimmbad","distance":"4.05 km","duration":"1:30:41"},
+{"date":"2026-11-22","sport":"run","name":"Lockerer Lauf","distance":"6.1 km","duration":"36:00"}]}

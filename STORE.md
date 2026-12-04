@@ -79,14 +79,22 @@ Grafiken liegen in `screenshots/store/` und `screenshots/landing/`.
 **Gesundheits-Apps (Health apps declaration):** Fitness/Training, Schlaf, keine medizinischen Funktionen, kein Health Connect.
 **Inhaltsbewertung:** Fragebogen ausfüllen – keine Gewalt, keine nutzergenerierten öffentlichen Inhalte → „Jeder“ / PEGI 3.
 **Zielgruppe:** ab 18 (Trainingsdaten, Gesundheitswerte).
-**Werbung:** Nein. **App-Zugriff:** Für die Prüfung braucht Google einen Zugang – einen Test-API-Key bei athletedata anfragen
-oder die Prüfung mit Hinweis „benötigt athletedata-Konto“ einreichen.
+**Werbung:** Nein. **App-Zugriff:** „Alle oder einige Funktionen sind eingeschränkt“ → Anleitung hinzufügen
+(Name `Demo mode`, Nutzername und Passwort leer). Seit 3.23.0 brauchen die Prüfer keinen Key – sie nutzen den Demo-Modus:
+
+```
+atmeo shows data from the user's athletedata.health account (API key required).
+For review, no account is needed: on the first screen tap
+"Try without an account (demo)". The app then runs with built-in
+sample data; all screens and features are available. Nothing is sent
+to any server in demo mode.
+```
 
 ## Ablauf
 
 1. Google-Play-Entwicklerkonto (einmalig 25 USD, Identitätsprüfung).
 2. Offene Punkte oben erledigen (Secrets, Datenschutz-URL, athletedata).
-3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.22.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
+3. Das `.aab` aus dem GitHub-Release (aktuell `atmeo-3.23.0.aab`; Play App Signing aktivieren, der Upload-Schlüssel bleibt deiner) hochladen.
 4. Für neue private Konten: **geschlossener Test** mit mindestens 12 Testern über 14 Tage, bevor eine öffentliche Freigabe möglich ist.
 5. Store-Eintrag, Grafiken und Formulare ausfüllen, zur Prüfung einreichen.
 
