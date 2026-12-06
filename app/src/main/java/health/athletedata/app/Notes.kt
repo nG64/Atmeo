@@ -34,9 +34,30 @@ object Notes {
         }
     }
 
-    fun load(p: android.content.SharedPreferences): List<Note> = runCatching {
+    fun load(p: android.content.SharedPreferences): List<Note> = dedupe(runCatching {
         JSONArray(p.getString("notes", "[]")).let { a -> (0 until a.length()).map { Note.fromJson(a.getJSONObject(it)) } }
-    }.getOrDefault(emptyList()).sortedByDescending { it.date + it.id }
+    }.getOrDefault(emptyList()))
+
+    private val newest = compareBy<Note>({ it.date }, { it.id.length }, { it.id })
+
+    /** Ein Eintrag pro Thema und Tag (der zuletzt gespeicherte bleibt), neueste zuerst. */
+    fun dedupe(notes: List<Note>): List<Note> =
+        notes.groupBy { it.topic to it.date }.values.map { v -> v.maxWith(newest) }.sortedWith(newest.reversed())
+
+    /** Fügt [n] ein und ersetzt einen Eintrag desselben Themas vom selben Tag. Gibt die neue Liste und den ersetzten Eintrag zurück. */
+    fun upsert(notes: List<Note>, n: Note): Pair<List<Note>, Note?> {
+        val old = notes.filter { it.topic == n.topic && it.date == n.date }.maxWithOrNull(newest)
+        return dedupe(notes.filterNot { it.topic == n.topic && it.date == n.date } + n) to old
+    }
+
+    /** Muss der Coach davon erfahren? Nur wenn sich Stärke oder Text gegenüber dem heutigen Eintrag geändert haben. */
+    fun changed(old: Note?, n: Note) = old == null || old.severity != n.severity || old.text.trim() != n.text.trim()
+
+    /** Letzter Eintrag des Themas von einem früheren Tag (für „vorher …“ in der Coaching-Notiz). */
+    fun previous(notes: List<Note>, n: Note): Note? = notes.filter { it.topic == n.topic && it.date < n.date }.maxWithOrNull(newest)
+
+    /** Stärke als Wort: 1–2 leicht, 3 mittel, 4–5 stark. */
+    fun sevWord(s: Int) = when { s <= 0 -> t("wieder gut", "fine again"); s <= 2 -> t("leicht", "mild"); s == 3 -> t("mittel", "moderate"); else -> t("stark", "severe") }
 
     fun save(p: android.content.SharedPreferences, notes: List<Note>) =
         p.edit().putString("notes", JSONArray().apply { notes.forEach { put(it.toJson()) } }.toString()).apply()
@@ -48,11 +69,15 @@ object Notes {
         /** −1 besser, 0 gleich, +1 schlechter (gegenüber der vorigen Notiz). */
         val trend get() = notes.getOrNull(1)?.let { prev -> Integer.signum(latest.severity - prev.severity) } ?: 0
         val resolved get() = latest.severity == 0
+        /** Anzahl Tage von der ersten bis zur letzten Notiz (beide mitgezählt). */
+        val days get() = runCatching { java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(since), LocalDate.parse(latest.date)).toInt() + 1 }.getOrDefault(1)
+        /** Die letzten [n] Tage des Themas, älteste zuerst (ein Eintrag pro Tag). */
+        fun recent(n: Int = 7) = notes.distinctBy { it.date }.take(n).reversed()
     }
 
     /** Offene Themen: letzte Notiz der letzten [days] Tage und noch nicht „wieder gut“ (oder erst heute gut geworden). */
     fun issues(notes: List<Note>, today: LocalDate, days: Long = 21): List<Issue> =
-        notes.groupBy { it.topic }.map { (k, v) -> Issue(k, v.sortedByDescending { it.date + it.id }) }
+        dedupe(notes).groupBy { it.topic }.map { (k, v) -> Issue(k, v) }
             .filter { i -> i.latest.date >= today.minusDays(days).toString() && (!i.resolved || i.latest.date == today.toString()) }
             .filter { it.latest.kind != Kind.OTHER || it.latest.date >= today.minusDays(3).toString() }
             .sortedByDescending { it.latest.date }
