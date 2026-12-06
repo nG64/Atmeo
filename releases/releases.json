@@ -2,6 +2,28 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.24.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Befinden",
+   "changes": [
+    "„Notizen & Wehwehchen“ heißt jetzt „Befinden“",
+    "Ein Eintrag pro Thema und Tag – doppelte Einträge werden zusammengelegt",
+    "Coach bekommt nur echte Änderungen (Stärke oder Text)",
+    "Karte: „✓ wieder gut“ mit Zeitraum, Stärke als Wort, Balken für die letzten Tage",
+    "Fenster: klare Frage, Skala 1–5 mit Erklärung, übersichtlicher Verlauf"
+   ],
+   "title_en": "How you feel",
+   "changes_en": [
+    "“Notes & niggles” is now “How you feel”",
+    "One entry per topic and day – duplicates are merged",
+    "The coach only gets real changes (severity or text)",
+    "Card: “✓ fine again” with date range, severity as a word, bars for the last few days",
+    "Dialog: clear question, 1–5 scale explained, tidier history"
+   ]
+  },
+  {
    "version": "3.23.2",
    "name": "atmeo",
    "commit": null,

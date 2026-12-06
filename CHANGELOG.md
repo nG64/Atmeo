@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.24.0 – Befinden
+
+- „Notizen & Wehwehchen“ heißt jetzt „Befinden“ (englisch „How you feel“), der Knopf „+ Eintragen“
+- Ein Eintrag pro Thema und Tag: nochmal Speichern am selben Tag ändert den heutigen Eintrag statt einen neuen anzulegen; doppelte Einträge werden beim Update zusammengelegt (der zuletzt gespeicherte bleibt)
+- An den Coach geht ein Eintrag nur, wenn sich Stärke oder Text wirklich geändert haben
+- Karte: „✓ wieder gut“ als grüner Hinweis mit Zeitraum („Fr, 4. Dez – So, 6. Dez · 3 Tage“), sonst Stärke mit Wort („2 · leicht“), dazu kleine Balken für die letzten Tage
+- Fenster: „🤒 Krank – wie geht's heute?“, eigener Knopf „✓ Wieder gut“, Skala 1 kaum spürbar … 5 stark, Verlauf mit einem Eintrag pro Tag (älteste zuerst), Hinweis wenn heute schon eingetragen
+- „Notiz anlegen“ in der Infekt-Karte schreibt ein offenes „Krank“-Thema fort
+
 ## 3.23.2 – Infekt-Karte: Notiz anlegen
 
 - „Notiz anlegen“ in der Infekt-Karte öffnet jetzt das Notiz-Fenster mit Vorschlag (Krank, Stärke 2, „Infekt-Anzeichen: Ruhepuls/HRV auffällig“) – Stärke, Text und „An den Coach senden“ lassen sich anpassen
