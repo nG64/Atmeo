@@ -422,22 +422,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         weightTarget.value = r
     }
 
-    // ---------- Befinden (Notizen) ----------
+    // ---------- Notizen & Wehwehchen ----------
 
     private val _notes = MutableStateFlow(Notes.load(prefs))
     val notes: StateFlow<List<Notes.Note>> = _notes
 
-    /**
-     * Speichert die Notiz lokal (ein Eintrag pro Thema und Tag – ein zweites Speichern ändert den heutigen) und schickt sie
-     * auf Wunsch als Coaching-Notiz an athletedata, aber nur wenn sich Stärke oder Text wirklich geändert haben.
-     */
+    /** Speichert die Notiz lokal und schickt sie auf Wunsch als Coaching-Notiz an athletedata. */
     fun addNote(n: Notes.Note, send: Boolean) {
-        val previous = Notes.previous(_notes.value, n)
-        val (list, old) = Notes.upsert(_notes.value, n)
-        val changed = Notes.changed(old, n)
-        _notes.value = if (!changed && old?.synced == true) list.map { if (it.id == n.id) it.copy(synced = true) else it } else list
+        val previous = _notes.value.filter { it.topic == n.topic }.maxByOrNull { it.date + it.id }
+        _notes.value = (listOf(n) + _notes.value).sortedByDescending { it.date + it.id }
         Notes.save(prefs, _notes.value)
-        if (!send || !changed) return
+        if (!send) return
         viewModelScope.launch {
             runCatching { client.callTool("coaching_note_create", Notes.coachingArgs(n, previous)) }.onSuccess {
                 _notes.value = _notes.value.map { if (it.id == n.id) it.copy(synced = true) else it }

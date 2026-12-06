@@ -338,9 +338,6 @@ class ScreenshotTest {
             Notes.Note("1", today.minusDays(6).toString(), Notes.Kind.PAIN, "Achillessehne", 3, "zwickt beim Antritt"),
             Notes.Note("2", today.minusDays(1).toString(), Notes.Kind.PAIN, "Achillessehne", 2, "besser, nur morgens steif"),
             Notes.Note("3", today.toString(), Notes.Kind.TIRED, null, 3, "schwere Beine nach dem langen Ritt"),
-            Notes.Note("4", today.minusDays(2).toString(), Notes.Kind.ILL, null, 3, ""),
-            Notes.Note("5", today.minusDays(1).toString(), Notes.Kind.ILL, null, 2, ""),
-            Notes.Note("6", today.toString(), Notes.Kind.ILL, null, 0, ""),
         )
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.NotesCard(health.athletedata.app.ui.NotesUi(notes), today) }
     }

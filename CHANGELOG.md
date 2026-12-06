@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.24.1 – Absturz beim Start behoben
+
+- 3.24.0 stürzte bei manchen direkt nach dem Startbild ab; die Befinden-Änderungen sind vorerst zurückgenommen (Stand wie 3.23.2), deine Notizen bleiben erhalten
+
 ## 3.24.0 – Befinden
 
 - „Notizen & Wehwehchen“ heißt jetzt „Befinden“ (englisch „How you feel“), der Knopf „+ Eintragen“
