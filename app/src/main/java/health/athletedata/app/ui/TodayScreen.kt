@@ -693,12 +693,7 @@ fun InfectionWithNote(
     w: health.athletedata.app.Infection.Warning, notes: NotesUi?, today: java.time.LocalDate,
     /** Notiz-Fenster (für Tests austauschbar): Vorschlag, Speichern, Schließen. */
     dialog: @Composable (health.athletedata.app.Notes.Note, (health.athletedata.app.Notes.Note, Boolean) -> Unit, () -> Unit) -> Unit =
-        { d, save, close ->
-            // Gibt es schon ein offenes „Krank“-Thema, wird es fortgeschrieben statt neu angelegt.
-            val ill = notes?.notes.orEmpty().filter { it.topic == health.athletedata.app.Notes.Kind.ILL.name }
-            val open = health.athletedata.app.Notes.issues(ill, today).firstOrNull()?.latest
-            NoteDialog(open, if (open != null) ill else emptyList(), save, close, draft = d, today = today)
-        },
+        { d, save, close -> NoteDialog(null, emptyList(), save, close, draft = d) },
 ) {
     var noteOpen by remember { mutableStateOf(false) }
     val done = notes?.notes?.any { it.kind == health.athletedata.app.Notes.Kind.ILL && it.date == today.toString() } == true

@@ -2,6 +2,22 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.24.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Absturz beim Start behoben",
+   "changes": [
+    "3.24.0 stürzte direkt nach dem Startbild ab – vorerst zurück auf den Stand von 3.23.2",
+    "Deine Notizen bleiben erhalten"
+   ],
+   "title_en": "Fixed crash on start",
+   "changes_en": [
+    "3.24.0 crashed right after the splash screen – reverted to the 3.23.2 state for now",
+    "Your notes are kept"
+   ]
+  },
+  {
    "version": "3.24.0",
    "name": "atmeo",
    "commit": null,
