@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.24.2 – Absturz durch neues Kalender-Format behoben, Befinden ist zurück
+
+- Ursache des Absturzes gefunden: athletedata liefert Kalender-Termine seit dem 6. Dezember in einer kompakten Textform; die App erwartete Objekte und stürzte beim Start ab (auch ältere Versionen, auch nach Neuinstallation, sobald der Kalender geladen war)
+- Die App liest jetzt beide Formate; einzelne unlesbare Termine werden übersprungen statt die App zu beenden
+- „Befinden“ aus 3.24.0 ist wieder drin – es war nicht die Ursache
+
 ## 3.24.1 – Absturz beim Start behoben
 
 - 3.24.0 stürzte bei manchen direkt nach dem Startbild ab; die Befinden-Änderungen sind vorerst zurückgenommen (Stand wie 3.23.2), deine Notizen bleiben erhalten

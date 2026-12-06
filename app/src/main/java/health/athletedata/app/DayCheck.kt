@@ -14,19 +14,51 @@ object DayCheck {
         val text get() = "${Pool.fmt(from)}–${Pool.fmt(to)}"
     }
 
-    /** Termine mit Uhrzeit an [date] (Plan-Spiegelungen von athletedata werden markiert). */
+    /**
+     * Termine mit Uhrzeit an [date] (Plan-Spiegelungen von athletedata werden markiert). Versteht beide Formate von
+     * google_calendar_get_events: Termine als Objekte (start/end/summary) und die kompakte Textform
+     * („2026-12-07 08:00+01:00-08:10+01:00 Titel (10 min) calendar[0] id:… flags[0]“). Unlesbare Einträge werden übersprungen.
+     */
     fun events(json: JSONObject?, date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Event> {
         val arr = json?.optJSONArray("items") ?: json?.optJSONArray("events") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { e ->
-            if (e.optString("status") == "cancelled") return@mapNotNull null
-            val s = e.optJSONObject("start")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val en = e.optJSONObject("end")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val a = runCatching { OffsetDateTime.parse(s).atZoneSameInstant(zone) }.getOrNull() ?: return@mapNotNull null
-            val b = runCatching { OffsetDateTime.parse(en).atZoneSameInstant(zone) }.getOrNull() ?: return@mapNotNull null
-            if (a.toLocalDate() != date) return@mapNotNull null
-            Event(e.optString("summary").ifBlank { t("Termin", "Appointment") }, a.toLocalTime(),
-                if (b.toLocalDate() == date) b.toLocalTime() else LocalTime.of(23, 59), e.optBoolean("planMirror"))
+        val flags = json?.optJSONArray("flags")
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                when (val e = arr.opt(i)) {
+                    is JSONObject -> fromObject(e, date, zone)
+                    is String -> fromLine(e, flags, date, zone)
+                    else -> null
+                }
+            }.getOrNull()
         }.sortedBy { it.start }
+    }
+
+    private fun fromObject(e: JSONObject, date: LocalDate, zone: ZoneId): Event? {
+        if (e.optString("status") == "cancelled") return null
+        val s = e.optJSONObject("start")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return null
+        val en = e.optJSONObject("end")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return null
+        return make(e.optString("summary"), OffsetDateTime.parse(s), OffsetDateTime.parse(en), e.optBoolean("planMirror"), date, zone)
+    }
+
+    private val line = Regex("""^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})([+-]\d{2}:\d{2}|Z)-(?:(\d{4}-\d{2}-\d{2}) )?(\d{2}:\d{2})([+-]\d{2}:\d{2}|Z) (.*)$""")
+    private val tail = Regex("""(?:\s+(?:calendar\[\d+]|id:\S+|flags\[\d+]))+\s*$""")
+    private val duration = Regex("""\s+\(\d+\s*(?:min|h)[^)]*\)\s*$""")
+
+    private fun fromLine(text: String, flags: org.json.JSONArray?, date: LocalDate, zone: ZoneId): Event? {
+        val m = line.find(text.trim()) ?: return null   // ganztägige Termine haben keine Uhrzeit
+        val (d1, t1, o1, d2, t2, o2, rest) = m.destructured
+        val a = OffsetDateTime.parse("${d1}T$t1:00${o1}")
+        val b = OffsetDateTime.parse("${d2.ifBlank { d1 }}T$t2:00${o2}")
+        if (Regex("""(?i)\bstatus=cancelled\b""").containsMatchIn(rest)) return null
+        val plan = Regex("""flags\[(\d+)]""").findAll(rest).any { f -> flags?.optString(f.groupValues[1].toInt()).orEmpty().contains("planMirror=true") }
+        val title = rest.replace(tail, "").replace(duration, "").trim()
+        return make(title, a, b, plan, date, zone)
+    }
+
+    private fun make(title: String, s: OffsetDateTime, e: OffsetDateTime, plan: Boolean, date: LocalDate, zone: ZoneId): Event? {
+        val a = s.atZoneSameInstant(zone); val b = e.atZoneSameInstant(zone)
+        if (a.toLocalDate() != date) return null
+        return Event(title.ifBlank { t("Termin", "Appointment") }, a.toLocalTime(), if (b.toLocalDate() == date) b.toLocalTime() else LocalTime.of(23, 59), plan)
     }
 
     /** Freie Fenster zwischen [dayStart] und [dayEnd] ohne eigene Termine, mindestens [minMinutes] lang. */

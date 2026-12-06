@@ -2,6 +2,24 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.24.2",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Absturz behoben, Befinden ist zurück",
+   "changes": [
+    "Absturz beim Start behoben: Kalender-Termine kommen von athletedata jetzt in einem neuen Format",
+    "Unlesbare Termine werden übersprungen statt die App zu beenden",
+    "„Befinden“ ist wieder drin (war nicht die Ursache)"
+   ],
+   "title_en": "Crash fixed, How you feel is back",
+   "changes_en": [
+    "Fixed crash on start: athletedata now sends calendar events in a new format",
+    "Unreadable events are skipped instead of closing the app",
+    "“How you feel” is back (it was not the cause)"
+   ]
+  },
+  {
    "version": "3.24.1",
    "name": "atmeo",
    "commit": null,
