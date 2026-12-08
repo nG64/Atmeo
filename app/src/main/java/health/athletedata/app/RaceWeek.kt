@@ -24,7 +24,7 @@ object RaceWeek {
     }
 
     private fun JSONObject.d(k: String) = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
-    private fun rows(o: JSONObject?) = o?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    private fun rows(o: JSONObject?) = o?.optJSONArray("rows")?.let { a -> a.objects() }.orEmpty()
 
     fun taper(daily: JSONObject?, plan: JSONObject?, race: LocalDate, today: LocalDate): Taper {
         val r = rows(daily)
@@ -37,7 +37,7 @@ object RaceWeek {
         val last = r.filter { it.d("ctl") != null && it.d("atl") != null }.maxByOrNull { it.optString("date") }
         val tsb = last?.let { row ->
             var ctl = row.d("ctl")!!; var atl = row.d("atl")!!
-            val planned = plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+            val planned = plan?.optJSONArray("sessions")?.let { a -> a.objects() }.orEmpty()
             var d = LocalDate.parse(row.optString("date")).plusDays(1)
             while (d.isBefore(race)) {
                 val l = planned.filter { it.optString("date") == d.toString() && it.optString("status") != "skipped" }

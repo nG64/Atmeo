@@ -38,7 +38,7 @@ object Pool {
     /** Übernimmt die Zeiten aus dem athletedata-Profil (Thema „swim-pool-schedule“). */
     fun fromMemory(context: JSONObject?): Map<Int, Day> {
         val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: return emptyMap()
-        val text = (0 until files.length()).map { files.getJSONObject(it) }
+        val text = files.objects()
             .firstOrNull { it.optString("slug").contains("pool") || it.optString("slug").contains("swim") }?.optString("content") ?: return emptyMap()
         val out = mutableMapOf<Int, Day>()
         text.lines().forEach { line ->

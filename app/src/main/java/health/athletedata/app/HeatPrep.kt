@@ -39,7 +39,7 @@ object HeatPrep {
     /** Hitze-Einheiten aus analyze_pattern-Sessions, Wetter und eigenen Einträgen im Fenster [from]..[to]. */
     fun sessions(sessions: JSONObject?, maxTemp: Map<String, Double>, manual: List<Session>, from: LocalDate, to: LocalDate, indoorCounts: Boolean): List<Session> {
         val arr = sessions?.optJSONArray("sessions")
-        val auto = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }.mapNotNull { s ->
+        val auto = arr.objects().mapNotNull { s ->
             val date = s.optString("date")
             if (date < from.toString() || date > to.toString()) return@mapNotNull null
             val sport = s.optString("sport").lowercase()
@@ -58,7 +58,7 @@ object HeatPrep {
     }
 
     fun loadManual(p: android.content.SharedPreferences): List<Session> = runCatching {
-        JSONArray(p.getString("heat_manual", "[]")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }
+        JSONArray(p.getString("heat_manual", "[]")).let { a -> a.objects()
             .map { Session(it.optString("date"), it.optString("label"), it.optString("reason")) } }
     }.getOrDefault(emptyList())
 

@@ -83,7 +83,7 @@ object MonthReport {
             .groupBy({ it.first }, { it.second }).map { (k, v) -> k to v.sum() }.filter { it.second >= 0.5 }.sortedByDescending { it.second }
         val win = summary.optJSONObject("pmc")?.optJSONObject("window")
         val well = summary.optJSONObject("wellness")
-        val weeks = summary.optJSONArray("weekly_volume")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).d("hours") ?: 0.0 } }.orEmpty()
+        val weeks = summary.optJSONArray("weekly_volume")?.let { a -> (0 until a.length()).map { a.optJSONObject(it).d("hours") ?: 0.0 } }.orEmpty()
         // Ernährung: Wochen-Schnitt (aggregate=weekly) pro Tag mit Einträgen
         val fw = Nutrition.weeks(food)
         val days = fw.sumOf { it.days }.takeIf { it > 0 }

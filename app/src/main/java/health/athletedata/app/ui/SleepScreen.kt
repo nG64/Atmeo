@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,7 +64,7 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDaily() }
     // Persönlicher Schlafbedarf (Garmin) aus den Tageswerten, neuester Eintrag
     val need = (daily as? health.athletedata.app.Load.Ok)?.value?.optJSONArray("rows")?.let { a ->
-        (0 until a.length()).map { a.getJSONObject(it) }.sortedByDescending { it.optString("date") }
+        a.objects().sortedByDescending { it.optString("date") }
             .firstNotNullOfOrNull { it.num("sleepNeedMin") }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan(); vm.ensureCalendar() }
@@ -108,7 +110,7 @@ fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
 @Composable
 fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: health.athletedata.app.SleepRegularity.Result? = null, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
-            val list = (0 until (nights?.length() ?: 0)).map { nights!!.getJSONObject(it) }
+            val list = nights.objects()
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -390,5 +392,5 @@ private fun NightRow(n: JSONObject, onClick: () -> Unit) {
 
 fun nightsOf(data: JSONObject): List<JSONObject> {
     val arr = data.optJSONArray("nights") ?: return emptyList()
-    return (0 until arr.length()).map { arr.getJSONObject(it) }
+    return arr.objects()
 }

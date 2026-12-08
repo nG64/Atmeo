@@ -33,7 +33,7 @@ object Bedtime {
     /** Schlafbedarf und -schuld (min) aus der neuesten Zeile von get_daily_metrics. */
     fun needAndDebt(daily: JSONObject?): Pair<Double?, Double?> {
         val rows = daily?.optJSONArray("rows") ?: return null to null
-        val list = (0 until rows.length()).map { rows.getJSONObject(it) }.sortedByDescending { it.optString("date") }
+        val list = rows.objects().sortedByDescending { it.optString("date") }
         fun JSONObject.n(k: String) = optDouble(k).takeIf { has(k) && !isNull(k) && !it.isNaN() }
         return list.firstNotNullOfOrNull { it.n("sleepNeedMin") } to list.firstNotNullOfOrNull { it.n("sleepDebtMin") }
     }
@@ -46,7 +46,7 @@ object Bedtime {
         tomorrow: LocalDate, plan: JSONObject?, calendar: JSONObject?, pool: Map<Int, Pool.Day>,
         needMin: Double?, debtMin: Double?, defaultWake: LocalTime = LocalTime.of(6, 30),
     ): Tip {
-        val sessions = plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        val sessions = plan?.optJSONArray("sessions")?.let { a -> a.objects() }.orEmpty()
             .filter { it.optString("date") == tomorrow.toString() && !it.optString("sport").equals("Rest", true) && it.optString("status") != "completed" }
         val events = DayCheck.events(calendar, tomorrow)
         // Früheste Uhrzeit: Termin/gespiegelte Einheit aus dem Kalender oder – bei Schwimmen – das erste Bad-Fenster vor 9 Uhr

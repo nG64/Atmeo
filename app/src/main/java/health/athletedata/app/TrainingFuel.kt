@@ -47,7 +47,7 @@ object TrainingFuel {
         val start = a.d("startTimeSec")?.toLong()
         val date = a.optString("date")
         val arr = log?.optJSONArray("entries")
-        val hits = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }.filter { e ->
+        val hits = arr.objects().filter { e ->
             if (e.optString("date") != date) return@filter false
             val during = e.optString("description").lowercase().let { "während" in it || "during" in it || "unterwegs" in it }
             val at = runCatching { Instant.parse(e.optString("loggedAt")).epochSecond }.getOrNull()

@@ -208,12 +208,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // 2. Alles parallel neu laden; jede Karte aktualisiert sich, sobald ihre Daten da sind.
             val day = java.time.LocalDate.now()
             val errors = mutableListOf<String>()
+            var fresh = false
             fun part(block: suspend () -> Unit) = launch {
                 runCatching { block() }.onFailure { errors += errMsg(it) }
             }
             val jobs = listOf(
-                part { val v = fetch("readiness", "get_readiness_today"); updateToday { it.copy(readiness = v) } },
-                part { val v = fetch("pmc", "get_pmc_status"); updateToday { it.copy(pmc = v) } },
+                part { val v = fetch("readiness", "get_readiness_today"); fresh = true; updateToday { it.copy(readiness = v) } },
+                part { val v = fetch("pmc", "get_pmc_status"); fresh = true; updateToday { it.copy(pmc = v) } },
                 part {
                     val v = fetch("sleep1", "get_sleep", JSONObject().put("days", 1))
                     updateToday { it.copy(sleep = v.optJSONArray("nights")?.optJSONObject(0)) }
@@ -235,11 +236,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             jobs.joinAll()
             loadNutrition()
             loadMilestones()
-            val cur = (_today.value as? Load.Ok)?.value
+            val last = (_today.value as? Load.Ok)
+            val cur = last?.value
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
                 _today.value = Load.Error(errors.firstOrNull() ?: t("Keine Daten", "No data"))
             } else {
-                _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false, savedAt = null)
+                _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false,
+                    // Nichts Frisches geladen: Zeitstempel der gespeicherten Daten behalten, damit „Stand: …“ erscheint
+                    savedAt = if (fresh) null else last.savedAt)
                 scheduleMorningRetry(cur)
                 prefetch()
                 health.athletedata.app.widget.TodayWidget.refresh(getApplication())
@@ -329,8 +333,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val arr = plan?.optJSONArray("sessions") ?: JSONArray()
         val w = watch?.optJSONArray("workouts") ?: JSONArray()
         return PlanData(
-            (0 until arr.length()).map { arr.getJSONObject(it) }.sortedBy { it.optString("date") },
-            (0 until w.length()).map { w.getJSONObject(it) }.map { "${it.optString("date")}|${it.optString("title")}" }.toSet(),
+            arr.objects().sortedBy { it.optString("date") },
+            w.objects().map { "${it.optString("date")}|${it.optString("title")}" }.toSet(),
         )
     }
 
@@ -548,7 +552,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (page in 1..3) {
                     val r = runCatching { client.callTool("hevy_get_workouts", JSONObject().put("page", page).put("pageSize", 10)) }.getOrNull() ?: break
                     val w = r.optJSONArray("workouts") ?: break
-                    for (i in 0 until w.length()) all.put(w.getJSONObject(i))
+                    for (i in 0 until w.length()) w.optJSONObject(i)?.let { all.put(it) }
                     if (page >= r.optInt("page_count", 1)) break
                 }
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
@@ -575,14 +579,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         swimJob = viewModelScope.launch {
             val today = java.time.LocalDate.now()
             cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
-                val list = (0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) }
+                val list = a.objects().map { SwimBests.Swim.fromJson(it) }
                 if (_swimBests.value == null) _swimBests.value = SwimBests.summary(list, today, 0, 1)
             }
             runCatching {
                 val sessions = fetch("swim_sessions_365", "analyze_pattern", JSONObject().put("view", "sessions")
                     .put("group", JSONObject().put("sport", "swim"))
                     .put("start", today.minusDays(364).toString()).put("end", today.toString()))
-                val dates = sessions.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("date") } }
+                val dates = sessions.optJSONArray("sessions")?.let { a -> a.objects().map { it.optString("date") } }
                     .orEmpty().filter { it.isNotBlank() }.distinct()
                 val got = java.util.concurrent.ConcurrentHashMap<String, List<SwimBests.Swim>>()
                 val done = java.util.concurrent.atomic.AtomicInteger()
@@ -596,12 +600,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 val key = "swimlen_$date"
                                 // Vergangene Einheiten ändern sich nicht mehr: dauerhaft aus dem Cache
                                 val hit = cached(key)?.takeIf { date < today.minusDays(1).toString() }?.first
-                                val swims = hit?.optJSONArray("swims")?.let { a -> (0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) } } ?: run {
+                                val swims = hit?.optJSONArray("swims")?.let { a -> a.objects().map { SwimBests.Swim.fromJson(it) } } ?: run {
                                     val d = client.callTool("get_activity_detail", JSONObject().put("date", date))
                                     val list = mutableListOf<SwimBests.Swim>()
                                     SwimBests.parse(d)?.let { list += it }
                                     d.optJSONArray("other_activities_on_date")?.let { o ->
-                                        (0 until o.length()).map { o.getJSONObject(it) }.filter { it.optString("sport_type").equals("Swim", true) }.forEach { x ->
+                                        o.objects().filter { it.optString("sport_type").equals("Swim", true) }.forEach { x ->
                                             runCatching {
                                                 SwimBests.parse(client.callTool("get_activity_detail", JSONObject()
                                                     .put("source", x.optString("source")).put("source_activity_id", x.optString("source_activity_id"))))
@@ -676,7 +680,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun rowsOf(o: JSONObject?): List<JSONObject> {
         val arr = o?.optJSONArray("rows") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }
+        return arr.objects()
     }
 
     fun loadSeason(force: Boolean = false) {
@@ -747,7 +751,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     JSONObject().put("start_date", date).put("end_date", date).put("include_stage_timeline", true),
                 )
                 val rec = res.optJSONArray("records")?.let { arr ->
-                    (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("calendarDate") == date }
+                    arr.objects().firstOrNull { it.optString("calendarDate") == date }
                 } ?: throw McpException(t("Kein Garmin-Schlafverlauf für diese Nacht", "No Garmin sleep timeline for this night"))
                 rec.also { nightCache[date] = it }
             }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
@@ -794,7 +798,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val main = day.optJSONObject("activity")
                 val result = if (main == null || main.optString("name") == name) day else {
                     val others = day.optJSONArray("other_activities_on_date")
-                    val o = (0 until (others?.length() ?: 0)).map { others!!.getJSONObject(it) }.firstOrNull { it.optString("name") == name }
+                    val o = others.objects().firstOrNull { it.optString("name") == name }
                     if (o == null) day else client.callTool("get_activity_detail",
                         JSONObject().put("source_activity_id", o.optString("source_activity_id")).put("source", o.optString("source")))
                 }
@@ -1295,7 +1299,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrNull() else null
                 if (_curves.value !is Load.Ok) cached("curves")?.first?.let { _curves.value = Load.Ok(it) }
                 if (_swimBests.value == null) cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
-                    _swimBests.value = SwimBests.summary((0 until a.length()).map { SwimBests.Swim.fromJson(a.getJSONObject(it)) }, today, 1, 1)
+                    _swimBests.value = SwimBests.summary(a.objects().map { SwimBests.Swim.fromJson(it) }, today, 1, 1)
                 }
                 build(summary, older).also { if (it.isEmpty()) throw McpException(t("Für dieses Jahr gibt es noch keine Daten.", "There is no data for this year yet.")) }
             }.onSuccess { _yearRecap.value = Load.Ok(it) }
@@ -1338,11 +1342,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val arr = o.getJSONArray("tools")
         val conn = o.optJSONArray("connected")
         ToolsData(
-            (0 until arr.length()).map { i ->
-                val t = arr.getJSONObject(i)
-                ToolInfo(t.getString("name"), t.optString("description"), t.optJSONObject("inputSchema"))
+            (0 until arr.length()).mapNotNull { i ->
+                val t = arr.optJSONObject(i) ?: return@mapNotNull null
+                ToolInfo(t.optString("name").ifBlank { return@mapNotNull null }, t.optString("description"), t.optJSONObject("inputSchema"))
             },
-            (0 until (conn?.length() ?: 0)).map { conn!!.getString(it) }.toSet(),
+            conn.strings().toSet(),
         )
     }.getOrNull()
 
@@ -1557,7 +1561,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun planFor(activity: JSONObject?): JSONObject? {
         val a = activity ?: return null
         val sessions = listOfNotNull((_today.value as? Load.Ok)?.value?.plan, (_plan.value as? Load.Ok)?.value?.let { JSONObject().put("sessions", JSONArray(it.sessions)) })
-            .flatMap { p -> p.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty() }
+            .flatMap { p -> p.optJSONArray("sessions")?.let { arr -> arr.objects() }.orEmpty() }
         val id = a.optString("sourceActivityId")
         return sessions.firstOrNull { it.optString("linkedActivityId") == id && id.isNotBlank() }
             ?: sessions.firstOrNull { it.optString("date") == a.optString("date") && it.optString("sport").equals(a.optString("sportType"), true) &&
@@ -1577,7 +1581,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val from = today.minusWeeks(8).minusDays(today.dayOfWeek.value.toLong() - 1)
             fun publish(food: JSONObject?, rows: List<JSONObject>) { _nutritionTrend.value = Nutrition.trend(food, rows, 8, today) }
             val cf = cached("food_weeks")?.first; val cd = cached("daily_56")?.first
-            if (cf != null) publish(cf, cd?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty())
+            if (cf != null) publish(cf, cd?.optJSONArray("rows")?.let { a -> a.objects() }.orEmpty())
             val food = runCatching { fetch("food_weeks", "food_log_get", JSONObject().put("start_date", from.toString()).put("end_date", today.toString())
                 .put("aggregate", "weekly").put("timezone", java.time.ZoneId.systemDefault().id)) }.getOrNull() ?: cf
             // Tageswerte: mehrere Seiten (je ca. 3 Wochen)
@@ -1587,11 +1591,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val args = JSONObject().put("start", from.toString()).put("end", today.toString())
                 cursor?.let { args.put("cursor", it) }
                 val r = runCatching { client.callTool("get_daily_metrics", args) }.getOrNull() ?: break
-                r.optJSONArray("rows")?.let { a -> for (j in 0 until a.length()) rows += a.getJSONObject(j) }
+                r.optJSONArray("rows")?.let { a -> rows += a.objects() }
                 cursor = r.optString("next_cursor").takeIf { it.isNotBlank() && it != "null" } ?: break
             }
             if (rows.isNotEmpty()) withContext(Dispatchers.IO) { cache.put("daily_56", JSONObject().put("rows", JSONArray(rows)).toString()) }
-            publish(food, rows.ifEmpty { cd?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() })
+            publish(food, rows.ifEmpty { cd?.optJSONArray("rows")?.let { a -> a.objects() }.orEmpty() })
         }
     }
 

@@ -10,6 +10,9 @@ import datetime, json, os, sys, time, urllib.error, urllib.request
 
 ENDPOINT = os.environ.get("ATHLETEDATA_ENDPOINT", "https://mcp.athletedata.health/mcp")
 KEY = os.environ.get("ATHLETEDATA_API_KEY", "").strip()
+# Beim Release: fehlender oder abgelehnter Key nur als Warnung, damit ein Secret-Problem kein Update blockiert.
+# Echte Format-Änderungen blockieren weiterhin.
+SOFT_AUTH = os.environ.get("FORMAT_SOFT_AUTH") == "true"
 today = datetime.date.today()
 d = lambda n: (today + datetime.timedelta(days=n)).isoformat()
 
@@ -86,16 +89,16 @@ def rpc(method, params, sid, rid):
 
 def main():
     if not KEY:
-        print("ATHLETEDATA_API_KEY fehlt – Secret im Repository anlegen."); return 1
+        print(("::warning::" if SOFT_AUTH else "") + "ATHLETEDATA_API_KEY fehlt – Secret im Repository anlegen."); return 0 if SOFT_AUTH else 1
     try:
         res, sid = rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "atmeo-format-check", "version": "1"}}, None, 1)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             # Nur Merkmale des Keys, nie den Key selbst
-            print(f"athletedata lehnt den API-Key ab (HTTP {e.code}). Secret ATHLETEDATA_API_KEY prüfen: "
+            print(("::warning::" if SOFT_AUTH else "") + f"athletedata lehnt den API-Key ab (HTTP {e.code}). Secret ATHLETEDATA_API_KEY prüfen: "
                   f"Länge {len(KEY)}, beginnt mit 'sk_': {KEY.startswith('sk_')}, enthält Leerzeichen/Anführungszeichen: "
                   f"{any(c in KEY for c in ' \"\'')}, beginnt mit 'Bearer': {KEY.lower().startswith('bearer')}")
-            return 1
+            return 0 if SOFT_AUTH else 1
         raise
     rpc("notifications/initialized", {}, sid, None)
     problems, rid = [], 2

@@ -133,6 +133,7 @@ private val tabs = listOf(
 @Composable
 fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, onLockChanged: () -> Unit = {}) {
     val onboarded by vm.onboarded.collectAsState()
+    health.athletedata.app.ui.CrashPrompt()
     if (!onboarded) {
         val ctx0 = androidx.compose.ui.platform.LocalContext.current
         val perm = androidx.activity.compose.rememberLauncherForActivityResult(

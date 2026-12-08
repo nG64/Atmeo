@@ -1,5 +1,9 @@
 package health.athletedata.app.notify
 
+import health.athletedata.app.objects
+import health.athletedata.app.strings
+import health.athletedata.app.range
+
 import health.athletedata.app.t
 import org.json.JSONObject
 import java.util.Locale
@@ -25,6 +29,14 @@ object Channels {
 object NotificationPlanner {
 
     /** Eiweiß-Erinnerung; null, wenn heute nichts eingetragen ist oder weniger als 20 g fehlen. */
+    /** Abend-Erinnerung an offene Befinden-Themen, die heute noch nicht aktualisiert wurden. */
+    fun notes(open: List<health.athletedata.app.Notes.Issue>): Message? {
+        if (open.isEmpty()) return null
+        val list = open.joinToString(" · ") { "${it.latest.kind.emoji} ${it.latest.label}" }
+        return Message(Channels.REMINDERS, 7310, t("Wie geht's dir heute?", "How are you feeling today?"),
+            t("$list – kurz eintragen, dann passt die Empfehlung morgen.", "$list – a quick update keeps tomorrow's advice accurate."))
+    }
+
     fun protein(day: health.athletedata.app.Nutrition.Day?, favorites: List<health.athletedata.app.Nutrition.Favorite>): Message? {
         val (title, text) = health.athletedata.app.Nutrition.proteinReminder(day, favorites) ?: return null
         return Message(Channels.REMINDERS, 7300, title, text, open = "food", food = favorites.firstOrNull { it.protein >= 10 })
@@ -56,7 +68,7 @@ object NotificationPlanner {
 
     fun plannedToday(plan: JSONObject?, today: String): List<JSONObject> {
         val arr = plan?.optJSONArray("sessions") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.str("date") == today }
+        return arr.objects().filter { it.str("date") == today }
     }
 
     /** Ergebnis der Morgen-Prüfung: [message] zeigen; [hint] = nur Hinweis, das echte Briefing kommt später. */
@@ -117,7 +129,7 @@ object NotificationPlanner {
         }
         val others = detail.optJSONArray("other_activities_on_date")
         for (i in 0 until (others?.length() ?: 0)) {
-            val o = others!!.getJSONObject(i)
+            val o = others!!.optJSONObject(i) ?: continue
             o.str("source_activity_id")?.let {
                 list += Activity(it, o.str("source"), o.str("sport_type"), o.str("name"), o.str("duration_display"), o.str("distance_display"), null)
             }

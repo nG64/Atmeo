@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.25.0 – Befinden in der Empfehlung, Wiedereinstieg, Absturz-Schutz
+
+- Empfehlung auf „Heute“: Ist „Krank“, ein Schmerz oder „Müde“ eingetragen, steht ein passender Hinweis direkt darunter (z. B. „heute höchstens locker und nur ohne Fieber“)
+- Neue Karte „Wiedereinstieg nach Krankheit“ nach „✓ wieder gut“: Tag x von y mit Fortschrittsbalken und Tipps, die von Tag zu Tag mutiger werden (Faustregel: so viele lockere Tage wie Krankheitstage)
+- Befinden-Erinnerung um 20 Uhr, solange ein Thema offen ist und heute noch nicht eingetragen wurde (in den Einstellungen abschaltbar, pausiert im Urlaubsmodus)
+- „Stand: heute 07:12“: Kann athletedata nicht erreicht werden, zeigt „Heute“ die gespeicherten Werte mit Zeitstempel und „Neu laden“
+- Plan-Details: Trittfrequenz (rpm) bzw. Schrittfrequenz (spm), Schwimm-Tempo pro 100 m, Technik-Übungen als „Technik: …“, Wiederholungsbereich bei Kraft („3×8–12“)
+- Absturz-Schutz: Stürzt die App zweimal direkt nach dem Start ab, leert sie den gespeicherten Zwischenstand und startet sauber neu
+- Nach einem Absturz fragt die App beim nächsten Start, ob du den Bericht teilen möchtest
+- Robustere Verarbeitung der athletedata-Daten: unerwartete Einträge werden übersprungen statt die App zu beenden
+- Täglicher automatischer Format-Abgleich mit athletedata, damit Änderungen auffallen, bevor sie Probleme machen
+- Updates gehen jetzt auch an Alpha-Tester
+
 ## 3.24.2 – Absturz durch neues Kalender-Format behoben, Befinden ist zurück
 
 - Ursache des Absturzes gefunden: athletedata liefert Kalender-Termine seit dem 6. Dezember in einer kompakten Textform; die App erwartete Objekte und stürzte beim Start ab (auch ältere Versionen, auch nach Neuinstallation, sobald der Kalender geladen war)

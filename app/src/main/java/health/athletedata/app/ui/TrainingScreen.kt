@@ -1,5 +1,9 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+import health.athletedata.app.strings
+import health.athletedata.app.range
+
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -106,7 +110,7 @@ fun TrainingContent(
                     }
                     disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
                 }
-                data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard((0 until arr.length()).map { arr.getJSONObject(it) }) }
+                data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard(arr.objects()) }
                 data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
                 data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
                 Spacer(Modifier.height(16.dp))
@@ -289,7 +293,7 @@ private fun PlanCard(p: JSONObject) {
             Spacer(Modifier.height(14.dp))
             Caps(t("Verpasst", "Missed"))
             for (i in 0 until arr.length()) {
-                val s = arr.getJSONObject(i)
+                val s = arr.optJSONObject(i) ?: continue
                 val st = sport(s.str("sport") ?: "")
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(st.icon, null, tint = st.color, modifier = Modifier.size(16.dp))

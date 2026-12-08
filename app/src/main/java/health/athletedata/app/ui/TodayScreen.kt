@@ -1,5 +1,9 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+import health.athletedata.app.strings
+import health.athletedata.app.range
+
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,7 +111,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
         val metric = nav?.removePrefix("metric:")?.takeIf { nav.startsWith("metric:") }
         val planId = nav?.removePrefix("plan:")?.takeIf { nav.startsWith("plan:") }
         val planSession = planId?.let { id ->
-            data.plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            data.plan?.optJSONArray("sessions")?.let { a -> a.objects() }
                 ?.firstOrNull { it.optString("session_id") == id }
         }
         if (planSession != null) {
@@ -133,6 +137,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val todaySwaps by vm.swapStatus.collectAsState()
             TodayContent(
                 data, refreshing,
+                savedAt = (state as? health.athletedata.app.Load.Ok)?.savedAt,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
                 onDismissWarning = vm::dismissWarning,
@@ -200,6 +205,7 @@ fun TodayContent(
     onReload: () -> Unit = {},
     swap: ((String, String) -> SwapUi)? = null,
     raceReport: health.athletedata.app.RaceReport.Report? = null,
+    savedAt: Long? = null,
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString())
         val missing = morning == health.athletedata.app.MorningData.State.MISSING
@@ -209,6 +215,7 @@ fun TodayContent(
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
             vacationUntil?.let { VacationBanner(it) }
+            if (savedAt != null && !refreshing) StaleBanner(savedAt, today, onReload)
             // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
             warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
             infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
@@ -222,7 +229,7 @@ fun TodayContent(
                 else Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty(),
                     provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
             }
-            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep) } }
+            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }) } }
             if (!missing && swap != null) health.athletedata.app.SessionSwap.suggest(data.readiness, data.plan, today.toString())?.let { s ->
                 var hidden by rememberSaveable { mutableStateOf(false) }
                 val ctx = data.readiness?.optJSONObject("context")
@@ -234,6 +241,7 @@ fun TodayContent(
             SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
             DayPlanCard(calendar, data.plan, pool, today)
             NutritionSummaryRow(nutrition?.day, onNutrition)
+            notes?.let { n -> health.athletedata.app.Notes.comeback(n.notes, today)?.let { ComebackCard(it) } }
             NotesCard(notes, today)
             MilestonesCard(milestones)
             if (!missing) KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
@@ -284,7 +292,7 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
 }
 
 @Composable
-private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null) {
+private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdvice: String? = null) {
     val verdict = r.str("verdict")
     val call = r.optJSONObject("readiness_call")
     DarkCard {
@@ -299,6 +307,10 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null) {
             else -> null
         }
         callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
+        noteAdvice?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it, color = RecYellow, fontSize = 14.sp, lineHeight = 19.sp)
+        }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Metric(t("Erholung", "Recovery"), "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = Info.RECOVERY)
@@ -469,8 +481,8 @@ private fun sessionsOf(json: JSONObject?, details: Map<String, JSONObject> = emp
         extra = extraOf(a),
     )
     val others = json.optJSONArray("other_activities_on_date")
-    val rest = (0 until (others?.length() ?: 0)).map { i ->
-        val o = others!!.getJSONObject(i)
+    val rest = (0 until (others?.length() ?: 0)).mapNotNull { i ->
+        val o = others!!.optJSONObject(i) ?: return@mapNotNull null
         Session(
             id = o.str("source_activity_id"), source = o.str("source"), sport = o.str("sport_type") ?: "",
             name = o.str("name") ?: "", minutes = durationToMin(o.str("duration_display")),
@@ -518,7 +530,7 @@ private fun SessionsCard(
 ) {
     val today = java.time.LocalDate.now().toString()
     val sessions = sessionsOf(activities, details)
-    val planned = plan?.optJSONArray("sessions")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
+    val planned = plan?.optJSONArray("sessions")?.let { arr -> arr.objects() }.orEmpty()
     val todayPlan = planned.filter { it.str("date") == today }
     val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }
     val planByActivity = planned.mapNotNull { p -> p.str("linkedActivityId")?.let { it to (p.str("title") ?: "") } }.toMap()
@@ -707,4 +719,49 @@ fun InfectionWithNote(
         health.athletedata.app.Notes.Note("", today.toString(), health.athletedata.app.Notes.Kind.ILL, null, 2,
             t("Infekt-Anzeichen: Ruhepuls/HRV auffällig", "Signs of infection: resting HR/HRV unusual")),
         { n, send -> notes.onAdd(n, send); noteOpen = false }, { noteOpen = false })
+}
+
+@Composable
+internal fun ComebackCard(c: health.athletedata.app.Notes.Comeback) {
+    DarkCard {
+        Caps(t("Wiedereinstieg nach Krankheit", "Returning after illness"), color = RecGreen)
+        Spacer(Modifier.height(6.dp))
+        Text(t("Tag ${c.day} von ${c.of}", "Day ${c.day} of ${c.of}"), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(c.of) { i ->
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(6.dp)
+                    .background(if (i < c.day) RecGreen else TextSecondary.copy(alpha = 0.25f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(health.athletedata.app.Notes.comebackText(c), color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(t("Faustregel: so viele lockere Tage wie Krankheitstage (${c.sickDays}).", "Rule of thumb: as many easy days as sick days (${c.sickDays})."),
+            color = TextSecondary, fontSize = 12.sp)
+    }
+}
+
+/** „Stand: heute 07:12“ – wenn nichts Frisches geladen werden konnte und gespeicherte Daten zu sehen sind. */
+internal fun staleLabel(savedAt: Long, today: java.time.LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+    val at = java.time.Instant.ofEpochMilli(savedAt).atZone(zone)
+    val time = "%02d:%02d".format(at.hour, at.minute)
+    val day = when (at.toLocalDate()) {
+        today -> t("heute", "today")
+        today.minusDays(1) -> t("gestern", "yesterday")
+        else -> "%02d.%02d.".format(at.dayOfMonth, at.monthValue)
+    }
+    return t("Stand: $day $time", "As of $day $time")
+}
+
+@Composable
+private fun StaleBanner(savedAt: Long, today: java.time.LocalDate, onReload: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(RecYellow.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        .clickable(onClick = onReload).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(staleLabel(savedAt, today), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Keine Verbindung zu athletedata – gespeicherte Werte", "No connection to athletedata – showing saved values"), color = TextSecondary, fontSize = 12.sp)
+        }
+        Text(t("Neu laden", "Reload"), color = RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

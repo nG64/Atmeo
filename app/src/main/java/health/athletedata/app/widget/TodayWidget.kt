@@ -1,5 +1,7 @@
 package health.athletedata.app.widget
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -51,7 +53,7 @@ object WidgetDataSource {
         // nächste offene Einheit (heute oder später)
         val plan = j("plan_weeks") ?: j("plan")
         val sessions = plan?.optJSONArray("sessions")
-        val next = (0 until (sessions?.length() ?: 0)).map { sessions!!.getJSONObject(it) }
+        val next = sessions.objects()
             .filter { it.optString("sport") != "Rest" && it.optString("status") == "planned" && it.optString("date") >= today.toString() }
             .minByOrNull { it.optString("date") }
         val nextWhen = next?.optString("date")?.let { d ->

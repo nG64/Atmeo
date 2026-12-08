@@ -75,7 +75,7 @@ object Progress {
 
     fun sessions(json: JSONObject?): List<Session> {
         val arr = json?.optJSONArray("sessions") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
+        return arr.objects().map { o ->
             val dur = o.optString("duration").split(":").mapNotNull { it.toIntOrNull() }
             val min = when (dur.size) { 3 -> dur[0] * 60 + dur[1] + dur[2] / 60.0; 2 -> dur[0] + dur[1] / 60.0; else -> null }
             Session(o.optString("date"), o.optString("name"), km(o.optString("distance")), min)
@@ -99,13 +99,13 @@ object Progress {
     fun strength(workouts: JSONArray?): List<Exercise> {
         val by = mutableMapOf<String, MutableList<StrengthPoint>>()
         for (i in 0 until (workouts?.length() ?: 0)) {
-            val w = workouts!!.getJSONObject(i)
+            val w = workouts!!.optJSONObject(i) ?: continue
             val date = runCatching { LocalDate.parse(w.optString("start_time").take(10)) }.getOrNull() ?: continue
             val ex = w.optJSONArray("exercises") ?: continue
             for (j in 0 until ex.length()) {
-                val e = ex.getJSONObject(j)
+                val e = ex.optJSONObject(j) ?: continue
                 val sets = e.optJSONArray("sets") ?: continue
-                val work = (0 until sets.length()).map { sets.getJSONObject(it) }.filter { it.optString("type") != "warmup" }
+                val work = sets.objects().filter { it.optString("type") != "warmup" }
                 if (work.isEmpty()) continue
                 val weights = work.mapNotNull { it.d("weight_kg") }
                 val best = work.maxByOrNull { s -> s.d("weight_kg")?.let { e1rm(it, s.optInt("reps")) } ?: s.optInt("reps").toDouble() }!!
@@ -177,7 +177,7 @@ object Progress {
     /** Gruppiert Fahrten/Läufe gleichen Namens und ähnlicher Länge (±10 %) zu Strecken; nur Strecken mit ≥ 3 Einheiten. */
     fun routes(activities: JSONObject?): List<Route> {
         val arr = activities?.optJSONArray("activities") ?: JSONArray()
-        val rides = (0 until arr.length()).map { arr.getJSONObject(it) }
+        val rides = arr.objects()
             .filter { it.optString("activityType") in routeTypes }
             .mapNotNull { a ->
                 val d = runCatching { LocalDate.parse(a.optString("local_date")) }.getOrNull() ?: return@mapNotNull null

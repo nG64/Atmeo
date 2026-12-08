@@ -24,7 +24,7 @@ object Insights {
 
     private fun days(rows: JSONObject?): List<Day> {
         val a = rows?.optJSONArray("rows") ?: return emptyList()
-        return (0 until a.length()).map { a.getJSONObject(it) }
+        return a.objects()
             .map { Day(it.optString("date"), it.d("hrv"), it.d("rdy"), it.d("sleepDurationMin"), it.d("load")) }
             .sortedBy { it.date }
     }

@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +112,7 @@ private fun CarbLoadCard(rw: RaceWeekUi, today: LocalDate) {
 @Composable
 fun WeekCarbs(plan: JSONObject?, today: LocalDate) {
     val arr = plan?.optJSONArray("sessions")
-    val sessions = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+    val sessions = arr.objects()
     fun day(d: LocalDate) = sessions.filter { it.optString("date") == d.toString() && it.optString("sport") != "Rest" }
     fun mins(d: LocalDate) = day(d).sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
     DarkCard {

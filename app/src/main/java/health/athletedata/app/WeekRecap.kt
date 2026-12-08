@@ -65,7 +65,7 @@ object WeekRecap {
             }, listOf(t("Erledigt", "Done") to t("${a.optInt("completed")} von ${a.optInt("planned_graded")}", "${a.optInt("completed")} of ${a.optInt("planned_graded")}")), 0xFFFF8A3D, key = "plan")
         }
 
-        val nights = sleep?.optJSONArray("nights")?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }.orEmpty()
+        val nights = sleep?.optJSONArray("nights")?.let { arr -> arr.objects() }.orEmpty()
             .filter { n -> runCatching { LocalDate.parse(n.optString("date")) }.getOrNull()?.let { !it.isBefore(start) && !it.isAfter(end) } == true }
         if (nights.isNotEmpty()) {
             fun avg(k: String) = nights.mapNotNull { it.d(k) }.takeIf { it.isNotEmpty() }?.average()
@@ -141,7 +141,7 @@ object WeekShareBuilder {
         val t = summary?.optJSONObject("range_totals") ?: return null
         val end = start.plusDays(6)
         val arr = sessions?.optJSONArray("sessions")
-        val list = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+        val list = arr.objects()
         val days = (0..6).map { i ->
             val d = start.plusDays(i.toLong()).toString()
             dayNames[i] to list.filter { it.optString("date") == d }
@@ -159,7 +159,7 @@ object WeekShareBuilder {
             Triple(k, km, if (k == "ride") km / 4 else if (k == "swim") km * 4 else km)
         }.maxByOrNull { it.third }
         val labels = mapOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen")
-        val nights = sleep?.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        val nights = sleep?.optJSONArray("nights")?.let { a -> a.objects() }.orEmpty()
             .filter { n -> runCatching { LocalDate.parse(n.optString("date")) }.getOrNull()?.let { !it.isBefore(start) && !it.isAfter(end) } == true }
         val sleepAvg = nights.mapNotNull { it.optDouble("asleep_min").takeIf { v -> !v.isNaN() } }.takeIf { it.isNotEmpty() }?.average()
         val today = LocalDate.now()

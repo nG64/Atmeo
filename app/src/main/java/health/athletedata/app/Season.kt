@@ -115,7 +115,7 @@ data class Season(
          */
         fun parseGoal(context: JSONObject?): Goal {
             val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: JSONArray()
-            val text = (0 until files.length()).map { files.getJSONObject(it) }
+            val text = files.objects()
                 .firstOrNull { it.optString("slug") == "goals" }?.optString("content").orEmpty()
             val race = Regex("""A-race:\s*([^(\n]+?)\s*\(([^)]*)\)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
                 ?: Regex("""A-race:\s*([^\n]+?)\s*-\s*(\d{4}-\d{2}-\d{2})""").find(text)
@@ -129,7 +129,7 @@ data class Season(
             val memo = memo0.copy(goalHours = gh)
             // Strukturierte Ziele (Rennen mit Priorität A/B/C)
             val arr = context?.optJSONArray("goals") ?: return memo
-            val races = (0 until arr.length()).map { arr.getJSONObject(it) }
+            val races = arr.objects()
                 .filter { it.optString("goal_type") == "race" }
                 .mapNotNull { o ->
                     val d = runCatching { LocalDate.parse(o.optString("race_date")) }.getOrNull() ?: return@mapNotNull null
@@ -157,7 +157,7 @@ data class Season(
 
         fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> {
             val arr = plan?.optJSONArray("sessions") ?: return emptyMap()
-            return (0 until arr.length()).map { arr.getJSONObject(it) }
+            return arr.objects()
                 .filter { it.optString("sport") != "Rest" && it.has("targetLoad") && !it.isNull("targetLoad") }
                 .mapNotNull { s -> runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()?.let { it to s.optDouble("targetLoad") } }
                 .groupBy { monday(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }

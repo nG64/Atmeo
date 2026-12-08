@@ -1,5 +1,7 @@
 package health.athletedata.app.widget
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -65,7 +67,7 @@ object CountdownDataSource {
         val target = ovTarget.replace(',', '.').toDoubleOrNull() ?: goal.targetCtl
         val history = cache.get("history")?.first?.let { runCatching { JSONObject(it) }.getOrNull() }
         val rows = history?.optJSONArray("rows")
-        val ctl = (0 until (rows?.length() ?: 0)).map { rows!!.getJSONObject(it) }
+        val ctl = rows.objects()
             .filter { !it.isNull("ctl") }.maxByOrNull { it.optString("date") }?.optDouble("ctl")?.takeIf { !it.isNaN() }
         val start = prefs.getString("season_start", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: Season.monday(today)
         val phase = Season.phases(date, start).firstOrNull { !today.isBefore(it.start) && !today.isAfter(it.end) }?.phase?.title

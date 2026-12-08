@@ -36,7 +36,7 @@ object Milestones {
     /** Leistungs-Bestwerte: Werte der letzten 90 Tage, die so gut sind wie das ganze Jahr. */
     fun powerBests(curves: JSONObject?): List<Milestone> {
         fun pts(k: String) = curves?.optJSONObject(k)?.optJSONArray("points")?.let { a ->
-            (0 until a.length()).map { a.getJSONObject(it) }.associate { it.optInt("durationSec") to it.optDouble("bestValue") }
+            a.objects().associate { it.optInt("durationSec") to it.optDouble("bestValue") }
         }.orEmpty()
         val p90 = pts("power90"); val p365 = pts("power365")
         val keys = listOf(300, 1200, 3600, 5400)

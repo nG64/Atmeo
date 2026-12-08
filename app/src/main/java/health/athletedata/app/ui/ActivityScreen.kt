@@ -1,5 +1,9 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+import health.athletedata.app.strings
+import health.athletedata.app.range
+
 import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -205,8 +209,8 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         hrZones = hr, powerZones = pw, feel = feel,
         footer = t("getrackt mit atmeo", "tracked with atmeo") + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
         extras = a.optJSONArray("strengthExercises")?.let { arr ->
-            (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { e ->
-                val sets = e.optJSONArray("sets")?.let { s -> (0 until s.length()).map { s.getJSONObject(it) } }.orEmpty()
+            arr.objects().mapNotNull { e ->
+                val sets = e.optJSONArray("sets")?.let { s -> s.objects() }.orEmpty()
                     .filter { it.optString("type") != "warmup" }
                 if (sets.isEmpty()) return@mapNotNull null
                 val reps = sets.map { it.optInt("reps") }.filter { it > 0 }
@@ -340,7 +344,7 @@ fun ActivityContent(
             DarkCard {
                 Caps(t("Beste Leistung", "Best power"), info = Info.BEST_POWER)
                 Spacer(Modifier.height(10.dp))
-                val items = (0 until arr.length()).map { arr.getJSONObject(it) }
+                val items = arr.objects()
                 items.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         row.forEach { p ->
@@ -392,7 +396,7 @@ private fun StrengthCard(ex: JSONArray) {
     DarkCard {
         Caps(t("Übungen", "Exercises"))
         for (i in 0 until ex.length()) {
-            val e = ex.getJSONObject(i)
+            val e = ex.optJSONObject(i) ?: continue
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -403,7 +407,7 @@ private fun StrengthCard(ex: JSONArray) {
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (j in 0 until sets.length()) {
-                    val s = sets.getJSONObject(j)
+                    val s = sets.optJSONObject(j) ?: continue
                     val warm = s.str("type") == "warmup"
                     val w = s.num("weightKg")
                     val txt = "${s.num("reps").fmt()}" + (w?.let { " × ${it.fmt(if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "")

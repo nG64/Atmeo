@@ -98,8 +98,9 @@ class McpClient(
             val result = rpc("tools/list", params)
             val arr = result.optJSONArray("tools") ?: JSONArray()
             for (i in 0 until arr.length()) {
-                val t = arr.getJSONObject(i)
-                out += ToolInfo(t.getString("name"), t.optString("description"), t.optJSONObject("inputSchema"))
+                val t = arr.optJSONObject(i) ?: continue
+                val n = t.optString("name").takeIf { it.isNotBlank() } ?: continue
+                out += ToolInfo(n, t.optString("description"), t.optJSONObject("inputSchema"))
             }
             cursor = result.optString("nextCursor").takeIf { it.isNotBlank() }
         } while (cursor != null)
@@ -114,7 +115,7 @@ class McpClient(
         val content = result.optJSONArray("content") ?: JSONArray()
         val text = buildString {
             for (i in 0 until content.length()) {
-                val c = content.getJSONObject(i)
+                val c = content.optJSONObject(i) ?: continue
                 if (c.optString("type") == "text") {
                     if (isNotEmpty()) append("\n")
                     append(c.optString("text"))

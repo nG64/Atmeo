@@ -11,7 +11,7 @@ object Greeting {
     /** Vorname aus dem Coach-Gedächtnis ("- Name: Alex"). */
     fun name(context: JSONObject?): String? {
         val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: return null
-        val text = (0 until files.length()).map { files.getJSONObject(it) }
+        val text = files.objects()
             .firstOrNull { it.optString("slug") == "personal" }?.optString("content") ?: return null
         return Regex("Name:\\s*([^\\n,]+)").find(text)?.groupValues?.get(1)?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
     }
@@ -55,7 +55,7 @@ object Greeting {
     /** Satz zum Tag aus dem Plan für [today] (und morgen, falls heute schon alles erledigt ist). */
     fun sentence(plan: JSONObject?, today: LocalDate, now: Now?, hour: Int): String {
         val arr = plan?.optJSONArray("sessions")
-        val all = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+        val all = arr.objects()
         val todays = all.filter { it.optString("date") == today.toString() && !isRest(it) }
         val open = todays.filterNot { done(it) }
         val tomorrow = all.filter { it.optString("date") == today.plusDays(1).toString() && !isRest(it) }
