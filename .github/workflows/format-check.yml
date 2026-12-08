@@ -1,0 +1,23 @@
+name: Format-Check athletedata
+
+# Prüft täglich (und vor jedem Release), ob athletedata die Daten noch im Format liefert, das atmeo liest.
+# Gibt nur den Aufbau aus, keine Inhalte. Schlägt fehl → GitHub schickt eine E-Mail.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      ATHLETEDATA_API_KEY:
+        required: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Formate prüfen
+        env:
+          ATHLETEDATA_API_KEY: ${{ secrets.ATHLETEDATA_API_KEY }}
+        run: python3 .github/format_check.py
