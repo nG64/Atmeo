@@ -4,7 +4,7 @@ name: Releases veröffentlichen
 # Sind die Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD gesetzt, baut der Workflow die neueste Version
 # selbst und signiert APK und App-Bundle (.aab) mit dem festen atmeo-Schlüssel.
 # Ist das Secret PLAY_SERVICE_ACCOUNT_JSON gesetzt, geht das App-Bundle der neuesten Version danach
-# in den Google-Play-Track PLAY_TRACK (Repository-Variable, Standard: internal).
+# in den Google-Play-Track PLAY_TRACK (Repository-Variable, Standard: internal,alpha).
 on:
   workflow_dispatch:
   push:
@@ -19,8 +19,13 @@ jobs:
   tests:
     uses: ./.github/workflows/tests.yml
 
+  # Und nur, wenn athletedata die Daten noch im erwarteten Format liefert
+  format:
+    uses: ./.github/workflows/format-check.yml
+    secrets: inherit
+
   publish:
-    needs: tests
+    needs: [tests, format]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +68,7 @@ jobs:
       - name: Google Play hochladen
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'internal' }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'internal,alpha' }}
           SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "Kein PLAY_SERVICE_ACCOUNT_JSON – Google Play übersprungen"; exit 0; fi
