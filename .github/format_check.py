@@ -33,7 +33,7 @@ CHECKS = {
     ("google_calendar_get_events", (("time_min", d(0) + "T00:00:00Z"), ("time_max", d(2) + "T00:00:00Z"), ("max_results", 50))): [
         ("items?", {L}), ("items[]", {O, S}), ("events?", {L}), ("events[]", {O, S})],
     ("get_daily_metrics", (("days", 7),)): [("rows", {L}), ("rows[]", {O}), ("rows[].date", {S})],
-    ("get_athlete_context", (("include_metrics", False), ("topics", ["location", "personal"]))): [
+    ("get_athlete_context", (("include_metrics", False), ("topics", ("location", "personal")))): [
         ("memory?", {O}), ("memory.files?", {L}), ("memory.files[]", {O}), ("memory.files[].slug", {S}), ("memory.files[].content?", {S, Z}),
         ("goals?", {L, Z}), ("goals[]", {O}), ("goals[].race_date?", {S, Z}), ("goals[].priority?", {S, Z})],
     ("food_log_get", (("start_date", d(-3)), ("end_date", d(0)))): [("entries?", {L}), ("entries[]", {O})],
@@ -94,7 +94,7 @@ def main():
         rid += 1
         try:
             for attempt in range(2):
-                try: result, sid = rpc("tools/call", {"name": tool, "arguments": dict(args)}, sid, rid); break
+                try: result, sid = rpc("tools/call", {"name": tool, "arguments": {k: list(v) if isinstance(v, tuple) else v for k, v in args}}, sid, rid); break
                 except Exception:
                     if attempt: raise
                     time.sleep(3)
