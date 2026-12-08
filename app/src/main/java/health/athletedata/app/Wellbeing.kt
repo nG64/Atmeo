@@ -35,7 +35,7 @@ object SleepRegularity {
     fun analyze(sleep: JSONObject?, nights: Int = 14): Result? {
         val arr = sleep?.optJSONArray("nights") ?: return null
         val list = (0 until arr.length()).mapNotNull { i ->
-            val o = arr.getJSONObject(i)
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val d = runCatching { LocalDate.parse(o.optString("date")) }.getOrNull() ?: return@mapNotNull null
             val b = minutes(o.optString("bedtime")); val w = minutes(o.optString("wake_time"))
             if (b == null || w == null || w <= b) null else Night(d, b, w)
@@ -74,7 +74,7 @@ object Infection {
      * oder mindestens zwei Werte sind deutlich auffällig (Ruhepuls hoch, HRV niedrig, Atemfrequenz hoch).
      */
     fun check(daily: JSONObject?, today: LocalDate = LocalDate.now()): Warning? {
-        val rows = daily?.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        val rows = daily?.optJSONArray("rows")?.let { a -> a.objects() }.orEmpty()
         val r = rows.filter { it.d("hrv") != null || it.d("restingHr") != null }.maxByOrNull { it.optString("date") } ?: return null
         val date = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return null
         if (date.isBefore(today.minusDays(1))) return null

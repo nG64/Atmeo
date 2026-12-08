@@ -25,7 +25,7 @@ object RaceReport {
     /** Baut den Bericht; null, wenn am Renntag keine passenden Einheiten aufgezeichnet sind. */
     fun build(race: Race, sessions: JSONObject?, estimate: TriEstimate.Result? = null, goalHours: Pair<Double, Double>? = null): Report? {
         val arr = sessions?.optJSONArray("sessions") ?: return null
-        val list = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("date") == race.date.toString() }
+        val list = arr.objects().filter { it.optString("date") == race.date.toString() }
         val multi = list.firstOrNull { it.optString("sport").lowercase() in setOf("triathlon", "multisport") }
         val names = mapOf("swim" to t("Schwimmen", "Swim"), "ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"))
         val legs = listOf("swim", "ride", "run").mapNotNull { k ->
@@ -120,7 +120,7 @@ object RaceReport {
     fun recovery(races: List<Race>, daily: JSONObject?, today: LocalDate = LocalDate.now()): Recovery? {
         val race = races.filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(14)) }.maxByOrNull { it.date } ?: return null
         val arr = daily?.optJSONArray("rows")
-        val rows = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }.sortedBy { it.optString("date") }
+        val rows = arr.objects().sortedBy { it.optString("date") }
         fun JSONObject.d(k: String) = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
         val last = rows.lastOrNull { it.d("hrv") != null || it.d("restingHr") != null }
         val hrvDiff = last?.let { r -> r.d("hrv")?.let { h -> r.d("hrvBaseline60d")?.let { h - it } } }

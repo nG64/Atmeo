@@ -20,4 +20,6 @@ jobs:
       - name: Formate prüfen
         env:
           ATHLETEDATA_API_KEY: ${{ secrets.ATHLETEDATA_API_KEY }}
+          # Vor einem Release blockiert nur ein geändertes Format, kein Secret-Problem
+          FORMAT_SOFT_AUTH: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
         run: python3 .github/format_check.py

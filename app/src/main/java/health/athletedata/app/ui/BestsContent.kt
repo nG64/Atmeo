@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +51,7 @@ private val SwimC = Color(0xFF3FC1E8)
 data class BestPoint(val sec: Int, val v90: Double?, val v365: Double?)
 
 private fun points(c: JSONObject, k90: String, k365: String): List<BestPoint> {
-    fun map(o: JSONObject?) = o?.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    fun map(o: JSONObject?) = o?.optJSONArray("points")?.let { a -> a.objects() }.orEmpty()
         .associate { it.optInt("durationSec") to it.optDouble("bestValue").takeIf { v -> !v.isNaN() && v > 0 } }
     val a = map(c.optJSONObject(k90)); val b = map(c.optJSONObject(k365))
     return (a.keys + b.keys).toSortedSet().map { BestPoint(it, a[it], b[it]) }

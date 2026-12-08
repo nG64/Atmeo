@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,7 +143,7 @@ fun DayPlanCard(calendar: JSONObject?, plan: JSONObject?, pool: Map<Int, Pool.Da
     val events = DayCheck.events(calendar, today)
     val own = events.filterNot { it.plan }
     val arr = plan?.optJSONArray("sessions")
-    val open = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+    val open = arr.objects()
         .filter { it.optString("date") == today.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
     if (open.isEmpty() || (own.isEmpty() && open.none { it.optString("sport").equals("Swim", true) })) return
     val longest = open.maxOf { it.optDouble("targetDurationMin").takeIf { d -> !d.isNaN() } ?: 30.0 }.toLong()
@@ -235,7 +237,7 @@ fun weekly(rows: List<JSONObject>, key: String, from: LocalDate, scale: Double =
 @Composable
 fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today: LocalDate = LocalDate.now(), loading: Boolean = false) {
     val arr = data.optJSONArray("rows")
-    val rows = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+    val rows = arr.objects()
     val from = today.minusMonths(months.toLong())
     val series = listOf(
         TrendSeries("Fitness (CTL)", "", LoadBlue, weekly(rows, "ctl", from), { it.fmt() }, true),

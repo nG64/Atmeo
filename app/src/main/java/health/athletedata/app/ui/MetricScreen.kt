@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -97,7 +99,7 @@ enum class KeyMetric(
 
 fun dailyRows(daily: JSONObject?): List<JSONObject> {
     val arr = daily?.optJSONArray("rows") ?: return emptyList()
-    return (0 until arr.length()).map { arr.getJSONObject(it) }.sortedBy { it.optString("date") }.takeLast(7)
+    return arr.objects().sortedBy { it.optString("date") }.takeLast(7)
 }
 
 @Composable

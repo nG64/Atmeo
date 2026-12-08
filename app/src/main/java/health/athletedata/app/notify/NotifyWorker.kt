@@ -167,6 +167,11 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_protein", today).apply()
             }
         }
+        // 5e. Befinden-Erinnerung (einmal am Abend, nur bei offenen Themen)
+        if (!vacation && s.notes && now.hour >= 20 && prefs.getString("n_last_notes", null) != today) runCatching {
+            NotificationPlanner.notes(health.athletedata.app.Notes.reminder(health.athletedata.app.Notes.load(prefs), LocalDate.now()))?.let { Notifier.show(applicationContext, it) }
+            prefs.edit().putString("n_last_notes", today).apply()
+        }
         // 5d. Verlauf von Zielzeit und Lauf-Prognose einmal am Tag speichern – auch ohne die Saison zu öffnen
         if (prefs.getString("n_last_hist", null) != today) runCatching {
             val race = health.athletedata.app.SeasonHistory.mainRace(prefs)

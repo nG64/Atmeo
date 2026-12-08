@@ -519,4 +519,29 @@ class ScreenshotTest {
             health.athletedata.app.ui.RaceReportCard(rep, RaceReport.advice(rep), "Rennen gestern")
         } }
     }
+
+    @Test fun improvements() {
+        val today = java.time.LocalDate.now()
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0)
+        val ill = listOf(Notes.Note("1", today.minusDays(1).toString(), Notes.Kind.ILL, null, 2, "Halskratzen"))
+        shot("90_heute_befinden_stand") {
+            TodayContent(TodayData(json("readiness.json").put("as_of", today.toString()), json("pmc.json"), sleep.put("date", today.toString()), emptyList()), today = today, hour = 8,
+                notes = health.athletedata.app.ui.NotesUi(ill), savedAt = System.currentTimeMillis() - 3 * 3600_000L)
+        }
+        shot("91_wiedereinstieg") {
+            val c = Notes.comeback(listOf(Notes.Note("a", today.minusDays(5).toString(), Notes.Kind.ILL, null, 3, ""),
+                Notes.Note("b", today.minusDays(3).toString(), Notes.Kind.ILL, null, 2, ""), Notes.Note("c", today.minusDays(1).toString(), Notes.Kind.ILL, null, 0, "")), today)!!
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.ComebackCard(c) }
+        }
+        shot("92_plan_details") {
+            val b = { k: String -> JSONObject().put("kind", k) }
+            val s = JSONObject().put("date", today.toString()).put("sport", "Ride").put("title", "Rad – Tempo-Rampen").put("targetDurationMin", 65)
+                .put("workoutBlocks", JSONObject().put("blocks", org.json.JSONArray(listOf(
+                    b("warmup").put("durationSec", 600).put("targetFtpPct", org.json.JSONArray(listOf(55, 65))),
+                    b("ramp").put("label", "Tempo-Rampe im Sitzen").put("durationSec", 900).put("targetFtpPct", org.json.JSONArray(listOf(65, 92))).put("targetCadence", 65),
+                    b("rest").put("durationSec", 300).put("targetFtpPct", org.json.JSONArray(listOf(50, 60))),
+                    b("cooldown").put("durationSec", 1200).put("targetFtpPct", org.json.JSONArray(listOf(56, 65)))))))
+            health.athletedata.app.ui.PlanSessionContent(s, emptySet(), today)
+        }
+    }
 }

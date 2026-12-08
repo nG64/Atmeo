@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.strings
+
 import health.athletedata.app.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -273,7 +275,7 @@ private fun ToolRow(t: ToolInfo, showApp: Boolean, dimmed: Boolean = false, onCl
 private fun exampleArgs(schema: JSONObject?): String {
     val props = schema?.optJSONObject("properties") ?: return ""
     val required = schema.optJSONArray("required")
-    val req = (0 until (required?.length() ?: 0)).map { required!!.getString(it) }.toSet()
+    val req = required.strings().toSet()
     val o = JSONObject()
     req.forEach { k ->
         val p = props.optJSONObject(k)

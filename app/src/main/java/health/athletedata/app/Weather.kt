@@ -11,7 +11,7 @@ object Weather {
 
     fun place(context: JSONObject?): Place? {
         val files = context?.optJSONObject("memory")?.optJSONArray("files") ?: return null
-        val text = (0 until files.length()).map { files.getJSONObject(it) }
+        val text = files.objects()
             .firstOrNull { it.optString("slug") == "location" }?.optString("content") ?: return null
         val city = Regex("City:\\s*([^\\n]+)").find(text)?.groupValues?.get(1)?.trim()
         val c = Regex("Coordinates:\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)").find(text)
@@ -108,7 +108,7 @@ object Weather {
     fun warning(anomalies: JSONObject?, today: String, days: Int = 2): Warning? {
         val arr = anomalies?.optJSONArray("anomalies") ?: return null
         val cutoff = runCatching { java.time.LocalDate.parse(today).minusDays(days.toLong() - 1).toString() }.getOrNull() ?: return null
-        val bad = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { a ->
+        val bad = arr.objects().filter { a ->
             val m = a.optString("metric"); val dir = a.optString("direction")
             a.optString("date") >= cutoff && Math.abs(a.optDouble("zScore", 0.0)) >= 2.0 &&
                 ((m == "rhr" && dir == "up") || (m != "rhr" && dir == "down"))

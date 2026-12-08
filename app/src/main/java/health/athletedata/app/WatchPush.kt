@@ -31,7 +31,7 @@ object WatchPush {
     /** IDs der Workouts, deren Tag vorbei ist (aus list_workouts_on_watch mit only_past). */
     fun staleIds(list: JSONObject?): List<Pair<String, String>> {
         val arr = list?.optJSONArray("workouts") ?: list?.optJSONArray("items") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }
+        return arr.objects()
             .filter { it.optBoolean("stale", true) }
             .mapNotNull { o -> o.optString("workout_id").takeIf { it.isNotBlank() }?.let { it to o.optString("date") } }
     }

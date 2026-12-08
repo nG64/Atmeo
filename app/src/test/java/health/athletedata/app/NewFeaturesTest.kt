@@ -23,7 +23,7 @@ class NewFeaturesTest {
         steps.forEach { println(" ".repeat(if (it.indent) 4 else 0) + it.text) }
         assertEquals("300 m · Einwärmen · RPE 2–3", steps[0].text)
         assertEquals("8× wiederholen", steps[1].text)
-        assertEquals("50 m · Catch-up / Faustkraul im Wechsel", steps[2].text)
+        assertEquals("50 m · Technik: Catch-up / Faustkraul im Wechsel", steps[2].text)
         assertEquals("20 s · Pause", steps[3].text)
         // 300 + 8×(50 + Pause) + 4×(150 + Pause) + 200 = 1 + 16 + 8 + 1 Abschnitte
         assertEquals(26, Workout.segments(swim).size)

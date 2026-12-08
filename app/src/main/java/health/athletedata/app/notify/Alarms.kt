@@ -1,5 +1,7 @@
 package health.athletedata.app.notify
 
+import health.athletedata.app.objects
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -84,7 +86,7 @@ object Alarms {
         val s = NotifySettings.load(p)
         val today = java.time.LocalDate.now().toString()
         val plan = health.athletedata.app.DiskCache(ctx).get("plan")?.first?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
-        val open = plan?.optJSONArray("sessions")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        val open = plan?.optJSONArray("sessions")?.let { a -> a.objects() }.orEmpty()
             .any { it.optString("date") == today && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
         return Context(s.morning, health.athletedata.app.Bedtime.loadWake(p), p.getString("n_last_morning", null) == today,
             s.morningHour, busyHours(foundHours(p)), open)

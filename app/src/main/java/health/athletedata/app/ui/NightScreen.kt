@@ -201,8 +201,8 @@ private fun Hypnogram(rec: JSONObject) {
     val colors = listOf(StageAwake, StageRem, StageLight, StageDeep)
     val segs = levels.flatMap { (k, lvl) ->
         val arr = map.optJSONArray(k) ?: return@flatMap emptyList()
-        (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
             Seg(lvl, o.optLong("startTimeInSeconds"), o.optLong("endTimeInSeconds"))
         }
     }.sortedBy { it.start }

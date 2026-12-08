@@ -29,7 +29,7 @@ object Hydration {
 
     fun loadEntries(p: SharedPreferences): List<Entry> = runCatching {
         JSONArray(p.getString("drinks", "[]")).let { a ->
-            (0 until a.length()).map { a.getJSONObject(it) }.map { Entry(it.optString("d"), it.optLong("t"), it.optInt("ml"), it.optString("n")) }
+            a.objects().map { Entry(it.optString("d"), it.optLong("t"), it.optInt("ml"), it.optString("n")) }
         }
     }.getOrDefault(emptyList())
 
@@ -44,7 +44,7 @@ object Hydration {
     /** Eigene Größen (z. B. „Lieblingsflasche 650 ml“). */
     fun loadCustom(p: SharedPreferences): List<Size> = runCatching {
         JSONArray(p.getString("drink_sizes", "[]")).let { a ->
-            (0 until a.length()).map { a.getJSONObject(it) }.map { Size("c_" + it.optString("n"), "⭐", it.optString("n"), it.optString("n"), it.optInt("ml")) }
+            a.objects().map { Size("c_" + it.optString("n"), "⭐", it.optString("n"), it.optString("n"), it.optInt("ml")) }
         }
     }.getOrDefault(emptyList())
 

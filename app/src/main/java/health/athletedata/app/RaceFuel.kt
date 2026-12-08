@@ -170,7 +170,7 @@ object RaceFuel {
     fun weighIns(j: JSONObject?): List<Pair<Long, Double>> {
         val a = j?.optJSONArray("measurements") ?: return emptyList()
         return (0 until a.length()).mapNotNull { i ->
-            val o = a.getJSONObject(i)
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
             val kg = o.optDouble("weight_kg").takeIf { !it.isNaN() } ?: return@mapNotNull null
             val t = runCatching { java.time.Instant.parse(o.optString("date")).epochSecond }.getOrNull() ?: return@mapNotNull null
             t to kg

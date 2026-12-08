@@ -25,7 +25,7 @@ object Intervals {
     private fun JSONObject.d(k: String) = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
     private fun JSONObject.band(k: String): Pair<Double, Double>? {
         val a = optJSONArray(k)
-        if (a != null && a.length() >= 2) return a.getDouble(0) to a.getDouble(1)
+        a.range()?.let { return it }
         return d(k)?.let { it to it }
     }
 
@@ -47,7 +47,7 @@ object Intervals {
     fun compare(session: JSONObject?, stream: JSONObject?, ftp: Double?, actualSec: Double?): Result? {
         val blocks = session?.optJSONObject("workoutBlocks")?.optJSONArray("blocks") ?: return null
         val sport = session.optString("sport")
-        val list = (0 until blocks.length()).map { blocks.getJSONObject(it) }
+        val list = blocks.objects()
         val planned = list.sumOf { b ->
             if (b.optString("kind") == "interval") {
                 val w = b.optJSONObject("work") ?: JSONObject(); val r = b.optJSONObject("rest")

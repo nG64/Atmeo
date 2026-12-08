@@ -1,5 +1,7 @@
 package health.athletedata.app.widget
 
+import health.athletedata.app.objects
+
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -57,7 +59,7 @@ object NextSessionSource {
         fun j(k: String) = cache.get(k)?.first?.let { runCatching { JSONObject(it) }.getOrNull() }
         val plan = j("plan_weeks") ?: j("plan")
         val arr = plan?.optJSONArray("sessions")
-        val s = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+        val s = arr.objects()
             .filter { it.optString("sport") != "Rest" && it.optString("status") == "planned" && it.optString("date") >= today.toString() }
             .minByOrNull { it.optString("date") }
         val date = s?.optString("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }

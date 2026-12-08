@@ -82,6 +82,53 @@ object Notes {
             .filter { it.latest.kind != Kind.OTHER || it.latest.date >= today.minusDays(3).toString() }
             .sortedByDescending { it.latest.date }
 
+    /** Hinweis für die Tagesempfehlung, wenn ein offenes Thema (krank, Schmerz, müde) eingetragen ist – sonst null. */
+    fun advice(notes: List<Note>, today: LocalDate): String? {
+        val open = issues(notes, today, 7).filter { !it.resolved && it.latest.kind != Kind.OTHER }
+        val i = open.sortedWith(compareBy<Issue>({ if (it.latest.kind == Kind.ILL) 0 else 1 }, { -it.latest.severity })).firstOrNull() ?: return null
+        val n = i.latest
+        val head = t("${n.kind.emoji} Du hast „${n.label}“ eingetragen (${n.severity} · ${sevWord(n.severity)})",
+            "${n.kind.emoji} You logged “${n.label}” (${n.severity} · ${sevWord(n.severity)})")
+        val tip = when (n.kind) {
+            Kind.ILL -> if (n.severity >= 3) t("heute kein Training – erst gesund werden.", "no training today – get well first.")
+                else t("heute höchstens locker und nur ohne Fieber oder Symptome unterhalb des Halses.", "easy at most today, and only without fever or symptoms below the neck.")
+            Kind.PAIN -> if (n.severity >= 3) t("belaste die Stelle heute nicht – lieber eine andere Sportart oder Pause.", "don't load it today – pick another sport or rest.")
+                else t("locker ist okay, solange der Schmerz dabei nicht zunimmt.", "easy is fine as long as the pain doesn't increase.")
+            else -> if (n.severity >= 4) t("heute Pause oder nur sehr locker.", "rest today or keep it very easy.")
+                else t("nimm Intensität raus, wenn es sich schwer anfühlt.", "drop the intensity if it feels hard.")
+        }
+        return "$head – $tip"
+    }
+
+    /** Wiedereinstieg nach „wieder gut“ bei Krankheit. */
+    data class Comeback(val day: Int, val of: Int, val sickDays: Int, val phase: Int)
+
+    /** Läuft gerade ein Wiedereinstieg? Dauer: Krankheitstage + 2, mindestens 3, höchstens 7 Tage. */
+    fun comeback(notes: List<Note>, today: LocalDate): Comeback? {
+        val ill = dedupe(notes).filter { it.kind == Kind.ILL }.sortedWith(newest.reversed())
+        val well = ill.firstOrNull()?.takeIf { it.severity == 0 } ?: return null
+        val sick = ill.drop(1).takeWhile { it.severity > 0 }
+        if (sick.isEmpty()) return null
+        val wellDate = runCatching { LocalDate.parse(well.date) }.getOrNull() ?: return null
+        val first = runCatching { LocalDate.parse(sick.last().date) }.getOrNull() ?: return null
+        val sickDays = java.time.temporal.ChronoUnit.DAYS.between(first, wellDate).toInt().coerceAtLeast(1)
+        val of = (sickDays + 2).coerceIn(3, 7)
+        val day = java.time.temporal.ChronoUnit.DAYS.between(wellDate, today).toInt() + 1
+        if (day < 1 || day > of) return null
+        val phase = when { day * 3 <= of -> 1; day * 3 <= of * 2 -> 2; else -> 3 }
+        return Comeback(day, of, sickDays, phase)
+    }
+
+    fun comebackText(c: Comeback): String = when (c.phase) {
+        1 -> t("Nur locker (Zone 1–2), höchstens 30–45 Minuten. Fühlt es sich schwer an: abbrechen.", "Easy only (zone 1–2), 30–45 minutes at most. If it feels hard: stop.")
+        2 -> t("Umfang langsam steigern, noch keine Intervalle.", "Build volume gradually, no intervals yet.")
+        else -> t("Normale Einheiten sind okay. Intensität erst, wenn sich Ruhepuls und HRV normal anfühlen.", "Normal sessions are fine. Add intensity only once resting HR and HRV look normal.")
+    }
+
+    /** Themen, die heute noch nicht aktualisiert wurden – für die Abend-Erinnerung. */
+    fun reminder(notes: List<Note>, today: LocalDate): List<Issue> =
+        issues(notes, today, 7).filter { !it.resolved && it.latest.kind != Kind.OTHER && it.latest.date != today.toString() }
+
     /** Text für coaching_note_create – sachlich, mit Datum, Stärke und Verlauf. */
     fun coachingArgs(n: Note, previous: Note?): JSONObject {
         val what = when (n.kind) {

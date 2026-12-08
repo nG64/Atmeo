@@ -103,7 +103,6 @@ class Demo(
     private val offset get() = ChronoUnit.DAYS.between(ANCHOR, today())
     private fun file(name: String, anchor: LocalDate = ANCHOR) = shift(read(name), ChronoUnit.DAYS.between(anchor, today()))
     private fun obj(name: String, anchor: LocalDate = ANCHOR) = JSONObject(file(name, anchor))
-    private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun JSONObject.date(key: String) = optString(key).takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 
     fun toolNames(): List<String> = read("tools.txt").trim().split(Regex("\\s+"))

@@ -26,7 +26,7 @@ object YearRecap {
 
     /** Wochen aus beiden Abfragen (das Jahr passt nicht in eine Antwort), ohne Doppelte. */
     fun weeks(vararg summaries: JSONObject?): List<JSONObject> = summaries.flatMap { s ->
-        s?.optJSONArray("weekly_volume")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        s?.optJSONArray("weekly_volume")?.let { a -> a.objects() }.orEmpty()
     }.distinctBy { it.optString("week") }.sortedBy { it.optString("week") }
 
     fun pages(
@@ -96,7 +96,7 @@ object YearRecap {
         }
 
         // Bestwerte aus Rad-, Lauf- und Schwimmkurven
-        fun point(o: JSONObject?, sec: Int) = o?.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        fun point(o: JSONObject?, sec: Int) = o?.optJSONArray("points")?.let { a -> a.objects() }
             ?.firstOrNull { it.optInt("durationSec") == sec }?.d("bestValue")
         val p20 = point(curves?.optJSONObject("power365"), 1200)
         val p60 = point(curves?.optJSONObject("power365"), 3600)
@@ -168,7 +168,7 @@ object YearRecap {
         }.firstOrNull()
         val best = weeks(older, summary).maxByOrNull { it.d("hours") ?: 0.0 }?.d("hours")
         val win = summary.optJSONObject("pmc")?.optJSONObject("window")
-        val p20 = curves?.optJSONObject("power365")?.optJSONArray("points")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        val p20 = curves?.optJSONObject("power365")?.optJSONArray("points")?.let { a -> a.objects() }
             ?.firstOrNull { it.optInt("durationSec") == 1200 }?.d("bestValue")
         val w = summary.optJSONObject("wellness")
         return YearShare(year, tot.d("hours") ?: 0.0, tot.optInt("sessions"), tot.d("hours_per_week"), sports, km, months,

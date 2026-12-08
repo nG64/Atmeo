@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.objects
+
 import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -128,7 +130,7 @@ private fun durLabel(sec: Int) = when {
 
 private fun pointsOf(o: JSONObject?): Map<Int, JSONObject> {
     val arr = o?.optJSONArray("points") ?: return emptyMap()
-    return (0 until arr.length()).map { arr.getJSONObject(it) }.associateBy { it.optInt("durationSec") }
+    return arr.objects().associateBy { it.optInt("durationSec") }
 }
 
 private fun paceText(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(Math.round(sec % 60).toInt().coerceAtMost(59))} /km"

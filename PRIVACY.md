@@ -21,7 +21,7 @@ Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Noti
 Nur wenn du in den Einstellungen „Exportieren“ wählst: Die App schreibt deine eigenen Eingaben (z. B. Favoriten, Packliste, Schwimmzeiten, Benachrichtigungs-Einstellungen) in eine Datei an einem Ort, den du auswählst. Der API-Key ist nicht enthalten. Was mit der Datei passiert, bestimmst du.
 
 6. Absturzberichte
-Nur wenn du sie in den Einstellungen einschaltest: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du den Bericht teilst.
+Standardmäßig an, in den Einstellungen abschaltbar: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy – keine Trainings- oder Gesundheitsdaten. Beim nächsten Start fragt die App, ob du den Bericht teilen möchtest. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du ihn teilst.
 
 7. Berechtigungen
 Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy).
@@ -60,7 +60,7 @@ Only when you trigger it: session ratings (feel, effort), notes with “Send to 
 Only if you choose “Export” in Settings: the app writes your own entries (e.g. favourites, packing list, swim times, notification settings) to a file at a place you choose. The API key is not included. What happens to the file is up to you.
 
 6. Crash reports
-Only if you switch them on in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone. Nothing is sent automatically – you decide whether and with whom to share it.
+On by default, can be switched off in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone – no training or health data. On the next start the app asks whether you want to share the report. Nothing is sent automatically – you decide whether and with whom to share it.
 
 7. Permissions
 Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone).

@@ -17,7 +17,7 @@ object Workout {
     private fun JSONObject.d(k: String) = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
     private fun JSONObject.band(k: String): Pair<Double, Double>? {
         val a = optJSONArray(k)
-        if (a != null && a.length() >= 2) return a.getDouble(0) to a.getDouble(1)
+        a.range()?.let { return it }
         return d(k)?.let { it to it }
     }
 
@@ -54,7 +54,7 @@ object Workout {
 
     private fun blocks(session: JSONObject): List<JSONObject> {
         val arr = session.optJSONObject("workoutBlocks")?.optJSONArray("blocks") ?: JSONArray()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }
+        return arr.objects()
     }
 
     fun isStrength(session: JSONObject) = blocks(session).any { it.optString("kind") == "strength" }
@@ -95,12 +95,14 @@ object Workout {
 
     private fun pace(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(sec.toInt() % 60)}"
 
-    private fun target(b: JSONObject): String? {
+    private fun target(b: JSONObject, sport: String = ""): String? {
         b.d("targetHrZone")?.let { return t("Pulszone ${it.toInt()}", "HR zone ${it.toInt()}") }
         b.band("targetRpe")?.let { (lo, hi) -> return if (lo == hi) "RPE ${lo.toInt()}" else "RPE ${lo.toInt()}–${hi.toInt()}" }
         b.band("targetFtpPct")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} % FTP" }
         b.band("targetPowerWatts")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} W" }
-        b.band("targetPaceSecPerKm")?.let { (lo, hi) -> return "${pace(lo)}–${pace(hi)} /km" }
+        b.band("targetPaceSecPerKm")?.let { (lo, hi) ->
+            return if (sport.equals("swim", true)) "${pace(lo / 10)}–${pace(hi / 10)} /100 m" else "${pace(lo)}–${pace(hi)} /km"
+        }
         b.band("targetHrBpm")?.let { (lo, hi) -> return "${lo.toInt()}–${hi.toInt()} bpm" }
         if (b.optBoolean("freeEffort")) return t("frei", "free")
         return null
@@ -109,14 +111,24 @@ object Workout {
     private val kindDe get() = mapOf("warmup" to t("Einwärmen", "Warm-up"), "cooldown" to t("Ausklang", "Cool-down"), "steady" to t("Gleichmäßig", "Steady"), "rest" to t("Pause", "Rest"), "ramp" to t("Steigerung", "Build"))
     private val strokeDe get() = mapOf("freestyle" to t("Kraul", "Freestyle"), "backstroke" to t("Rücken", "Backstroke"), "breaststroke" to t("Brust", "Breaststroke"), "butterfly" to t("Delfin", "Butterfly"), "drill" to t("Technik", "Drill"), "mixed" to t("gemischt", "mixed"), "im" to t("Lagen", "IM"))
 
-    private fun stepText(b: JSONObject): String {
-        val name = b.optString("label").takeIf { it.isNotBlank() }
-            ?: b.optString("swimStroke").takeIf { it.isNotBlank() }?.let { strokeDe[it] }
-            ?: kindDe[b.optString("kind")] ?: b.optString("kind")
-        return listOfNotNull(extent(b), name, target(b)).joinToString(" · ")
+    /** Trittfrequenz (Rad, rpm) bzw. Schrittfrequenz (Laufen, spm). */
+    private fun cadence(b: JSONObject, sport: String): String? {
+        val (lo, hi) = b.band("targetCadence") ?: return null
+        val unit = if (sport.equals("run", true)) "spm" else "rpm"
+        return if (lo == hi) "${lo.toInt()} $unit" else "${lo.toInt()}–${hi.toInt()} $unit"
+    }
+
+    private fun stepText(b: JSONObject, sport: String = ""): String {
+        val label = b.optString("label").takeIf { it.isNotBlank() }
+        val stroke = b.optString("swimStroke").takeIf { it.isNotBlank() }?.let { strokeDe[it] ?: it }
+        val name = label ?: stroke ?: kindDe[b.optString("kind")] ?: b.optString("kind")
+        // Technik-Übung mit eigenem Namen: „Technik“ davor, damit klar ist, dass es kein normales Kraul ist
+        val shown = if (label != null && b.optString("swimStroke") == "drill") "${t("Technik", "Drill")}: $label" else name
+        return listOfNotNull(extent(b), shown, target(b, sport), cadence(b, sport)).joinToString(" · ")
     }
 
     fun steps(session: JSONObject): List<Step> {
+        val sport = session.optString("sport")
         val out = mutableListOf<Step>()
         blocks(session).forEach { b ->
             when (b.optString("kind")) {
@@ -124,10 +136,10 @@ object Workout {
                 "interval" -> {
                     val label = b.optString("label").takeIf { it.isNotBlank() }
                     out += Step(t("${b.optInt("repeats", 1)}× wiederholen", "Repeat ${b.optInt("repeats", 1)}×") + (label?.let { " – $it" } ?: ""), -1)
-                    b.optJSONObject("work")?.let { out += Step(stepText(it), intensity(it), indent = true) }
-                    b.optJSONObject("rest")?.let { out += Step(stepText(it), 0, indent = true) }
+                    b.optJSONObject("work")?.let { out += Step(stepText(it, sport), intensity(it), indent = true) }
+                    b.optJSONObject("rest")?.let { out += Step(stepText(it, sport), 0, indent = true) }
                 }
-                else -> out += Step(stepText(b), intensity(b))
+                else -> out += Step(stepText(b, sport), intensity(b))
             }
         }
         return out
@@ -140,7 +152,9 @@ object Workout {
         blocks(session).filter { it.optString("kind") == "strength" }.forEach { b ->
             val name = b.optString("exerciseName").ifBlank { b.optString("exerciseCategory") }
             val sets = b.optInt("sets", 1)
-            val what = b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
+            // Wiederholungsbereich („8–12“) statt nur der Untergrenze, wenn der Plan einen vorgibt
+            val what = b.optJSONArray("repRange").range()?.takeIf { it.first != it.second }?.let { "${it.first.toInt()}–${it.second.toInt()}" }
+                ?: b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
             val w = b.d("weightKg")?.let { " × ${it.toString().removeSuffix(".0").replace('.', ',')} kg" } ?: ""
             val txt = (if (sets > 1) "$sets×" else "") + what + w
             if (out.lastOrNull()?.first == name) out.last().second += txt else out += name to mutableListOf(txt)
