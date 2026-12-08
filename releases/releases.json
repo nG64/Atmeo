@@ -2,6 +2,32 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.25.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Befinden in der Empfehlung, Wiedereinstieg, Absturz-Schutz",
+   "changes": [
+    "Hinweis in der Empfehlung, wenn „Krank“, Schmerz oder „Müde“ eingetragen ist",
+    "Neue Karte „Wiedereinstieg nach Krankheit“ mit Tagen und Tipps",
+    "Befinden-Erinnerung am Abend, solange ein Thema offen ist",
+    "„Stand: heute 07:12“, wenn athletedata nicht erreichbar ist",
+    "Plan: Trittfrequenz, Schwimm-Tempo pro 100 m, Technik-Übungen, Wiederholungsbereich",
+    "Absturz-Schutz beim Start und Absturzbericht beim nächsten Öffnen",
+    "Robustere Verarbeitung der Daten"
+   ],
+   "title_en": "How you feel in the advice, return after illness, crash guard",
+   "changes_en": [
+    "Hint in the recommendation when “Ill”, pain or “Tired” is logged",
+    "New “Returning after illness” card with days and tips",
+    "Evening how-you-feel reminder while a topic is open",
+    "“As of today 07:12” when athletedata can't be reached",
+    "Plan: cadence, swim pace per 100 m, drills, rep ranges",
+    "Crash guard on start and crash report on next launch",
+    "More robust data handling"
+   ]
+  },
+  {
    "version": "3.24.2",
    "name": "atmeo",
    "commit": null,
