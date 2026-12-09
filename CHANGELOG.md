@@ -2,6 +2,16 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.29.0 – Teilen mit transparentem Hintergrund
+
+- Einheit teilen: neue Auswahl Karte · Overlay · Leiste · Sticker mit Vorschau
+- Overlay, Leiste und Sticker haben einen durchsichtigen Hintergrund – zum Drüberlegen über ein eigenes Foto oder Video (z. B. als Sticker in der Instagram-Story)
+- Overlay: Strecke und Werte untereinander in der Mitte · Leiste: große Distanz und drei Werte unten · Sticker: kleine Glas-Karte, auf jedem Foto lesbar
+- „Dunkle Schrift“ für helle Fotos (Schnee, Strand)
+- Neuer Knopf „Speichern“: legt das Bild als PNG unter Bilder/atmeo ab (ab Android 10)
+- Wochenrückblick teilen: zusätzlich Woche als Overlay und als Sticker
+- Teilen geht jetzt auch bei Einheiten ohne GPS über den Dialog mit Vorschau
+
 ## 3.28.1 – Sicherheits-Update
 
 - API-Key wird jetzt verschlüsselt gespeichert (Schlüssel im Android-Keystore, lässt sich nicht vom Gerät kopieren); bestehende Keys werden beim ersten Start automatisch umgestellt

@@ -791,6 +791,27 @@ object Share {
         return lines
     }
 
+    /** Galerie-Speichern geht ohne Berechtigung erst ab Android 10. */
+    val canSave: Boolean get() = android.os.Build.VERSION.SDK_INT >= 29
+
+    /** Legt das Bild als PNG (mit Transparenz) unter Bilder/atmeo ab. */
+    fun saveToGallery(ctx: Context, bmp: Bitmap): Boolean {
+        if (!canSave) return false
+        val r = ctx.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "atmeo-${System.currentTimeMillis()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/atmeo")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        return runCatching {
+            r.openOutputStream(uri)!!.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            r.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            true
+        }.getOrElse { r.delete(uri, null, null); false }
+    }
+
     /** Speichert das Bild und öffnet den Android-Teilen-Dialog. */
     fun share(ctx: Context, bmp: Bitmap) {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
