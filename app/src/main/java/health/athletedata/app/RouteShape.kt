@@ -15,7 +15,7 @@ import kotlin.math.sqrt
 object RouteShape {
     data class Point(val lat: Double, val lng: Double)
 
-    /** Liest „pos51.57465,6.90568“ aus den Zeilen des Streams. */
+    /** Liest „pos50.10000,8.20000“ aus den Zeilen des Streams. */
     fun parse(stream: JSONObject?): List<Point> {
         val arr = stream?.optJSONObject("stream")?.optJSONArray("samples") ?: return emptyList()
         val re = Regex("pos(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)")

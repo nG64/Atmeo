@@ -47,17 +47,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Signiert bauen (APK und App-Bundle)
+      - name: Signiert bauen (GitHub-APK und Play-App-Bundle)
         if: steps.key.outputs.signed == 'true'
         env:
           ATMEO_KEYSTORE: ${{ runner.temp }}/atmeo.jks
           ATMEO_KEYSTORE_PASSWORD: ${{ secrets.ATMEO_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon -q
+          # APK für GitHub (mit Selbst-Update), App-Bundle für Google Play (Updates über Play)
+          ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon -q
           mkdir -p "$RUNNER_TEMP/out"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/app.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/app.aab"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "$RUNNER_TEMP/out/app.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "$RUNNER_TEMP/out/app.aab"
           rm -f "$RUNNER_TEMP/atmeo.jks"
       - name: Releases mit Changelog und APK anlegen
         run: python3 .github/publish_releases.py
