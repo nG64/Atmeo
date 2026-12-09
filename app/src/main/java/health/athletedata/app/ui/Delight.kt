@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.verticalScroll
 import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -234,7 +235,7 @@ private fun RecapPageView(p: RecapPage, modifier: Modifier = Modifier) {
 fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year: health.athletedata.app.YearShare? = null, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    data class Option(val title: String, val sub: String, val render: (android.content.Context) -> android.graphics.Bitmap)
+    data class Option(val title: String, val sub: String, val transparent: Boolean = false, val render: (android.content.Context) -> android.graphics.Bitmap)
     val options = buildList {
         add(Option(t("Diese Karte", "This card"), page.kicker) { Share.page(it, page, week) })
         if (week != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
@@ -244,6 +245,11 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
                 health.athletedata.app.WeekStyle.COMPACT -> t("Sechs Kennzahlen", "Six key figures")
             }) { Share.week(it, week, st) })
         }
+        if (week != null) listOf(health.athletedata.app.OverlayStyle.STACK, health.athletedata.app.OverlayStyle.STICKER).forEach { st ->
+            add(Option(t("Woche · ${st.title}", "Week · ${st.title}"), t("Durchsichtig, für Foto/Video", "Transparent, for photo/video"), transparent = true) {
+                Share.overlay(it, health.athletedata.app.OverlayData.of(week), st)
+            })
+        }
         if (year != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
             add(Option(t("Jahr · ${st.title}", "Year · ${st.title}"), when (st) {
                 health.athletedata.app.WeekStyle.DASHBOARD -> t("Monate, Sportarten, Highlights", "Months, sports, highlights")
@@ -252,8 +258,24 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
             }) { Share.year(it, year, st) })
         }
     }
+    var chosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Option?>(null) }
+    chosen?.let { o ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { chosen = null }) {
+            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
+                Text(o.title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                SharePreview(o.title, true, Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally), o.render)
+                Spacer(Modifier.height(8.dp))
+                Text(t("Hintergrund durchsichtig – speichern und z. B. bei Instagram als Sticker über dein Foto oder Video legen.",
+                    "Transparent background – save it and place it as a sticker over your photo or video, e.g. on Instagram."), color = TextSecondary, fontSize = 12.sp)
+                ShareActions(o.render) { chosen = null; onDismiss() }
+            }
+        }
+        return
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)
+            .then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))) {
             Text(t("Was möchtest du teilen?", "What would you like to share?"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             options.chunked(2).forEach { row ->
@@ -264,7 +286,7 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
                             val img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                 runCatching {
                                     val full = o.render(ctx)
-                                    android.graphics.Bitmap.createScaledBitmap(full, 270, 480, true).also { full.recycle() }.let {
+                                    android.graphics.Bitmap.createScaledBitmap(full, 270, full.height * 270 / full.width, true).also { full.recycle() }.let {
                                         it.asImageBitmap()
                                     }
                                 }.getOrNull()
@@ -274,12 +296,13 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                runCatching { Share.share(ctx, o.render(ctx)) }
-                                onDismiss()
+                                if (o.transparent) chosen = o
+                                else { runCatching { Share.share(ctx, o.render(ctx)) }; onDismiss() }
                             }.padding(4.dp),
                         ) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
-                                preview.value?.let { androidx.compose.foundation.Image(it, o.title, Modifier.fillMaxSize()) }
+                            Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp)).background(CardBg2)
+                                .then(if (o.transparent) Modifier.checker() else Modifier), contentAlignment = Alignment.Center) {
+                                preview.value?.let { androidx.compose.foundation.Image(it, o.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
                                     ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
                             }
                             Spacer(Modifier.height(6.dp))

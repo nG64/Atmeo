@@ -8,6 +8,7 @@ import health.athletedata.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
@@ -68,14 +69,14 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
                 val a = json.optJSONObject("activity")
                 val gps = a?.num("startLat") != null
                 IconButton(onClick = {
-                    if (gps) { vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec")); sharing = true }
-                    else runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, activityShareCard(json))) }
+                    if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                    sharing = true
                 }) {
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
                 if (sharing) {
                     val routes by vm.routeShapes.collectAsState()
-                    ActivityShareDialog(json, routes[id]) { sharing = false }
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList()) { sharing = false }
                 }
             }
         }
@@ -100,38 +101,38 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     }
 }
 
-/** Teilen mit Vorschau: Strecke zeigen und Start/Ziel ausblenden (Schutz der Wohnadresse). */
+/** Teilen mit Vorschau: Stil (Karte oder Overlay), Strecke zeigen und Start/Ziel ausblenden (Schutz der Wohnadresse). */
 @Composable
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var hide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var style by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
+    var dark by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val loading = route == null
     val card = androidx.compose.runtime.remember(json, route, show, hide) {
         val pts = route?.let { if (hide) health.athletedata.app.RouteShape.trim(it) else it }?.takeIf { show && it.size >= 2 }
         activityShareCard(json).copy(route = pts)
     }
-    val preview = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(card) {
-        preview.value = null
-        val img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching {
-                val full = health.athletedata.app.Share.activity(ctx, card)
-                android.graphics.Bitmap.createScaledBitmap(full, 360, 640, true).also { full.recycle() }.asImageBitmap()
-            }.getOrNull()
-        }
-        preview.value = img
+    val render: (android.content.Context) -> android.graphics.Bitmap = { c ->
+        if (style == health.athletedata.app.OverlayStyle.CARD) health.athletedata.app.Share.activity(c, card)
+        else health.athletedata.app.Share.overlay(c, health.athletedata.app.OverlayData.of(card), style, dark)
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
+        Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Text(t("Einheit teilen", "Share session"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.62f).aspectRatio(9f / 16f).align(Alignment.CenterHorizontally)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
-                preview.value?.let { androidx.compose.foundation.Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize()) }
-                    ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
+            Spacer(Modifier.height(10.dp))
+            StylePicker(style) { style = it }
+            Spacer(Modifier.height(10.dp))
+            SharePreview(listOf(card, style, dark), style.transparent, Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally), render)
+            Spacer(Modifier.height(10.dp))
+            if (style.transparent) {
+                Text(style.sub + t(" · Hintergrund durchsichtig – über dein Foto oder Video legen.", " · transparent background – place it over your photo or video."),
+                    color = TextSecondary, fontSize = 12.sp)
+                if (style != health.athletedata.app.OverlayStyle.STICKER)
+                    ShareSwitch(t("Dunkle Schrift", "Dark text"), t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), dark) { dark = it }
             }
-            Spacer(Modifier.height(12.dp))
             when {
                 loading -> Text(t("Strecke wird geladen …", "Loading route …"), color = TextSecondary, fontSize = 13.sp)
                 route.isEmpty() -> Text(t("Für diese Einheit gibt es keine GPS-Spur.", "There is no GPS track for this session."), color = TextSecondary, fontSize = 13.sp)
@@ -141,13 +142,78 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
                         t("Die ersten und letzten 500 m fehlen, damit niemand deine Adresse sieht.", "The first and last 500 m are left out so nobody sees your address."), hide) { hide = it }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
-                androidx.compose.material3.TextButton(onClick = {
-                    runCatching { health.athletedata.app.Share.share(ctx, health.athletedata.app.Share.activity(ctx, card)) }; onDismiss()
-                }) { Text(t("Teilen", "Share"), color = RecGreen, fontWeight = FontWeight.Bold) }
-            }
+            ShareActions(render, onDismiss)
         }
+    }
+}
+
+/** Auswahl Karte · Overlay · Leiste · Sticker. */
+@Composable
+private fun StylePicker(selected: health.athletedata.app.OverlayStyle, onSelect: (health.athletedata.app.OverlayStyle) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        health.athletedata.app.OverlayStyle.entries.forEach { s ->
+            val on = s == selected
+            Text(s.title, color = if (on) OnText else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
+                modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(if (on) RecGreen else CardBg2).clickable { onSelect(s) }.padding(vertical = 8.dp))
+        }
+    }
+}
+
+/** Vorschau eines Teilen-Bildes; durchsichtige Bilder auf Schachbrett, Seitenverhältnis bleibt erhalten. */
+@Composable
+fun SharePreview(key: Any, transparent: Boolean, modifier: Modifier, render: (android.content.Context) -> android.graphics.Bitmap) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val preview = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        preview.value = null
+        preview.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                val full = render(ctx)
+                val w = 360; val h = full.height * w / full.width
+                android.graphics.Bitmap.createScaledBitmap(full, w, h, true).also { full.recycle() }.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    androidx.compose.foundation.layout.Box(modifier.aspectRatio(9f / 16f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+        .background(CardBg2).then(if (transparent) Modifier.checker() else Modifier), contentAlignment = Alignment.Center) {
+        preview.value?.let { androidx.compose.foundation.Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
+            ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
+    }
+}
+
+/** Schachbrett-Muster als Zeichen für „durchsichtig“. */
+fun Modifier.checker(): Modifier = drawBehind {
+    val s = 10.dp.toPx()
+    val a = androidx.compose.ui.graphics.Color(0xFF3A3F47); val b = androidx.compose.ui.graphics.Color(0xFF2A2E34)
+    var y = 0f; var row = 0
+    while (y < size.height) {
+        var x = 0f; var col = 0
+        while (x < size.width) {
+            drawRect(if ((row + col) % 2 == 0) a else b, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(s, s))
+            x += s; col++
+        }
+        y += s; row++
+    }
+}
+
+/** Abbrechen · In Galerie speichern · Teilen. */
+@Composable
+fun ShareActions(render: (android.content.Context) -> android.graphics.Bitmap, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
+        if (health.athletedata.app.Share.canSave) androidx.compose.material3.TextButton(onClick = {
+            val ok = runCatching { health.athletedata.app.Share.saveToGallery(ctx, render(ctx)) }.getOrDefault(false)
+            android.widget.Toast.makeText(ctx, if (ok) t("In der Galerie gespeichert (Bilder/atmeo)", "Saved to gallery (Pictures/atmeo)")
+                else t("Speichern fehlgeschlagen", "Saving failed"), android.widget.Toast.LENGTH_SHORT).show()
+            if (ok) onDismiss()
+        }) { Text(t("Speichern", "Save"), color = TextPrimary) }
+        androidx.compose.material3.TextButton(onClick = {
+            runCatching { health.athletedata.app.Share.share(ctx, render(ctx)) }; onDismiss()
+        }) { Text(t("Teilen", "Share"), color = RecGreen, fontWeight = FontWeight.Bold) }
     }
 }
 
