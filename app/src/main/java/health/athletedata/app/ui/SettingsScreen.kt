@@ -427,8 +427,9 @@ private fun AboutCard() {
             Text(when (val s = us) {
                 health.athletedata.app.UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
                 health.athletedata.app.UpdateState.UpToDate -> t("✓ Aktuell", "✓ Up to date")
-                health.athletedata.app.UpdateState.Unavailable -> if (health.athletedata.app.Flavor.GITHUB) t("GitHub gerade nicht erreichbar", "GitHub not reachable right now")
+                health.athletedata.app.UpdateState.Unavailable -> if (health.athletedata.app.Flavor.GITHUB) t("Keine Verbindung zu GitHub – später nochmal versuchen", "Can't reach GitHub – try again later")
                     else t("Nur bei Installation über Google Play", "Only when installed from Google Play")
+                health.athletedata.app.UpdateState.NoRelease -> t("Keine Version auf GitHub gefunden", "No version found on GitHub")
                 is health.athletedata.app.UpdateState.Available -> s.versionName?.let { t("Version $it verfügbar", "Version $it available") } ?: t("Update verfügbar", "Update available")
                 is health.athletedata.app.UpdateState.Downloading -> t("Wird geladen … ${s.percent} %", "Downloading … ${s.percent} %")
                 health.athletedata.app.UpdateState.Ready -> t("Update geladen", "Update downloaded")

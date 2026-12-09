@@ -11,6 +11,10 @@ data class GithubRelease(val version: String, val apkUrl: String, val size: Long
         const val REPO = "nG64/Atmeo"
         const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
 
+        /** Updates nur per HTTPS direkt aus diesem Repo auf github.com (Weiterleitungen zum GitHub-Speicher sind ok). */
+        fun trustedUrl(url: String): Boolean = url.startsWith("https://github.com/$REPO/releases/download/") ||
+            url.startsWith("https://api.github.com/repos/$REPO/releases/assets/")
+
         /** „v3.25.0“ → [3, 25, 0]; unlesbare Teile zählen als 0. */
         fun parts(v: String) = v.trim().removePrefix("v").split('.', '-').take(3).map { it.toIntOrNull() ?: 0 }.let { it + List(3 - it.size) { 0 } }
         fun code(v: String) = parts(v).let { (a, b, c) -> a * 10_000 + b * 100 + c }

@@ -32,6 +32,7 @@ class McpClient(
 ) {
     /** Merkt sich die Server-Sitzung über App-Starts hinweg, damit nicht jedes Mal neu initialisiert wird. */
     interface SessionStore {
+        /** Sitzungs-ID und Fingerabdruck ([ApiKey.fingerprint]) des Keys, mit dem sie geöffnet wurde. */
         fun load(): Pair<String, String>?
         fun save(sessionId: String?, apiKey: String?)
     }
@@ -67,7 +68,7 @@ class McpClient(
             if (initialized && keyUsedForSession == key) return
             // Gespeicherte Sitzung wiederverwenden (spart zwei Anfragen beim Start).
             sessionStore?.load()?.let { (id, k) ->
-                if (k == key) {
+                if (k == ApiKey.fingerprint(key)) {
                     sessionId = id
                     initialized = true
                     keyUsedForSession = key

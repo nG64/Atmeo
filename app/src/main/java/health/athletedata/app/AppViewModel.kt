@@ -43,7 +43,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("athletedata", Context.MODE_PRIVATE)
     private val cache = DiskCache(app)
 
-    val apiKey = MutableStateFlow(prefs.getString("api_key", "").orEmpty())
+    val apiKey = MutableStateFlow(ApiKey.load(prefs))
 
     /** Demo-Modus: Beispieldaten statt athletedata, nichts wird gesendet oder zwischengespeichert. */
     val demo = MutableStateFlow(prefs.getBoolean(Demo.PREF, false))
@@ -60,7 +60,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun endDemo() {
         Demo.end(prefs)
         demo.value = false
-        onboarded.value = prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank()
+        onboarded.value = prefs.getBoolean("onboarded", false) || ApiKey.isSet(prefs)
     }
 
     private val _today = MutableStateFlow<Load<TodayData>>(Load.Idle)
@@ -110,12 +110,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Einrichtungs-Assistent ----------
 
-    val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || prefs.getString("api_key", "").orEmpty().isNotBlank() || prefs.getBoolean(Demo.PREF, false))
+    val onboarded = MutableStateFlow(prefs.getBoolean("onboarded", false) || ApiKey.isSet(prefs) || prefs.getBoolean(Demo.PREF, false))
     fun finishOnboarding() { prefs.edit().putBoolean("onboarded", true).apply(); onboarded.value = true }
 
     /** Kurze Tour auf „Heute“ nach der Einrichtung – einmalig. */
     /** Bestehende Nutzer sehen die neuen Seiten der Tour einmal nach dem Update. */
-    private val tourUpdate = !prefs.getBoolean("tour_pending", false) && prefs.getString("api_key", "").orEmpty().isNotBlank() && prefs.getInt("tour_v", 0) < TOUR_VERSION
+    private val tourUpdate = !prefs.getBoolean("tour_pending", false) && ApiKey.isSet(prefs) && prefs.getInt("tour_v", 0) < TOUR_VERSION
     val tourPending = MutableStateFlow(prefs.getBoolean("tour_pending", false) || tourUpdate)
     val tourOnlyNew = MutableStateFlow(tourUpdate)
     fun startTour() { prefs.edit().putBoolean("tour_pending", true).apply(); tourOnlyNew.value = false; tourPending.value = true }
@@ -151,7 +151,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveApiKey(key: String) {
-        prefs.edit().putString("api_key", key.trim()).apply()
+        ApiKey.save(prefs, key)
         apiKey.value = key.trim()
         client.reset()
         cache.clear()

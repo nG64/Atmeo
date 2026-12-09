@@ -14,7 +14,7 @@ atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.
 
 ## 3. Welche Daten die App verarbeitet
 
-• Dein API-Key für athletedata – nur auf deinem Handy, im privaten App-Speicher, ohne Backup.
+• Dein API-Key für athletedata – nur auf deinem Handy, verschlüsselt im privaten App-Speicher (Schlüssel im Android-Keystore), ohne Backup.
 
 • Trainings-, Gesundheits-, Schlaf-, Ernährungs- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
 
@@ -66,7 +66,7 @@ atmeo has no server of its own. The app shows data you stored at athletedata.hea
 
 ## 3. Data the app processes
 
-• Your athletedata API key – only on your phone, in private app storage, without backup.
+• Your athletedata API key – only on your phone, encrypted in private app storage (key held in the Android Keystore), without backup.
 
 • Training, health, sleep, nutrition and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
 

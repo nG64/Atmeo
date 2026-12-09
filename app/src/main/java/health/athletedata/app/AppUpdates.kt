@@ -24,6 +24,8 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     /** Nur nach „Nach Updates suchen“: Play nicht erreichbar (z. B. App nicht aus dem Play Store installiert). */
     data object Unavailable : UpdateState
+    /** Nur nach „Nach Updates suchen“ (GitHub-Version): GitHub erreichbar, aber dort liegt keine passende Version. */
+    data object NoRelease : UpdateState
     /** Neue Version. Von GitHub zusätzlich mit Versionsnummer, Titel und kurzem Changelog. */
     data class Available(val versionCode: Int, val versionName: String? = null, val title: String? = null, val notes: List<String> = emptyList()) : UpdateState
     data class Downloading(val percent: Int) : UpdateState
@@ -130,8 +132,13 @@ class AppUpdates private constructor(ctx: Context) {
     private fun checkGithub(manual: Boolean, today: LocalDate) {
         if (manual) _state.value = UpdateState.Checking
         scope.launch {
-            val r = runCatching { fetchLatest() }.getOrNull()
-            if (r == null) { if (manual) _state.value = UpdateState.Unavailable; return@launch }
+            val res = runCatching { fetchLatest() }
+            val r = res.getOrNull()
+            if (r == null) {
+                // Netzfehler → „keine Verbindung“; GitHub hat geantwortet, aber nichts Passendes → „keine Version“
+                if (manual) _state.value = if (res.isFailure) UpdateState.Unavailable else UpdateState.NoRelease
+                return@launch
+            }
             release = r
             val cur = _state.value
             _state.value = when {
@@ -151,7 +158,10 @@ class AppUpdates private constructor(ctx: Context) {
             setRequestProperty("Accept", "application/vnd.github+json"); setRequestProperty("User-Agent", "atmeo-app")
         }
         return try {
-            if (c.responseCode != 200) null else GithubRelease.parse(org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
+            val code = c.responseCode
+            if (code == 404) null
+            else if (code != 200) throw java.io.IOException("HTTP $code")
+            else GithubRelease.parse(org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
         } finally { c.disconnect() }
     }
 
@@ -167,7 +177,7 @@ class AppUpdates private constructor(ctx: Context) {
     }
 
     /** Hinweis aus den Einstellungen wieder ausblenden (z. B. „Aktuell“). */
-    fun clearResult() { if (_state.value == UpdateState.UpToDate || _state.value == UpdateState.Unavailable) _state.value = UpdateState.None }
+    fun clearResult() { if (_state.value == UpdateState.UpToDate || _state.value == UpdateState.Unavailable || _state.value == UpdateState.NoRelease) _state.value = UpdateState.None }
 
     /** Fehlermeldung schließen; die Version bleibt angeboten. */
     fun retry() { release?.let { _state.value = UpdateState.Available(it.code, it.version, it.title, it.notes) } ?: run { _state.value = UpdateState.None } }

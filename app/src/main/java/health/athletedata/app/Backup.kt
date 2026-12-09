@@ -9,8 +9,8 @@ import org.json.JSONObject
  * (z. B. welche Benachrichtigungen schon kamen) sind bewusst nicht enthalten.
  */
 object Backup {
-    private val skipExact = setOf("api_key", "shortcut_token", "n_new_hours", "n_seeded", "n_milestones_seeded", "n_known_day", "n_known_ids", "n_seen_milestones", "n_last_run")
-    private val skipPrefix = listOf("n_last_", "crash_")
+    private val skipExact = setOf("api_key", "api_key_enc", "shortcut_token", "app_lock", "n_new_hours", "n_seeded", "n_milestones_seeded", "n_known_day", "n_known_ids", "n_seen_milestones", "n_last_run")
+    private val skipPrefix = listOf("n_last_", "crash_", "mcp_")
 
     fun included(key: String) = key !in skipExact && skipPrefix.none { key.startsWith(it) }
 

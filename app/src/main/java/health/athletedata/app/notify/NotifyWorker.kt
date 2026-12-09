@@ -29,7 +29,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val prefs = appPrefs(applicationContext)
         prefs.edit().putLong("n_last_run", System.currentTimeMillis()).apply()
         health.athletedata.app.I18n.load(prefs)
-        val key = prefs.getString("api_key", "").orEmpty()
+        val key = health.athletedata.app.ApiKey.load(prefs)
         if (key.isBlank()) return Result.success()
         val s = NotifySettings.load(prefs)
         val now = LocalTime.now()

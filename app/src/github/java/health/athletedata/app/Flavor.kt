@@ -15,23 +15,29 @@ object Flavor {
     const val GITHUB = true
     fun githubInstaller(ctx: Context): GithubInstaller = Installer(ctx.applicationContext)
 
+    private const val MAX_BYTES = 200L * 1024 * 1024
+
     private class Installer(private val ctx: Context) : GithubInstaller {
         override fun download(r: GithubRelease, progress: (Int) -> Unit): File {
             val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            val out = File(dir, "atmeo-${r.version}.apk")
+            val out = File(dir, "atmeo-${r.version.filter { it.isLetterOrDigit() || it == '.' }}.apk")
+            require(GithubRelease.trustedUrl(r.apkUrl)) { "Unerwartete Download-Adresse" }
             val c = (URL(r.apkUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/octet-stream")
             }
             try {
                 if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+                if (c.url.protocol != "https") error("Kein HTTPS")
                 val total = c.contentLengthLong.takeIf { it > 0 } ?: r.size
+                if (total > MAX_BYTES) error("Datei zu groß")
                 c.inputStream.use { input ->
                     out.outputStream().use { o ->
                         val buf = ByteArray(64 * 1024); var done = 0L; var last = -1
                         while (true) {
                             val n = input.read(buf); if (n < 0) break
                             o.write(buf, 0, n); done += n
+                            if (done > MAX_BYTES) error("Datei zu groß")
                             val p = UpdatePolicy.percent(done, total); if (p != last) { last = p; progress(p) }
                         }
                     }

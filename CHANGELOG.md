@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.28.1 – Sicherheits-Update
+
+- API-Key wird jetzt verschlüsselt gespeichert (Schlüssel im Android-Keystore, lässt sich nicht vom Gerät kopieren); bestehende Keys werden beim ersten Start automatisch umgestellt
+- Sicherung („Exportieren“): Eine interne Sitzungs-Kennung, in der der API-Key steckte, landete mit in der Datei – sie wird jetzt nie mehr exportiert, und der Key wird intern nur noch als nicht umkehrbarer Fingerabdruck verglichen. Wer schon eine Sicherung exportiert und weitergegeben hat: bitte den API-Key bei athletedata neu erstellen
+- Import einer Sicherung kann die App-Sperre und interne Daten nicht mehr verändern
+- Andere Apps können den Hintergrund-Check von atmeo nicht mehr auslösen
+- Mit App-Sperre zeigen Benachrichtigungen auf dem Sperrbildschirm keine Werte mehr, nur „Neue Nachricht“
+- Version von GitHub: Updates nur noch per HTTPS direkt aus dem atmeo-Repo, mit Größenlimit (zusätzlich zur Prüfung von Paket und Signatur)
+- „Nach Updates suchen“ unterscheidet jetzt „Keine Verbindung zu GitHub“ und „Keine Version auf GitHub gefunden“
+- Unverschlüsselte Verbindungen (http) sind ausdrücklich gesperrt
+
 ## 3.28.0 – Update-Fenster und Knopf in den Einstellungen
 
 - Die App prüft jetzt bei jedem Öffnen, ob es eine neue Version gibt (Play-Store- und GitHub-Version)
