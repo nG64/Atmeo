@@ -2,6 +2,28 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.28.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Sicherheits-Update",
+   "changes": [
+    "API-Key wird verschlüsselt gespeichert (Android-Keystore)",
+    "Sicherung enthält den API-Key nicht mehr – wer schon eine exportiert und weitergegeben hat: Key bei athletedata neu erstellen",
+    "Import geprüft: max. 2 MB, App-Sperre und interne Daten bleiben unverändert",
+    "Mit App-Sperre keine Werte mehr auf dem Sperrbildschirm",
+    "Update-Suche: „Keine Verbindung“ und „Keine Version gefunden“ getrennt"
+   ],
+   "title_en": "Security update",
+   "changes_en": [
+    "API key is now stored encrypted (Android Keystore)",
+    "Backups no longer contain the API key – if you exported and shared one, create a new key at athletedata",
+    "Import is checked: max. 2 MB, app lock and internal data stay unchanged",
+    "With app lock, no values on the lock screen anymore",
+    "Update check: “No connection” and “No version found” are now separate"
+   ]
+  },
+  {
    "version": "3.28.0",
    "name": "atmeo",
    "commit": null,
