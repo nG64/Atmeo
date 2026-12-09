@@ -420,19 +420,49 @@ private fun AboutCard() {
         val us by updates.state.collectAsState()
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { updates.clearResult() } }
         Spacer(Modifier.height(6.dp))
+        val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+        ) { updates.onFlowResult(it.resultCode == android.app.Activity.RESULT_OK) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(when (us) {
+            Text(when (val s = us) {
                 health.athletedata.app.UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
                 health.athletedata.app.UpdateState.UpToDate -> t("✓ Aktuell", "✓ Up to date")
                 health.athletedata.app.UpdateState.Unavailable -> if (health.athletedata.app.Flavor.GITHUB) t("GitHub gerade nicht erreichbar", "GitHub not reachable right now")
                     else t("Nur bei Installation über Google Play", "Only when installed from Google Play")
-                is health.athletedata.app.UpdateState.Available, is health.athletedata.app.UpdateState.Downloading, health.athletedata.app.UpdateState.Ready,
-                is health.athletedata.app.UpdateState.Install, health.athletedata.app.UpdateState.Failed -> t("Update verfügbar – Hinweis unten", "Update available – see below")
+                is health.athletedata.app.UpdateState.Available -> s.versionName?.let { t("Version $it verfügbar", "Version $it available") } ?: t("Update verfügbar", "Update available")
+                is health.athletedata.app.UpdateState.Downloading -> t("Wird geladen … ${s.percent} %", "Downloading … ${s.percent} %")
+                health.athletedata.app.UpdateState.Ready -> t("Update geladen", "Update downloaded")
+                is health.athletedata.app.UpdateState.Install -> t("Version ${s.versionName} geladen", "Version ${s.versionName} downloaded")
+                health.athletedata.app.UpdateState.Failed -> t("Laden fehlgeschlagen", "Download failed")
                 else -> ""
-            }, color = if (us == health.athletedata.app.UpdateState.UpToDate) RecGreen else TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.TextButton(onClick = { updates.check(manual = true) }, enabled = us != health.athletedata.app.UpdateState.Checking) {
-                Text(t("Nach Updates suchen", "Check for updates"), color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }, color = when (us) {
+                health.athletedata.app.UpdateState.UpToDate -> RecGreen
+                health.athletedata.app.UpdateState.Failed -> RecRed
+                is health.athletedata.app.UpdateState.Available, health.athletedata.app.UpdateState.Ready, is health.athletedata.app.UpdateState.Install -> TextPrimary
+                else -> TextSecondary
+            }, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            // Direkt die passende Aktion statt eines Verweises auf den Hinweis unten
+            val (label, action) = when (us) {
+                is health.athletedata.app.UpdateState.Available -> t("Jetzt aktualisieren", "Update now") to { updates.start(launcher) }
+                health.athletedata.app.UpdateState.Ready -> t("Neu starten", "Restart") to { updates.restart() }
+                is health.athletedata.app.UpdateState.Install -> t("Installieren", "Install") to { updates.restart() }
+                health.athletedata.app.UpdateState.Failed -> t("Nochmal", "Retry") to { updates.retry() }
+                else -> t("Nach Updates suchen", "Check for updates") to { updates.check(manual = true) }
             }
+            if (us !is health.athletedata.app.UpdateState.Downloading) {
+                if (us is health.athletedata.app.UpdateState.Available || us == health.athletedata.app.UpdateState.Ready || us is health.athletedata.app.UpdateState.Install) {
+                    androidx.compose.material3.Button(onClick = action, shape = RoundedCornerShape(10.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C))) {
+                        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else androidx.compose.material3.TextButton(onClick = action, enabled = us != health.athletedata.app.UpdateState.Checking) {
+                    Text(label, color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        (us as? health.athletedata.app.UpdateState.Downloading)?.let { d ->
+            androidx.compose.material3.LinearProgressIndicator(progress = { d.percent / 100f }, Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp),
+                color = RecGreen, trackColor = Track, strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {})
         }
         Spacer(Modifier.height(10.dp))
         Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = 13.sp)

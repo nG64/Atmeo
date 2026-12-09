@@ -102,3 +102,51 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
         }
     }
 }
+
+/** Fenster beim Öffnen der App, wenn eine neue Version bereitsteht: Version, kurzer Changelog, „Später“ / „Jetzt aktualisieren“. */
+@Composable
+fun UpdateDialog(state: UpdateState.Available, onUpdate: () -> Unit, onLater: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onLater) { UpdateDialogContent(state, onUpdate, onLater) }
+}
+
+@Composable
+fun UpdateDialogContent(state: UpdateState.Available, onUpdate: () -> Unit, onLater: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg2).border(1.dp, Track, RoundedCornerShape(20.dp))
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Text("↓", color = RecGreen, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(state.versionName?.let { t("atmeo $it ist da", "atmeo $it is here") } ?: t("Neue Version verfügbar", "New version available"),
+            color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        state.title?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = 14.sp) }
+        if (state.notes.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Caps(t("Neu", "What's new"))
+            Spacer(Modifier.height(6.dp))
+            state.notes.take(6).forEach { n ->
+                Row(Modifier.padding(vertical = 2.dp)) {
+                    Text("•", color = RecGreen, fontSize = 13.sp, modifier = Modifier.width(14.dp))
+                    Text(n, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(if (state.versionName != null) t("Die App lädt das Update und Android fragt dann, ob installiert werden soll. Deine Daten bleiben erhalten.",
+                "The app downloads the update and Android then asks whether to install it. Your data stays.")
+            else t("Das Update lädt im Hintergrund, danach startet die App kurz neu. Deine Daten bleiben erhalten.",
+                "The update downloads in the background, then the app restarts briefly. Your data stays."),
+            color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onLater) { Text(t("Später", "Later"), color = TextSecondary, fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onUpdate, shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = Color(0xFF06140C))) {
+                Text(t("Jetzt aktualisieren", "Update now"), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}

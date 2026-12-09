@@ -38,8 +38,6 @@ sealed interface UpdateState {
 object UpdatePolicy {
     const val SNOOZE_DAYS = 3L
 
-    /** Automatisch höchstens einmal am Tag; „Nach Updates suchen“ immer. */
-    fun shouldCheck(lastCheckDay: String?, today: LocalDate, manual: Boolean) = manual || lastCheckDay != today.toString()
 
     /** „Später“ gilt für genau diese Version und [SNOOZE_DAYS] Tage. */
     fun snoozed(versionCode: Int, snoozedCode: Int, snoozedUntil: String?, today: LocalDate): Boolean {
@@ -77,23 +75,21 @@ class AppUpdates private constructor(ctx: Context) {
 
     init { runCatching { manager?.registerListener(listener) } }
 
-    /** Beim Öffnen der App (höchstens einmal am Tag) oder auf Wunsch aus den Einstellungen. */
+    /** Bei jedem Öffnen der App oder auf Wunsch aus den Einstellungen. */
     fun check(manual: Boolean = false, today: LocalDate = LocalDate.now()) {
         if (github != null) return checkGithub(manual, today)
         val m = manager ?: run { if (manual) _state.value = UpdateState.Unavailable; return }
-        val auto = UpdatePolicy.shouldCheck(prefs.getString("update_check_day", null), today, manual)
         if (manual) _state.value = UpdateState.Checking
         runCatching {
             m.appUpdateInfo.addOnSuccessListener { i ->
                 info = i
-                if (auto) prefs.edit().putString("update_check_day", today.toString()).apply()
                 val code = i.availableVersionCode()
                 _state.value = when {
                     // Fertig geladen (auch aus einer früheren Sitzung): immer anbieten
                     i.installStatus() == InstallStatus.DOWNLOADED -> UpdateState.Ready
                     i.installStatus() == InstallStatus.DOWNLOADING -> UpdateState.Downloading(UpdatePolicy.percent(i.bytesDownloaded(), i.totalBytesToDownload()))
                     i.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE && i.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) &&
-                        (manual || (auto && !UpdatePolicy.snoozed(code, prefs.getInt("update_snooze_code", -1), prefs.getString("update_snooze_until", null), today))) ->
+                        (manual || (!UpdatePolicy.snoozed(code, prefs.getInt("update_snooze_code", -1), prefs.getString("update_snooze_until", null), today))) ->
                         UpdateState.Available(code)
                     manual -> UpdateState.UpToDate
                     _state.value is UpdateState.Available -> _state.value
@@ -132,13 +128,10 @@ class AppUpdates private constructor(ctx: Context) {
     private fun installedVersion() = runCatching { appCtx.packageManager.getPackageInfo(appCtx.packageName, 0).versionName }.getOrNull().orEmpty()
 
     private fun checkGithub(manual: Boolean, today: LocalDate) {
-        val auto = UpdatePolicy.shouldCheck(prefs.getString("update_check_day", null), today, manual)
-        if (!auto) return
         if (manual) _state.value = UpdateState.Checking
         scope.launch {
             val r = runCatching { fetchLatest() }.getOrNull()
             if (r == null) { if (manual) _state.value = UpdateState.Unavailable; return@launch }
-            prefs.edit().putString("update_check_day", today.toString()).apply()
             release = r
             val cur = _state.value
             _state.value = when {
