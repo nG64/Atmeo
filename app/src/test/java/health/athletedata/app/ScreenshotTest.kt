@@ -559,4 +559,13 @@ class ScreenshotTest {
     @Test fun supportCard() = shot("94_unterstuetzen") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.SupportCard(AppInfo.SUPPORT_URL) }
     }
+
+    @Test fun updateDialog() {
+        shot("95_update_fenster") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) {
+                health.athletedata.app.ui.UpdateDialogContent(UpdateState.Available(32800, "3.28.0", "Update-Fenster beim Start",
+                    listOf("Prüft bei jedem Öffnen, ob es eine neue Version gibt", "Fenster mit kurzem Changelog", "„Jetzt aktualisieren“ auch in den Einstellungen")), {}, {})
+            }
+        }
+    }
 }

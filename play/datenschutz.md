@@ -36,7 +36,7 @@ Nur wenn du sie in den Einstellungen einschaltest: Bei einem Absturz speichert d
 
 ## 7. Berechtigungen
 
-Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy). Nur in der Version von GitHub (nicht im Play Store): Die App fragt höchstens einmal am Tag bei GitHub (github.com) nach einer neuen Version; GitHub sieht dabei wie bei jedem Website-Aufruf deine IP-Adresse, Daten von dir werden nicht gesendet. Ein Update wird nur nach deiner Bestätigung geladen und von Android installiert (Berechtigung „Apps installieren“).
+Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy). Nur in der Version von GitHub (nicht im Play Store): Die App fragt beim Öffnen bei GitHub (github.com) nach einer neuen Version; GitHub sieht dabei wie bei jedem Website-Aufruf deine IP-Adresse, Daten von dir werden nicht gesendet. Ein Update wird nur nach deiner Bestätigung geladen und von Android installiert (Berechtigung „Apps installieren“).
 
 ## 8. Löschen
 
@@ -88,7 +88,7 @@ Only if you switch them on in Settings: after a crash the app stores the error t
 
 ## 7. Permissions
 
-Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone). Only in the version from GitHub (not on Google Play): the app asks GitHub (github.com) for a new version at most once a day; like any website visit, GitHub sees your IP address, none of your data is sent. An update is only downloaded after you confirm and is installed by Android (“install apps” permission).
+Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone). Only in the version from GitHub (not on Google Play): the app asks GitHub (github.com) for a new version when you open it; like any website visit, GitHub sees your IP address, none of your data is sent. An update is only downloaded after you confirm and is installed by Android (“install apps” permission).
 
 ## 8. Deletion
 

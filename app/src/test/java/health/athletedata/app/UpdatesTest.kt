@@ -10,13 +10,6 @@ import java.time.LocalDate
 class UpdatesTest {
     private val today = LocalDate.of(2026, 12, 3)
 
-    @Test fun checksAtMostOncePerDay() {
-        assertTrue(UpdatePolicy.shouldCheck(null, today, manual = false))
-        assertTrue(UpdatePolicy.shouldCheck("2026-12-02", today, manual = false))
-        assertFalse(UpdatePolicy.shouldCheck("2026-12-03", today, manual = false))
-        assertTrue(UpdatePolicy.shouldCheck("2026-12-03", today, manual = true))
-    }
-
     @Test fun laterHidesThisVersionForThreeDays() {
         val until = today.plusDays(UpdatePolicy.SNOOZE_DAYS).toString()
         assertTrue(UpdatePolicy.snoozed(65, 65, until, today))
