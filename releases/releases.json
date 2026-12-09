@@ -2,6 +2,24 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.28.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Update-Fenster und Knopf in den Einstellungen",
+   "changes": [
+    "Prüft bei jedem Öffnen, ob es eine neue Version gibt",
+    "Fenster mit Versionsnummer, kurzem Changelog und „Jetzt aktualisieren“",
+    "Einstellungen: „Jetzt aktualisieren“, Fortschritt und „Neu starten“ bzw. „Installieren“ direkt dort"
+   ],
+   "title_en": "Update window and button in Settings",
+   "changes_en": [
+    "Checks for a new version every time you open the app",
+    "Window with version number, short changelog and “Update now”",
+    "Settings: “Update now”, progress and “Restart” or “Install” right there"
+   ]
+  },
+  {
    "version": "3.27.0",
    "name": "atmeo",
    "commit": null,
