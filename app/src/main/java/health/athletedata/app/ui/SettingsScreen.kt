@@ -327,6 +327,7 @@ fun SettingsContent(
 
                     CountdownWidgetCard()
 
+                    if (health.athletedata.app.Flavor.GITHUB && health.athletedata.app.AppInfo.SUPPORT_URL.isNotBlank()) SupportCard(health.athletedata.app.AppInfo.SUPPORT_URL)
                     AboutCard()
 
                     Button(
@@ -633,3 +634,27 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
 
 /** Aktionen der Sicherungs-Karte. */
 class BackupUi(val export: () -> String, val restore: (org.json.JSONObject) -> Int, val last: Long, val onExported: () -> Unit)
+
+/** Freiwillige Unterstützung (nur GitHub-Version): öffnet die Unterstützer-Seite im Browser. */
+@Composable
+internal fun SupportCard(url: String) {
+    val ctx = LocalContext.current
+    DarkCard {
+        Caps(t("Entwickler unterstützen", "Support the developer"), color = RecGreen)
+        Spacer(Modifier.height(8.dp))
+        Text(t("☕ Gefällt dir atmeo?", "☕ Enjoying atmeo?"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(t("atmeo ist kostenlos – ohne Werbung, ohne Tracking, ohne Abo. Wenn dir die App hilft, kannst du die Weiterentwicklung mit einem Kaffee unterstützen. Freiwillig, einmalig, ohne Gegenleistung.",
+            "atmeo is free – no ads, no tracking, no subscription. If the app helps you, you can support its development with a coffee. Voluntary, one-off, nothing in return."),
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Button(
+            onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C)),
+        ) { Text(t("Einen Kaffee spendieren", "Buy me a coffee"), fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(6.dp))
+        Text(t("Öffnet ${android.net.Uri.parse(url).host ?: url} im Browser · PayPal oder Karte", "Opens ${android.net.Uri.parse(url).host ?: url} in your browser · PayPal or card"),
+            color = TextSecondary, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}

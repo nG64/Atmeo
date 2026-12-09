@@ -4,6 +4,8 @@ package health.athletedata.app
 object AppInfo {
     const val COPYRIGHT_HOLDER = "Stefan Kalnik"
     const val COPYRIGHT_YEAR = "2026"
+    /** „Entwickler unterstützen“ – nur in der GitHub-Version sichtbar (Google Play erlaubt keine fremden Zahlungswege). Leer = ausgeblendet. */
+    const val SUPPORT_URL = ""
     val copyright get() = "© $COPYRIGHT_YEAR $COPYRIGHT_HOLDER. " + t("Alle Rechte vorbehalten.", "All rights reserved.")
 
     val DATA_NOTICE get() = t(
