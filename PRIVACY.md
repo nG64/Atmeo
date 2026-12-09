@@ -3,7 +3,7 @@
 Stand: Dezember 2026
 
 1. Verantwortlich
-Stefan Kalnik (Entwickler der App). Kontakt: [E-Mail-Adresse ergänzen]
+Stefan Kalnik (Entwickler der App). Kontakt: atmeosupport@gmail.com
 
 2. Grundsatz
 atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.health gespeichert und dort mit anderen Apps verbunden hast. Es gibt keine Werbung, kein Tracking, keine Analyse-Dienste und keine Weitergabe an den Entwickler.
@@ -24,7 +24,7 @@ Nur wenn du in den Einstellungen „Exportieren“ wählst: Die App schreibt dei
 Standardmäßig an, in den Einstellungen abschaltbar: Bei einem Absturz speichert die App Fehlertext, App-Version, Android-Version und Gerätemodell auf dem Handy – keine Trainings- oder Gesundheitsdaten. Beim nächsten Start fragt die App, ob du den Bericht teilen möchtest. Verschickt wird nichts automatisch – du entscheidest, ob und mit wem du ihn teilst.
 
 7. Berechtigungen
-Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy).
+Internet (Daten abrufen), Benachrichtigungen (Hinweise, wenn du sie einschaltest), Wecker und Start nach dem Neustart (damit Benachrichtigungen pünktlich kommen), Biometrie (nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nie), Bildauswahl (optional, eigenes Foto für das Countdown-Widget, bleibt auf dem Handy). Nur in der Version von GitHub (nicht im Play Store): Die App fragt höchstens einmal am Tag bei GitHub (github.com) nach einer neuen Version; GitHub sieht dabei wie bei jedem Website-Aufruf deine IP-Adresse, Daten von dir werden nicht gesendet. Ein Update wird nur nach deiner Bestätigung geladen und von Android installiert (Berechtigung „Apps installieren“).
 
 8. Löschen
 Alle Daten der App löschst du, indem du die App deinstallierst oder in den Android-Einstellungen ihre Daten löschst. Daten bei athletedata verwaltest du dort.
@@ -42,7 +42,7 @@ Alle Werte und Empfehlungen dienen nur der Orientierung.
 Last updated: December 2026
 
 1. Controller
-Stefan Kalnik (developer of the app). Contact: [add e-mail address]
+Stefan Kalnik (developer of the app). Contact: atmeosupport@gmail.com
 
 2. Principle
 atmeo has no server of its own. The app shows data you stored at athletedata.health and connected there with other apps. There are no ads, no tracking, no analytics services and nothing is passed on to the developer.
@@ -63,7 +63,7 @@ Only if you choose “Export” in Settings: the app writes your own entries (e.
 On by default, can be switched off in Settings: after a crash the app stores the error text, app version, Android version and device model on the phone – no training or health data. On the next start the app asks whether you want to share the report. Nothing is sent automatically – you decide whether and with whom to share it.
 
 7. Permissions
-Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone).
+Internet (fetch data), notifications (if you switch them on), alarms and start after reboot (so notifications arrive on time), biometrics (only for the optional app lock; the app never receives fingerprint or face data), image picker (optional, your own photo for the countdown widget, stays on the phone). Only in the version from GitHub (not on Google Play): the app asks GitHub (github.com) for a new version at most once a day; like any website visit, GitHub sees your IP address, none of your data is sent. An update is only downloaded after you confirm and is installed by Android (“install apps” permission).
 
 8. Deletion
 You delete all app data by uninstalling the app or clearing its data in Android settings. You manage data at athletedata there.

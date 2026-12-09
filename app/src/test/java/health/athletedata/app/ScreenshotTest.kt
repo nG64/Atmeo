@@ -544,4 +544,15 @@ class ScreenshotTest {
             health.athletedata.app.ui.PlanSessionContent(s, emptySet(), today)
         }
     }
+
+    @Test fun githubUpdate() {
+        shot("93_update_github") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 16.dp)) {
+                health.athletedata.app.ui.UpdateBanner(UpdateState.Available(32600, "3.26.0", "Update direkt aus der App",
+                    listOf("Neue Versionen von GitHub mit kurzem Changelog", "Laden und installieren nach Bestätigung", "Signatur wird geprüft")), {}, {}, {})
+                health.athletedata.app.ui.UpdateBanner(UpdateState.Downloading(62), {}, {}, {})
+                health.athletedata.app.ui.UpdateBanner(UpdateState.Install("3.26.0"), {}, {}, {})
+            }
+        }
+    }
 }

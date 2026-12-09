@@ -2,6 +2,28 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.26.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Updates direkt von GitHub",
+   "changes": [
+    "Die GitHub-Version sucht selbst nach neuen Versionen (höchstens einmal am Tag)",
+    "Hinweis mit Versionsnummer und kurzem Changelog",
+    "Laden und Installieren nach Bestätigung, Signatur wird geprüft",
+    "Play-Store-Version: Updates weiter über Google Play",
+    "Datenschutzerklärung: Kontaktadresse und Update-Prüfung ergänzt"
+   ],
+   "title_en": "Updates straight from GitHub",
+   "changes_en": [
+    "The GitHub version checks for new versions itself (at most once a day)",
+    "Notice with version number and a short changelog",
+    "Download and install after you confirm, signature is checked",
+    "Google Play version: updates still via Google Play",
+    "Privacy policy: contact address and update check added"
+   ]
+  },
+  {
    "version": "3.25.0",
    "name": "atmeo",
    "commit": null,
