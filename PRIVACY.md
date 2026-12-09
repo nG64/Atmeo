@@ -9,7 +9,7 @@ Stefan Kalnik (Entwickler der App). Kontakt: atmeosupport@gmail.com
 atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.health gespeichert und dort mit anderen Apps verbunden hast. Es gibt keine Werbung, kein Tracking, keine Analyse-Dienste und keine Weitergabe an den Entwickler.
 
 3. Welche Daten die App verarbeitet
-• Dein API-Key für athletedata – nur auf deinem Handy, im privaten App-Speicher, ohne Backup.
+• Dein API-Key für athletedata – nur auf deinem Handy, verschlüsselt im privaten App-Speicher (Schlüssel im Android-Keystore), ohne Backup.
 • Trainings-, Gesundheits-, Schlaf-, Ernährungs- und Kalenderdaten, die die App über die verschlüsselte Schnittstelle (HTTPS, MCP) von athletedata.health abruft. Zwischenspeicher liegen nur auf dem Handy.
 • Deine Eingaben in der App (z. B. Schwimmzeiten, Verpflegung, Renndistanzen, Schweißtests, Notizen, Hitze-Einheiten, Weckzeit, Getränke) – nur auf dem Handy.
 • Wetter: Die App fragt das Wetter für deinen bei athletedata hinterlegten Ort oder einen von dir eingegebenen Rennort über athletedata ab.
@@ -48,7 +48,7 @@ Stefan Kalnik (developer of the app). Contact: atmeosupport@gmail.com
 atmeo has no server of its own. The app shows data you stored at athletedata.health and connected there with other apps. There are no ads, no tracking, no analytics services and nothing is passed on to the developer.
 
 3. Data the app processes
-• Your athletedata API key – only on your phone, in private app storage, without backup.
+• Your athletedata API key – only on your phone, encrypted in private app storage (key held in the Android Keystore), without backup.
 • Training, health, sleep, nutrition and calendar data the app fetches over the encrypted interface (HTTPS, MCP) from athletedata.health. Caches stay on the phone only.
 • What you enter in the app (e.g. swim times, fueling, race distances, sweat tests, notes, heat sessions, wake-up time, drinks) – only on the phone.
 • Weather: the app asks athletedata for the weather at the place stored in athletedata or a race location you enter.

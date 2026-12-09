@@ -26,12 +26,15 @@ class DiskCache(context: Context) {
 class PrefsSessionStore(private val prefs: SharedPreferences) : McpClient.SessionStore {
     override fun load(): Pair<String, String>? {
         val id = prefs.getString("mcp_session", null) ?: return null
-        val key = prefs.getString("mcp_session_key", null) ?: return null
-        return id to key
+        if (prefs.contains("mcp_session_key")) prefs.edit().remove("mcp_session_key").apply()
+        val fp = prefs.getString("mcp_session_fp", null) ?: return null
+        return id to fp
     }
 
     override fun save(sessionId: String?, apiKey: String?) {
-        prefs.edit().putString("mcp_session", sessionId).putString("mcp_session_key", apiKey).apply()
+        // Nur ein Fingerabdruck des Keys, nie der Key selbst (früher stand er hier im Klartext).
+        prefs.edit().putString("mcp_session", sessionId).remove("mcp_session_key")
+            .putString("mcp_session_fp", apiKey?.let { ApiKey.fingerprint(it) }).apply()
     }
 }
 

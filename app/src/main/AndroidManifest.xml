@@ -7,6 +7,7 @@
     <application
         android:name=".AtmeoApp"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -87,6 +88,7 @@
         </receiver>
         <receiver android:name=".notify.RateReceiver" android:exported="false" />
         <receiver android:name=".notify.FoodReceiver" android:exported="false" />
+        <receiver android:name=".notify.AlarmTickReceiver" android:exported="false" />
         <receiver android:name=".notify.AlarmReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

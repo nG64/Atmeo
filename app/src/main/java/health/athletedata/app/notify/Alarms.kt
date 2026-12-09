@@ -98,14 +98,19 @@ object Alarms {
         return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
     }
 
-    private fun pending(ctx: android.content.Context) = PendingIntent.getBroadcast(ctx, 4711, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION),
+    private fun pending(ctx: android.content.Context) = PendingIntent.getBroadcast(ctx, 4711, Intent(ctx, AlarmTickReceiver::class.java).setAction(ACTION),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** Wecker älterer Versionen zeigte auf den öffentlichen Empfänger – einmal abräumen. */
+    private fun legacy(ctx: android.content.Context) = PendingIntent.getBroadcast(ctx, 4711, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
 
     const val ACTION = "health.athletedata.app.NOTIFY_ALARM"
 
     fun schedule(ctx: android.content.Context, enabled: Boolean) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val pi = pending(ctx)
+        legacy(ctx)?.let { am.cancel(it); it.cancel() }
         if (!enabled) { am.cancel(pi); return }
         val now = LocalDateTime.now()
         val nextAt = runCatching { next(now, context(ctx)) }.getOrElse { next(now) }
@@ -126,12 +131,23 @@ object Alarms {
     }
 }
 
-/** Wecker, Neustart und App-Update: Check anstoßen und den nächsten Wecker stellen. */
+/** Neustart, App-Update, Wecker-Erlaubnis: alles neu planen. Öffentlich, reagiert aber nur auf diese System-Meldungen. */
 class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: android.content.Context, intent: Intent) {
+        if (intent.action !in SYSTEM) return
+        Notifier.schedule(ctx, NotifySettings.load(health.athletedata.app.appPrefs(ctx)))
+    }
+    companion object {
+        val SYSTEM = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
+    }
+}
+
+/** Der eigene Wecker: Check anstoßen und den nächsten stellen. Nicht öffentlich – andere Apps können ihn nicht auslösen. */
+class AlarmTickReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: android.content.Context, intent: Intent) {
         val s = NotifySettings.load(health.athletedata.app.appPrefs(ctx))
         if (intent.action == Alarms.ACTION && s.anyEnabled) Alarms.runNow(ctx)
-        if (intent.action != Alarms.ACTION) Notifier.schedule(ctx, s)   // nach Neustart/Update alles neu planen
-        else Alarms.schedule(ctx, s.anyEnabled)
+        Alarms.schedule(ctx, s.anyEnabled)
     }
 }

@@ -62,6 +62,15 @@ object Notifier {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .apply {
+                // Mit App-Sperre: auf dem Sperrbildschirm nur „atmeo – neue Nachricht“, keine Gesundheitswerte.
+                if (health.athletedata.app.AppLock.enabled(ctx)) {
+                    setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    setPublicVersion(NotificationCompat.Builder(ctx, m.channel).setSmallIcon(R.drawable.ic_stat_pulse)
+                        .setColor(0xFF1ED67A.toInt()).setContentTitle("atmeo")
+                        .setContentText(t("Neue Nachricht – entsperren zum Anzeigen", "New message – unlock to view")).build())
+                }
+            }
+            .apply {
                 m.food?.let { f ->
                     val i = Intent(ctx, FoodReceiver::class.java).putExtra("fav", f.json().toString()).putExtra("notif", m.id)
                     addAction(0, t("${f.name} eintragen", "Log ${f.name}"), PendingIntent.getBroadcast(ctx, m.id * 10, i,
@@ -128,7 +137,7 @@ class RateReceiver : android.content.BroadcastReceiver() {
 class RateWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val prefs = health.athletedata.app.appPrefs(applicationContext)
-        val key = prefs.getString("api_key", "").orEmpty()
+        val key = health.athletedata.app.ApiKey.load(prefs)
         val id = inputData.getString("id") ?: return Result.failure()
         val rpe = inputData.getInt("rpe", 0)
         val notif = inputData.getInt("notif", 0)
@@ -166,7 +175,7 @@ class FoodWorker(ctx: Context, params: androidx.work.WorkerParameters) : android
     override suspend fun doWork(): Result {
         val prefs = health.athletedata.app.appPrefs(applicationContext)
         health.athletedata.app.I18n.load(prefs)
-        val key = prefs.getString("api_key", "").orEmpty()
+        val key = health.athletedata.app.ApiKey.load(prefs)
         val f = runCatching { health.athletedata.app.Nutrition.Favorite.from(org.json.JSONObject(inputData.getString("fav") ?: "")) }.getOrNull() ?: return Result.failure()
         val notif = inputData.getInt("notif", 0)
         val client = health.athletedata.app.McpClient({ key }, sessionStore = health.athletedata.app.PrefsSessionStore(prefs))
