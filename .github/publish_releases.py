@@ -15,7 +15,6 @@ repo = os.environ["GITHUB_REPOSITORY"]
 head = os.environ.get("GITHUB_SHA") or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 cfg = json.load(open("releases/releases.json", encoding="utf-8"))
 releases = cfg["releases"]
-wanted = {"v" + r["version"] for r in releases}
 
 existing = subprocess.run(
     ["gh", "release", "list", "--repo", repo, "--limit", "200", "--json", "tagName", "-q", ".[].tagName"],
@@ -26,6 +25,10 @@ def vkey(tag):
     return tuple(int(x) if x.isdigit() else 0 for x in tag.lstrip("v").split("."))
 
 keep = cfg.get("keep_latest")
+# Mit keep_latest zählen auch aus releases.json nur die neuesten so vielen Versionen – ältere werden gelöscht, nicht neu angelegt
+if keep:
+    releases = sorted(releases, key=lambda r: vkey(r["version"]), reverse=True)[: int(keep)]
+wanted = {"v" + r["version"] for r in releases}
 if keep:
     newest = sorted(set(existing) | wanted, key=vkey, reverse=True)[: int(keep)]
     for tag in existing:
