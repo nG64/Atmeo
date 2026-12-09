@@ -229,6 +229,24 @@ class ScreenshotTest {
         saveBitmap("33d_teilen_karte", Share.page(ctx, recapPages().first { it.kicker == "Schlaf" }, w))
     }
 
+    @Test fun shareOverlays() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ride = OverlayData.of(health.athletedata.app.ui.activityShareCard(json("ride_detail.json")).copy(route = RouteShape.trim(RouteShapeTest.loop())))
+        val run = OverlayData.of(health.athletedata.app.ui.activityShareCard(json("ride_detail.json").also { j ->
+            j.getJSONObject("activity").put("sportType", "Run").put("distanceDisplay", "10.4km").put("durationDisplay", "52m30s").put("name", "Lockerer Lauf")
+                .apply { listOf("avgPower", "normalizedPower", "maxPower", "powerZones", "elevationGainM").forEach { remove(it) } }
+        }).copy(route = RouteShape.trim(RouteShapeTest.loop())))
+        val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
+            java.time.LocalDate.parse("2026-11-16"), "Langdistanz Musterstadt", java.time.LocalDate.now().plusDays(217))!!
+        saveBitmap("96a_overlay_stack", Share.overlay(ctx, ride, OverlayStyle.STACK))
+        saveBitmap("96b_overlay_leiste", Share.overlay(ctx, ride, OverlayStyle.BAR))
+        saveBitmap("96c_overlay_sticker", Share.overlay(ctx, ride, OverlayStyle.STICKER))
+        saveBitmap("96d_overlay_leiste_dunkel", Share.overlay(ctx, run, OverlayStyle.BAR, dark = true))
+        saveBitmap("96e_overlay_lauf_stack", Share.overlay(ctx, run, OverlayStyle.STACK))
+        saveBitmap("96f_overlay_woche", Share.overlay(ctx, OverlayData.of(w), OverlayStyle.STACK))
+        saveBitmap("96g_overlay_woche_sticker", Share.overlay(ctx, OverlayData.of(w), OverlayStyle.STICKER))
+    }
+
     @Test fun launcherIcon() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val b = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)
