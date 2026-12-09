@@ -2,6 +2,22 @@
  "keep_latest": 5,
  "releases": [
   {
+   "version": "3.27.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Entwickler unterstützen",
+   "changes": [
+    "Neue Karte „Entwickler unterstützen“ in den Einstellungen",
+    "Wer mag, spendiert über Ko-fi einen Kaffee – freiwillig, mit PayPal oder Karte"
+   ],
+   "title_en": "Support the developer",
+   "changes_en": [
+    "New “Support the developer” card in Settings",
+    "If you like, buy a coffee via Ko-fi – voluntary, with PayPal or card"
+   ]
+  },
+  {
    "version": "3.26.0",
    "name": "atmeo",
    "commit": null,
