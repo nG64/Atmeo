@@ -71,4 +71,19 @@ class SecurityTest {
         assertFalse(GithubRelease.trustedUrl("https://github.com/andere/Atmeo/releases/download/v1/a.apk"))
         assertFalse(GithubRelease.trustedUrl("https://github.com.evil.example/nG64/Atmeo/releases/download/v1/a.apk"))
     }
+
+    @Test fun restoreSkipsWrongTypesAndHugeValues() {
+        val p = prefs("s5"); p.edit().putString("wake_time", "06:00").commit()
+        val json = JSONObject().put("atmeo_backup", 1).put("prefs", JSONObject()
+            .put("wake_time", JSONObject().put("t", "i").put("v", 5))
+            .put("notes", JSONObject().put("t", "s").put("v", "x".repeat(300_000)))
+            .put("theme", JSONObject().put("t", "s").put("v", "dark")))
+        assertEquals(1, Backup.restore(p, json))
+        assertEquals("06:00", p.getString("wake_time", null)); assertFalse(p.contains("notes"))
+    }
+
+    @Test fun limitedRead() {
+        assertEquals(10, java.io.ByteArrayInputStream(ByteArray(100)).readNBytesCompat(10).size)
+        assertEquals(5, java.io.ByteArrayInputStream(ByteArray(5)).readNBytesCompat(10).size)
+    }
 }

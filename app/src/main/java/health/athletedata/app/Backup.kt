@@ -12,6 +12,10 @@ object Backup {
     private val skipExact = setOf("api_key", "api_key_enc", "shortcut_token", "app_lock", "n_new_hours", "n_seeded", "n_milestones_seeded", "n_known_day", "n_known_ids", "n_seen_milestones", "n_last_run")
     private val skipPrefix = listOf("n_last_", "crash_", "mcp_")
 
+    /** Echte Sicherungen sind ein paar KB groß – größere Dateien werden gar nicht gelesen. */
+    const val MAX_BYTES = 2 * 1024 * 1024
+    private const val MAX_STRING = 256 * 1024
+
     fun included(key: String) = key !in skipExact && skipPrefix.none { key.startsWith(it) }
 
     fun export(p: SharedPreferences, now: Long = System.currentTimeMillis()): JSONObject {
@@ -58,7 +62,15 @@ object Backup {
         data.keys().forEach { k ->
             if (!included(k)) return@forEach
             val o = data.optJSONObject(k) ?: return@forEach
-            when (o.optString("t")) {
+            // Typ muss zum vorhandenen Wert passen – sonst stürzt die App beim Lesen ab
+            val cur = p.all[k]
+            val type = o.optString("t")
+            val fits = cur == null || when (type) {
+                "s" -> cur is String; "b" -> cur is Boolean; "i" -> cur is Int; "l" -> cur is Long; "f" -> cur is Float; "set" -> cur is Set<*>; else -> false
+            }
+            if (!fits) return@forEach
+            if (type == "s" && o.optString("v").length > MAX_STRING) return@forEach
+            when (type) {
                 "s" -> e.putString(k, o.optString("v"))
                 "b" -> e.putBoolean(k, o.optBoolean("v"))
                 "i" -> e.putInt(k, o.optInt("v"))
@@ -72,4 +84,11 @@ object Backup {
         e.apply()
         return n
     }
+}
+
+/** InputStream.readNBytes gibt es erst ab Android 13 – liest höchstens [max] Bytes. */
+fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)
+    while (out.size() < max) { val n = read(buf, 0, minOf(buf.size, max - out.size())); if (n < 0) break; out.write(buf, 0, n) }
+    return out.toByteArray()
 }

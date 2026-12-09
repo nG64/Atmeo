@@ -12,6 +12,8 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 - Version von GitHub: Updates nur noch per HTTPS direkt aus dem atmeo-Repo, mit Größenlimit (zusätzlich zur Prüfung von Paket und Signatur)
 - „Nach Updates suchen“ unterscheidet jetzt „Keine Verbindung zu GitHub“ und „Keine Version auf GitHub gefunden“
 - Unverschlüsselte Verbindungen (http) sind ausdrücklich gesperrt
+- Widget-Foto: Maße werden vorab geprüft, gespeichert wird immer nur eine neu erzeugte JPEG-Kopie
+- Sicherung importieren: höchstens 2 MB, Werte mit falschem Typ werden übersprungen (kein Absturz durch manipulierte Dateien)
 
 ## 3.28.0 – Update-Fenster und Knopf in den Einstellungen
 
