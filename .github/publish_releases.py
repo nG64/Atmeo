@@ -38,7 +38,9 @@ elif cfg.get("prune_others"):
             subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"], check=True)
             print("gelöscht:", tag)
 
-latest = releases[-1]["version"]
+# releases.json ist neueste zuerst: die höchste Version ist „Latest“
+newest_r = max(releases, key=lambda r: vkey(r["version"]))
+latest = newest_r["version"]
 tmp = tempfile.mkdtemp()
 for r in releases:
     v, tag = r["version"], "v" + r["version"]
@@ -57,13 +59,14 @@ for r in releases:
         )
     if tag in existing:
         # Vorhandenes Release: nur Titel und Text aktualisieren
-        subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--title", f"{name} {v}", "--notes", notes], check=True)
+        subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--title", f"{name} {v}", "--notes", notes,
+                        f"--latest={'true' if v == latest else 'false'}"], check=True)
         print("aktualisiert:", tag)
         continue
     apk = os.path.join(tmp, f"{name}-{v}.apk")
     assets = [apk]
     signed = os.environ.get("SIGNED_DIR")
-    if signed and r is releases[-1] and r.get("commit") is None:
+    if signed and r is newest_r and r.get("commit") is None:
         # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert, dazu das App-Bundle für Google Play
         shutil.copy(os.path.join(signed, "app.apk"), apk)
         aab = os.path.join(tmp, f"{name}-{v}.aab")
