@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.26.0 – Updates direkt von GitHub
+
+- Version von GitHub (APK): Die App prüft beim Start (höchstens einmal am Tag) und unter „Nach Updates suchen“, ob es auf GitHub eine neue Version gibt
+- Der Hinweis zeigt Versionsnummer und einen kurzen Changelog; nach „Aktualisieren“ lädt die App die neue Version, prüft Paket, Version und Signatur, und Android fragt, ob installiert werden soll
+- Version aus dem Play Store: Updates wie bisher über Google Play (Google erlaubt dort keine Updates an Play vorbei)
+- Datenschutzerklärung: Kontaktadresse ergänzt, Update-Prüfung bei GitHub beschrieben
+
 ## 3.25.0 – Befinden in der Empfehlung, Wiedereinstieg, Absturz-Schutz
 
 - Empfehlung auf „Heute“: Ist „Krank“, ein Schmerz oder „Müde“ eingetragen, steht ein passender Hinweis direkt darunter (z. B. „heute höchstens locker und nur ohne Fieber“)

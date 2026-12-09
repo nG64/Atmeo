@@ -246,7 +246,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             ) { updates.onFlowResult(it.resultCode == android.app.Activity.RESULT_OK) }
             LaunchedEffect(Unit) { updates.check() }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
-                health.athletedata.app.ui.UpdateBanner(updateState, onUpdate = { updates.start(updateLauncher) }, onLater = { updates.later() }, onRestart = { updates.restart() })
+                health.athletedata.app.ui.UpdateBanner(updateState, onUpdate = { updates.start(updateLauncher) }, onLater = { updates.later() }, onRestart = { updates.restart() }, onRetry = { updates.retry() })
             }
         }
         // Tools als Untermenü der Einstellungen

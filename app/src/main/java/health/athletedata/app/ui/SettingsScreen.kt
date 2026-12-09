@@ -423,8 +423,10 @@ private fun AboutCard() {
             Text(when (us) {
                 health.athletedata.app.UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
                 health.athletedata.app.UpdateState.UpToDate -> t("✓ Aktuell", "✓ Up to date")
-                health.athletedata.app.UpdateState.Unavailable -> t("Nur bei Installation über Google Play", "Only when installed from Google Play")
-                is health.athletedata.app.UpdateState.Available, is health.athletedata.app.UpdateState.Downloading, health.athletedata.app.UpdateState.Ready -> t("Update verfügbar – Hinweis unten", "Update available – see below")
+                health.athletedata.app.UpdateState.Unavailable -> if (health.athletedata.app.Flavor.GITHUB) t("GitHub gerade nicht erreichbar", "GitHub not reachable right now")
+                    else t("Nur bei Installation über Google Play", "Only when installed from Google Play")
+                is health.athletedata.app.UpdateState.Available, is health.athletedata.app.UpdateState.Downloading, health.athletedata.app.UpdateState.Ready,
+                is health.athletedata.app.UpdateState.Install, health.athletedata.app.UpdateState.Failed -> t("Update verfügbar – Hinweis unten", "Update available – see below")
                 else -> ""
             }, color = if (us == health.athletedata.app.UpdateState.UpToDate) RecGreen else TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
             androidx.compose.material3.TextButton(onClick = { updates.check(manual = true) }, enabled = us != health.athletedata.app.UpdateState.Checking) {
