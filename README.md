@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/nG64/Atmeo/releases/latest"><b>⬇️ Neueste APK herunterladen</b></a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="#im-play-store-testen">▶️ Im Play Store testen</a> ·
   <a href="#unterstützen">☕ Unterstützen</a>
 </p>
 
@@ -194,6 +195,32 @@ Der API-Key liegt nur lokal in den App-Einstellungen (privater App-Speicher, kei
 **Updates:** Die App prüft bei jedem Öffnen, ob es hier eine neue Version gibt, und zeigt dann ein Fenster mit
 kurzem Changelog. Nach „Jetzt aktualisieren“ lädt sie die neue Version, prüft die Signatur und Android fragt, ob
 installiert werden soll – deine Daten bleiben erhalten. In den Einstellungen findest du „Nach Updates suchen“.
+
+## Im Play Store testen
+
+atmeo ist auf dem Weg in den Google Play Store. Dafür verlangt Google einen geschlossenen Test: **mindestens 12 Tester,
+die 14 Tage dabei bleiben**. Mach mit – du hilfst damit sehr! 🙌
+
+1. **Freischalten lassen:** Schick die E-Mail-Adresse deines Google-Kontos (die im Play Store) an
+   **atmeosupport@gmail.com** – du wirst dann als Tester eingetragen.
+2. **Tester werden:** Öffne [play.google.com/apps/testing/app.atmeo](https://play.google.com/apps/testing/app.atmeo)
+   und tippe auf **„Tester werden“**.
+3. **Installieren:** Danach über [play.google.com/store/apps/details?id=app.atmeo](https://play.google.com/store/apps/details?id=app.atmeo)
+   oder direkt im Play Store installieren.
+4. **14 Tage dabei bleiben:** Die App installiert lassen und ab und zu öffnen. Ohne athletedata-Konto geht das mit
+   **„Ohne Konto ausprobieren (Demo)“** beim ersten Start.
+
+Feedback, Fehler oder Ideen gern an **atmeosupport@gmail.com**. Updates kommen automatisch über den Play Store.
+
+> Die Test-Version aus dem Play Store und die APK von dieser Seite sind dieselbe App. Wer bereits die APK
+> installiert hat, deinstalliert sie vorher (oder sichert seine Eingaben unter *Einstellungen → Sichern &
+> übertragen*), da Android sonst die Installation aus dem Play Store ablehnen kann.
+
+*English: atmeo is on its way to Google Play, which requires a closed test with at least 12 testers for 14 days.
+Send your Google account e-mail to atmeosupport@gmail.com, then open
+[the testing link](https://play.google.com/apps/testing/app.atmeo), tap “Become a tester” and install atmeo from
+[Google Play](https://play.google.com/store/apps/details?id=app.atmeo). No athletedata account needed – use the demo mode.
+Please keep it installed for 14 days. Thank you!*
 
 ## Unterstützen
 
