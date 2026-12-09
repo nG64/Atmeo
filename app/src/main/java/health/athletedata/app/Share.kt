@@ -41,6 +41,51 @@ enum class WeekStyle(private val de: String, private val en: String) {
     val title: String get() = t(de, en)
 }
 
+/** Teilen-Stil für eine Einheit oder Woche: die bisherige Karte oder ein Overlay mit transparentem Hintergrund. */
+enum class OverlayStyle(private val de: String, private val en: String, private val subDe: String, private val subEn: String) {
+    CARD("Karte", "Card", "Mit Hintergrund", "With background"),
+    STACK("Overlay", "Overlay", "Werte untereinander, Mitte", "Stacked values, centred"),
+    BAR("Leiste", "Bar", "Werte unten am Rand", "Values along the bottom"),
+    STICKER("Sticker", "Sticker", "Kleine Glas-Karte", "Small glass card");
+    val title: String get() = t(de, en)
+    val sub: String get() = t(subDe, subEn)
+    val transparent: Boolean get() = this != CARD
+}
+
+/** Inhalt eines Overlays – aus einer Einheit oder einer Woche. */
+data class OverlayData(
+    val kicker: String,
+    val title: String?,
+    val big: String, val unit: String, val bigLabel: String,
+    val stats: List<Pair<String, String>>,
+    val accent: Int,
+    val route: List<RouteShape.Point>? = null,
+    val routeMarkers: Boolean = true,
+) {
+    companion object {
+        /** Die wichtigsten drei Werte einer Einheit. */
+        fun of(a: ActivityShare) = OverlayData(
+            kicker = a.kicker, title = a.title, big = a.big, unit = a.unit,
+            bigLabel = when (a.unit) { "km", "m" -> t("Distanz", "Distance"); "h", "min" -> t("Zeit", "Time"); else -> "" },
+            stats = a.stats.take(3), accent = Share.sportColors[a.sport] ?: 0xFF1ED67A.toInt(),
+            route = a.route, routeMarkers = a.routeMarkers,
+        )
+
+        fun of(w: WeekShare) = OverlayData(
+            kicker = t("WOCHE ${w.weekNo}", "WEEK ${w.weekNo}") + " · ${w.range}".uppercase(), title = null,
+            big = Share.hm(w.hours * 60), unit = "h", bigLabel = t("Trainingszeit", "Training time"),
+            stats = buildList {
+                add(t("Einheiten", "Sessions") to w.sessions.toString())
+                if (w.highlightLabel != null && w.highlightKm != null)
+                    add(w.highlightLabel to (if (w.highlightSport == "swim") Units.meters(w.highlightKm) else "${String.format(I18n.locale, "%.1f", w.highlightKm).removeSuffix(".0")} km"))
+                if (w.planPct != null) add(t("Plan erfüllt", "Plan done") to "${w.planPct} %")
+                else w.sports.firstOrNull()?.let { add((Share.sportNames[it.first] ?: "") to Share.hm(it.second * 60) + " h") }
+            }.take(3),
+            accent = 0xFF1ED67A.toInt(),
+        )
+    }
+}
+
 /** Zeichnet die Teilen-Karten im Story-Format (1080 × 1920) und teilt sie. */
 object Share {
     const val W = 1080
@@ -66,10 +111,13 @@ object Share {
         val bold: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val semi: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        /** Schatten unter Text (für Overlays auf Fotos); 0 = keiner. */
+        var shadow = 0
 
         fun text(s: String, x: Float, y: Float, size: Float, color: Int = WHITE, font: Typeface = bold,
                  spacing: Float = 0f, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f): Float {
             p.reset(); p.isAntiAlias = true
+            if (shadow != 0) p.setShadowLayer(size * 0.06f + 4f, 0f, size * 0.02f + 1f, shadow)
             p.typeface = font; p.textSize = size; p.color = color; p.letterSpacing = spacing; p.textAlign = align
             var t = s
             if (maxW > 0) while (t.length > 1 && p.measureText(t) > maxW) t = t.dropLast(2) + "…"
@@ -96,20 +144,20 @@ object Share {
         }
 
         /** Tri·Pulse-Logo: Dreieck aus drei Disziplin-Farben mit Puls. */
-        fun logo(x: Float, y: Float, size: Float, alpha: Int = 255, mono: Boolean = false) {
+        fun logo(x: Float, y: Float, size: Float, alpha: Int = 255, mono: Boolean = false, monoColor: Int = WHITE) {
             val s = size / 108f
             fun px(v: Float) = x + v * s
             fun py(v: Float) = y + v * s
             p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
             p.strokeWidth = 9f * s
-            val cols = if (mono) listOf(WHITE, WHITE, WHITE) else listOf(0xFF1ED67A.toInt(), 0xFFFF8A3D.toInt(), 0xFF3FC1E8.toInt())
+            val cols = if (mono) listOf(monoColor, monoColor, monoColor) else listOf(0xFF1ED67A.toInt(), 0xFFFF8A3D.toInt(), 0xFF3FC1E8.toInt())
             val pts = listOf(54f to 22f, 86f to 80f, 22f to 80f)
             for (i in 0..2) {
                 p.color = cols[i]; p.alpha = alpha
                 val (a, b) = pts[i] to pts[(i + 1) % 3]
                 c.drawLine(px(a.first), py(a.second), px(b.first), py(b.second), p)
             }
-            p.color = WHITE; p.alpha = alpha; p.strokeWidth = 6f * s
+            p.color = if (mono) monoColor else WHITE; p.alpha = alpha; p.strokeWidth = 6f * s
             val pulse = Path().apply {
                 moveTo(px(30f), py(60f)); lineTo(px(44f), py(60f)); lineTo(px(49f), py(50f))
                 lineTo(px(56f), py(70f)); lineTo(px(61f), py(56f)); lineTo(px(78f), py(56f))
@@ -638,6 +686,99 @@ object Share {
                 g.c.drawRect(minOf(x0, x0 + dir * 9f), ey - 40f + j * 9f, maxOf(x0, x0 + dir * 9f), ey - 31f + j * 9f, p)
             }
         }
+    }
+
+    // ---------- Overlays mit transparentem Hintergrund ----------
+
+    /**
+     * Statistik zum Drüberlegen über ein eigenes Foto oder Video (PNG mit Transparenz).
+     * [dark] = schwarze Schrift für helle Fotos. Sticker ist eine eigene, kleinere Glas-Karte.
+     */
+    fun overlay(ctx: Context, d: OverlayData, style: OverlayStyle, dark: Boolean = false): Bitmap = when (style) {
+        OverlayStyle.STACK -> overlayStack(ctx, d, dark)
+        OverlayStyle.BAR -> overlayBar(ctx, d, dark)
+        OverlayStyle.STICKER -> overlaySticker(ctx, d)
+        OverlayStyle.CARD -> error("Karte wird über activity()/week() gezeichnet")
+    }
+
+    private fun ink(dark: Boolean) = if (dark) 0xFF0B0D10.toInt() else WHITE
+    private fun sub(dark: Boolean) = if (dark) 0xCC0B0D10.toInt() else 0xE6FFFFFF.toInt()
+    private fun shade(dark: Boolean) = if (dark) 0x40FFFFFF else 0x8C000000.toInt()
+
+    private fun overlayStack(ctx: Context, d: OverlayData, dark: Boolean): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark)
+        val cx = W / 2f; val fg = ink(dark); val lab = sub(dark)
+        val hasRoute = (d.route?.size ?: 0) >= 2
+        val rows = listOf(d.bigLabel.ifBlank { " " } to (d.big + " " + d.unit).trim()) + d.stats
+        val block = 90f + (if (hasRoute) 420f else 0f) + rows.size * 230f + 150f
+        var y = (H - block) / 2f
+        g.text(d.kicker, cx, y + 40f, 32f, if (dark) fg else d.accent, g.semi, 0.14f, Paint.Align.CENTER, maxW = W - 120f)
+        y += 90f
+        if (hasRoute) { drawRoute(g, d.route!!, cx - 260f, y, cx + 260f, y + 360f, if (dark) fg else d.accent, d.routeMarkers); y += 420f }
+        rows.forEach { (l, v) ->
+            g.text(l.uppercase(), cx, y + 44f, 36f, lab, g.semi, 0.16f, Paint.Align.CENTER)
+            g.text(v, cx, y + 180f, 140f, fg, align = Paint.Align.CENTER, maxW = W - 120f)
+            y += 230f
+        }
+        overlayBrand(g, cx, y + 70f, dark, center = true)
+        return bmp
+    }
+
+    private fun overlayBar(ctx: Context, d: OverlayData, dark: Boolean): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark)
+        val l = 76f; val r = W - 76f; val fg = ink(dark); val lab = sub(dark)
+        val base = H - 150f
+        // Unten: drei Werte nebeneinander
+        val colW = (r - l) / 3
+        d.stats.take(3).forEachIndexed { i, (k, v) ->
+            val x = l + i * colW
+            g.text(k.uppercase(), x, base - 96f, 30f, lab, g.semi, 0.14f, maxW = colW - 20f)
+            g.text(v, x, base, 84f, fg, maxW = colW - 20f)
+        }
+        // Darüber: große Zahl, rechts daneben die Strecke
+        val bigBase = base - 190f
+        val bw = g.text(d.big, l - 6f, bigBase, 260f, fg)
+        val uw = g.text(d.unit, l + bw + 14f, bigBase, 80f, if (dark) fg else d.accent, g.semi)
+        d.route?.takeIf { it.size >= 2 }?.let { pts ->
+            val left = l + bw + uw + 60f
+            if (r - left >= 180f) drawRoute(g, pts, left, bigBase - 230f, r, bigBase + 10f, if (dark) fg else d.accent, d.routeMarkers)
+        }
+        var y = bigBase - 250f
+        d.title?.let { g.text(it, l, y, 56f, fg, g.semi, maxW = r - l); y -= 70f }
+        g.text(d.kicker, l, y, 32f, lab, g.semi, 0.12f, maxW = r - l)
+        overlayBrand(g, l, H - 70f, dark, center = false)
+        return bmp
+    }
+
+    /** Kleine Karte mit halbdurchsichtigem dunklem Glas – auf jedem Foto lesbar. Nur so groß wie nötig. */
+    private fun overlaySticker(ctx: Context, d: OverlayData): Bitmap {
+        val w = 1000; val hasRoute = (d.route?.size ?: 0) >= 2
+        val h = 560
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(bmp); val g = Pen(ctx, c)
+        g.round(0f, 0f, w.toFloat(), h.toFloat(), 0xB80B0D10.toInt(), 56f)
+        g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 3f; g.p.color = 0x33FFFFFF
+        c.drawRoundRect(RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 56f, 56f, g.p); g.p.style = Paint.Style.FILL
+        val l = 60f; val r = w - 60f
+        g.logo(l, 44f, 56f)
+        g.text(d.kicker, l + 72f, 86f, 30f, d.accent, g.semi, 0.12f, maxW = r - l - 72f)
+        val bw = g.text(d.big, l - 4f, 300f, 200f)
+        g.text(d.unit, l + bw + 12f, 300f, 64f, d.accent, g.semi)
+        if (hasRoute) drawRoute(g, d.route!!, w - 380f, 110f, r, 320f, d.accent, d.routeMarkers)
+        val colW = (r - l) / 3
+        d.stats.take(3).forEachIndexed { i, (k, v) ->
+            val x = l + i * colW
+            g.text(k.uppercase(), x, 410f, 26f, GREY, g.semi, 0.12f, maxW = colW - 16f)
+            g.text(v, x, 488f, 66f, maxW = colW - 16f)
+        }
+        return bmp
+    }
+
+    private fun overlayBrand(g: Pen, x: Float, y: Float, dark: Boolean, center: Boolean) {
+        val fg = ink(dark)
+        val tw = g.measure("atmeo", 44f)
+        val start = if (center) x - (52f + 12f + tw) / 2 else x
+        g.logo(start, y - 46f, 52f, mono = dark, monoColor = fg)
+        g.text("atmeo", start + 64f, y, 44f, fg)
     }
 
     private fun wrap(text: String, g: Pen, size: Float, max: Float): List<String> {
