@@ -557,6 +557,6 @@ class ScreenshotTest {
     }
 
     @Test fun supportCard() = shot("94_unterstuetzen") {
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.SupportCard("https://ko-fi.com/atmeo") }
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.SupportCard(AppInfo.SUPPORT_URL) }
     }
 }
