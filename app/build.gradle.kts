@@ -38,6 +38,15 @@ android {
         }
     }
 
+    // Zwei Varianten: „play“ (App-Bundle für Google Play, Updates über Play) und
+    // „github“ (APK von GitHub, lädt neue Versionen selbst von GitHub und lässt sie von Android installieren).
+    // Google Play erlaubt keine Selbst-Updates an Play vorbei – deshalb ist das nur in „github“ eingebaut.
+    flavorDimensions += "store"
+    productFlavors {
+        create("play") { dimension = "store" }
+        create("github") { dimension = "store" }
+    }
+
     buildTypes {
         release {
             // R8: ungenutzten Bibliotheks-Code und -Ressourcen entfernen (kleinere, schnellere App)
