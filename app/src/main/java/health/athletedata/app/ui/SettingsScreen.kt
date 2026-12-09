@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import health.athletedata.app.readNBytesCompat
 import health.athletedata.app.t
 import androidx.compose.foundation.layout.Box
 import android.content.Intent
@@ -626,7 +627,12 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
     val open = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
-            val json = org.json.JSONObject(ctx.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() })
+            val text = ctx.contentResolver.openInputStream(uri)!!.use { s ->
+                val bytes = s.readNBytesCompat(health.athletedata.app.Backup.MAX_BYTES + 1)
+                require(bytes.size <= health.athletedata.app.Backup.MAX_BYTES) { "zu groß" }
+                String(bytes)
+            }
+            val json = org.json.JSONObject(text)
             val sum = health.athletedata.app.Backup.summary(json)
             if (sum == null) msg = t("Das ist keine atmeo-Sicherung.", "This is not an atmeo backup.") else pending = json to sum
         }.onFailure { msg = t("Datei konnte nicht gelesen werden.", "Could not read the file.") }

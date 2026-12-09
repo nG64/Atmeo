@@ -11,3 +11,10 @@ local.properties
 *.keystore
 keystore.properties
 __pycache__/
+
+# Zugangsdaten nie einchecken
+.env
+.env.*
+*.p12
+*.pem
+*service-account*.json

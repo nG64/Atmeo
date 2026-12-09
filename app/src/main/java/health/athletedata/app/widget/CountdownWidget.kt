@@ -103,7 +103,15 @@ class CountdownWidget : GlanceAppWidget() {
 
         /** Speichert ein Bild aus der Galerie verkleinert (max. 900 px Breite) als Widget-Hintergrund. */
         fun saveBackground(context: Context, uri: android.net.Uri): Boolean = runCatching {
-            val src = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+            // Erst nur die Maße lesen: riesige oder kaputte Dateien gar nicht erst laden
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth.toLong() * bounds.outHeight > 200_000_000L) error("kein Bild")
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 900) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            // Neu als JPEG gespeichert: im App-Speicher landet immer nur ein echtes Bild, nie die Originaldatei
+            val src = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: error("kein Bild")
             val scale = (900f / src.width).coerceAtMost(1f)
             val bmp = android.graphics.Bitmap.createScaledBitmap(src, (src.width * scale).toInt(), (src.height * scale).toInt(), true)
             backgroundFile(context).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
