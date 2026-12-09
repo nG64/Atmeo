@@ -3,9 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nG64/Claude/releases/latest"><b>⬇️ Neueste APK herunterladen</b></a> ·
+  <a href="https://github.com/nG64/Atmeo/releases/latest"><b>⬇️ Neueste APK herunterladen</b></a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/nG64/Claude/releases">Alle Versionen</a>
+  <a href="#unterstützen">☕ Unterstützen</a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/atmeodev"><img src="https://img.shields.io/badge/Ko--fi-Einen%20Kaffee%20spendieren-1ED67A?logo=ko-fi&logoColor=white" alt="Einen Kaffee spendieren auf Ko-fi"></a>
 </p>
 
 # atmeo
@@ -180,13 +184,25 @@ auf Deutsch oder Englisch und mit Erklärungen zu jedem Wert.
 
 ## Installation
 
-1. Die neueste `atmeo-x.y.z.apk` von den [Releases](https://github.com/nG64/Claude/releases/latest)
+1. Die neueste `atmeo-x.y.z.apk` von den [Releases](https://github.com/nG64/Atmeo/releases/latest)
    aufs Handy laden und öffnen (Installation aus unbekannten Quellen erlauben).
 2. Beim ersten Start den MCP-API-Key (`sk_soma_…`) eintragen. Du findest ihn unter
    <https://www.athletedata.health/dashboard/mcp>.
 
 Der API-Key liegt nur lokal in den App-Einstellungen (privater App-Speicher, kein Backup).
-Updates installieren sich über die vorherige Version.
+
+**Updates:** Die App prüft bei jedem Öffnen, ob es hier eine neue Version gibt, und zeigt dann ein Fenster mit
+kurzem Changelog. Nach „Jetzt aktualisieren“ lädt sie die neue Version, prüft die Signatur und Android fragt, ob
+installiert werden soll – deine Daten bleiben erhalten. In den Einstellungen findest du „Nach Updates suchen“.
+
+## Unterstützen
+
+atmeo ist kostenlos – ohne Werbung, ohne Tracking, ohne Abo. Wenn dir die App im Training hilft, freue ich mich
+über einen Kaffee: **[ko-fi.com/atmeodev](https://ko-fi.com/atmeodev)** ☕ – freiwillig, mit PayPal oder Karte,
+ohne Konto. Danke! 💚
+
+*atmeo is free – no ads, no tracking, no subscription. If it helps your training, you can buy me a coffee on
+[Ko-fi](https://ko-fi.com/atmeodev). Thank you!*
 
 ## Selbst bauen
 
@@ -194,20 +210,23 @@ Voraussetzungen: JDK 17+, Android SDK (Platform 35).
 
 ```bash
 echo "sdk.dir=/pfad/zum/android-sdk" > local.properties
-./gradlew assembleRelease
-# -> app/build/outputs/apk/release/app-release.apk
+./gradlew assembleGithubRelease
+# -> app/build/outputs/apk/github/release/app-github-release.apk
 ```
+
+Es gibt zwei Varianten: **github** (APK für diese Seite, mit Updates direkt aus der App) und **play**
+(App-Bundle für Google Play, Updates über Play).
 
 Ohne Schlüssel wird der Release-Build mit dem lokalen Debug-Key signiert. Für den eigenen Schlüssel die
 Umgebungsvariablen `ATMEO_KEYSTORE` und `ATMEO_KEYSTORE_PASSWORD` setzen (optional `ATMEO_KEY_ALIAS`,
-`ATMEO_KEY_PASSWORD`); `./gradlew bundleRelease` erzeugt dann auch die AAB-Datei für den Play Store.
+`ATMEO_KEY_PASSWORD`); `./gradlew bundlePlayRelease` erzeugt dann die AAB-Datei für den Play Store.
 
-**Tests und Screenshots:** `./gradlew testReleaseUnitTest` führt alle Tests aus und rendert die Screens mit
+**Tests und Screenshots:** `./gradlew testGithubReleaseUnitTest` führt alle Tests aus und rendert die Screens mit
 Beispieldaten nach `app/build/screenshots/` sowie die Bilder dieser Seite nach `app/build/landing/`. Die Bilder und Animationen unter
 `screenshots/features/` und `screenshots/anim/` entstehen daraus.
 
 **Releases:** Neue Versionen werden in `releases/releases.json` eingetragen. Der Workflow
-„Releases veröffentlichen“ legt daraus das GitHub-Release mit Changelog und APK an.
+„Releases veröffentlichen“ legt daraus das GitHub-Release mit Changelog und APK an (es bleibt nur die neueste Version) und lädt das App-Bundle zu Google Play hoch.
 
 ## Lizenz
 
