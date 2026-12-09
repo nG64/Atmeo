@@ -2,6 +2,28 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.29.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Teilen mit transparentem Hintergrund",
+   "changes": [
+    "Einheit teilen: Karte, Overlay, Leiste oder Sticker – mit Vorschau",
+    "Overlay, Leiste und Sticker mit durchsichtigem Hintergrund zum Drüberlegen über Foto oder Video",
+    "„Dunkle Schrift“ für helle Fotos",
+    "Neuer Knopf „Speichern“: Bild landet unter Bilder/atmeo",
+    "Wochenrückblick auch als Overlay und Sticker"
+   ],
+   "title_en": "Sharing with a transparent background",
+   "changes_en": [
+    "Share a session as card, overlay, bar or sticker – with preview",
+    "Overlay, bar and sticker have a transparent background to place over your photo or video",
+    "“Dark text” for bright photos",
+    "New “Save” button: the image goes to Pictures/atmeo",
+    "Weekly recap also as overlay and sticker"
+   ]
+  },
+  {
    "version": "3.28.1",
    "name": "atmeo",
    "commit": null,
