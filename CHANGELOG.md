@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.27.0 – Entwickler unterstützen
+
+- Version von GitHub: neue Karte „Entwickler unterstützen“ in den Einstellungen – wer mag, kann die Weiterentwicklung über Ko-fi mit einem Kaffee unterstützen (freiwillig, PayPal oder Karte)
+- Version aus dem Play Store: unverändert
+
 ## 3.26.0 – Updates direkt von GitHub
 
 - Version von GitHub (APK): Die App prüft beim Start (höchstens einmal am Tag) und unter „Nach Updates suchen“, ob es auf GitHub eine neue Version gibt
