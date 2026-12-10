@@ -5,4 +5,5 @@
     <string name="nutrition_widget_description">Kalorien, Eiweiß und Trinken von heute, mit Schnell-Eintrag</string>
     <string name="next_session_widget_description">Deine nächste geplante Einheit mit Uhrzeit und Bad-Fenster</string>
     <string name="mini_countdown_widget_description">Tage bis zum Zielrennen und Fitness</string>
+    <string name="last_activity_widget_description">Letzte Einheit als Sticker teilen</string>
 </resources>

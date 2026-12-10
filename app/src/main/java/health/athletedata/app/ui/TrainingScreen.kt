@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
@@ -129,7 +130,7 @@ fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
         r.shares.forEach { sh ->
             val c = colors[sh.key] ?: TextSecondary
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(names[sh.key] ?: sh.key, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.width(90.dp))
+                FitText(names[sh.key] ?: sh.key, TextStyle(fontSize = 14.sp), TextPrimary, Modifier.width(90.dp).padding(end = 6.dp))
                 androidx.compose.foundation.Canvas(Modifier.weight(1f).height(16.dp)) {
                     val w = size.width; val h = size.height
                     drawRoundRect(Track, size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
@@ -198,7 +199,7 @@ private fun DisciplineCard(
         .clickable(onClick = onClick).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+                Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -296,7 +297,7 @@ private fun PlanCard(p: JSONObject) {
                 val s = arr.optJSONObject(i) ?: continue
                 val st = sport(s.str("sport") ?: "")
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(16.dp))
+                    Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(s.str("title") ?: "", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Text(prettyDate(s.str("date")), color = TextSecondary, fontSize = 12.sp)

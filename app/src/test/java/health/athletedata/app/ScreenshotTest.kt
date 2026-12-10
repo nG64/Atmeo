@@ -167,6 +167,36 @@ class ScreenshotTest {
             warning = Weather.warning(json("anomalies.json"), "2026-11-17"))
     }
 
+
+    /** Barrierefreiheit: große Schrift (Systemeinstellung 150 %) darf nichts abschneiden. */
+    private fun bigShot(file: String, content: @Composable () -> Unit) = shot(file) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.5f)) { content() }
+    }
+    @Test fun todayLargeFont() = bigShot("98a_gross_heute") {
+        val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0)
+        TodayContent(TodayData(json("readiness.json"), json("pmc.json"), sleep, emptyList()))
+    }
+    @Test fun trainingLargeFont() = bigShot("98b_gross_training") { TrainingContent(json("training.json")) }
+
+    @Test fun sameRoute() = shot("99_gleiche_runde") {
+        Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.SameRouteCard(SameRoute.find(SameRouteTest.now(), SameRouteTest.list())!!) }
+    }
+
+    @Test fun newCards2026() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Hidden.load(appPrefs(ctx))
+        Hidden.hide(appPrefs(ctx), Hidden.Entry("1", "2026-11-28", "Doppelt erkannte Ausfahrt"))
+        shot("100_neue_karten") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.WhatsNewCard(WhatsNew.Entry("3.30.0", "Renntag, Vorjahresvergleich und mehr",
+                listOf("Renntag-Ansicht mit Countdown bis zum Start", "Gleiche Runde vor einem Jahr im Vergleich", "Einheiten in atmeo ausblenden"))) {}
+            health.athletedata.app.ui.DemoHintCard {}
+            health.athletedata.app.ui.HiddenCard()
+            health.athletedata.app.ui.FeedbackCard()
+        } }
+    }
+
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json"), 496.0) }
 
     @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }
@@ -451,6 +481,9 @@ class ScreenshotTest {
             RaceWeek.carbLoading(c.race.date, 68.0), 412.0, RaceWeek.defaultItems(c.race), setOf("bib", "wetsuit", "watch"),
             start = java.time.LocalTime.of(6, 30), timeline = RaceWeek.timeline(java.time.LocalTime.of(6, 30), c.race, 68.0), weather = "Vorhersage: 17 °C · Musterstadt")
         shot("67_rennwoche") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.RaceWeekCards(rw, c.race.date.minusDays(1)) } }
+        val rd = health.athletedata.app.ui.RaceWeekUi(c.race, 0, rw.taper, emptyList(), null, rw.items, rw.checked,
+            start = rw.start, timeline = rw.timeline, weather = rw.weather)
+        shot("67b_renntag") { Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.RaceWeekCards(rd, c.race.date, java.time.LocalTime.of(4, 50)) } }
         val start = java.time.ZonedDateTime.of(2027, 6, 26, 8, 0, 0, 0, java.time.ZoneId.systemDefault()).toEpochSecond()
         val act = JSONObject().put("date", "2027-06-26").put("sportType", "Ride").put("elapsedSec", 3 * 3600 + 600).put("startTimeSec", start)
         val log = JSONObject().put("entries", org.json.JSONArray()

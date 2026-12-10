@@ -47,4 +47,9 @@ class ShareDialogShotTest {
         settle()
         captureScreenRoboImage("build/screenshots/97c_teilen_dialog_sticker.png")
     }
+
+    @Test fun hideDialog() {
+        rule.setContent { AthleteTheme { health.athletedata.app.ui.HideDialog({}, {}) } }
+        captureScreenRoboImage("build/screenshots/101_ausblenden_dialog.png")
+    }
 }

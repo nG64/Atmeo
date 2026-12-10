@@ -61,10 +61,12 @@ class RaceWeekUi(
 )
 
 @Composable
-fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now()) {
+fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now(), now: LocalTime? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Am Renntag selbst: großer Countdown bis zum Start und der nächste Schritt statt Tapering-Check
+        if (ui.days == 0L) RaceDayHero(ui, now)
         // Kopf mit Countdown und Tapering-Check
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(RecGreen.copy(alpha = 0.22f), CardBg))).padding(18.dp)) {
             Caps(t("Rennwoche · ${ui.race.name}", "Race week · ${ui.race.name}"))
             Spacer(Modifier.height(6.dp))
@@ -91,7 +93,7 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now()) {
                 "Tip: cut volume clearly in race week, short efforts at race pace are enough."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
         // Carb-Loading
-        if (ui.carbLoad.isNotEmpty()) DarkCard {
+        if (ui.carbLoad.isNotEmpty() && ui.days > 0) DarkCard {
             Caps(t("Carb-Loading", "Carb loading"))
             Spacer(Modifier.height(6.dp))
             ui.carbLoad.forEach { (d, g) ->
@@ -155,6 +157,47 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now()) {
             }
             ui.weather?.let { Text(it, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
         }
+    }
+}
+
+/** Renntag: Minuten bis zum Start, was als Nächstes dran ist, Wetter und offene Punkte der Packliste. */
+@Composable
+private fun RaceDayHero(ui: RaceWeekUi, fixedNow: LocalTime?) {
+    val now by androidx.compose.runtime.produceState(fixedNow ?: LocalTime.now(), fixedNow) {
+        while (fixedNow == null) { value = LocalTime.now(); kotlinx.coroutines.delay(30_000) }
+    }
+    val start = ui.start
+    val toStart = start?.let { java.time.Duration.between(now, it).toMinutes() }
+    val next = ui.timeline.firstOrNull { !it.first.isBefore(now.withSecond(0).withNano(0)) }
+    val open = ui.items.count { it.id !in ui.checked }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(RecYellow.copy(alpha = 0.28f), RecGreen.copy(alpha = 0.14f), CardBg))).padding(18.dp)
+        .semantics(mergeDescendants = true) {}) {
+        Caps(t("Renntag · ${ui.race.name}", "Race day · ${ui.race.name}"), color = RecYellow)
+        Spacer(Modifier.height(6.dp))
+        when {
+            toStart == null -> Text(t("Heute ist dein Tag!", "Today is your day!"), color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            toStart > 0 -> Row(verticalAlignment = Alignment.Bottom) {
+                Text(if (toStart >= 60) "${toStart / 60}:%02d".format(toStart % 60) else "$toStart", color = TextPrimary, fontSize = 44.sp,
+                    fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text((if (toStart >= 60) t(" h bis zum Start", " h to the start") else t(" min bis zum Start", " min to the start")) + " · ${hm(start)}",
+                    color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            toStart > -720 -> Text(t("Du bist unterwegs – viel Erfolg! 💪", "You're out there – good luck! 💪"), color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            else -> Text(t("Geschafft – erhol dich gut!", "Done – recover well!"), color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+        if (toStart != null && toStart > 0 && next != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(t("Als Nächstes", "Next up"), color = TextSecondary, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(hm(next.first), color = RecYellow, fontSize = 20.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
+                Text(next.second, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        ui.weather?.let { Text(it, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        if (open > 0 && (toStart == null || toStart > 0)) Text(
+            t("Noch $open ${if (open == 1) "Punkt" else "Punkte"} auf der Packliste", "$open ${if (open == 1) "item" else "items"} left on the packing list"),
+            color = RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

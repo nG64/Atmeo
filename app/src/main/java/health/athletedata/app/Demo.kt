@@ -149,6 +149,8 @@ class Demo(
             "list_workouts_on_watch" -> watch(args).toString()
             "analyze_pattern" -> sessions(args).toString()
             "garmin_get_activities" -> file("routes.json")
+            "get_activity_stream" -> stream().toString()
+            "get_historical_weather" -> """{"daily":{"time":[],"temperature_2m_max":[]}}"""
             "get_daily_metrics" -> daily(args).toString()
             "get_analytics_summary" -> summary(args)
             "google_calendar_get_events" -> file("calendar.json")
@@ -165,6 +167,17 @@ class Demo(
                 if (args.optInt("page", 1) > 1) """{"workouts":[],"page_count":1}""" else obj("hevy.json").put("page_count", 1).toString()
             else -> throw McpException(t("Im Demo-Modus nicht verfügbar", "Not available in demo mode"))
         }
+    }
+
+    /** Erfundene Rundstrecke (kein echter Ort), damit Teilen mit Strecke auch in der Demo geht. */
+    private fun stream(): JSONObject {
+        val samples = JSONArray()
+        for (i in 0..240) {
+            val a = i / 240.0 * 2 * Math.PI
+            val r = 0.03 * (1 + 0.28 * Math.sin(3 * a) + 0.12 * Math.cos(5 * a + 1))
+            samples.put("t=${i * 20} pos${"%.5f".format(java.util.Locale.US, 50.0 + r * Math.sin(a) * 0.7)},${"%.5f".format(java.util.Locale.US, 8.0 + r * Math.cos(a) * 1.3)}")
+        }
+        return JSONObject().put("stream", JSONObject().put("samples", samples))
     }
 
     private fun remember(name: String, args: JSONObject) {
@@ -226,6 +239,8 @@ class Demo(
                 else -> obj("ride_detail.json")
             }
             val a = base.getJSONObject("activity")
+            // Draußen-Fahrten mit GPS (erfundene Runde aus stream()), damit „Strecke zeigen“ beim Teilen etwas hat
+            if (a.optString("sportType").contains("Ride", true) && id != "demo-ride-0001" && !a.has("startLat")) a.put("startLat", 50.0).put("startLng", 8.0)
             when (id) {
                 "10000000002" -> a.put("name", "Feierabendrunde").put("sourceActivityId", id).put("distanceMeters", 30350).put("elapsedSec", 4262).put("trainingLoad", 82)
                 "demo-ride-0001" -> a.put("name", "Indoor-Intervalle").put("source", "rouvy").put("sourceActivityId", id).put("distanceMeters", 33300).put("elapsedSec", 3600).put("trainingLoad", 74)
@@ -235,6 +250,7 @@ class Demo(
         val date = args.optString("date").takeIf { it.isNotBlank() }?.let { LocalDate.parse(it.take(10)) } ?: today()
         val ride = obj("ride_detail.json")
         if (ride.getJSONObject("activity").date("date") == date) {
+            ride.getJSONObject("activity").let { if (!it.has("startLat")) it.put("startLat", 50.0).put("startLng", 8.0) }
             val others = JSONObject(read("activities.json")).optJSONArray("other_activities_on_date")
             return ride.put("other_activities_on_date", others ?: JSONArray())
         }

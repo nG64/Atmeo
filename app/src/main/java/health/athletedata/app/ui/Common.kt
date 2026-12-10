@@ -154,10 +154,11 @@ fun Caps(
 ) {
     val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
     if (info == null) {
-        Text(text.uppercase(), modifier = modifier, color = color, style = style)
+        // einzeilig, bei großer Systemschrift lieber kleiner als mitten im Wort umbrochen
+        FitText(text.uppercase(), style, color, modifier)
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Text(text.uppercase(), color = color, style = style)
+            FitText(text.uppercase(), style, color, Modifier.weight(1f, fill = false))
             InfoIcon(info, infoExtra, size = 12)
         }
     }
@@ -165,16 +166,26 @@ fun Caps(
 
 /**
  * Einzeilige Schrift, die bei großer Systemschrift schrittweise kleiner wird, statt umzubrechen
- * oder mit Nachbarn zu überlappen (höchstens bis 70 %).
+ * oder mit Nachbarn zu überlappen (höchstens bis 50 %).
  */
 @Composable
 fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    var scale by remember(text, style) { mutableStateOf(1f) }
-    Text(text, modifier = modifier, color = color, maxLines = 1, softWrap = false,
-        // Nur skalieren, was gesetzt ist – sonst Absturz bei Schriften ohne Zeichenabstand
-        style = style.copy(fontSize = if (style.fontSize.isSpecified) style.fontSize * scale else style.fontSize,
-            letterSpacing = if (style.letterSpacing.isSpecified) style.letterSpacing * scale else style.letterSpacing),
-        onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.7f) scale -= 0.06f })
+    // Vorab messen statt nach dem ersten Zeichnen nachzuregeln: kein Flackern, kein halb abgeschnittenes Wort
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val max = constraints.maxWidth
+        fun scaled(f: Float) = style.copy(
+            // Nur skalieren, was gesetzt ist – sonst Absturz bei Schriften ohne Zeichenabstand
+            fontSize = if (style.fontSize.isSpecified) style.fontSize * f else style.fontSize,
+            letterSpacing = if (style.letterSpacing.isSpecified) style.letterSpacing * f else style.letterSpacing)
+        val fitted = remember(text, style, max) {
+            if (max == androidx.compose.ui.unit.Constraints.Infinity) style
+            else generateSequence(1f) { it - 0.05f }.takeWhile { it >= 0.5f }
+                .firstOrNull { measurer.measure(text, scaled(it), maxLines = 1, softWrap = false).size.width <= max }
+                ?.let { scaled(it) } ?: scaled(0.5f)
+        }
+        Text(text, color = color, maxLines = 1, softWrap = false, style = fitted)
+    }
 }
 
 @Composable
@@ -357,7 +368,7 @@ fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, he
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
-        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         modifier = modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

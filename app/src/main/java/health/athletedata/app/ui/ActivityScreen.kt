@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,9 +75,29 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
                 }) {
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
+                val auto by vm.autoShare.collectAsState()
+                var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
+                LaunchedEffect(auto) {
+                    if (auto) {
+                        vm.autoShare.value = false
+                        if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                        initial = health.athletedata.app.OverlayStyle.STICKER; sharing = true
+                    }
+                }
                 if (sharing) {
                     val routes by vm.routeShapes.collectAsState()
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList()) { sharing = false }
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial) { sharing = false; initial = health.athletedata.app.OverlayStyle.CARD }
+                }
+                var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                IconButton(onClick = { hiding = true }) {
+                    Icon(Icons.Filled.VisibilityOff, t("In atmeo ausblenden", "Hide in atmeo"), tint = TextPrimary)
+                }
+                if (hiding) HideDialog(onDismiss = { hiding = false }) {
+                    health.athletedata.app.Hidden.hide(health.athletedata.app.appPrefs(ctx),
+                        health.athletedata.app.Hidden.Entry(id, a?.str("date"), a?.str("name") ?: ""))
+                    hiding = false
+                    android.widget.Toast.makeText(ctx, t("Ausgeblendet – in den Einstellungen wieder einblendbar", "Hidden – you can show it again in Settings"), android.widget.Toast.LENGTH_LONG).show()
+                    onBack()
                 }
             }
         }
@@ -87,6 +108,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val plan = remember(it) { vm.planFor(act) }
             LaunchedEffect(it) {
                 act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
+                vm.loadSameRoute(id, act)
                 if (plan != null) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec")) }
             }
             val food by vm.sessionFood.collectAsState()
@@ -94,7 +116,8 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val perf by vm.perf.collectAsState()
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals) { rpe, feel ->
+            val same by vm.sameRoute.collectAsState()
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id]) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -103,11 +126,12 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
 
 /** Teilen mit Vorschau: Stil (Karte oder Overlay), Strecke zeigen und Start/Ziel ausblenden (Schutz der Wohnadresse). */
 @Composable
-fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, onDismiss: () -> Unit) {
+fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
+    initialStyle: health.athletedata.app.OverlayStyle = health.athletedata.app.OverlayStyle.CARD, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var hide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    var style by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
+    var style by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initialStyle) }
     var dark by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val loading = route == null
     val card = androidx.compose.runtime.remember(json, route, show, hide) {
@@ -309,6 +333,7 @@ fun ActivityContent(
     feedback: health.athletedata.app.Load<String> = health.athletedata.app.Load.Idle,
     fuel: health.athletedata.app.TrainingFuel.Eval? = null,
     intervals: health.athletedata.app.Intervals.Result? = null,
+    sameRoute: health.athletedata.app.SameRoute.Compare? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -322,7 +347,7 @@ fun ActivityContent(
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(26.dp))
+                    Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
@@ -343,6 +368,7 @@ fun ActivityContent(
 
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
         intervals?.let { IntervalCard(it) }
+        sameRoute?.let { SameRouteCard(it) }
         fuel?.let { TrainingFuelCard(it) }
 
         // Kennzahlen
@@ -622,4 +648,67 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
 private fun Modifier.androidx_click(onClick: () -> Unit): Modifier {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     return this.clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onClick() }
+}
+
+/** Rückfrage vor dem Ausblenden: was passiert und was nicht. */
+@Composable
+internal fun HideDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardBg,
+        title = { Text(t("Einheit ausblenden?", "Hide this session?"), color = TextPrimary) },
+        text = {
+            Text(t("Die Einheit verschwindet aus den Listen in atmeo. Bei athletedata und deiner Uhr bleibt sie erhalten und zählt weiter in Belastung und Statistik. Unter Einstellungen → Ausgeblendete Einheiten holst du sie zurück.",
+                "The session disappears from the lists in atmeo. It stays at athletedata and on your watch and still counts towards load and statistics. Bring it back under Settings → Hidden sessions."),
+                color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onConfirm) { Text(t("Ausblenden", "Hide"), color = RecRed, fontWeight = FontWeight.Bold) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) } },
+    )
+}
+
+/** Gleiche Runde vor einem Jahr: Zeit, Tempo, Puls und Watt im Vergleich. */
+@Composable
+fun SameRouteCard(c: health.athletedata.app.SameRoute.Compare) {
+    DarkCard {
+        Caps(t("Gleiche Runde vor einem Jahr", "Same route a year ago"))
+        Text("${prettyDate(c.then.date.toString())} · ${c.then.name.ifBlank { t("Einheit", "Session") }} · ${c.then.km.fmt(1)} km",
+            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.height(10.dp))
+        @Composable
+        fun row(label: String, then: String, now: String, delta: String?, better: Boolean?) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1.1f))
+                Text(then, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(now, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(delta ?: "", color = when (better) { true -> RecGreen; false -> RecYellow; null -> TextSecondary }, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.weight(1.1f))
+            listOf(c.then.date.year.toString(), c.now.date.year.toString(), "Δ").forEach {
+                Text(it, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+        fun sign(v: Double, digits: Int = 0) = (if (v > 0) "+" else if (v < 0) "−" else "±") + kotlin.math.abs(v).fmt(digits)
+        fun pace(m: Double) = "%d:%02d".format(m.toInt(), kotlin.math.round((m - m.toInt()) * 60).toInt().coerceAtMost(59))
+        row(t("Zeit", "Time"), prettyDuration(c.then.minutes), prettyDuration(c.now.minutes),
+            sign(c.minutesDelta) + " min", if (kotlin.math.abs(c.minutesDelta) < 0.5) null else c.minutesDelta < 0)
+        if (c.run) {
+            val d = (c.now.paceMinKm - c.then.paceMinKm) * 60
+            row(t("Pace", "Pace"), pace(c.then.paceMinKm), pace(c.now.paceMinKm), sign(d) + " s", if (kotlin.math.abs(d) < 1) null else d < 0)
+        } else row(t("Tempo", "Speed"), c.then.speedKmh.fmt(1), c.now.speedKmh.fmt(1), sign(c.speedDelta, 1) + " km/h",
+            if (kotlin.math.abs(c.speedDelta) < 0.1) null else c.speedDelta > 0)
+        c.hrDelta?.let { row(t("Ø Puls", "Avg HR"), c.then.avgHr!!.fmt(), c.now.avgHr!!.fmt(), sign(it), null) }
+        c.wattsDelta?.let { row(t("Ø Watt", "Avg watts"), c.then.avgWatts!!.fmt(), c.now.avgWatts!!.fmt(), sign(it), null) }
+        val verdict = when {
+            c.hrDelta != null && c.hrDelta!! <= -3 && (if (c.run) c.now.paceMinKm <= c.then.paceMinKm * 1.01 else c.now.speedKmh >= c.then.speedKmh * 0.99) ->
+                t("Gleiches Tempo oder schneller bei niedrigerem Puls – du bist fitter als vor einem Jahr.", "Same pace or faster at a lower heart rate – you're fitter than a year ago.")
+            c.minutesDelta < -1 -> t("Schneller als vor einem Jahr.", "Faster than a year ago.")
+            c.minutesDelta > 1 -> t("Langsamer als vor einem Jahr – Wetter, Wind und Tagesform spielen mit.", "Slower than a year ago – weather, wind and how you felt all play a part.")
+            else -> t("Fast genau wie vor einem Jahr.", "Almost exactly like a year ago.")
+        }
+        Text(verdict, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    }
 }

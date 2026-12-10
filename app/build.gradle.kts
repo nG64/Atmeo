@@ -14,6 +14,14 @@ val copyRobolectricJars by tasks.registering(Copy::class) {
     into(robolectricDir)
 }
 
+// „Was ist neu“: releases.json wird als Asset mitgeliefert (eine Quelle für GitHub, Play und die App)
+val whatsNewDir = layout.buildDirectory.dir("generated/whatsnew")
+val copyWhatsNew by tasks.registering(Copy::class) {
+    from(rootProject.file("releases/releases.json"))
+    into(whatsNewDir)
+}
+tasks.named("preBuild") { dependsOn(copyWhatsNew) }
+
 android {
     namespace = "health.athletedata.app"
     compileSdk = 36
@@ -23,8 +31,8 @@ android {
         applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 77
-        versionName = "3.29.0"
+        versionCode = 78
+        versionName = "3.30.0"
     }
 
     // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.
@@ -63,6 +71,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets["main"].assets.srcDir(whatsNewDir)
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
