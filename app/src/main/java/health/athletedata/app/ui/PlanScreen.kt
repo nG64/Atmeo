@@ -194,7 +194,7 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
     Row(Modifier.fillMaxWidth().clickable(enabled = !rest, onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+            Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -264,7 +264,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(26.dp))
+                    Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {

@@ -329,6 +329,8 @@ fun SettingsContent(
                     CountdownWidgetCard()
 
                     if (health.athletedata.app.Flavor.GITHUB && health.athletedata.app.AppInfo.SUPPORT_URL.isNotBlank()) SupportCard(health.athletedata.app.AppInfo.SUPPORT_URL)
+                    HiddenCard()
+                    FeedbackCard()
                     AboutCard()
 
                     Button(
@@ -671,6 +673,57 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
 
 /** Aktionen der Sicherungs-Karte. */
 class BackupUi(val export: () -> String, val restore: (org.json.JSONObject) -> Int, val last: Long, val onExported: () -> Unit)
+
+/** Problem melden oder Idee schicken – per Mail mit Version und Gerät. */
+@Composable
+internal fun HiddenCard() {
+    val ctx = LocalContext.current
+    val hidden by health.athletedata.app.Hidden.entries.collectAsState()
+    if (hidden.isEmpty()) return
+    DarkCard {
+        Caps(t("Ausgeblendete Einheiten", "Hidden sessions"))
+        Spacer(Modifier.height(4.dp))
+        Text(t("Nur in atmeo ausgeblendet. Bei athletedata zählen sie weiter.", "Only hidden in atmeo. They still count at athletedata."),
+            color = TextSecondary, fontSize = 12.sp)
+        hidden.forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.name.ifBlank { t("Einheit", "Session") }, color = TextPrimary, fontSize = 14.sp)
+                    e.date?.let { Text(prettyDate(it), color = TextSecondary, fontSize = 12.sp) }
+                }
+                androidx.compose.material3.TextButton(onClick = { health.athletedata.app.Hidden.show(health.athletedata.app.appPrefs(ctx), e) }) {
+                    Text(t("Wieder zeigen", "Show again"), color = RecGreen, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FeedbackCard() {
+    val ctx = LocalContext.current
+    DarkCard {
+        Caps(t("Feedback", "Feedback"))
+        Spacer(Modifier.height(8.dp))
+        Text(t("Etwas klappt nicht oder du hast eine Idee? Schreib mir – App-Version und Gerät sind schon eingetragen, Gesundheitsdaten nicht.",
+            "Something not working or got an idea? Write to me – app version and device are filled in, no health data."),
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(health.athletedata.app.Feedback.Kind.BUG to t("🐞 Problem melden", "🐞 Report a problem"),
+                health.athletedata.app.Feedback.Kind.IDEA to t("💡 Idee senden", "💡 Send an idea")).forEach { (k, label) ->
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        if (!health.athletedata.app.Feedback.send(ctx, k)) android.widget.Toast.makeText(ctx,
+                            t("Keine Mail-App gefunden – schreib an ${health.athletedata.app.Feedback.EMAIL}", "No mail app found – write to ${health.athletedata.app.Feedback.EMAIL}"),
+                            android.widget.Toast.LENGTH_LONG).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                ) { Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
 
 /** Freiwillige Unterstützung (nur GitHub-Version): öffnet die Unterstützer-Seite im Browser. */
 @Composable

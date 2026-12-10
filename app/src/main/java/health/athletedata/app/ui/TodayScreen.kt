@@ -135,8 +135,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
         } else {
             val refreshing = (state as? health.athletedata.app.Load.Ok)?.refreshing == true
             val todaySwaps by vm.swapStatus.collectAsState()
+            val ctxW = androidx.compose.ui.platform.LocalContext.current
+            var whatsNew by androidx.compose.runtime.remember { mutableStateOf(health.athletedata.app.WhatsNew.pending(ctxW)) }
             TodayContent(
                 data, refreshing,
+                whatsNew = whatsNew,
+                demo = vm.demo.collectAsState().value,
+                onEndDemo = { vm.endDemo(); (ctxW as? androidx.activity.ComponentActivity)?.let { health.athletedata.app.restartFresh(it) } },
+                onDismissWhatsNew = { whatsNew?.let { health.athletedata.app.WhatsNew.markSeen(health.athletedata.app.appPrefs(ctxW), it.version) }; whatsNew = null },
                 savedAt = (state as? health.athletedata.app.Load.Ok)?.savedAt,
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
@@ -206,6 +212,10 @@ fun TodayContent(
     swap: ((String, String) -> SwapUi)? = null,
     raceReport: health.athletedata.app.RaceReport.Report? = null,
     savedAt: Long? = null,
+    whatsNew: health.athletedata.app.WhatsNew.Entry? = null,
+    demo: Boolean = false,
+    onEndDemo: () -> Unit = {},
+    onDismissWhatsNew: () -> Unit = {},
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString())
         val missing = morning == health.athletedata.app.MorningData.State.MISSING
@@ -214,6 +224,8 @@ fun TodayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
+            whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
+            if (demo) DemoHintCard(onEndDemo)
             vacationUntil?.let { VacationBanner(it) }
             if (savedAt != null && !refreshing) StaleBanner(savedAt, today, onReload)
             // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
@@ -389,6 +401,7 @@ private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -
 private fun Divider() = HorizontalDivider(color = Track, thickness = 0.5.dp)
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun PmcCard(p: JSONObject) {
     val tsb = p.num("tsb")
     DarkCard {
@@ -400,7 +413,8 @@ private fun PmcCard(p: JSONObject) {
             { m -> Metric("Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(1), m, color = if ((tsb ?: 0.0) >= 0) RecGreen else RecRed, info = Info.FORM) },
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // bricht bei großer Schrift in eine zweite Zeile um statt die Pillen zu quetschen
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(formLabel(p.str("form_status")), Teal)
             Pill(t("Trend ", "Trend ") + trendLabel(p.str("fitness_trend")), LoadBlue)
             Pill(t("Rampe", "Ramp") + " ${p.num("ramp_rate").fmt(1)}/" + t("Wo", "wk"), TextSecondary)
@@ -509,7 +523,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
         .then(if (clickable) Modifier.clickable { onClick!!() } else Modifier).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(st.color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(16.dp))
+            Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -529,7 +543,8 @@ private fun SessionsCard(
     onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {}, details: Map<String, JSONObject> = emptyMap(),
 ) {
     val today = java.time.LocalDate.now().toString()
-    val sessions = sessionsOf(activities, details)
+    val hidden by health.athletedata.app.Hidden.entries.collectAsState()
+    val sessions = sessionsOf(activities, details).filterNot { health.athletedata.app.Hidden.isHidden(it.id, today, it.name, hidden) }
     val planned = plan?.optJSONArray("sessions")?.let { arr -> arr.objects() }.orEmpty()
     val todayPlan = planned.filter { it.str("date") == today }
     val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }
@@ -590,7 +605,7 @@ private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
     val st = sport(s.sport)
     Row(Modifier.fillMaxWidth().clickable(enabled = s.id != null, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(st.icon, null, tint = st.color, modifier = Modifier.size(20.dp))
+            Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -675,8 +690,9 @@ private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?,
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth()) {
                     Text(if (pv.date == java.time.LocalDate.now().minusDays(1).toString()) t("Gestern", "Yesterday") else pv.date?.let { shortWeekday(it) } ?: t("Zuletzt", "Last"), color = TextSecondary, fontSize = 12.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text(parts.joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(parts.joinToString(" · "), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
         }
@@ -763,5 +779,69 @@ private fun StaleBanner(savedAt: Long, today: java.time.LocalDate, onReload: () 
             Text(t("Keine Verbindung zu athletedata – gespeicherte Werte", "No connection to athletedata – showing saved values"), color = TextSecondary, fontSize = 12.sp)
         }
         Text(t("Neu laden", "Reload"), color = RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Einmal nach einem Update: was ist neu in dieser Version. */
+@Composable
+internal fun WhatsNewCard(e: health.athletedata.app.WhatsNew.Entry, onDismiss: () -> Unit) {
+    DarkCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps(t("Neu in Version ${e.version}", "New in version ${e.version}"), Modifier.weight(1f), color = RecGreen)
+            Text("✕", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(onClickLabel = t("Schließen", "Close")) { onDismiss() }.padding(6.dp))
+        }
+        if (e.title.isNotBlank()) Text(e.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        e.changes.forEach { c ->
+            Row(Modifier.padding(vertical = 3.dp)) {
+                Text("•", color = RecGreen, fontSize = 14.sp, modifier = Modifier.width(16.dp))
+                Text(c, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+            Text(t("Verstanden", "Got it"), color = RecGreen, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Im Demo-Modus: so kommen die eigenen Daten in die App. Ausblendbar bis zum nächsten Start. */
+@Composable
+internal fun DemoHintCard(onEndDemo: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var hidden by rememberSaveable { mutableStateOf(false) }
+    if (hidden) return
+    DarkCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps(t("So bekommst du deine echten Daten", "How to get your real data"), Modifier.weight(1f), color = RecYellow)
+            Text("✕", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(onClickLabel = t("Ausblenden", "Hide")) { hidden = true }.padding(6.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        listOf(
+            t("Kostenloses Konto bei athletedata.health anlegen", "Create a free account at athletedata.health"),
+            t("Dort Uhr und Apps verbinden (z. B. Garmin, WHOOP, Oura, Strava)", "Connect your watch and apps there (e.g. Garmin, WHOOP, Oura, Strava)"),
+            t("API-Key erstellen und in atmeo eintragen – fertig", "Create an API key and enter it in atmeo – done"),
+        ).forEachIndexed { i, s ->
+            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+                Text("${i + 1}", color = OnText, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(top = 1.dp).width(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(RecYellow))
+                Spacer(Modifier.width(10.dp))
+                Text(s, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.athletedata.health"))) }
+            }, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+                Text("athletedata.health", color = TextPrimary, fontSize = 13.sp, maxLines = 1)
+            }
+            androidx.compose.material3.Button(onClick = onEndDemo, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C))) {
+                Text(t("Key eintragen", "Enter key"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+            }
+        }
     }
 }

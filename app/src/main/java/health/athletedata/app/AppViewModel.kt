@@ -227,6 +227,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 part {
                     val v = fetch("activities", "get_activity_detail", JSONObject().put("date", day.toString()))
                     updateToday { it.copy(activities = v) }
+                    health.athletedata.app.widget.LastActivity.of(v)?.let { la ->
+                        if (!Hidden.isHidden(la.id, la.date, la.name)) health.athletedata.app.widget.LastActivity.save(getApplication(), la)
+                    }
                 },
             )
             loadWarning()
@@ -823,6 +826,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _routeShapes = MutableStateFlow<Map<String, List<RouteShape.Point>>>(emptyMap())
     val routeShapes: StateFlow<Map<String, List<RouteShape.Point>>> = _routeShapes
 
+    private val _sameRoute = MutableStateFlow<Map<String, SameRoute.Compare?>>(emptyMap())
+    val sameRoute: StateFlow<Map<String, SameRoute.Compare?>> = _sameRoute
+
+    /** Sucht die gleiche Runde vor einem Jahr (nur Rad und Laufen). Einmal pro Einheit. */
+    fun loadSameRoute(id: String, activity: JSONObject?) {
+        if (_sameRoute.value.containsKey(id)) return
+        val now = SameRoute.current(activity) ?: return
+        viewModelScope.launch {
+            val (from, to) = SameRoute.searchWindow(now.date)
+            val r = runCatching {
+                SameRoute.find(activity, client.callTool("garmin_get_activities", JSONObject()
+                    .put("start_date", from.toString()).put("end_date", to.toString()).put("limit", 300)))
+            }.getOrNull()
+            _sameRoute.value = _sameRoute.value + (id to r)
+        }
+    }
+
     fun loadRoute(id: String, source: String?, durationSec: Double?) {
         if (_routeShapes.value.containsKey(id)) return
         viewModelScope.launch {
@@ -1360,6 +1380,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val foodOpen = MutableStateFlow(false)
     /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
     val todayNav = MutableStateFlow<String?>(null)
+    /** Vom Teilen-Widget: Teilen-Dialog der geöffneten Einheit gleich mit dem Sticker öffnen. */
+    val autoShare = MutableStateFlow(false)
     private var nutritionJob: Job? = null
 
     /** Läuft gerade ein Neuladen der Ernährung (für „Ziehen zum Aktualisieren“). */

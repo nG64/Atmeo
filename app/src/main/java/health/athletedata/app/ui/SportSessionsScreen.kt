@@ -57,7 +57,9 @@ fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: (
 }
 
 @Composable
-fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Session>, onOpen: (Progress.Session) -> Unit = {}) {
+fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session>, onOpen: (Progress.Session) -> Unit = {}) {
+    val hidden by health.athletedata.app.Hidden.entries.collectAsState()
+    val list = all.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hidden) }
     val st = sport(sportKey)
     val longest = list.filter { it.km != null }.maxByOrNull { it.km!! }
     val swim = health.athletedata.app.Units.isSwim(sportKey)
@@ -66,7 +68,7 @@ fun SportSessionsContent(sportKey: String, days: Int, list: List<Progress.Sessio
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(46.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Icon(st.icon, null, tint = st.color, modifier = Modifier.size(24.dp))
+                    Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {

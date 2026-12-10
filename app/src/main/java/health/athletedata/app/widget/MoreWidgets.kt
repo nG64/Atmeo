@@ -132,6 +132,63 @@ class MiniCountdownWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MiniCountdownWidget()
 }
 
+// ---------- Letzte Einheit teilen ----------
+
+/** Die zuletzt geladene Einheit für das Teilen-Widget (nur Kurzdaten, keine Strecke). */
+data class LastActivity(val id: String, val source: String?, val name: String, val sport: String, val date: String, val distance: String?, val duration: String?) {
+    companion object {
+        private const val KEY = "last_activity"
+        fun of(day: JSONObject?): LastActivity? {
+            val a = day?.optJSONObject("activity") ?: return null
+            val id = a.optString("sourceActivityId").ifBlank { null } ?: return null
+            return LastActivity(id, a.optString("source").ifBlank { null }, a.optString("name"), a.optString("sportType"), a.optString("date"),
+                health.athletedata.app.Units.display(a.optString("distanceDisplay").ifBlank { null }, a.optString("sportType")),
+                a.optString("durationDisplay").ifBlank { null })
+        }
+        fun read(context: Context): LastActivity? = runCatching {
+            val o = JSONObject(appPrefs(context).getString(KEY, null) ?: return null)
+            LastActivity(o.getString("id"), o.optString("source").ifBlank { null }, o.optString("name"), o.optString("sport"), o.optString("date"),
+                o.optString("distance").ifBlank { null }, o.optString("duration").ifBlank { null })
+        }.getOrNull()
+        /** Merkt sich die Einheit und frischt das Widget auf, wenn sie neu ist. */
+        suspend fun save(context: Context, a: LastActivity) {
+            if (read(context) == a) return
+            appPrefs(context).edit().putString(KEY, JSONObject().put("id", a.id).put("source", a.source ?: "").put("name", a.name).put("sport", a.sport)
+                .put("date", a.date).put("distance", a.distance ?: "").put("duration", a.duration ?: "").toString()).apply()
+            runCatching { LastActivityWidget().updateAll(context) }
+        }
+    }
+}
+
+class LastActivityWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        health.athletedata.app.I18n.load(appPrefs(context))
+        val a = LastActivity.read(context)
+        provideContent { LastContent(a) }
+    }
+}
+
+@Composable
+private fun LastContent(a: LastActivity?) {
+    val target = a?.let { open("share:${it.id}|${it.source ?: ""}") } ?: open("today")
+    Column(GlanceModifier.fillMaxSize().background(bg).cornerRadius(20.dp).padding(12.dp).clickable(target)) {
+        Text(t("TEILEN", "SHARE"), style = TextStyle(color = ColorProvider(grey), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+        Spacer(GlanceModifier.height(4.dp))
+        if (a == null) {
+            Text(t("Deine nächste Einheit erscheint hier", "Your next session shows up here"), style = TextStyle(color = ColorProvider(grey), fontSize = 11.sp))
+            return@Column
+        }
+        Text(a.name.ifBlank { a.sport }, maxLines = 2, style = TextStyle(color = ColorProvider(white), fontSize = 14.sp, fontWeight = FontWeight.Bold))
+        Text(listOfNotNull(a.distance, a.duration).joinToString(" · "), style = TextStyle(color = ColorProvider(Color(0xFFC9CED6)), fontSize = 11.sp))
+        Spacer(GlanceModifier.height(6.dp))
+        Text(t("Als Sticker teilen ↗", "Share as sticker ↗"), style = TextStyle(color = ColorProvider(Color(0xFF2ED47A)), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+    }
+}
+
+class LastActivityWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = LastActivityWidget()
+}
+
 /** Aktualisiert die beiden zusätzlichen Widgets. */
 suspend fun refreshMoreWidgets(context: Context) {
     runCatching { NextSessionWidget().updateAll(context) }

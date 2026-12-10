@@ -97,17 +97,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         androidx.core.splashscreen.SplashScreen.Companion.run { installSplashScreen() }
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
+        Hidden.load(appPrefs(this))
         health.athletedata.app.ui.ThemeState.load(appPrefs(this))
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
-        // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).
-        appPrefs(this).edit().remove("claude_key").apply()
-        java.io.File(filesDir, "coach_chat.json").delete()
-        health.athletedata.app.notify.Notifier.createChannels(this)
-        Shortcuts.update(this)
-        health.athletedata.app.notify.Notifier.schedule(this, health.athletedata.app.notify.NotifySettings.load(appPrefs(this)))
+        // Aufräumen, Kanäle, Verknüpfungen und Wecker brauchen den ersten Frame nicht: im Hintergrund erledigen,
+        // damit „Heute“ schneller erscheint.
+        val app = applicationContext
+        Thread({
+            runCatching {
+                // Reste des entfernten KI-Coaches vom Gerät löschen (Claude-Key und gespeicherter Chat).
+                appPrefs(app).edit().remove("claude_key").apply()
+                java.io.File(app.filesDir, "coach_chat.json").delete()
+                health.athletedata.app.notify.Notifier.createChannels(app)
+                Shortcuts.update(app)
+                health.athletedata.app.notify.Notifier.schedule(app, health.athletedata.app.notify.NotifySettings.load(appPrefs(app)))
+            }
+        }, "atmeo-start").apply { priority = Thread.MIN_PRIORITY }.start()
         setContent {
             AthleteTheme {
                 if (locked.value) health.athletedata.app.ui.LockScreen { unlock() }
@@ -170,6 +178,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
         if (openRequest == "nutrition") { tab = 2; onOpened() }
         // Neue Einheit → Details der Einheit; offene geplante Einheit → deren Details
+        if (openRequest?.startsWith("share:") == true) { tab = 0; vm.autoShare.value = true; vm.todayNav.value = openRequest.removePrefix("share:") + "|"; onOpened() }
         if (openRequest?.startsWith("activity:") == true) { tab = 0; vm.todayNav.value = openRequest.removePrefix("activity:") + "|"; onOpened() }
         if (openRequest?.startsWith("plansession:") == true) { tab = 0; vm.todayNav.value = "plan:" + openRequest.removePrefix("plansession:"); onOpened() }
         if (openRequest == "progress") { tab = 4; onOpened() }

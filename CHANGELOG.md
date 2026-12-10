@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.30.0 – Renntag, Vorjahresvergleich und mehr
+
+- Renntag: Am Wettkampftag zeigt „Heute“ einen großen Countdown bis zum Start, den nächsten Schritt aus dem Ablauf, das Wetter und offene Punkte der Packliste
+- Gleiche Runde vor einem Jahr: In den Einheiten-Details (Rad und Laufen) vergleicht atmeo mit derselben Strecke rund um das Datum im Vorjahr – Zeit, Tempo, Puls und Watt
+- Einheiten in atmeo ausblenden (z. B. doppelt oder falsch erkannte): Knopf oben in den Details; unter Einstellungen → Ausgeblendete Einheiten wieder einblendbar. Bei athletedata bleiben sie erhalten und zählen weiter
+- Neues Widget „Teilen“: zeigt die letzte Einheit, ein Tipp öffnet direkt den Teilen-Dialog mit dem Sticker
+- „Was ist neu“: nach einem Update einmal eine kurze Karte auf „Heute“
+- Feedback: in den Einstellungen „Problem melden“ und „Idee senden“ per Mail (App-Version und Gerät sind schon eingetragen, keine Gesundheitsdaten)
+- Demo-Modus: Hinweis, wie man zu den echten Daten kommt, und Strecke/Wetter in den Demo-Einheiten
+- Große Systemschrift: Beschriftungen werden kleiner statt mitten im Wort umzubrechen; Sport-Symbole haben Vorlesetexte für TalkBack
+- Schnellerer Start: Aufräumen, Benachrichtigungs-Wecker und Verknüpfungen laufen im Hintergrund
+- Robuster gegen unerwartete Daten: neuer Test füttert alle Bildschirme mit kaputten Antworten
+
 ## 3.29.0 – Teilen mit transparentem Hintergrund
 
 - Einheit teilen: neue Auswahl Karte · Overlay · Leiste · Sticker mit Vorschau
