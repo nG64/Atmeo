@@ -2,6 +2,30 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.30.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Renntag, Vorjahresvergleich und mehr",
+   "changes": [
+    "Renntag: Countdown bis zum Start, nächster Schritt, Wetter und Packliste",
+    "Gleiche Runde vor einem Jahr im Vergleich (Rad und Laufen)",
+    "Einheiten in atmeo ausblenden – in den Einstellungen wieder einblendbar",
+    "Neues Widget: letzte Einheit als Sticker teilen",
+    "Feedback per Mail direkt aus den Einstellungen",
+    "Besser lesbar mit großer Systemschrift, schnellerer Start"
+   ],
+   "title_en": "Race day, year-on-year comparison and more",
+   "changes_en": [
+    "Race day: countdown to the start, next step, weather and packing list",
+    "Same route a year ago, compared (bike and run)",
+    "Hide sessions in atmeo – show them again in Settings",
+    "New widget: share your last session as a sticker",
+    "Send feedback by email right from Settings",
+    "Easier to read with large system font, faster start"
+   ]
+  },
+  {
    "version": "3.29.0",
    "name": "atmeo",
    "commit": null,
