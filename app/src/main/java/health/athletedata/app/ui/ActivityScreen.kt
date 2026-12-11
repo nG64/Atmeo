@@ -64,42 +64,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Einheit", "Session"), Modifier.weight(1f))
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-            (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
-                val a = json.optJSONObject("activity")
-                val gps = a?.num("startLat") != null
-                IconButton(onClick = {
-                    if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                    sharing = true
-                }) {
-                    Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
-                }
-                val auto by vm.autoShare.collectAsState()
-                var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
-                LaunchedEffect(auto) {
-                    if (auto) {
-                        vm.autoShare.value = false
-                        if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                        initial = health.athletedata.app.OverlayStyle.STICKER; sharing = true
-                    }
-                }
-                if (sharing) {
-                    val routes by vm.routeShapes.collectAsState()
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial) { sharing = false; initial = health.athletedata.app.OverlayStyle.CARD }
-                }
-                var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                IconButton(onClick = { hiding = true }) {
-                    Icon(Icons.Filled.VisibilityOff, t("In atmeo ausblenden", "Hide in atmeo"), tint = TextPrimary)
-                }
-                if (hiding) HideDialog(onDismiss = { hiding = false }) {
-                    health.athletedata.app.Hidden.hide(health.athletedata.app.appPrefs(ctx),
-                        health.athletedata.app.Hidden.Entry(id, a?.str("date"), a?.str("name") ?: ""))
-                    hiding = false
-                    android.widget.Toast.makeText(ctx, t("Ausgeblendet – in den Einstellungen wieder einblendbar", "Hidden – you can show it again in Settings"), android.widget.Toast.LENGTH_LONG).show()
-                    onBack()
-                }
-            }
+            ActivityActions(vm, state, id, source, onBack)
         }
         val fb by vm.feedback.collectAsState()
         LaunchedEffect(id) { vm.resetFeedback() }
@@ -711,4 +676,48 @@ fun SameRouteCard(c: health.athletedata.app.SameRoute.Compare) {
         }
         Text(verdict, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+/** Knöpfe oben in den Einheiten-Details: Teilen und in atmeo ausblenden. [id] = Aktivitäts-ID (null: aus der Antwort). */
+@Composable
+internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
+    vm: AppViewModel, state: health.athletedata.app.Load<JSONObject>, idArg: String?, source: String?, onBack: () -> Unit,
+) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
+                val id = idArg ?: json.optJSONObject("activity")?.str("sourceActivityId") ?: return@let
+                val a = json.optJSONObject("activity")
+                val gps = a?.num("startLat") != null
+                IconButton(onClick = {
+                    if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                    sharing = true
+                }) {
+                    Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
+                }
+                val auto by vm.autoShare.collectAsState()
+                var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
+                LaunchedEffect(auto) {
+                    if (auto) {
+                        vm.autoShare.value = false
+                        if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                        initial = health.athletedata.app.OverlayStyle.STICKER; sharing = true
+                    }
+                }
+                if (sharing) {
+                    val routes by vm.routeShapes.collectAsState()
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial) { sharing = false; initial = health.athletedata.app.OverlayStyle.CARD }
+                }
+                var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                IconButton(onClick = { hiding = true }) {
+                    Icon(Icons.Filled.VisibilityOff, t("In atmeo ausblenden", "Hide in atmeo"), tint = TextPrimary)
+                }
+                if (hiding) HideDialog(onDismiss = { hiding = false }) {
+                    health.athletedata.app.Hidden.hide(health.athletedata.app.appPrefs(ctx),
+                        health.athletedata.app.Hidden.Entry(id, a?.str("date"), a?.str("name") ?: ""))
+                    hiding = false
+                    android.widget.Toast.makeText(ctx, t("Ausgeblendet – in den Einstellungen wieder einblendbar", "Hidden – you can show it again in Settings"), android.widget.Toast.LENGTH_LONG).show()
+                    onBack()
+                }
+            }
 }
