@@ -70,21 +70,11 @@ for r in releases:
     assets = [apk]
     signed = os.environ.get("SIGNED_DIR")
     if signed and r is newest_r and r.get("commit") is None:
-        # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert, dazu das App-Bundle für Google Play
+        # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert
         shutil.copy(os.path.join(signed, "app.apk"), apk)
-        aab = os.path.join(tmp, f"{name}-{v}.aab")
-        shutil.copy(os.path.join(signed, "app.aab"), aab)
-        assets.append(aab)
     else:
         with open(apk, "wb") as f:
             f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
-        # Liegt das App-Bundle im Commit (dist/atmeo.aab), kommt es mit ins Release
-        bundle = subprocess.run(["git", "show", f'{commit}:{r.get("aab", "dist/atmeo.aab")}'], capture_output=True)
-        if bundle.returncode == 0 and bundle.stdout:
-            aab = os.path.join(tmp, f"{name}-{v}.aab")
-            with open(aab, "wb") as f:
-                f.write(bundle.stdout)
-            assets.append(aab)
     subprocess.run(
         ["gh", "release", "create", tag, *assets, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
