@@ -146,7 +146,7 @@ object Share {
          * heller Glanz oben und eine Lichtkante, die oben links hell und unten rechts schwach leuchtet.
          * Ohne [src] (transparente Sticker) nur getöntes Glas.
          */
-        fun glass(l: Float, t: Float, r: Float, b: Float, radius: Float, src: Bitmap?, tint: Shader? = null, base: Int = 0x1E0B0D10) {
+        fun glass(l: Float, t: Float, r: Float, b: Float, radius: Float, src: Bitmap?, tint: Shader? = null, base: Int = 0x14FFFFFF) {
             val rect = RectF(l, t, r, b)
             val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
             // Schatten
@@ -155,33 +155,20 @@ object Share {
             if (src != null) c.drawRoundRect(rect, radius, radius, p)
             p.clearShadowLayer()
             c.save(); c.clipPath(clip)
-            if (src != null) {
-                // Linse: Hintergrund leicht vergrößert, wie durch dickes Glas
-                p.reset(); p.isFilterBitmap = true
-                c.save(); c.scale(1.08f, 1.08f, (l + r) / 2, (t + b) / 2); c.drawBitmap(src, 0f, 0f, p); c.restore()
-            }
+            if (src != null) { p.reset(); p.isFilterBitmap = true; c.drawBitmap(src, 0f, 0f, p) }
             p.reset(); p.isAntiAlias = true
             if (tint != null) { p.shader = tint; c.drawRect(rect, p); p.shader = null }
             p.color = base; c.drawRect(rect, p)
             // Glanz: oben hell, läuft zur Mitte aus
-            p.shader = LinearGradient(0f, t, 0f, t + (b - t) * 0.5f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(0f, t, 0f, t + (b - t) * 0.55f, 0x2CFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
             c.drawRect(rect, p)
-            // Lichtstreifen schräg über das Glas
-            val span = maxOf(r - l, b - t)
-            p.shader = LinearGradient(l, t, l + span, t + span, intArrayOf(0x00FFFFFF, 0x00FFFFFF, 0x1FFFFFFF, 0x00FFFFFF, 0x0DFFFFFF, 0x00FFFFFF),
-                floatArrayOf(0f, 0.22f, 0.3f, 0.38f, 0.44f, 0.5f), Shader.TileMode.CLAMP)
-            c.drawRect(rect, p)
-            // Innenleuchten am Rand: das Glas wirkt dick und gewölbt
-            p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 14f; p.color = 0x12FFFFFF
-            c.drawRoundRect(rect, radius, radius, p); p.style = Paint.Style.FILL
             // leichtes Leuchten an der Unterkante (Lichtbrechung)
             p.shader = LinearGradient(0f, b - minOf(60f, (b - t) * 0.3f), 0f, b, 0x00FFFFFF, 0x14FFFFFF, Shader.TileMode.CLAMP)
             c.drawRect(rect, p); p.shader = null
             c.restore()
             // Lichtkante
             p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = 3f
-            p.strokeWidth = 3.5f
-            p.shader = LinearGradient(l, t, r, b, intArrayOf(0xF0FFFFFF.toInt(), 0x40FFFFFF, 0x14FFFFFF, 0x90FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.65f, 1f), Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(l, t, r, b, intArrayOf(0xCCFFFFFF.toInt(), 0x30FFFFFF, 0x10FFFFFF, 0x70FFFFFF), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
             c.drawRoundRect(RectF(l + 1.5f, t + 1.5f, r - 1.5f, b - 1.5f), radius, radius, p)
             p.shader = null; p.strokeWidth = 1.5f; p.color = 0x14FFFFFF
             c.drawRoundRect(RectF(l + 5f, t + 5f, r - 5f, b - 5f), radius - 4f, radius - 4f, p)
@@ -237,23 +224,12 @@ object Share {
         blob(W * 0.95f, H * 0.42f, W * 0.8f, 0xFF3D6BFF.toInt(), 0x90)
         blob(W * 0.10f, H * 0.78f, W * 0.85f, 0xFF9B4DFF.toInt(), 0x80)
         blob(W * 0.85f, H * 0.98f, W * 0.7f, accent, 0x70)
-        // Klar umrissene Lichtkugeln – an ihnen sieht man die Glas-Brechung
-        fun orb(cx: Float, cy: Float, r: Float, color: Int) {
-            g.p.reset(); g.p.isAntiAlias = true
-            g.p.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * 1.3f, intArrayOf((color and 0x00FFFFFF) or 0xC8000000.toInt(), (color and 0x00FFFFFF) or 0x38000000),
-                null, Shader.TileMode.CLAMP)
-            g.c.drawCircle(cx, cy, r, g.p); g.p.shader = null
-        }
-        // am Rand und unten, nicht hinter großer Zahl oder Strecke; Farben, die keiner Schrift gleichen
-        orb(W * 0.04f, 900f, 180f, 0xFF3D8BFF.toInt())
-        orb(W * 0.97f, 1290f, 160f, 0xFFFF5C9A.toInt())
-        orb(W * 0.80f, 1630f, 140f, 0xFF2EC4D6.toInt())
     }
 
     /** Stark weichgezeichnete Kopie (verkleinern und wieder vergrößern – schnell und ohne RenderScript). */
     private fun blurred(src: Bitmap): Bitmap {
-        val small = Bitmap.createScaledBitmap(src, src.width / 18, src.height / 18, true)
-        val mid = Bitmap.createScaledBitmap(small, src.width / 6, src.height / 6, true)
+        val small = Bitmap.createScaledBitmap(src, src.width / 40, src.height / 40, true)
+        val mid = Bitmap.createScaledBitmap(small, src.width / 10, src.height / 10, true)
         return Bitmap.createScaledBitmap(mid, src.width, src.height, true).also { small.recycle(); mid.recycle() }
     }
 
