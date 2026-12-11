@@ -2,6 +2,22 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.31.2",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Update-Datei korrigiert",
+   "changes": [
+    "3.30.0 bis 3.31.1 enthielten versehentlich noch die App 3.29 – jetzt kommen alle Neuerungen wirklich an: Renntag-Modus, Vorjahresvergleich, Glas-Teilen-Karten, Teilen aus der Fortschritt-Ansicht",
+    "Die Veröffentlichung prüft jetzt die Version der App-Datei"
+   ],
+   "title_en": "Fixed update file",
+   "changes_en": [
+    "3.30.0 to 3.31.1 accidentally still contained app version 3.29 – now all new features really arrive: race-day mode, year-ago comparison, glass share cards, sharing from the progress view",
+    "Publishing now checks the version of the app file"
+   ]
+  },
+  {
    "version": "3.31.1",
    "name": "atmeo",
    "commit": null,
