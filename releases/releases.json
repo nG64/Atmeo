@@ -2,6 +2,22 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.31.1",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Teilen auch aus der Fortschritt-Ansicht",
+   "changes": [
+    "Einheiten aus Fortschritt → Sportart haben jetzt auch „Teilen“ und „Ausblenden“",
+    "Dort auch der Vergleich mit der gleichen Runde vor einem Jahr"
+   ],
+   "title_en": "Share from the progress view too",
+   "changes_en": [
+    "Sessions opened from Progress → sport now also have “Share” and “Hide”",
+    "The same-route-a-year-ago comparison shows there too"
+   ]
+  },
+  {
    "version": "3.31.0",
    "name": "atmeo",
    "commit": null,
