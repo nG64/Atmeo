@@ -29,7 +29,7 @@ object Feedback {
 
     fun intent(ctx: Context, kind: Kind): Intent {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
-        val store = if (Flavor.GITHUB) "GitHub" else "Google Play"
+        val store = "GitHub"
         val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
         val s = subject(kind, version)
         val b = body(kind, version, Build.VERSION.RELEASE ?: "?", device, store)

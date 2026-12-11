@@ -245,21 +245,18 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             3 -> SleepScreen(vm, mod)
             4 -> ProgressScreen(vm, mod)
         } }
-        // Update-Hinweis aus Google Play, unten über der Navigationsleiste
+        // Update-Hinweis (neue Version auf GitHub), unten über der Navigationsleiste
         if (!showRecap && !showYear && !showTools) {
             val updCtx = androidx.compose.ui.platform.LocalContext.current
             val updates = androidx.compose.runtime.remember { health.athletedata.app.AppUpdates.get(updCtx) }
             val updateState by updates.state.collectAsState()
-            val updateLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
-            ) { updates.onFlowResult(it.resultCode == android.app.Activity.RESULT_OK) }
             LaunchedEffect(Unit) { updates.check() }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
                 // Neue Version: Fenster mit Changelog; Fortschritt und „Neu starten“/„Installieren“ danach unten als Hinweis
                 (updateState as? health.athletedata.app.UpdateState.Available)?.let { a ->
-                    health.athletedata.app.ui.UpdateDialog(a, onUpdate = { updates.start(updateLauncher) }, onLater = { updates.later() })
+                    health.athletedata.app.ui.UpdateDialog(a, onUpdate = { updates.start() }, onLater = { updates.later() })
                 }
-                health.athletedata.app.ui.UpdateBanner(updateState.takeUnless { it is health.athletedata.app.UpdateState.Available } ?: health.athletedata.app.UpdateState.None, onUpdate = { updates.start(updateLauncher) }, onLater = { updates.later() }, onRestart = { updates.restart() }, onRetry = { updates.retry() })
+                health.athletedata.app.ui.UpdateBanner(updateState.takeUnless { it is health.athletedata.app.UpdateState.Available } ?: health.athletedata.app.UpdateState.None, onUpdate = { updates.start() }, onLater = { updates.later() }, onRestart = { updates.restart() }, onRetry = { updates.retry() })
             }
         }
         // Tools als Untermenü der Einstellungen

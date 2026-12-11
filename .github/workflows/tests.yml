@@ -21,13 +21,16 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Auch bei Läufen auf anderen Zweigen den Cache vom Hauptzweig nutzen
+          cache-read-only: false
       - name: Tests
         run: |
           chmod +x gradlew
           # Robolectrics Android-Bibliothek kommt über Gradle (Google-Spiegel, Cache); ein zweiter Versuch nur bei Netzwerkfehlern
-          ./gradlew testGithubReleaseUnitTest compilePlayReleaseKotlin --no-daemon || ./gradlew testGithubReleaseUnitTest compilePlayReleaseKotlin --no-daemon
+          ./gradlew testGithubReleaseUnitTest || ./gradlew testGithubReleaseUnitTest
       - name: Lint
-        run: ./gradlew lintGithubRelease lintPlayRelease --no-daemon
+        run: ./gradlew lintGithubRelease
       - name: Ergebnisse bei Fehlern hochladen
         if: failure()
         uses: actions/upload-artifact@v4

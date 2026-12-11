@@ -27,7 +27,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Paket-ID im Play Store (der Code-Namespace bleibt health.athletedata.app)
+        // Paket-ID (der Code-Namespace bleibt health.athletedata.app)
         applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 36
@@ -46,12 +46,10 @@ android {
         }
     }
 
-    // Zwei Varianten: „play“ (App-Bundle für Google Play, Updates über Play) und
-    // „github“ (APK von GitHub, lädt neue Versionen selbst von GitHub und lässt sie von Android installieren).
-    // Google Play erlaubt keine Selbst-Updates an Play vorbei – deshalb ist das nur in „github“ eingebaut.
+    // Eine Variante: „github“ (APK von GitHub, lädt neue Versionen selbst von GitHub und lässt sie von Android installieren).
+    // Der Name bleibt, damit Aufgaben und Pfade (z. B. assembleGithubRelease) gleich bleiben.
     flavorDimensions += "store"
     productFlavors {
-        create("play") { dimension = "store" }
         create("github") { dimension = "store" }
     }
 
@@ -105,8 +103,6 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // Google Play In-App Updates (Hinweis auf neue Versionen aus dem Play Store)
-    implementation("com.google.android.play:app-update-ktx:2.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
