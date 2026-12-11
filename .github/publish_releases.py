@@ -5,7 +5,10 @@
 - Ist "prune_others" true (ohne "keep_latest"), werden alle anderen Releases samt Tag gelöscht.
 - "commit": null bedeutet der Commit, der den Workflow ausgelöst hat; die APK kommt aus "apk" in diesem Commit.
 """
+import glob
 import json
+import re
+import sys
 import os
 import subprocess
 import shutil
@@ -75,6 +78,15 @@ for r in releases:
     else:
         with open(apk, "wb") as f:
             f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
+    # Schutz: die APK muss genau diese Version sein (sonst landet z. B. eine alte dist/atmeo.apk im Release)
+    aapt = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk"), "build-tools", "*", "aapt2")))
+    if aapt:
+        badge = subprocess.check_output([aapt[-1], "dump", "badging", apk], text=True)
+        m = re.search(r"versionName='([^']*)'", badge)
+        if not m or m.group(1) != v:
+            sys.exit(f"FEHLER: APK für {tag} ist Version {m.group(1) if m else '?'}, erwartet {v} – nichts veröffentlicht.")
+    else:
+        print("Warnung: aapt2 nicht gefunden, Version der APK ungeprüft")
     subprocess.run(
         ["gh", "release", "create", tag, *assets, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
