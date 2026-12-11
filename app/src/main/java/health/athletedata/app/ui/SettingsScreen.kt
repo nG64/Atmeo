@@ -418,20 +418,16 @@ private fun AboutCard() {
         Text("atmeo", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
         Text("ATHLETE METRICS", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
         Text("Version $version", color = TextSecondary, fontSize = 12.sp)
-        // Nach Updates suchen (Google Play)
+        // Nach Updates suchen (GitHub)
         val updates = remember { health.athletedata.app.AppUpdates.get(ctx) }
         val us by updates.state.collectAsState()
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { updates.clearResult() } }
         Spacer(Modifier.height(6.dp))
-        val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
-        ) { updates.onFlowResult(it.resultCode == android.app.Activity.RESULT_OK) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when (val s = us) {
                 health.athletedata.app.UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
                 health.athletedata.app.UpdateState.UpToDate -> t("✓ Aktuell", "✓ Up to date")
-                health.athletedata.app.UpdateState.Unavailable -> if (health.athletedata.app.Flavor.GITHUB) t("Keine Verbindung zu GitHub – später nochmal versuchen", "Can't reach GitHub – try again later")
-                    else t("Nur bei Installation über Google Play", "Only when installed from Google Play")
+                health.athletedata.app.UpdateState.Unavailable -> t("Keine Verbindung zu GitHub – später nochmal versuchen", "Can't reach GitHub – try again later")
                 health.athletedata.app.UpdateState.NoRelease -> t("Keine Version auf GitHub gefunden", "No version found on GitHub")
                 is health.athletedata.app.UpdateState.Available -> s.versionName?.let { t("Version $it verfügbar", "Version $it available") } ?: t("Update verfügbar", "Update available")
                 is health.athletedata.app.UpdateState.Downloading -> t("Wird geladen … ${s.percent} %", "Downloading … ${s.percent} %")
@@ -447,7 +443,7 @@ private fun AboutCard() {
             }, fontSize = 12.sp, modifier = Modifier.weight(1f))
             // Direkt die passende Aktion statt eines Verweises auf den Hinweis unten
             val (label, action) = when (us) {
-                is health.athletedata.app.UpdateState.Available -> t("Jetzt aktualisieren", "Update now") to { updates.start(launcher) }
+                is health.athletedata.app.UpdateState.Available -> t("Jetzt aktualisieren", "Update now") to { updates.start() }
                 health.athletedata.app.UpdateState.Ready -> t("Neu starten", "Restart") to { updates.restart() }
                 is health.athletedata.app.UpdateState.Install -> t("Installieren", "Install") to { updates.restart() }
                 health.athletedata.app.UpdateState.Failed -> t("Nochmal", "Retry") to { updates.retry() }
