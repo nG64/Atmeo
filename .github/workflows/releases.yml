@@ -13,35 +13,37 @@ permissions:
   contents: write
   actions: read
 
+# Nie zwei Veröffentlichungen gleichzeitig; eine laufende wird nicht abgebrochen
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
 jobs:
-  # Schon getestet? Wenn sich seit dem letzten Code-Commit nur releases.json geändert hat und die Tests
-  # für diesen Commit grün waren, müssen sie nicht noch einmal laufen (spart rund 8 Minuten).
-  changed:
+  # Die Tests laufen nicht hier noch einmal: Der Workflow „Tests“ läuft bei jedem Code-Push.
+  # Hier wird nur auf dessen Ergebnis für den letzten Code-Commit gewartet (höchstens 40 Minuten).
+  tests:
     runs-on: ubuntu-latest
-    outputs:
-      tested: ${{ steps.c.outputs.tested }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          fetch-depth: 2
-      - id: c
+          fetch-depth: 0
+      - name: Auf grüne Tests des letzten Code-Commits warten
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tested=false
-          if git rev-parse -q --verify HEAD~1 >/dev/null && [ -z "$(git diff --name-only HEAD~1 HEAD | grep -v '^releases/releases.json$')" ]; then
-            prev=$(git rev-parse HEAD~1)
-            n=$(gh api "repos/${{ github.repository }}/actions/workflows/tests.yml/runs?head_sha=$prev&status=success" --jq '.total_count' || echo 0)
-            [ "${n:-0}" -gt 0 ] && tested=true
-          fi
-          echo "Code schon getestet: $tested"
-          echo "tested=$tested" >> "$GITHUB_OUTPUT"
-
-  # Sonst erst alle Tests – veröffentlicht wird nur, wenn sie grün sind
-  tests:
-    needs: changed
-    if: needs.changed.outputs.tested != 'true'
-    uses: ./.github/workflows/tests.yml
+          sha=$(git log -1 --format=%H -- . ':(exclude)releases/releases.json' ':(exclude,glob)**/*.md')
+          echo "Letzter Code-Commit: $sha"
+          for i in $(seq 1 80); do
+            runs=$(gh api "repos/${{ github.repository }}/actions/workflows/tests.yml/runs?head_sha=$sha&per_page=20" --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]' || echo '[]')
+            if echo "$runs" | jq -e 'any(.c == "success")' >/dev/null; then echo "Tests grün ✓"; exit 0; fi
+            if echo "$runs" | jq -e 'length > 0 and all(.s == "completed")' >/dev/null; then
+              echo "::error::Tests für $sha sind nicht grün – nichts veröffentlicht. Tests reparieren, dann neu starten."; exit 1
+            fi
+            [ "$i" = 1 ] && echo "Tests laufen noch oder haben noch nicht begonnen – warte …"
+            sleep 30
+          done
+          echo "::error::Kein Testergebnis für $sha nach 40 Minuten"; exit 1
 
   # Und nur, wenn athletedata die Daten noch im erwarteten Format liefert
   format:
@@ -49,11 +51,11 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [changed, tests, format]
-    if: ${{ !cancelled() && needs.changed.result == 'success' && needs.format.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    needs: [tests, format]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Schlüssel bereitstellen
@@ -66,13 +68,14 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secret ATMEO_KEYSTORE_B64 fehlt – es wird die eingecheckte dist/atmeo.apk veröffentlicht (Version wird geprüft)"
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: steps.key.outputs.signed == 'true'
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         if: steps.key.outputs.signed == 'true'
       - name: Signiert bauen (APK)
         if: steps.key.outputs.signed == 'true'

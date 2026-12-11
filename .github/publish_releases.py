@@ -86,7 +86,7 @@ for r in releases:
         if not m or m.group(1) != v:
             sys.exit(f"FEHLER: APK für {tag} ist Version {m.group(1) if m else '?'}, erwartet {v} – nichts veröffentlicht.")
     else:
-        print("Warnung: aapt2 nicht gefunden, Version der APK ungeprüft")
+        sys.exit("FEHLER: aapt2 nicht gefunden – Version der APK nicht prüfbar, nichts veröffentlicht.")
     subprocess.run(
         ["gh", "release", "create", tag, *assets, "--repo", repo, "--target", commit,
          "--title", f"{name} {v}", "--notes", notes, f"--latest={'true' if v == latest else 'false'}"],
