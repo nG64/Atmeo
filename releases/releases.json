@@ -2,6 +2,24 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.31.0",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Teilen-Karten im Liquid-Glass-Stil",
+   "changes": [
+    "Teilen-Karten für Einheit und Woche im Glas-Look: Kacheln wie Milchglas mit Glanz und Lichtkante",
+    "Sticker heller und durchsichtiger – das Foto schimmert durch",
+    "atmeo gibt es nur noch als APK auf GitHub"
+   ],
+   "title_en": "Share cards in liquid glass style",
+   "changes_en": [
+    "Session and week share cards in a glass look: frosted tiles with shine and a light edge",
+    "Sticker lighter and more see-through – your photo shines through",
+    "atmeo is now only available as an APK on GitHub"
+   ]
+  },
+  {
    "version": "3.30.0",
    "name": "atmeo",
    "commit": null,
