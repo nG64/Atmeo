@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.31.0 – Teilen-Karten im Liquid-Glass-Stil
+
+- Teilen-Karten für Einheit und Woche im neuen Glas-Look: farbige, weiche Flächen im Hintergrund, Kacheln wie Milchglas mit Glanz, Lichtkante und Schatten
+- Sticker zum Drüberlegen: heller und durchsichtiger, das Foto schimmert durch; Schrift mit leichtem Schatten, damit sie lesbar bleibt
+- atmeo gibt es nur noch als APK hier auf GitHub (kein Google Play mehr)
+
 ## 3.30.0 – Renntag, Vorjahresvergleich und mehr
 
 - Renntag: Am Wettkampftag zeigt „Heute“ einen großen Countdown bis zum Start, den nächsten Schritt aus dem Ablauf, das Wetter und offene Punkte der Packliste
