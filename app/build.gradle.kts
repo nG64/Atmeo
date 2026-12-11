@@ -74,6 +74,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
+            // Screenshot-Tests zeichnen große Bilder – 512 MB Standard reichen nicht immer
+            it.maxHeapSize = "2g"
             // Robolectric lädt seine Android-Bibliothek nicht selbst aus dem Netz, sondern nimmt die von Gradle
             // (mit Wiederholungen und Cache in GitHub Actions) – siehe robolectricSdk34/35 unten.
             it.dependsOn(copyRobolectricJars)
