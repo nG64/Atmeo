@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import health.athletedata.app.ui.ActivityShareDialog
+import health.athletedata.app.ui.ActivityActions
 import health.athletedata.app.ui.AthleteTheme
 import org.json.JSONObject
 import org.junit.Rule
@@ -51,5 +52,19 @@ class ShareDialogShotTest {
     @Test fun hideDialog() {
         rule.setContent { AthleteTheme { health.athletedata.app.ui.HideDialog({}, {}) } }
         captureScreenRoboImage("build/screenshots/101_ausblenden_dialog.png")
+    }
+
+    /** Kopfzeile der Einheiten-Details (Fortschritt → Sportart): Teilen und Ausblenden müssen da sein, auch bei Rouvy ohne GPS. */
+    @Test fun activityActionsRouvy() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val json = JSONObject("""{"status":"ok","activity":{"id":"x","date":"2026-12-09","source":"rouvy","sourceActivityId":"261209172741-abc",
+            "sportType":"Ride","name":"1 h Easy","startLat":null,"distanceMeters":23435.77,"avgPower":121}}""")
+        rule.setContent { AthleteTheme { androidx.compose.foundation.layout.Row {
+            health.athletedata.app.ui.Caps("Einheiten", androidx.compose.ui.Modifier.weight(1f))
+            ActivityActions(AppViewModel(app), Load.Ok(json), null, null) {}
+        } } }
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Teilen")).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("In atmeo ausblenden")).assertExists()
+        captureScreenRoboImage("build/screenshots/103_einheiten_kopf.png")
     }
 }
