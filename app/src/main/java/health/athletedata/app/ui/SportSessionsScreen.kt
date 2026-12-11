@@ -120,10 +120,15 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
-            Caps(t("Einheiten", "Sessions"))
+            Caps(t("Einheiten", "Sessions"), Modifier.weight(1f))
+            ActivityActions(vm, state, null, null, onBack)
         }
         LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
-            ActivityContent(it, feedback = fb) { rpe, feel ->
+            val act = it.optJSONObject("activity")
+            val aid = act?.str("sourceActivityId")
+            LaunchedEffect(it) { if (aid != null) vm.loadSameRoute(aid, act) }
+            val same by vm.sameRoute.collectAsState()
+            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }

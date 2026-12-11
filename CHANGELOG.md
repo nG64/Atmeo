@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.31.1 – Teilen auch aus der Fortschritt-Ansicht
+
+- Einheiten, die über Fortschritt → Sportart geöffnet werden, haben jetzt oben auch die Knöpfe „Teilen“ und „Ausblenden“ (vorher nur bei Einheiten von „Heute“)
+- Dort erscheint jetzt auch der Vergleich mit der gleichen Runde vor einem Jahr
+
 ## 3.31.0 – Teilen-Karten im Liquid-Glass-Stil
 
 - Teilen-Karten für Einheit und Woche im neuen Glas-Look: farbige, weiche Flächen im Hintergrund, Kacheln wie Milchglas mit Glanz, Lichtkante und Schatten
