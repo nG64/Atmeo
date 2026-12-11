@@ -2,9 +2,7 @@ name: Releases veröffentlichen
 
 # Legt für jede Version in releases/releases.json ein GitHub-Release mit Changelog und APK an.
 # Sind die Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD gesetzt, baut der Workflow die neueste Version
-# selbst und signiert APK und App-Bundle (.aab) mit dem festen atmeo-Schlüssel.
-# Ist das Secret PLAY_SERVICE_ACCOUNT_JSON gesetzt, geht das App-Bundle der neuesten Version danach
-# in den Google-Play-Track PLAY_TRACK (Repository-Variable, Standard: internal,alpha).
+# selbst und signiert die APK mit dem festen atmeo-Schlüssel.
 on:
   workflow_dispatch:
   push:
@@ -47,18 +45,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Signiert bauen (GitHub-APK und Play-App-Bundle)
+      - name: Signiert bauen (APK)
         if: steps.key.outputs.signed == 'true'
         env:
           ATMEO_KEYSTORE: ${{ runner.temp }}/atmeo.jks
           ATMEO_KEYSTORE_PASSWORD: ${{ secrets.ATMEO_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          # APK für GitHub (mit Selbst-Update), App-Bundle für Google Play (Updates über Play)
-          ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon -q
+          # APK für GitHub (mit Selbst-Update)
+          ./gradlew assembleGithubRelease --no-daemon -q
           mkdir -p "$RUNNER_TEMP/out"
           cp app/build/outputs/apk/github/release/app-github-release.apk "$RUNNER_TEMP/out/app.apk"
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab "$RUNNER_TEMP/out/app.aab"
           rm -f "$RUNNER_TEMP/atmeo.jks"
       - name: Releases mit Changelog und APK anlegen
         run: python3 .github/publish_releases.py
@@ -66,13 +63,3 @@ jobs:
           # Optional eigener Token (Secret RELEASE_TOKEN, Fine-grained, Contents: Read and write), falls der Standard-Token keine Releases anlegen darf
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
-      - name: Google Play hochladen
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'internal,alpha' }}
-          SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
-        run: |
-          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "Kein PLAY_SERVICE_ACCOUNT_JSON – Google Play übersprungen"; exit 0; fi
-          if [ -n "$SIGNED_DIR" ]; then export PLAY_AAB="$SIGNED_DIR/app.aab"; fi
-          pip install -q google-auth requests
-          python3 .github/upload_play.py
