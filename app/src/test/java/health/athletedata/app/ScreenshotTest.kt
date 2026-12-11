@@ -277,6 +277,36 @@ class ScreenshotTest {
         saveBitmap("96g_overlay_woche_sticker", Share.overlay(ctx, OverlayData.of(w), OverlayStyle.STICKER))
     }
 
+    /** Liquid Glass gegen den bisherigen flachen Stil – Einheit, Kraft, Woche und Sticker auf einem Foto. */
+    @Test fun shareGlass() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ride = health.athletedata.app.ui.activityShareCard(json("ride_detail.json")).copy(route = RouteShape.trim(RouteShapeTest.loop()))
+        val strength = health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))
+        val w = WeekShareBuilder.build(json("training.json"), json("recap_sessions.json"), json("sleep.json"), json("pmc.json"),
+            java.time.LocalDate.parse("2026-11-16"), "Langdistanz Musterstadt", java.time.LocalDate.now().plusDays(217))!!
+        // „Foto“: Abendhimmel mit Horizont, damit man das Glas des Stickers sieht
+        fun photo(sticker: android.graphics.Bitmap): android.graphics.Bitmap {
+            val b = android.graphics.Bitmap.createBitmap(1080, 1350, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 1350f, intArrayOf(0xFF2B4C8C.toInt(), 0xFFE08A5B.toInt(), 0xFFF5C26B.toInt(), 0xFF3A3F2E.toInt()),
+                floatArrayOf(0f, 0.5f, 0.68f, 0.7f), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, 1080f, 1350f, p); p.shader = null
+            p.color = 0xFFFFE3A0.toInt(); c.drawCircle(760f, 880f, 90f, p)
+            p.color = 0xFF23281D.toInt(); c.drawRect(0f, 945f, 1080f, 1350f, p)
+            c.drawBitmap(sticker, 40f, 760f, null); return b
+        }
+        val stickerData = OverlayData.of(ride)
+        for (glass in listOf(false, true)) {
+            Share.glassStyle = glass
+            val sfx = if (glass) "glas" else "alt"
+            saveBitmap("102a_${sfx}_einheit", Share.activity(ctx, ride))
+            saveBitmap("102b_${sfx}_kraft", Share.activity(ctx, strength))
+            saveBitmap("102c_${sfx}_woche", Share.week(ctx, w, WeekStyle.DASHBOARD))
+            saveBitmap("102d_${sfx}_sticker_foto", photo(Share.overlay(ctx, stickerData, OverlayStyle.STICKER)))
+        }
+        Share.glassStyle = true
+    }
+
     @Test fun launcherIcon() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val b = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)

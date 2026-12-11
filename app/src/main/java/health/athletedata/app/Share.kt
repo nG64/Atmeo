@@ -113,6 +113,8 @@ object Share {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         /** Schatten unter Text (für Overlays auf Fotos); 0 = keiner. */
         var shadow = 0
+        /** Liquid Glass: unscharfe Kopie des Hintergrunds – Kacheln zeigen sie wie Milchglas. null = flache Kacheln. */
+        var glassSrc: Bitmap? = null
 
         fun text(s: String, x: Float, y: Float, size: Float, color: Int = WHITE, font: Typeface = bold,
                  spacing: Float = 0f, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f): Float {
@@ -130,11 +132,46 @@ object Share {
         }
 
         fun tile(l: Float, t: Float, r: Float, b: Float, fill: Int = 0x10FFFFFF, stroke: Int = 0x16FFFFFF, shader: Shader? = null) {
+            glassSrc?.let { glass(l, t, r, b, 44f, it, shader); return }
             p.reset(); p.isAntiAlias = true
             if (shader != null) p.shader = shader else p.color = fill
             c.drawRoundRect(RectF(l, t, r, b), 36f, 36f, p)
             p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = stroke
             c.drawRoundRect(RectF(l, t, r, b), 36f, 36f, p)
+            p.style = Paint.Style.FILL
+        }
+
+        /**
+         * Glas-Kachel: weicher Schatten, darunter liegender Hintergrund unscharf durchscheinend,
+         * heller Glanz oben und eine Lichtkante, die oben links hell und unten rechts schwach leuchtet.
+         * Ohne [src] (transparente Sticker) nur getöntes Glas.
+         */
+        fun glass(l: Float, t: Float, r: Float, b: Float, radius: Float, src: Bitmap?, tint: Shader? = null, base: Int = 0x14FFFFFF) {
+            val rect = RectF(l, t, r, b)
+            val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+            // Schatten
+            p.reset(); p.isAntiAlias = true; p.color = 0xFF000000.toInt()
+            p.setShadowLayer(48f, 0f, 22f, 0x73000000)
+            if (src != null) c.drawRoundRect(rect, radius, radius, p)
+            p.clearShadowLayer()
+            c.save(); c.clipPath(clip)
+            if (src != null) { p.reset(); p.isFilterBitmap = true; c.drawBitmap(src, 0f, 0f, p) }
+            p.reset(); p.isAntiAlias = true
+            if (tint != null) { p.shader = tint; c.drawRect(rect, p); p.shader = null }
+            p.color = base; c.drawRect(rect, p)
+            // Glanz: oben hell, läuft zur Mitte aus
+            p.shader = LinearGradient(0f, t, 0f, t + (b - t) * 0.55f, 0x2CFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            c.drawRect(rect, p)
+            // leichtes Leuchten an der Unterkante (Lichtbrechung)
+            p.shader = LinearGradient(0f, b - minOf(60f, (b - t) * 0.3f), 0f, b, 0x00FFFFFF, 0x14FFFFFF, Shader.TileMode.CLAMP)
+            c.drawRect(rect, p); p.shader = null
+            c.restore()
+            // Lichtkante
+            p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = 3f
+            p.shader = LinearGradient(l, t, r, b, intArrayOf(0xCCFFFFFF.toInt(), 0x30FFFFFF, 0x10FFFFFF, 0x70FFFFFF), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(l + 1.5f, t + 1.5f, r - 1.5f, b - 1.5f), radius, radius, p)
+            p.shader = null; p.strokeWidth = 1.5f; p.color = 0x14FFFFFF
+            c.drawRoundRect(RectF(l + 5f, t + 5f, r - 5f, b - 5f), radius - 4f, radius - 4f, p)
             p.style = Paint.Style.FILL
         }
 
@@ -179,6 +216,32 @@ object Share {
         }
     }
 
+    /** Liquid-Glass-Hintergrund: dunkel mit großen, weichen Farbflächen (Sportfarbe, Blau, Violett). */
+    private fun glassBackdrop(g: Pen, accent: Int) {
+        g.c.drawColor(0xFF05070A.toInt())
+        fun blob(cx: Float, cy: Float, r: Float, color: Int, alpha: Int) = g.radial(cx, cy, r, (color and 0x00FFFFFF) or (alpha shl 24))
+        blob(W * 0.15f, H * 0.12f, W * 0.95f, accent, 0xB0)
+        blob(W * 0.95f, H * 0.42f, W * 0.8f, 0xFF3D6BFF.toInt(), 0x90)
+        blob(W * 0.10f, H * 0.78f, W * 0.85f, 0xFF9B4DFF.toInt(), 0x80)
+        blob(W * 0.85f, H * 0.98f, W * 0.7f, accent, 0x70)
+    }
+
+    /** Stark weichgezeichnete Kopie (verkleinern und wieder vergrößern – schnell und ohne RenderScript). */
+    private fun blurred(src: Bitmap): Bitmap {
+        val small = Bitmap.createScaledBitmap(src, src.width / 40, src.height / 40, true)
+        val mid = Bitmap.createScaledBitmap(small, src.width / 10, src.height / 10, true)
+        return Bitmap.createScaledBitmap(mid, src.width, src.height, true).also { small.recycle(); mid.recycle() }
+    }
+
+    /** Hintergrund für Glas-Karten zeichnen und die Kacheln auf Glas umstellen. */
+    private fun startGlass(g: Pen, bmp: Bitmap, accent: Int) {
+        glassBackdrop(g, accent)
+        g.glassSrc = blurred(bmp)
+    }
+
+    /** Neue Karten im Liquid-Glass-Stil; false = bisheriger flacher Stil. */
+    var glassStyle = true
+
     private fun canvas(): Pair<Bitmap, Canvas> {
         val b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         return b to Canvas(b)
@@ -191,10 +254,12 @@ object Share {
 
     fun weekDashboard(ctx: Context, w: WeekShare): Bitmap {
         val (bmp, c) = canvas(); val g = Pen(ctx, c)
-        c.drawColor(0xFF06080B.toInt())
-        g.radial(W * 0.85f, 0f, W * 1.1f, 0x991D6B4A.toInt())
-        g.radial(0f, H.toFloat(), W * 1.0f, 0x991B3A6B.toInt())
-        g.logo(W - 300f, 520f, 760f, alpha = 18, mono = true)
+        if (glassStyle) startGlass(g, bmp, GREEN) else {
+            c.drawColor(0xFF06080B.toInt())
+            g.radial(W * 0.85f, 0f, W * 1.1f, 0x991D6B4A.toInt())
+            g.radial(0f, H.toFloat(), W * 1.0f, 0x991B3A6B.toInt())
+        }
+        if (!glassStyle) g.logo(W - 300f, 520f, 760f, alpha = 18, mono = true)
 
         val l = 76f; val r = W - 76f
         g.brand(l, 136f)
@@ -598,8 +663,10 @@ object Share {
     fun activity(ctx: Context, a: ActivityShare): Bitmap {
         val (bmp, c) = canvas(); val g = Pen(ctx, c)
         val accent = sportColors[a.sport] ?: GREEN
-        c.drawColor(0xFF06080B.toInt())
-        g.radial(W * 0.5f, 0f, H * 0.62f, (accent and 0x00FFFFFF) or 0x77000000)
+        if (glassStyle) startGlass(g, bmp, accent) else {
+            c.drawColor(0xFF06080B.toInt())
+            g.radial(W * 0.5f, 0f, H * 0.62f, (accent and 0x00FFFFFF) or 0x77000000)
+        }
         val l = 76f; val r = W - 76f
         g.text("${emojis[a.sport] ?: "•"} ", l, 186f, 38f, font = Typeface.DEFAULT)
         g.text(a.kicker, l + 64f, 184f, 36f, accent, g.semi, 0.12f, maxW = r - l - 260f)
@@ -755,9 +822,16 @@ object Share {
         val w = 1000; val hasRoute = (d.route?.size ?: 0) >= 2
         val h = 560
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(bmp); val g = Pen(ctx, c)
-        g.round(0f, 0f, w.toFloat(), h.toFloat(), 0xB80B0D10.toInt(), 56f)
-        g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 3f; g.p.color = 0x33FFFFFF
-        c.drawRoundRect(RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 56f, 56f, g.p); g.p.style = Paint.Style.FILL
+        if (glassStyle) {
+            // Getöntes Glas mit Glanz und Lichtkante – das Foto dahinter bleibt sichtbar, die Schrift lesbar
+            g.glass(0f, 0f, w.toFloat(), h.toFloat(), 64f, null,
+                LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), (d.accent and 0x00FFFFFF) or 0x38000000, 0x1AFFFFFF, Shader.TileMode.CLAMP), base = 0x470B0D10)
+            g.shadow = 0x8C000000.toInt()
+        } else {
+            g.round(0f, 0f, w.toFloat(), h.toFloat(), 0xB80B0D10.toInt(), 56f)
+            g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 3f; g.p.color = 0x33FFFFFF
+            c.drawRoundRect(RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 56f, 56f, g.p); g.p.style = Paint.Style.FILL
+        }
         val l = 60f; val r = w - 60f
         g.logo(l, 44f, 56f)
         g.text(d.kicker, l + 72f, 86f, 30f, d.accent, g.semi, 0.12f, maxW = r - l - 72f)
