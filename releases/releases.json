@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.32.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Neue Auswertungen und Kraft gegen Plan",
+   "changes": [
+    "Locker vs. hart (80/20), Belastungsbalance und Effizienz-Trend in Fortschritt → Übersicht",
+    "Ziel-Check: Ist dein FTP- oder Laufzeit-Ziel in der Zeit realistisch?",
+    "Offizielles Rennergebnis für IRONMAN, HYROX und große Marathons nachschlagen",
+    "Kraft: Plan gegen gemacht in den Einheiten-Details; Plank & Co. mit Sekunden",
+    "Klare Meldung, wenn ein Update nicht passt; „Heute“ lädt beim Zurückkehren neu"
+   ],
+   "title_en": "New analyses and strength vs. plan",
+   "changes_en": [
+    "Easy vs. hard (80/20), load balance and efficiency trend in Progress → Overview",
+    "Goal check: is your FTP or running-time goal realistic in the time you have?",
+    "Look up your official race result for IRONMAN, HYROX and major marathons",
+    "Strength: planned vs. done in session details; plank & co. shown in seconds",
+    "Clear message when an update doesn't fit; “Today” reloads when you return"
+   ]
+  },
+  {
    "version": "3.31.3",
    "name": "atmeo",
    "commit": null,
