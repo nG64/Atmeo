@@ -185,6 +185,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var todayJob: Job? = null
 
+    /**
+     * Der Plan meldet eine heutige Einheit als erledigt, die Einheiten-Liste kennt sie aber noch nicht
+     * (z. B. Hevy kam zwischen den Abrufen an) → die Einheiten des Tages einmal neu laden.
+     */
+    private suspend fun refetchIfPlanAhead(day: java.time.LocalDate) {
+        val d = (_today.value as? Load.Ok)?.value ?: return
+        val missing = Today.linkedMissing(d.plan, d.activities, day.toString())
+        if (missing.isEmpty() || missing.all { it in refetched }) return
+        refetched += missing
+        runCatching { fetch("activities", "get_activity_detail", JSONObject().put("date", day.toString())) }
+            .onSuccess { v -> updateToday { it.copy(activities = v) } }
+    }
+    private val refetched = mutableSetOf<String>()
+
     fun loadToday(force: Boolean = false) {
         if (!force && (_today.value is Load.Ok || todayJob?.isActive == true)) return
         todayJob?.cancel()
@@ -237,6 +251,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loadCalendar()
             loadWeather(force)
             jobs.joinAll()
+            refetchIfPlanAhead(day)
             loadNutrition()
             loadMilestones()
             val last = (_today.value as? Load.Ok)
@@ -1381,7 +1396,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
     val todayNav = MutableStateFlow<String?>(null)
     /** Vom Teilen-Widget: Teilen-Dialog der geöffneten Einheit gleich mit dem Sticker öffnen. */
-    val autoShare = MutableStateFlow(false)
+    /** Teilen-Dialog beim Öffnen der Einheit sofort zeigen, in diesem Stil (null = nicht). */
+    val autoShare = MutableStateFlow<OverlayStyle?>(null)
     private var nutritionJob: Job? = null
 
     /** Läuft gerade ein Neuladen der Ernährung (für „Ziehen zum Aktualisieren“). */

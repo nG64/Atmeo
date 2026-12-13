@@ -698,10 +698,10 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 val auto by vm.autoShare.collectAsState()
                 var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
                 LaunchedEffect(auto) {
-                    if (auto) {
-                        vm.autoShare.value = false
+                    auto?.let { style ->
+                        vm.autoShare.value = null
                         if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                        initial = health.athletedata.app.OverlayStyle.STICKER; sharing = true
+                        initial = style; sharing = true
                     }
                 }
                 if (sharing) {

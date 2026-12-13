@@ -141,6 +141,15 @@ class ScreenshotTest {
         health.athletedata.app.ui.PlanSessionContent(s, planData().onWatch, fixedToday)
     }
 
+    /** Erledigte, verknüpfte Einheit: Teilen oben rechts und Knopf zur aufgezeichneten Einheit. */
+    @Test fun planDoneLinked() = shot("16c_plan_erledigt_teilen") {
+        val s = JSONObject(planData().sessions.first { it.optString("title").startsWith("Radtempo") }.toString())
+            .put("status", "completed").put("linkedActivityId", "a1").put("execution", "DONE")
+        androidx.compose.foundation.layout.Column {
+            health.athletedata.app.ui.PlanSessionScreen(s, planData().onWatch, onActivity = { _, _ -> }) {}
+        }
+    }
+
     @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {}) }
     @Test fun swimList() = shot("17b_schwimmen_liste") {
         health.athletedata.app.ui.SportSessionsContent("swim", 28, Progress.sessions(json("swim_sessions.json")))

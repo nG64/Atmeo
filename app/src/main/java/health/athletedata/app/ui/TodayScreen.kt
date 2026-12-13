@@ -120,7 +120,11 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val plan by vm.plan.collectAsState()
             val swaps by vm.swapStatus.collectAsState()
             PlanSessionScreen(planSession, (plan as? health.athletedata.app.Load.Ok)?.value?.onWatch.orEmpty(),
-                swap = SwapUi(swaps[health.athletedata.app.WatchPush.key(planSession)], onSwap = vm::swapSession)) { open = null }
+                swap = SwapUi(swaps[health.athletedata.app.WatchPush.key(planSession)], onSwap = vm::swapSession),
+                onActivity = { id, share ->
+                    if (share) vm.autoShare.value = health.athletedata.app.OverlayStyle.CARD
+                    open = "$id||${planSession.optString("title")}"
+                }) { open = null }
         } else if (planId != null) {
             // Geplante Einheit (z. B. aus der Erinnerung) heute nicht mehr im Plan: zurück auf „Heute“
             androidx.compose.runtime.LaunchedEffect(planId) { open = null }
