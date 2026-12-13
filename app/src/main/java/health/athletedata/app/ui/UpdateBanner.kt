@@ -39,7 +39,7 @@ import health.athletedata.app.t
 @Composable
 fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, onRestart: () -> Unit, modifier: Modifier = Modifier, onRetry: () -> Unit = onUpdate) {
     val show = state is UpdateState.Available || state is UpdateState.Downloading || state is UpdateState.Ready ||
-        state is UpdateState.Install || state == UpdateState.Failed
+        state is UpdateState.Install || state == UpdateState.Failed || state is UpdateState.Rejected
     AnimatedVisibility(show, modifier, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
         Column(
             Modifier.padding(horizontal = 10.dp, vertical = 10.dp).fillMaxWidth()
@@ -53,6 +53,11 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                 is UpdateState.Install -> Triple("✓", t("atmeo ${state.versionName} geladen", "atmeo ${state.versionName} downloaded"),
                     t("Android fragt, ob du installieren möchtest – deine Daten bleiben", "Android asks whether to install – your data stays"))
                 UpdateState.Failed -> Triple("!", t("Update konnte nicht geladen werden", "Update could not be downloaded"), t("Prüfe die Verbindung und versuche es nochmal", "Check your connection and try again"))
+                is UpdateState.Rejected -> Triple("!", t("Update ${state.versionName} passt nicht", "Update ${state.versionName} doesn't fit"),
+                    if (state.notNewer) t("Die Datei auf GitHub ist nicht neuer als deine App – nichts installiert. Bitte über Feedback melden.",
+                        "The file on GitHub is not newer than your app – nothing installed. Please report it via Feedback.")
+                    else t("Die Datei auf GitHub ist nicht von atmeo signiert – nichts installiert. Bitte über Feedback melden.",
+                        "The file on GitHub isn't signed by atmeo – nothing installed. Please report it via Feedback."))
                 is UpdateState.Available -> Triple("↓", state.versionName?.let { t("atmeo $it ist da", "atmeo $it is here") } ?: t("Update verfügbar", "Update available"),
                     state.title ?: t("Neue Funktionen und Korrekturen", "New features and fixes"))
                 else -> Triple("↓", t("Update verfügbar", "Update available"), t("Neue Funktionen und Korrekturen", "New features and fixes"))
@@ -85,15 +90,18 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
             } else {
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onLater) { Text(t("Später", "Later"), color = TextSecondary, fontWeight = FontWeight.SemiBold) }
-                    Spacer(Modifier.width(6.dp))
-                    Button(onClick = when (state) { UpdateState.Ready, is UpdateState.Install -> onRestart; UpdateState.Failed -> onRetry; else -> onUpdate },
+                    if (state !is UpdateState.Rejected) {
+                        TextButton(onClick = onLater) { Text(t("Später", "Later"), color = TextSecondary, fontWeight = FontWeight.SemiBold) }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Button(onClick = when (state) { UpdateState.Ready, is UpdateState.Install -> onRestart; UpdateState.Failed -> onRetry; is UpdateState.Rejected -> onLater; else -> onUpdate },
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = Color(0xFF06140C))) {
                         Text(when (state) {
                             UpdateState.Ready -> t("Neu starten", "Restart")
                             is UpdateState.Install -> t("Installieren", "Install")
                             UpdateState.Failed -> t("Nochmal", "Retry")
+                            is UpdateState.Rejected -> t("OK", "OK")
                             else -> t("Aktualisieren", "Update")
                         }, fontWeight = FontWeight.Bold)
                     }

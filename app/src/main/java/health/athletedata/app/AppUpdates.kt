@@ -24,6 +24,8 @@ sealed interface UpdateState {
     data class Install(val versionName: String) : UpdateState
     /** GitHub-Version: Laden fehlgeschlagen (z. B. keine Verbindung). */
     data object Failed : UpdateState
+    /** GitHub-Version: geladen, aber kein passendes Update (nicht neuer oder falsch signiert) – nicht installiert. */
+    data class Rejected(val versionName: String, val notNewer: Boolean) : UpdateState
 }
 
 /** Regeln, wann geprüft und wann der Hinweis gezeigt wird – ohne Android, damit testbar. */
@@ -60,9 +62,12 @@ class AppUpdates private constructor(ctx: Context) {
 
     /** „Später“: diese Version für [UpdatePolicy.SNOOZE_DAYS] Tage nicht mehr zeigen. */
     fun later(today: LocalDate = LocalDate.now()) {
-        (_state.value as? UpdateState.Available)?.let {
-            prefs.edit().putInt("update_snooze_code", it.versionCode).putString("update_snooze_until", today.plusDays(UpdatePolicy.SNOOZE_DAYS).toString()).apply()
+        val code = when (val st = _state.value) {
+            is UpdateState.Available -> st.versionCode
+            is UpdateState.Rejected -> GithubRelease.code(st.versionName)   // kaputtes Release nicht bei jedem Start erneut laden
+            else -> null
         }
+        code?.let { prefs.edit().putInt("update_snooze_code", it).putString("update_snooze_until", today.plusDays(UpdatePolicy.SNOOZE_DAYS).toString()).apply() }
         _state.value = UpdateState.None
     }
 
@@ -114,12 +119,12 @@ class AppUpdates private constructor(ctx: Context) {
         scope.launch {
             runCatching { gh.download(r) { p -> _state.value = UpdateState.Downloading(p) } }
                 .onSuccess { f -> apk = f; _state.value = UpdateState.Install(r.version); runCatching { gh.install(f) } }
-                .onFailure { _state.value = UpdateState.Failed }
+                .onFailure { e -> _state.value = if (e is UpdateRejected) UpdateState.Rejected(r.version, e.notNewer) else UpdateState.Failed }
         }
     }
 
     /** Hinweis aus den Einstellungen wieder ausblenden (z. B. „Aktuell“). */
-    fun clearResult() { if (_state.value == UpdateState.UpToDate || _state.value == UpdateState.Unavailable || _state.value == UpdateState.NoRelease) _state.value = UpdateState.None }
+    fun clearResult() { if (_state.value is UpdateState.Rejected || _state.value == UpdateState.UpToDate || _state.value == UpdateState.Unavailable || _state.value == UpdateState.NoRelease) _state.value = UpdateState.None }
 
     /** Fehlermeldung schließen; die Version bleibt angeboten. */
     fun retry() { release?.let { _state.value = UpdateState.Available(it.code, it.version, it.title, it.notes) } ?: run { _state.value = UpdateState.None } }

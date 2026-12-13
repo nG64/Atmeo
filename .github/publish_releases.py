@@ -3,7 +3,9 @@
 - Jede Version in "releases" bekommt ein Release mit Changelog und APK (fehlende werden angelegt).
 - Ist "keep_latest" gesetzt (z. B. 5), bleiben die neuesten so vielen Versionen online, ältere werden samt Tag gelöscht.
 - Ist "prune_others" true (ohne "keep_latest"), werden alle anderen Releases samt Tag gelöscht.
-- "commit": null bedeutet der Commit, der den Workflow ausgelöst hat; die APK kommt aus "apk" in diesem Commit.
+- "commit": null bedeutet der Commit, der den Workflow ausgelöst hat.
+- Die APK baut und signiert der Workflow (SIGNED_DIR); ohne sie wird nichts angelegt. Ältere Versionen ohne
+  Release bekommen keins mehr (es bleibt ohnehin nur die neueste online).
 """
 import glob
 import json
@@ -72,13 +74,14 @@ for r in releases:
     apk = os.path.join(tmp, f"{name}-{v}.apk")
     assets = [apk]
     signed = os.environ.get("SIGNED_DIR")
-    if signed and r is newest_r and r.get("commit") is None:
-        # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert
-        shutil.copy(os.path.join(signed, "app.apk"), apk)
-    else:
-        with open(apk, "wb") as f:
-            f.write(subprocess.check_output(["git", "show", f'{commit}:{r.get("apk", "dist/atmeo.apk")}']))
-    # Schutz: die APK muss genau diese Version sein (sonst landet z. B. eine alte dist/atmeo.apk im Release)
+    if not (r is newest_r and r.get("commit") is None):
+        print("übersprungen (keine eigene APK mehr):", tag)
+        continue
+    if not signed:
+        sys.exit("FEHLER: keine im Workflow gebaute APK (Signierschlüssel fehlt?) – nichts veröffentlicht.")
+    # Neueste Version: im Workflow gebaut und mit dem festen Schlüssel signiert
+    shutil.copy(os.path.join(signed, "app.apk"), apk)
+    # Schutz: die APK muss genau diese Version sein
     aapt = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk"), "build-tools", "*", "aapt2")))
     if aapt:
         badge = subprocess.check_output([aapt[-1], "dump", "badging", apk], text=True)

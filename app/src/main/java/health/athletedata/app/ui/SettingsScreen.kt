@@ -434,10 +434,12 @@ private fun AboutCard() {
                 health.athletedata.app.UpdateState.Ready -> t("Update geladen", "Update downloaded")
                 is health.athletedata.app.UpdateState.Install -> t("Version ${s.versionName} geladen", "Version ${s.versionName} downloaded")
                 health.athletedata.app.UpdateState.Failed -> t("Laden fehlgeschlagen", "Download failed")
+                is health.athletedata.app.UpdateState.Rejected -> if (s.notNewer) t("Datei auf GitHub ist nicht neuer – nicht installiert", "File on GitHub is not newer – not installed")
+                    else t("Datei auf GitHub ist falsch signiert – nicht installiert", "File on GitHub is wrongly signed – not installed")
                 else -> ""
             }, color = when (us) {
                 health.athletedata.app.UpdateState.UpToDate -> RecGreen
-                health.athletedata.app.UpdateState.Failed -> RecRed
+                health.athletedata.app.UpdateState.Failed, is health.athletedata.app.UpdateState.Rejected -> RecRed
                 is health.athletedata.app.UpdateState.Available, health.athletedata.app.UpdateState.Ready, is health.athletedata.app.UpdateState.Install -> TextPrimary
                 else -> TextSecondary
             }, fontSize = 12.sp, modifier = Modifier.weight(1f))

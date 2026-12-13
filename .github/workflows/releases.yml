@@ -1,8 +1,8 @@
 name: Releases veröffentlichen
 
 # Legt für jede Version in releases/releases.json ein GitHub-Release mit Changelog und APK an.
-# Sind die Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD gesetzt, baut der Workflow die neueste Version
-# selbst und signiert die APK mit dem festen atmeo-Schlüssel.
+# Die neueste Version baut der Workflow selbst und signiert sie mit dem festen atmeo-Schlüssel
+# (Secrets ATMEO_KEYSTORE_B64 und ATMEO_KEYSTORE_PASSWORD – ohne sie bricht er ab).
 on:
   workflow_dispatch:
   push:
@@ -70,22 +70,16 @@ jobs:
         env:
           KEY_B64: ${{ secrets.ATMEO_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/atmeo.jks"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret ATMEO_KEYSTORE_B64 fehlt – es wird die eingecheckte dist/atmeo.apk veröffentlicht (Version wird geprüft)"
+          if [ -z "$KEY_B64" ]; then
+            echo "::error::Secret ATMEO_KEYSTORE_B64 fehlt – ohne Signierschlüssel wird nichts veröffentlicht"; exit 1
           fi
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/atmeo.jks"
       - uses: actions/setup-java@v5
-        if: steps.key.outputs.signed == 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-        if: steps.key.outputs.signed == 'true'
       - name: Signiert bauen (APK)
-        if: steps.key.outputs.signed == 'true'
         env:
           ATMEO_KEYSTORE: ${{ runner.temp }}/atmeo.jks
           ATMEO_KEYSTORE_PASSWORD: ${{ secrets.ATMEO_KEYSTORE_PASSWORD }}
@@ -101,4 +95,4 @@ jobs:
         env:
           # Optional eigener Token (Secret RELEASE_TOKEN, Fine-grained, Contents: Read and write), falls der Standard-Token keine Releases anlegen darf
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-          SIGNED_DIR: ${{ steps.key.outputs.signed == 'true' && format('{0}/out', runner.temp) || '' }}
+          SIGNED_DIR: ${{ runner.temp }}/out

@@ -52,13 +52,15 @@ object Flavor {
         private fun check(apk: File) {
             val pm = ctx.packageManager
             val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-            val file = pm.getPackageArchiveInfo(apk.path, flags) ?: run { apk.delete(); error("Keine gültige APK") }
+            val file = pm.getPackageArchiveInfo(apk.path, flags) ?: run { apk.delete(); throw UpdateRejected(notNewer = false) }
             val own = pm.getPackageInfo(ctx.packageName, flags)
             fun sigs(p: android.content.pm.PackageInfo) = (if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners else p.signatures)
                 ?.map { it.toCharsString() }?.toSet().orEmpty()
             val code = { p: android.content.pm.PackageInfo -> if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong() }
-            val ok = file.packageName == ctx.packageName && code(file) > code(own) && sigs(file).isNotEmpty() && sigs(file) == sigs(own)
-            if (!ok) { apk.delete(); error("APK passt nicht zu atmeo") }
+            val same = file.packageName == ctx.packageName && sigs(file).isNotEmpty() && sigs(file) == sigs(own)
+            if (!same) { apk.delete(); throw UpdateRejected(notNewer = false) }
+            // z. B. ein Release, in dem versehentlich eine alte APK liegt
+            if (code(file) <= code(own)) { apk.delete(); throw UpdateRejected(notNewer = true) }
         }
 
         override fun install(apk: File): Boolean {

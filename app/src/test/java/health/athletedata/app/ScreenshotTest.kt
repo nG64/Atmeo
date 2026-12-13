@@ -248,9 +248,19 @@ class ScreenshotTest {
         saveBitmap("32d_teilen_schwimmen", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(swimJson())))
     }
 
+    /** Kraft aus Hevy gegen den Plan (Namen übersetzt, weniger Sätze, Plank in Sekunden). */
+    @Test fun strengthVsPlan() = shot("104a_kraft_plan_vs_gemacht") {
+        health.athletedata.app.ui.ActivityContent(json("strength_hevy_detail.json"), "Kraft B – Beine & Core", plan = json("strength_hevy_plan.json"))
+    }
+
+    @Test fun strengthShareHevy() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        saveBitmap("104b_teilen_kraft_hevy", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_hevy_detail.json"))))
+    }
+
     @Test fun updateBanner() = shot("86_update_hinweis") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(vertical = 40.dp)) {
-            listOf(UpdateState.Available(65), UpdateState.Downloading(62), UpdateState.Ready).forEach {
+            listOf(UpdateState.Available(65), UpdateState.Downloading(62), UpdateState.Ready, UpdateState.Rejected("3.31.4", notNewer = true)).forEach {
                 health.athletedata.app.ui.UpdateBanner(it, {}, {}, {})
             }
         }

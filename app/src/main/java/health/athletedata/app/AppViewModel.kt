@@ -199,6 +199,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     private val refetched = mutableSetOf<String>()
 
+    /** Wann „Heute“ zuletzt frisch geladen wurde (0 = noch nie in dieser Sitzung). */
+    private var todayLoadedAt = 0L
+
+    /** Zurück in der App: „Heute“ still neu laden, wenn die Daten älter als [maxAgeMs] sind (z. B. neue Einheit seitdem). */
+    fun refreshTodayIfStale(maxAgeMs: Long = 15 * 60_000L, now: Long = System.currentTimeMillis()) {
+        if (todayLoadedAt == 0L || todayJob?.isActive == true || now - todayLoadedAt < maxAgeMs) return
+        loadToday(force = true)
+    }
+
     fun loadToday(force: Boolean = false) {
         if (!force && (_today.value is Load.Ok || todayJob?.isActive == true)) return
         todayJob?.cancel()
@@ -259,6 +268,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (cur == null || (cur.readiness == null && cur.pmc == null && errors.isNotEmpty())) {
                 _today.value = Load.Error(errors.firstOrNull() ?: t("Keine Daten", "No data"))
             } else {
+                if (fresh) todayLoadedAt = System.currentTimeMillis()
                 _today.value = Load.Ok(cur.copy(errors = errors.distinct().take(2)), refreshing = false,
                     // Nichts Frisches geladen: Zeitstempel der gespeicherten Daten behalten, damit „Stand: …“ erscheint
                     savedAt = if (fresh) null else last.savedAt)

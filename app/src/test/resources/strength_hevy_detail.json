@@ -1,0 +1,155 @@
+{
+ "status": "ok",
+ "activity": {
+  "id": "s1",
+  "date": "2026-12-05",
+  "source": "hevy",
+  "sourceActivityId": "hevy-demo-1",
+  "sportType": "Strength",
+  "name": "Kraft B – Beine & Core",
+  "startTimeSec": 1796467200,
+  "trainingLoad": 45,
+  "totalVolume": 1072,
+  "totalSets": 16,
+  "strengthExercises": [
+   {
+    "name": "Goblet Squat",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 12
+     },
+     {
+      "i": 2,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 12
+     },
+     {
+      "i": 3,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 12
+     }
+    ],
+    "volumeKg": 360,
+    "workingSets": 3
+   },
+   {
+    "name": "Rumänisches Kreuzheben (Kurzhantel)",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 12,
+      "type": "normal",
+      "weightKg": 16
+     },
+     {
+      "i": 2,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 16
+     },
+     {
+      "i": 3,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 16
+     }
+    ],
+    "volumeKg": 512,
+    "workingSets": 3
+   },
+   {
+    "name": "Reverse Lunge (Kurzhantel)",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 10
+     },
+     {
+      "i": 2,
+      "reps": 10,
+      "type": "normal",
+      "weightKg": 10
+     }
+    ],
+    "volumeKg": 200,
+    "workingSets": 2
+   },
+   {
+    "name": "Wadenheben stehend",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 30,
+      "type": "normal"
+     },
+     {
+      "i": 2,
+      "reps": 25,
+      "type": "normal"
+     }
+    ],
+    "volumeKg": 0,
+    "workingSets": 2
+   },
+   {
+    "name": "Beckenheben",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 12,
+      "type": "normal"
+     },
+     {
+      "i": 2,
+      "reps": 12,
+      "type": "normal"
+     }
+    ],
+    "volumeKg": 0,
+    "workingSets": 2
+   },
+   {
+    "name": "Plank",
+    "sets": [
+     {
+      "i": 1,
+      "type": "normal",
+      "durationSec": 60
+     },
+     {
+      "i": 2,
+      "type": "normal",
+      "durationSec": 45
+     },
+     {
+      "i": 3,
+      "type": "normal",
+      "durationSec": 50
+     }
+    ],
+    "volumeKg": 0,
+    "workingSets": 3
+   },
+   {
+    "name": "Dead Bug",
+    "sets": [
+     {
+      "i": 1,
+      "reps": 10,
+      "type": "normal"
+     }
+    ],
+    "volumeKg": 0,
+    "workingSets": 1
+   }
+  ],
+  "durationDisplay": "32m10s"
+ }
+}
