@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,7 +83,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
             val same by vm.sameRoute.collectAsState()
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id]) { rpe, feel ->
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -270,7 +271,16 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
                 if (sets.isEmpty()) return@mapNotNull null
                 val reps = sets.map { it.optInt("reps") }.filter { it > 0 }
                 val kg = sets.mapNotNull { it.num("weightKg") }.maxOrNull()
-                val r = when { reps.isEmpty() -> ""; reps.min() == reps.max() -> "${reps.min()}"; else -> "${reps.min()}–${reps.max()}" }
+                // Halteübungen (Plank): Sekunden statt Wiederholungen
+                val secs = sets.mapNotNull { it.num("durationSec")?.toInt() }.filter { it > 0 }
+                val inMin = secs.isNotEmpty() && secs.max() >= 120   // bis 2 min in Sekunden („45–60 s“)
+                fun sec(x: Int) = if (inMin) "${x / 60}:${"%02d".format(x % 60)}" else "$x"
+                val r = when {
+                    reps.isNotEmpty() -> if (reps.min() == reps.max()) "${reps.min()}" else "${reps.min()}–${reps.max()}"
+                    secs.isNotEmpty() -> (if (secs.min() == secs.max()) sec(secs.min()) else "${sec(secs.min())}–${sec(secs.max())}") +
+                        (if (inMin) " min" else " s")
+                    else -> ""
+                }
                 e.optString("name") to ("${sets.size} × $r" + (kg?.takeIf { it > 0 }?.let { " · ${it.fmt()} kg" } ?: ""))
             }
         }.orEmpty(),
@@ -299,6 +309,7 @@ fun ActivityContent(
     fuel: health.athletedata.app.TrainingFuel.Eval? = null,
     intervals: health.athletedata.app.Intervals.Result? = null,
     sameRoute: health.athletedata.app.SameRoute.Compare? = null,
+    plan: JSONObject? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -420,7 +431,7 @@ fun ActivityContent(
         json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w -> WindCard(w) }
 
         // Krafttraining
-        a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> StrengthCard(ex) }
+        a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> StrengthCard(ex, health.athletedata.app.Workout.strengthCompare(plan, ex)) }
 
         Spacer(Modifier.height(16.dp))
     }
@@ -449,17 +460,40 @@ private fun ZoneRow(title: String, name: String, pct: Double, time: String, colo
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun StrengthCard(ex: JSONArray) {
+internal fun StrengthCard(ex: JSONArray, cmp: health.athletedata.app.Workout.StrengthCompare? = null) {
     DarkCard {
         Caps(t("Übungen", "Exercises"))
+        // Plan gegen gemacht: Sätze gesamt
+        if (cmp != null && cmp.plannedSets > 0) {
+            val ratio = (cmp.doneSets.toFloat() / cmp.plannedSets).coerceIn(0f, 1f)
+            val col = if (cmp.doneSets >= cmp.plannedSets) RecGreen else RecYellow
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("${cmp.doneSets} von ${cmp.plannedSets} geplanten Sätzen", "${cmp.doneSets} of ${cmp.plannedSets} planned sets"),
+                    color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("${(ratio * 100).toInt()} %", color = col, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Track)) {
+                Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(col))
+            }
+        }
         for (i in 0 until ex.length()) {
             val e = ex.optJSONObject(i) ?: continue
+            val row = cmp?.rows?.getOrNull(i)
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.str("name") ?: "", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 e.num("volumeKg")?.takeIf { it > 0 }?.let { Text("${it.fmt()} kg", color = TextSecondary, fontSize = 12.sp) }
+                row?.plannedSets?.let { ps ->
+                    val ok = row.doneSets >= ps
+                    Text("${row.doneSets}/$ps", color = if (ok) RecGreen else RecYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp))
+                            .background((if (ok) RecGreen else RecYellow).copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 3.dp))
+                }
             }
+            row?.plan?.let { Text(t("Plan: $it", "Plan: $it"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
             val sets = e.optJSONArray("sets") ?: JSONArray()
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -467,7 +501,9 @@ private fun StrengthCard(ex: JSONArray) {
                     val s = sets.optJSONObject(j) ?: continue
                     val warm = s.str("type") == "warmup"
                     val w = s.num("weightKg")
-                    val txt = "${s.num("reps").fmt()}" + (w?.let { " × ${it.fmt(if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "")
+                    // Halten (Plank) in Sekunden, sonst Wiederholungen; Gewicht nur, wenn eingetragen
+                    val base = s.num("reps")?.fmt() ?: s.num("durationSec")?.let { d -> val x = d.toInt(); if (x >= 60) "${x / 60}:${"%02d".format(x % 60)} min" else "$x s" } ?: "–"
+                    val txt = base + (w?.takeIf { it > 0 }?.let { " × ${it.fmt(if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "")
                     Text(
                         txt, fontSize = 12.sp, color = if (warm) TextSecondary else TextPrimary,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (warm) CardBg else CardBg2)

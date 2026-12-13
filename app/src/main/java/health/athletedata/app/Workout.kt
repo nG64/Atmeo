@@ -162,4 +162,40 @@ object Workout {
         }
         return out.map { (n, s) -> Exercise(n, s.joinToString(", "), n in warm) }
     }
+
+    /** Eine gemachte Kraftübung neben dem Plan: [plan] z. B. „3×8–12 × 10 kg“, Sätze geplant/gemacht. */
+    data class StrengthRow(val plan: String?, val plannedSets: Int?, val doneSets: Int)
+    data class StrengthCompare(val rows: List<StrengthRow>, val plannedSets: Int, val doneSets: Int)
+
+    /**
+     * Kraft: gemachte Übungen ([done] = strengthExercises) gegen den Plan. Gepaart wird nach Name, sonst nach
+     * Reihenfolge, wenn beide gleich viele Übungen haben (Hevy übersetzt Namen, z. B. „Rumänisches Kreuzheben“).
+     */
+    fun strengthCompare(plan: JSONObject?, done: JSONArray?): StrengthCompare? {
+        val p = plan ?: return null
+        val ex = done.objects()
+        if (ex.isEmpty()) return null
+        // Plan: gleiche Übung hintereinander zusammenfassen, Aufwärmen nicht mitzählen
+        val planned = mutableListOf<Triple<String, Int, MutableList<String>>>()
+        blocks(p).filter { it.optString("kind") == "strength" && !it.optBoolean("isWarmup") }.forEach { b ->
+            val name = b.optString("exerciseName").ifBlank { b.optString("exerciseCategory") }
+            val sets = b.optInt("sets", 1)
+            val what = b.optJSONArray("repRange").range()?.takeIf { it.first != it.second }?.let { "${it.first.toInt()}–${it.second.toInt()}" }
+                ?: b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
+            val w = b.d("weightKg")?.let { " × ${it.toString().removeSuffix(".0").replace('.', ',')} kg" } ?: ""
+            val txt = "$sets×$what$w"
+            val last = planned.lastOrNull()
+            if (last?.first == name) { planned[planned.lastIndex] = Triple(name, last.second + sets, last.third.apply { add(txt) }) }
+            else planned += Triple(name, sets, mutableListOf(txt))
+        }
+        if (planned.isEmpty()) return null
+        fun key(n: String) = n.lowercase().filter { it.isLetterOrDigit() }
+        val byOrder = planned.size == ex.size
+        val rows = ex.mapIndexed { i, e ->
+            val doneSets = e.optInt("workingSets", e.optJSONArray("sets").objects().count { it.optString("type") != "warmup" })
+            val match = planned.firstOrNull { key(it.first) == key(e.optString("name")) } ?: planned.getOrNull(i)?.takeIf { byOrder }
+            StrengthRow(match?.third?.joinToString(", "), match?.second, doneSets)
+        }
+        return StrengthCompare(rows, planned.sumOf { it.second }, rows.sumOf { it.doneSets })
+    }
 }

@@ -93,6 +93,13 @@ private fun trendLabel(s: String?) = when (s) {
 @Composable
 fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = {}) {
     val state by vm.today.collectAsState()
+    // Zurück in die App (oder auf „Heute“): veraltete Daten still neu laden
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.refreshTodayIfStale() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
     // Geöffnete Einheit: "id|quelle|plantitel"
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Aus einer Benachrichtigung: direkt die passende Seite öffnen

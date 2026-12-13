@@ -41,6 +41,9 @@ data class GithubRelease(val version: String, val apkUrl: String, val size: Long
     }
 }
 
+/** Die geladene Datei ist kein passendes Update: [notNewer] = nicht neuer als die installierte App, sonst falsches Paket/Signatur. */
+class UpdateRejected(val notNewer: Boolean) : Exception(if (notNewer) "APK nicht neuer als die installierte Version" else "APK passt nicht zu atmeo")
+
 /** Laden und Installieren einer APK von GitHub – nur in der GitHub-Variante vorhanden (siehe src/github). */
 interface GithubInstaller {
     /** Lädt die APK in den Zwischenspeicher und prüft Paket, Version und Signatur. [progress] in Prozent. */
