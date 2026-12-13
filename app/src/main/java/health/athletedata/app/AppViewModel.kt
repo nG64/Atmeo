@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -558,9 +559,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _routes = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val routes: StateFlow<Load<JSONObject>> = _routes
 
+    // ---------- Auswertungen: 80/20, Belastungsbalance, Effizienz ----------
+
+    private val _analysis = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** {intensity, balance, efficiency} – jeder Teil fehlt, wenn sein Aufruf scheitert. */
+    val analysis: StateFlow<Load<JSONObject>> = _analysis
+    private var analysisDays = 0
+
+    fun loadAnalysis(days: Int = trainingDays.value, force: Boolean = false) {
+        if (!force && days == analysisDays && _analysis.value !is Load.Idle && _analysis.value !is Load.Error) return
+        if (days != analysisDays) _analysis.value = Load.Idle
+        analysisDays = days
+        val key = "analysis_$days"
+        loadCached(_analysis, key, force) {
+            coroutineScope {
+                val weeks = (days / 7).coerceIn(2, 52)
+                val i = async { runCatching { client.callTool("get_intensity_distribution", JSONObject().put("weeks", weeks)) }.getOrNull() }
+                val b = async { runCatching { client.callTool("get_load_balance", JSONObject().put("days", days.coerceIn(7, 90))) }.getOrNull() }
+                val e = async { runCatching { client.callTool("get_efficiency_trend", JSONObject().put("weeks", weeks.coerceAtLeast(12))) }.getOrNull() }
+                val o = JSONObject()
+                i.await()?.let { o.put("intensity", it) }; b.await()?.let { o.put("balance", it) }; e.await()?.let { o.put("efficiency", it) }
+                if (o.length() == 0) throw McpException(t("Keine Auswertung verfügbar", "No analysis available"))
+                withContext(Dispatchers.IO) { cache.put(key, o.toString()) }
+                o
+            }
+        }
+    }
+
+    // ---------- Ziel-Check ----------
+
+    private val _goalCheck = MutableStateFlow<Load<Analysis.GoalResult>>(Load.Idle)
+    val goalCheck: StateFlow<Load<Analysis.GoalResult>> = _goalCheck
+
+    fun checkGoal(m: Analysis.GoalMetric, current: Double, target: Double, weeks: Int) {
+        _goalCheck.value = Load.Loading
+        viewModelScope.launch {
+            val r = runCatching {
+                client.callTool("reality_check_goal", JSONObject().put("goal_metric", m.tool)
+                    .put("current_value", Analysis.formatGoalValue(m, current).replace(" ", ""))
+                    .put("target_value", Analysis.formatGoalValue(m, target).replace(" ", "")).put("timeframe_weeks", weeks))
+            }.getOrNull()
+            // Die Einordnung rechnet die App selbst; ohne Antwort fehlen nur die Belege aus den Daten.
+            _goalCheck.value = Load.Ok(Analysis.goalCheck(m, current, target, weeks, r))
+        }
+    }
+    fun resetGoalCheck() { _goalCheck.value = Load.Idle }
+
+    // ---------- Offizielle Rennergebnisse ----------
+
+    val resultsName = MutableStateFlow(prefs.getString("results_name", null) ?: prefs.getString("first_name", null).orEmpty())
+    private val _raceResult = MutableStateFlow<Load<List<Analysis.RaceResult>>>(Load.Idle)
+    val raceResult: StateFlow<Load<List<Analysis.RaceResult>>> = _raceResult
+
+    fun lookupRaceResult(name: String, event: String, year: Int) {
+        prefs.edit().putString("results_name", name.trim()).apply(); resultsName.value = name.trim()
+        _raceResult.value = Load.Loading
+        viewModelScope.launch {
+            _raceResult.value = runCatching {
+                client.callToolText("race_results_lookup", JSONObject().put("athlete_name", name.trim()).put("event", event.trim()).put("year", year))
+            }.fold({ Load.Ok(Analysis.results(it)) }, { Load.Error(errMsg(it)) })
+        }
+    }
+    fun resetRaceResult() { _raceResult.value = Load.Idle }
+
     fun loadProgress(force: Boolean = false) {
         when (progressSection.value) {
-            0 -> { loadTraining(force = force); loadSeason() }
+            0 -> { loadTraining(force = force); loadSeason(); loadAnalysis(force = force) }
             1 -> { loadSwimBests(force); loadPerf() }
         }
         when (progressSection.value) {

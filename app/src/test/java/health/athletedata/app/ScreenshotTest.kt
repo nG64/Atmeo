@@ -258,6 +258,31 @@ class ScreenshotTest {
         saveBitmap("104b_teilen_kraft_hevy", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_hevy_detail.json"))))
     }
 
+    @Test fun analysisCards() = shot("110a_locker_hart_balance_effizienz") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.AnalysisCards(JSONObject().put("intensity", json("analysis_intensity.json"))
+                .put("balance", json("analysis_balance.json")).put("efficiency", json("analysis_efficiency.json")))
+        }
+    }
+
+    @Test fun goalAndResult() = shot("110b_zielcheck_ergebnis") {
+        val demo = Demo({ res(it) })
+        val rc = JSONObject(demo.respond("reality_check_goal", JSONObject()))
+        val r = Analysis.goalCheck(Analysis.GoalMetric.FTP, 215.0, 240.0, 16, rc)
+        val text = demo.respond("race_results_lookup", JSONObject().put("athlete_name", "Alex Muster"))
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            health.athletedata.app.ui.GoalCheckCard(health.athletedata.app.ui.GoalUi(Load.Ok(r), { 215.0 }, 16, { _, _, _, _ -> }, {}), initialTarget = "240")
+            health.athletedata.app.ui.RaceResultCard(health.athletedata.app.ui.ResultsUi(Load.Ok(Analysis.results(text)), "Alex Muster",
+                "IRONMAN Musterstadt" to 2026, { _, _, _ -> }, {}))
+        }
+    }
+
+    @Test fun intensityLowCoverage() = shot("110c_locker_hart_wenig_daten") {
+        val o = json("analysis_intensity.json").put("overall", JSONObject.NULL)
+        o.getJSONObject("excluded").put("endurance_sessions_without_zone_data", 40)
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.AnalysisCards(JSONObject().put("intensity", o)) }
+    }
+
     @Test fun updateBanner() = shot("86_update_hinweis") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(vertical = 40.dp)) {
             listOf(UpdateState.Available(65), UpdateState.Downloading(62), UpdateState.Ready, UpdateState.Rejected("3.31.4", notNewer = true)).forEach {

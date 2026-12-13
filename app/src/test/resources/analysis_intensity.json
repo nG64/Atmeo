@@ -1,0 +1,57 @@
+{
+ "window": {
+  "start": "2026-11-01",
+  "end": "2026-11-28"
+ },
+ "overall": {
+  "easy_pct": 78,
+  "moderate_pct": 13,
+  "hard_pct": 9,
+  "hours": 31.5,
+  "sessions": 19,
+  "eligible_sessions": 17
+ },
+ "weekly": [
+  {
+   "week_start": "2026-11-02",
+   "easy_pct": 81,
+   "moderate_pct": 12,
+   "hard_pct": 7,
+   "hours": 7.2,
+   "sessions": 5,
+   "eligible_sessions": 4
+  },
+  {
+   "week_start": "2026-11-09",
+   "easy_pct": 74,
+   "moderate_pct": 17,
+   "hard_pct": 9,
+   "hours": 8.6,
+   "sessions": 5,
+   "eligible_sessions": 5
+  },
+  {
+   "week_start": "2026-11-16",
+   "easy_pct": 76,
+   "moderate_pct": 12,
+   "hard_pct": 12,
+   "hours": 9.4,
+   "sessions": 5,
+   "eligible_sessions": 5
+  },
+  {
+   "week_start": "2026-11-23",
+   "easy_pct": 84,
+   "moderate_pct": 9,
+   "hard_pct": 7,
+   "hours": 6.3,
+   "sessions": 4,
+   "eligible_sessions": 3
+  }
+ ],
+ "excluded": {
+  "non_endurance_sessions": 3,
+  "endurance_sessions_without_zone_data": 2
+ },
+ "status": "ok"
+}

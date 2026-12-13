@@ -1,0 +1,158 @@
+{
+ "period": "2026-11-01 to 2026-11-28",
+ "current": {
+  "acwr": 1.08,
+  "acwr_zone": "sweet_spot",
+  "monotony": 1.3,
+  "strain_foster": 540.2,
+  "ramp_rate": 2.1,
+  "sport_load_split": {
+   "ride": 0.52,
+   "run": 0.28,
+   "swim": 0.14,
+   "strength": 0.06
+  }
+ },
+ "daily_loads": [
+  {
+   "date": "2026-11-01",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-02",
+   "load": 85,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-03",
+   "load": 62,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-04",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-05",
+   "load": 110,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-06",
+   "load": 190,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-07",
+   "load": 70,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-08",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-09",
+   "load": 95,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-10",
+   "load": 70,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-11",
+   "load": 40,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-12",
+   "load": 120,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-13",
+   "load": 210,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-14",
+   "load": 60,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-15",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-16",
+   "load": 90,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-17",
+   "load": 75,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-18",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-19",
+   "load": 130,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-20",
+   "load": 230,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-21",
+   "load": 80,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-22",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-23",
+   "load": 80,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-24",
+   "load": 60,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-25",
+   "load": 45,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-26",
+   "load": null,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-27",
+   "load": 150,
+   "acwr": null
+  },
+  {
+   "date": "2026-11-28",
+   "load": 55,
+   "acwr": null
+  }
+ ]
+}

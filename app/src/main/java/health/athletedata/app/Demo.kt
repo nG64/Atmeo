@@ -165,6 +165,22 @@ class Demo(
             "get_pace_curve" -> curve(if (args.optInt("window_days", 90) > 90) "pace365" else "pace90")
             "hevy_get_workouts" ->
                 if (args.optInt("page", 1) > 1) """{"workouts":[],"page_count":1}""" else obj("hevy.json").put("page_count", 1).toString()
+            "get_intensity_distribution" -> file("analysis_intensity.json")
+            "get_load_balance" -> file("analysis_balance.json")
+            "get_efficiency_trend" -> file("analysis_efficiency.json")
+            "reality_check_goal" -> JSONObject()
+                .put("current_value_check", JSONObject()
+                    .put("ride", JSONObject().put("ftp_watts", 215).put("best_20min_power_watts", 227))
+                    .put("run", JSONObject().put("our_race_estimates", JSONObject().put("5k", "24m03s").put("10k", "49m28s").put("half_marathon", "1h48m44s").put("marathon", "3h52m28s"))
+                        .put("proven_no_slower_than", JSONObject().put("5k", "24m40s").put("10k", "51m10s"))
+                        .put("not_covered_in_stored_history", JSONArray().put("marathon"))))
+                .put("pmc_status", JSONObject().put("ctl", 58.2).put("fitness_trend", "rising"))
+                .put("training_trends_28d", JSONObject().put("training", JSONObject().put("total_duration_minutes", 1920))).toString()
+            "race_results_lookup" -> {
+                val who = args.optString("athlete_name").ifBlank { "Alex" }
+                "$who — IRONMAN (ironman)\nFinish: 11:42:10\nPlacement: overall 412, gender 350, M35 58\nSplits:\n" +
+                    "  Swim: 1:12:40 (pos 690)\n  T1: 0:06:12\n  Bike: 5:48:20 (pos 455)\n  T2: 0:04:30\n  Run: 4:30:28 (pos 380)\n"
+            }
             else -> throw McpException(t("Im Demo-Modus nicht verfügbar", "Not available in demo mode"))
         }
     }
