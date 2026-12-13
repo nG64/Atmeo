@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,13 +80,21 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     val weather by vm.weather.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadWeather() }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open) { nav ->
+    // Aufgezeichnete Einheit zu einer erledigten geplanten (ID, Plan-Titel, gleich teilen?)
+    var openActivity by androidx.compose.runtime.remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open to openActivity) { (nav, act) ->
         val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
+        if (act != null) {
+            androidx.compose.runtime.LaunchedEffect(act) { if (act.third) vm.autoShare.value = health.athletedata.app.OverlayStyle.CARD }
+            ActivityScreen(vm, act.first, null, act.second) { openActivity = null }
+            return@SlideNav
+        }
         val push by vm.push.collectAsState()
         if (sel != null) {
             val swaps by vm.swapStatus.collectAsState()
             PlanSessionScreen(sel, data.onWatch, push[health.athletedata.app.WatchPush.key(sel)], vm::pushToWatch,
-                SwapUi(swaps[health.athletedata.app.WatchPush.key(sel)], onSwap = vm::swapSession)) { open = null }
+                SwapUi(swaps[health.athletedata.app.WatchPush.key(sel)], onSwap = vm::swapSession),
+                onActivity = { id, share -> openActivity = Triple(id, sel.optString("title"), share) }) { open = null }
         }
         else PlanContent(data, weather = weather) { open = it.optString("session_id") }
     } }
@@ -240,20 +249,28 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
 }
 
 @Composable
-fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null, onBack: () -> Unit) {
+fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null,
+                      onActivity: ((id: String, share: Boolean) -> Unit)? = null, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
+    // Erledigt und mit aufgezeichneter Einheit verknüpft → teilen und ansehen direkt von hier
+    val linked = linkedActivity(s).takeIf { onActivity != null }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
-            Caps("Plan")
+            Caps("Plan", Modifier.weight(1f))
+            if (linked != null) IconButton(onClick = { onActivity!!(linked, true) }) {
+                Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
+            }
         }
-        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush, swap = swap)
+        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush, swap = swap,
+            onActivity = linked?.let { id -> { onActivity!!(id, false) } })
     }
 }
 
 @Composable
 fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now(),
-                       pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null) {
+                       pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null,
+                       onActivity: (() -> Unit)? = null) {
     var swapOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(swap?.status != null) }
     val st = sport(s.optString("sport"))
     val segs = Workout.segments(s)
@@ -287,6 +304,12 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 { m -> Metric(t("Belastung", "Load"), s.optDouble("targetLoad").takeIf { !it.isNaN() }?.fmt() ?: "–", m, size = 20, color = LoadBlue, info = Info.LOAD) },
             )
             SwimHint(s, today, Modifier.padding(top = 10.dp))
+            if (onActivity != null) {
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedButton(onClick = onActivity, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(t("Aufgezeichnete Einheit ansehen & teilen", "View & share recorded session"))
+                }
+            }
             if (swap != null && !swapOpen && health.athletedata.app.WatchPush.args(s, today) != null && health.athletedata.app.SessionSwap.alternatives(s).isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 androidx.compose.material3.TextButton(onClick = { swapOpen = true }) { Text(t("⇄ Einheit tauschen", "⇄ Swap session")) }
@@ -403,3 +426,7 @@ private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalD
         w.lightHint?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
     }
 }
+
+/** ID der aufgezeichneten Einheit, wenn die geplante als erledigt verknüpft ist (sonst null). */
+internal fun linkedActivity(s: JSONObject): String? =
+    s.optString("linkedActivityId").takeIf { s.optString("status") == "completed" && it.isNotBlank() && it != "null" }
