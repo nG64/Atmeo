@@ -33,12 +33,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git log -1 --format=%H -- . ':(exclude)releases/releases.json' ':(exclude,glob)**/*.md')
-          echo "Letzter Code-Commit: $sha"
+          # Gleicher Code: der Code-Commit selbst und alle späteren bis HEAD (die ändern nur releases.json/Texte).
+          # Bei einem gemeinsamen Push läuft „Tests“ nur für den obersten Commit – der zählt genauso.
+          shas=$(git rev-list "$sha^..HEAD" 2>/dev/null || echo "$sha")
+          echo "Code-Stand von $sha, gültige Testläufe für: $(echo $shas | tr '\n' ' ')"
           for i in $(seq 1 80); do
-            runs=$(gh api "repos/${{ github.repository }}/actions/workflows/tests.yml/runs?head_sha=$sha&per_page=20" --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]' || echo '[]')
-            if echo "$runs" | jq -e 'any(.c == "success")' >/dev/null; then echo "Tests grün ✓"; exit 0; fi
-            if echo "$runs" | jq -e 'length > 0 and all(.s == "completed")' >/dev/null; then
-              echo "::error::Tests für $sha sind nicht grün – nichts veröffentlicht. Tests reparieren, dann neu starten."; exit 1
+            all='[]'
+            for c in $shas; do
+              r=$(gh api "repos/${{ github.repository }}/actions/workflows/tests.yml/runs?head_sha=$c&per_page=20" --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]' || echo '[]')
+              all=$(jq -s 'add' <(echo "$all") <(echo "$r"))
+            done
+            if echo "$all" | jq -e 'any(.c == "success")' >/dev/null; then echo "Tests grün ✓"; exit 0; fi
+            if echo "$all" | jq -e 'length > 0 and all(.s == "completed")' >/dev/null; then
+              echo "::error::Tests für diesen Code-Stand sind nicht grün – nichts veröffentlicht. Tests reparieren, dann neu starten."; exit 1
             fi
             [ "$i" = 1 ] && echo "Tests laufen noch oder haben noch nicht begonnen – warte …"
             sleep 30
