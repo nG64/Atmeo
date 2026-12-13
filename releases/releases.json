@@ -2,6 +2,22 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.31.3",
+   "name": "atmeo",
+   "commit": null,
+   "apk": "dist/atmeo.apk",
+   "title": "Erledigte Plan-Einheiten teilen",
+   "changes": [
+    "Erledigte Einheiten im Plan haben jetzt „Teilen“ und einen Link zur aufgezeichneten Einheit",
+    "„Einheiten heute“ lädt nach, wenn der Plan eine Einheit schon als erledigt meldet (z. B. Kraft aus Hevy)"
+   ],
+   "title_en": "Share completed plan sessions",
+   "changes_en": [
+    "Completed sessions in the plan now have “Share” and a link to the recorded session",
+    "“Sessions today” reloads when the plan already reports a session as done (e.g. strength from Hevy)"
+   ]
+  },
+  {
    "version": "3.31.2",
    "name": "atmeo",
    "commit": null,
