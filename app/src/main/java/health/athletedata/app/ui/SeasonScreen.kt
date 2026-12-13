@@ -200,8 +200,16 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
                     health.athletedata.app.RaceReport.build(r, raceSessions[r.date.toString()], if (main) estimate else prep[r]?.second, if (main) season.goalHours else null)
                 }
             }
+            val goalState by vm.goalCheck.collectAsState()
+            val goal = GoalUi(goalState, { m -> health.athletedata.app.Analysis.currentFromPerf(m, perf) },
+                ChronoUnit.WEEKS.between(LocalDate.now(), season.raceDate).toInt().takeIf { it > 0 }, vm::checkGoal, vm::resetGoalCheck)
+            val resState by vm.raceResult.collectAsState()
+            val resName by vm.resultsName.collectAsState()
+            val suggestion = (season.recentRaces.sortedByDescending { it.date } + main).firstOrNull { health.athletedata.app.Analysis.resultsCovered(it.name) }
+                ?.let { it.name to it.date.year }
+            val results = ResultsUi(resState, resName, suggestion, vm::lookupRaceResult, vm::resetRaceResult)
             SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports,
-                androidx.compose.runtime.remember(season, dists) { season.upcomingRaces.associateWith { vm.distancesFor(it) } })
+                androidx.compose.runtime.remember(season, dists) { season.upcomingRaces.associateWith { vm.distancesFor(it) } }, goal, results)
         }
     }
 }
@@ -219,6 +227,8 @@ fun SeasonContent(
     onHeatAdd: (String) -> Unit = {}, onHeatIndoor: (Boolean) -> Unit = {},
     reports: List<health.athletedata.app.RaceReport.Report> = emptyList(),
     raceDistances: Map<health.athletedata.app.Race, health.athletedata.app.Distances?> = emptyMap(),
+    goal: GoalUi? = null,
+    results: ResultsUi? = null,
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -279,6 +289,8 @@ fun SeasonContent(
                 color = TextSecondary, fontSize = 12.sp,
             )
         }
+        goal?.let { GoalCheckCard(it) }
+        results?.let { RaceResultCard(it) }
         Spacer(Modifier.height(16.dp))
     }
 }

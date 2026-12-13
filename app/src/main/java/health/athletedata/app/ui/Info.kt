@@ -153,7 +153,17 @@ enum class Info(val titleDe: String, val bodyDe: String) {
     WEATHER("Pendel-Wetter",
         "Die Vorhersage für deine Arbeitswege: morgens (5–9 Uhr) und nachmittags (15–19 Uhr). Vor 9 Uhr siehst du heute, danach morgen.\n\nDer Ort kommt aus deinem athletedata-Profil. „Gefühlt“ berücksichtigt Wind und Luftfeuchtigkeit – beim Radfahren fühlt es sich durch den Fahrtwind oft noch kälter an."),
     PLAN("Trainingsplan",
-        "Wie viele deiner geplanten Einheiten du im Zeitraum erledigt hast. Ab etwa 85 % gilt der Plan als eingehalten.\n\nSchlüsseleinheiten sind die wichtigsten Einheiten der Woche."),;
+        "Wie viele deiner geplanten Einheiten du im Zeitraum erledigt hast. Ab etwa 85 % gilt der Plan als eingehalten.\n\nSchlüsseleinheiten sind die wichtigsten Einheiten der Woche."),
+    INTENSITY("Locker vs. hart",
+        "Wie sich die Zeit deiner Rad-, Lauf- und Schwimmeinheiten auf die Pulszonen verteilt: locker (Zone 1–2), mittel (Zone 3) und hart (Zone 4 und höher).\n\nViele Ausdauersportler trainieren nach der 80/20-Regel: rund 80 % locker, 20 % mittel bis hart. Zu viel Zeit im mittleren Bereich ermüdet, ohne so viel zu bringen wie wirklich harte Einheiten.\n\nNur Einheiten mit Pulsdaten zählen. Hat weniger als die Hälfte der Einheiten Pulszonen, zeigt atmeo nur die gemessenen Wochen und keine Gesamtaussage. Kraft und Sonstiges zählen nicht mit."),
+    LOAD_BALANCE("Belastungsbalance",
+        "Akut : Chronisch vergleicht die Belastung der letzten 7 Tage mit dem Schnitt der letzten 4 Wochen. 0,8–1,3 ist der übliche grüne Bereich. Deutlich darüber steigt die Belastung schneller, als der Körper gewohnt ist; darunter erholst du dich oder trainierst weniger.\n\nGleichförmigkeit zeigt, wie ähnlich die Tage einer Woche sind. Ab 2 fehlt der Wechsel zwischen leichten und harten Tagen.\n\nAlle Sportarten fließen zusammen ein. Die Verteilung zeigt, aus welchen Sportarten die Belastung kommt."),
+    EF_TREND("Effizienz-Trend",
+        "Wie viel Leistung du pro Herzschlag bringst: auf dem Rad Watt geteilt durch Puls, beim Laufen Tempo (Meter pro Minute) geteilt durch Puls. Steigt der Wert, wirst du bei gleichem Puls schneller oder stärker.\n\nVerglichen werden die ruhigen Einheiten der ersten und der letzten 4 Wochen; Rennen, Intervalle und lange Pausen bleiben außen vor.\n\nDer Wert schwankt auch mit Wetter, Gelände, Müdigkeit und damit, wie locker du unterwegs warst. Rad und Laufen haben verschiedene Einheiten und lassen sich nicht vergleichen."),
+    GOAL_CHECK("Ziel-Check",
+        "Gib deinen aktuellen Wert, dein Ziel und die Zeit bis dahin ein. atmeo rechnet aus, wie viel Verbesserung pro Woche nötig ist, und vergleicht das mit üblichen Werten für trainierte Freizeitsportler.\n\nFTP: etwa 1–2 % pro Woche in einem gezielten Aufbaublock. Laufzeiten: etwa 0,25–0,5 % pro Woche.\n\nDazu kommen deine Daten aus athletedata: Trainingsstunden der letzten 4 Wochen, Fitness (CTL) und was du schon gezeigt hast. Einsteiger verbessern sich oft schneller, sehr erfahrene Sportler langsamer."),
+    RACE_RESULT("Offizielles Ergebnis",
+        "Sucht dein offizielles Ergebnis in den Ergebnis-Datenbanken: Endzeit, Splits und Platzierung.\n\nVerfügbar für IRONMAN und IRONMAN 70.3, HYROX sowie die Marathons in Berlin, Boston, Chicago, London und New York. Andere Rennen haben keine Datenbank dahinter.\n\nGib deinen Namen so ein, wie er in der Ergebnisliste steht. Der Name wird nur für die Suche verwendet und auf dem Gerät gespeichert.");
 
     val title: String get() = if (health.athletedata.app.I18n.en) InfoEn.map[this]?.first ?: titleDe else titleDe
     val body: String get() = if (health.athletedata.app.I18n.en) InfoEn.map[this]?.second ?: bodyDe else bodyDe

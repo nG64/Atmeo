@@ -125,5 +125,15 @@ object InfoEn {
             "The forecast for your commutes: morning (5–9) and afternoon (15–19). Before 9:00 you see today, after that tomorrow.\n\nThe location comes from your athletedata profile. “Feels like” takes wind and humidity into account – on the bike it often feels even colder because of the headwind from riding."),
         Info.PLAN to ("Training plan" to
             "How many of your planned sessions you completed in the period. From about 85 % the plan counts as followed.\n\nKey sessions are the most important sessions of the week."),
+        Info.INTENSITY to ("Easy vs. hard" to
+            "How the time of your bike, run and swim sessions splits across heart rate zones: easy (zones 1–2), moderate (zone 3) and hard (zone 4 and up).\n\nMany endurance athletes follow the 80/20 rule: about 80 % easy, 20 % moderate to hard. Too much time in the middle is tiring without giving as much as truly hard sessions.\n\nOnly sessions with heart rate count. If fewer than half the sessions have HR zones, atmeo shows only the measured weeks and no overall verdict. Strength and other activities don't count."),
+        Info.LOAD_BALANCE to ("Load balance" to
+            "Acute : chronic compares the load of the last 7 days with the average of the last 4 weeks. 0.8–1.3 is the usual sweet spot. Well above it, load is rising faster than your body is used to; below it, you're recovering or training less.\n\nMonotony shows how similar the days of a week are. From 2 up, the variation between easy and hard days is missing.\n\nAll sports are combined. The split shows which sports the load comes from."),
+        Info.EF_TREND to ("Efficiency trend" to
+            "How much output you produce per heartbeat: on the bike watts divided by heart rate, running speed (metres per minute) divided by heart rate. If it rises, you go faster or stronger at the same heart rate.\n\nThe steady sessions of the first and the last 4 weeks are compared; races, intervals and long stops are left out.\n\nThe value also moves with weather, terrain, fatigue and how easy you went. Bike and run use different units and can't be compared."),
+        Info.GOAL_CHECK to ("Goal check" to
+            "Enter your current value, your goal and the time until then. atmeo works out how much improvement per week is needed and compares it with typical rates for trained amateur athletes.\n\nFTP: about 1–2 % per week in a focused build block. Running times: about 0.25–0.5 % per week.\n\nYour athletedata numbers are added: training hours over the last 4 weeks, fitness (CTL) and what you've already shown. Beginners often improve faster, very experienced athletes slower."),
+        Info.RACE_RESULT to ("Official result" to
+            "Looks up your official result in the results databases: finish time, splits and placing.\n\nAvailable for IRONMAN and IRONMAN 70.3, HYROX and the Berlin, Boston, Chicago, London and New York marathons. Other races have no database behind them.\n\nEnter your name as it appears in the results. The name is only used for the search and is stored on the device."),
     )
 }

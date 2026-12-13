@@ -69,11 +69,12 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
-            ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it) })
+            ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) })
             LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
-                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                val analysis by vm.analysis.collectAsState()
+                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
                     yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value) { openSport = it }
             }
@@ -85,6 +86,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
 @Composable
 fun TrainingContent(
     data: JSONObject, season: health.athletedata.app.Season? = null,
+    analysis: JSONObject? = null,
     onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
     yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
     onSport: (String) -> Unit = {},
@@ -102,6 +104,7 @@ fun TrainingContent(
                 onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, monthError, it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
                 health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
+                AnalysisCards(analysis)
                 val disc = health.athletedata.app.Progress.disciplines(data)
                 if (disc.isNotEmpty()) {
                     val targets = health.athletedata.app.Progress.raceTargets(season?.raceName, season?.raceType)
