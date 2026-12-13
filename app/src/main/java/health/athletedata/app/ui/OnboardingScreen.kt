@@ -207,7 +207,7 @@ fun OnboardingScreen(
                     }
                 }
             }
-            // Ohne athletedata-Konto ausprobieren – auch für die Prüfung im Play Store
+            // Ohne athletedata-Konto ausprobieren (Demo-Modus)
             AnimatedVisibility(step == 0, enter = fadeIn(), exit = fadeOut()) {
                 androidx.compose.material3.OutlinedButton(onClick = onDemo, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, RecGreen.copy(alpha = 0.45f))) {
