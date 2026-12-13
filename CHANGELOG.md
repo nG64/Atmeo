@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.31.3 – Erledigte Plan-Einheiten teilen
+
+- Plan-Details einer erledigten Einheit haben jetzt oben rechts „Teilen“ und darunter „Aufgezeichnete Einheit ansehen & teilen“ – auf „Heute“ und im Plan-Tab
+- „Einheiten heute“ lädt nach, wenn der Plan eine Einheit schon als erledigt meldet, die Liste sie aber noch nicht kennt (z. B. Kraft aus Hevy)
+
 ## 3.31.2 – Update-Datei korrigiert
 
 - Die Downloads von 3.30.0 bis 3.31.1 enthielten versehentlich noch die App-Version 3.29.0. Mit 3.31.2 kommen alle Neuerungen seitdem wirklich an: Renntag-Modus, Vorjahresvergleich, Liquid-Glass-Teilen-Karten, Teilen aus der Fortschritt-Ansicht
