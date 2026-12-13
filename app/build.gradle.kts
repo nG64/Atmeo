@@ -14,7 +14,7 @@ val copyRobolectricJars by tasks.registering(Copy::class) {
     into(robolectricDir)
 }
 
-// „Was ist neu“: releases.json wird als Asset mitgeliefert (eine Quelle für GitHub, Play und die App)
+// „Was ist neu“: releases.json wird als Asset mitgeliefert (eine Quelle für GitHub-Releases und die App)
 val whatsNewDir = layout.buildDirectory.dir("generated/whatsnew")
 val copyWhatsNew by tasks.registering(Copy::class) {
     from(rootProject.file("releases/releases.json"))
