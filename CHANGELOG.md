@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.32.0 – Neue Auswertungen und Kraft gegen Plan
+
+- Locker vs. hart (80/20): Fortschritt → Übersicht zeigt, wie viel Zeit du locker, mittel und hart trainierst – gesamt und pro Woche, mit Einordnung. Bei wenigen Pulsdaten nur die gemessenen Wochen und ein Hinweis
+- Belastungsbalance: Verhältnis letzte Woche zu den letzten 4 Wochen (grüner Bereich 0,8–1,3), Gleichförmigkeit, tägliche Belastung und Anteil je Sportart
+- Effizienz-Trend: Watt bzw. Tempo pro Herzschlag für Rad und Laufen im Verlauf – mit Hinweis, wenn ruhigeres oder härteres Training den Vergleich verzerrt
+- Ziel-Check (Saison): FTP oder Laufzeit, Ziel und Wochen eingeben – atmeo sagt, ob das realistisch, ehrgeizig oder sehr unwahrscheinlich ist, mit deinen Trainingsstunden, CTL und Bestwerten
+- Offizielles Ergebnis (Saison): Endzeit, Splits und Platzierung für IRONMAN, HYROX und die Marathons in Berlin, Boston, Chicago, London und New York
+- Kraft: In den Einheiten-Details steht jetzt Plan gegen gemacht – „X von Y geplanten Sätzen“ und pro Übung erledigte/geplante Sätze
+- Halteübungen wie Plank zeigen Sekunden statt leerer Wiederholungen, auch auf der Teilen-Karte
+- Update-Hinweis: klare Meldung, wenn eine heruntergeladene Version nicht neuer ist oder nicht passt
+- „Heute“ lädt neu, wenn du nach einer Weile in die App zurückkommst
+- Neue Versionen werden nur noch direkt auf GitHub signiert gebaut
+
 ## 3.31.3 – Erledigte Plan-Einheiten teilen
 
 - Plan-Details einer erledigten Einheit haben jetzt oben rechts „Teilen“ und darunter „Aufgezeichnete Einheit ansehen & teilen“ – auf „Heute“ und im Plan-Tab
