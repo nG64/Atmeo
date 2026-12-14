@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.33.0 – Teilen-Studio
+
+- Neues Teilen-Fenster: Stile seitlich wischen, der zuletzt benutzte Stil wird gemerkt
+- Formate Story, Feed und Quadrat
+- Eigenes Foto direkt in atmeo wählen und die Einblendung mit zwei Fingern verschieben und vergrößern
+- Werte und ihre Reihenfolge selbst wählen (wird gespeichert), Titel bearbeiten
+- Abzeichen auf der Karte: Renntag, längste Einheit, schneller als im Vorjahr auf derselben Strecke
+- Strecke an Start und Ziel um 200 m, 500 m oder 1 km kürzen
+- Bildtext-Vorschlag mit Hashtags, bearbeitbar und beim Teilen in die Zwischenablage kopiert
+- Neue Bilder: Rennergebnis (Teilen-Symbol im Ergebnis) und Countdown zum Rennen (Saison → „Countdown teilen“)
+- Nach einer starken Einheit führt die Benachrichtigung mit einem Tipp direkt zum Teilen
+- Kleinere Bilddateien: Bilder ohne Transparenz werden als JPEG gespeichert
+
 ## 3.32.0 – Neue Auswertungen und Kraft gegen Plan
 
 - Locker vs. hart (80/20): Fortschritt → Übersicht zeigt, wie viel Zeit du locker, mittel und hart trainierst – gesamt und pro Woche, mit Einordnung. Bei wenigen Pulsdaten nur die gemessenen Wochen und ein Hinweis
