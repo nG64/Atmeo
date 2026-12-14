@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.Bedtime
 import health.athletedata.app.objects
 
 import health.athletedata.app.t
@@ -116,7 +117,7 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (list.isEmpty()) item { Text(t("Keine Nächte im Zeitraum.", "No nights in this period."), color = TextSecondary) }
+                if (list.isEmpty()) item { EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, t("Keine Nächte im Zeitraum", "No nights in this period"), t("Trag deine Uhr nachts und synchronisiere sie – oder wähle oben einen längeren Zeitraum.", "Wear your watch at night and sync it – or pick a longer period above.")) }
                 else {
                     item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
                     item { Stages(list.first()) }

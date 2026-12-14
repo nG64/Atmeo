@@ -1,9 +1,11 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.FitnessCenter
 import health.athletedata.app.objects
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +57,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends", t("Erkenntnisse", "Insights"))
+private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends", t("Was dir guttut", "What helps you"))
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
@@ -94,8 +96,11 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                 }
                 4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
                 6 -> {
-                    val s by vm.trends.collectAsState()
-                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { InsightsContent(health.athletedata.app.Insights.all(it), it.optJSONArray("rows")?.length() ?: 0) }
+                    val s by vm.trends.collectAsState(); val pat by vm.patterns.collectAsState()
+                    LoadContent(s, Modifier, { vm.loadProgress(true) }) {
+                        InsightsContent(health.athletedata.app.Insights.all(it), it.optJSONArray("rows")?.length() ?: 0,
+                            (pat as? health.athletedata.app.Load.Ok)?.value?.let { health.athletedata.app.Patterns.parse(it) }, pat is health.athletedata.app.Load.Loading)
+                    }
                 }
                 5 -> {
                     val s by vm.trends.collectAsState()
@@ -142,7 +147,7 @@ fun StrengthContent(list: List<Progress.Exercise>) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val sel = list.firstOrNull { it.name == open }
     if (sel != null) {
-        BackHandler { open = null }
+        DetailBack { open = null }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
@@ -168,7 +173,8 @@ fun StrengthContent(list: List<Progress.Exercise>) {
                 }
             }
         }
-        if (list.isEmpty()) Text(t("Keine Krafteinheiten aus Hevy gefunden.", "No strength sessions found from Hevy."), color = TextSecondary)
+        if (list.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.FitnessCenter, t("Noch keine Krafteinheiten", "No strength sessions yet"),
+            t("Verbinde Hevy bei athletedata – deine Übungen, Gewichte und Bestwerte erscheinen dann hier.", "Connect Hevy in athletedata – your exercises, weights and bests will show up here."))
         else DarkCard(padding = 6.dp) {
             Caps(t("Übungen aus Hevy", "Exercises from Hevy"), Modifier.padding(start = 12.dp, top = 10.dp), info = Info.STRENGTH)
             list.take(20).forEachIndexed { i, e ->
@@ -306,15 +312,23 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
 
 /** Erkenntnisse aus den eigenen Daten. */
 @Composable
-fun InsightsContent(list: List<health.athletedata.app.Insights.Insight>, days: Int) = Scroll {
+fun InsightsContent(
+    list: List<health.athletedata.app.Insights.Insight>, days: Int,
+    patterns: health.athletedata.app.Patterns.Result? = null, patternsLoading: Boolean = false,
+) = Scroll {
     DarkCard {
-        Caps(t("Das zeigen deine Daten", "What your data shows"), info = Info.INSIGHTS)
-        if (list.isEmpty()) {
+        Caps(t("Was dir guttut", "What helps you"), info = Info.INSIGHTS)
+        Spacer(Modifier.height(4.dp))
+        Text(t("Wie dein Körper auf Training, Schlaf und Gewohnheiten reagiert – aus deinen eigenen Daten.",
+            "How your body responds to training, sleep and habits – from your own data."), color = TextSecondary, fontSize = 13.sp)
+        if (patternsLoading) { Spacer(Modifier.height(10.dp)); LoadingBar() }
+        if (list.isEmpty() && (patterns == null || patterns.isEmpty) && !patternsLoading) {
             Spacer(Modifier.height(8.dp))
-            Text(t("Noch keine deutlichen Zusammenhänge – sie erscheinen, sobald genug Tage zusammenkommen (aktuell $days).",
-                "No clear patterns yet – they appear once enough days have come together (currently $days)."), color = TextSecondary, fontSize = 13.sp)
+            EmptyState(androidx.compose.material.icons.Icons.Filled.Insights, t("Noch keine deutlichen Muster", "No clear patterns yet"),
+                t("Sie erscheinen, sobald genug Tage zusammenkommen (aktuell $days).", "They appear once enough days have come together (currently $days)."))
         }
     }
+    patterns?.let { PatternCards(it) }
     list.forEach { ins ->
         val good = ins.better
         DarkCard {
@@ -386,7 +400,7 @@ fun RoutesContent(routes: List<Progress.Route>) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val sel = open?.let { routes.getOrNull(it) }
     if (sel != null) {
-        BackHandler { open = null }
+        DetailBack { open = null }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
@@ -402,8 +416,9 @@ fun RoutesContent(routes: List<Progress.Route>) {
             Spacer(Modifier.height(6.dp))
             Text(t("Einheiten mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen.", "Sessions with the same name and similar length, ridden or run at least 3 times."), color = TextSecondary, fontSize = 13.sp)
         }
-        if (routes.isEmpty()) Text(t("Noch keine wiederholten Strecken gefunden.", "No repeated routes found yet."), color = TextSecondary)
-        DarkCard(padding = 6.dp) {
+        if (routes.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Route, t("Noch keine Lieblingsstrecken", "No favourite routes yet"),
+            t("Sobald du eine Runde mindestens 3-mal fährst oder läufst, vergleicht atmeo hier deine Zeiten.", "Once you ride or run a loop at least 3 times, atmeo compares your times here."))
+        else DarkCard(padding = 6.dp) {
             routes.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                 val first = r.rides.first(); val last = r.rides.last()

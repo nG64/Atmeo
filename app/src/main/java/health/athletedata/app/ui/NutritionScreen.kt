@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.Restaurant
 import health.athletedata.app.objects
 
 import androidx.compose.foundation.background
@@ -78,10 +79,10 @@ fun NutritionContent(
                 }
                 1 -> WeekCarbs(plan, today)
                 else -> {
-                    if (trend.none { it.eaten != null }) DarkCard {
-                        Text(t("Noch keine Wochen mit Einträgen. Sobald du Mahlzeiten einträgst, siehst du hier Bilanz, Gewicht, Eiweiß und Kohlenhydrate über 8 Wochen.",
-                            "No weeks with entries yet. Once you log meals you'll see balance, weight, protein and carbs over 8 weeks here."), color = TextSecondary, fontSize = 13.sp)
-                    } else {
+                    if (trend.none { it.eaten != null }) EmptyCard(androidx.compose.material.icons.Icons.Filled.Restaurant, t("Noch keine Wochen mit Einträgen", "No weeks with entries yet"),
+                        t("Sobald du Mahlzeiten einträgst, siehst du hier Bilanz, Gewicht, Eiweiß und Kohlenhydrate über 8 Wochen.",
+                            "Once you log meals you'll see balance, weight, protein and carbs over 8 weeks here."))
+                    else {
                         NutritionTrendCard(trend, null)
                         if (trend.count { it.eaten != null } < 3) Text(t("Wenige Wochen mit Einträgen – der Trend wird mit der Zeit aussagekräftiger.",
                             "Only a few weeks with entries – the trend becomes more meaningful over time."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))

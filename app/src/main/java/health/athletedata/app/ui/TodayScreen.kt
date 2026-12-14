@@ -148,8 +148,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val todaySwaps by vm.swapStatus.collectAsState()
             val ctxW = androidx.compose.ui.platform.LocalContext.current
             var whatsNew by androidx.compose.runtime.remember { mutableStateOf(health.athletedata.app.WhatsNew.pending(ctxW)) }
+            val dc by vm.dataCheck.collectAsState(); val dcHidden by vm.dataCheckHidden.collectAsState()
+            var showSources by rememberSaveable { mutableStateOf(false) }
+            if (showSources) DataSourcesDialog(dc) { showSources = false }
             TodayContent(
                 data, refreshing,
+                dataCheck = dc?.takeIf { vm.dataCheckKey(it) != dcHidden },
+                onDataCheck = { showSources = true },
+                onDismissDataCheck = { dc?.let(vm::dismissDataCheck) },
                 whatsNew = whatsNew,
                 demo = vm.demo.collectAsState().value,
                 onEndDemo = { vm.endDemo(); (ctxW as? androidx.activity.ComponentActivity)?.let { health.athletedata.app.restartFresh(it) } },
@@ -227,6 +233,9 @@ fun TodayContent(
     demo: Boolean = false,
     onEndDemo: () -> Unit = {},
     onDismissWhatsNew: () -> Unit = {},
+    dataCheck: health.athletedata.app.DataCheck.Result? = null,
+    onDataCheck: () -> Unit = {},
+    onDismissDataCheck: () -> Unit = {},
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString())
         val missing = morning == health.athletedata.app.MorningData.State.MISSING
@@ -239,6 +248,7 @@ fun TodayContent(
             if (demo) DemoHintCard(onEndDemo)
             vacationUntil?.let { VacationBanner(it) }
             if (savedAt != null && !refreshing) StaleBanner(savedAt, today, onReload)
+            dataCheck?.let { DataCheckBanner(it, onDataCheck, onDismissDataCheck) }
             // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
             warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
             infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }

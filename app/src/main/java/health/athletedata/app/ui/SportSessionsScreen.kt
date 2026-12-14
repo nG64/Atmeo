@@ -1,7 +1,7 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.CalendarMonth
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +42,7 @@ import health.athletedata.app.Progress
 /** Alle Einheiten einer Sportart im gewählten Zeitraum. */
 @Composable
 fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: () -> Unit, onOpen: (Progress.Session) -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     LaunchedEffect(sportKey, days) { vm.loadSportSessions(sportKey, days) }
     val state by vm.sportSessions.collectAsState()
     Column(Modifier.fillMaxSize()) {
@@ -84,7 +84,7 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
                 { m -> Metric(t("Längste", "Longest"), longest?.km?.let { if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 1 else 0)} km" } ?: "–", m, size = 18) },
             )
         }
-        if (list.isEmpty()) Text(t("Keine Einheiten im Zeitraum.", "No sessions in this period."), color = TextSecondary)
+        if (list.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.CalendarMonth, t("Keine Einheiten im Zeitraum", "No sessions in this period"), t("Wähle oben einen längeren Zeitraum.", "Pick a longer period above."))
         else DarkCard(padding = 6.dp) {
             list.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
@@ -113,7 +113,7 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
 /** Einheit-Details, gesucht über Datum und Namen. */
 @Composable
 fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
     val state by vm.activity.collectAsState()
     val fb by vm.feedback.collectAsState()

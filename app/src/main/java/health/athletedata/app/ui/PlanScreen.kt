@@ -1,7 +1,6 @@
 package health.athletedata.app.ui
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -251,7 +250,7 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
 @Composable
 fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null,
                       onActivity: ((id: String, share: Boolean) -> Unit)? = null, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     // Erledigt und mit aufgezeichneter Einheit verknüpft → teilen und ansehen direkt von hier
     val linked = linkedActivity(s).takeIf { onActivity != null }
     Column(Modifier.fillMaxSize()) {

@@ -3,7 +3,6 @@ package health.athletedata.app.ui
 import health.athletedata.app.objects
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,7 +103,7 @@ fun dailyRows(daily: JSONObject?): List<JSONObject> {
 
 @Composable
 fun MetricScreen(vm: AppViewModel, metric: KeyMetric, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     LaunchedEffect(Unit) { vm.loadDaily() }
     val state by vm.daily.collectAsState()
     Column(Modifier.fillMaxSize()) {

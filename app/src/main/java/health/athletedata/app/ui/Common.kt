@@ -1,5 +1,9 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Key
 import health.athletedata.app.t
 import androidx.compose.foundation.layout.widthIn
 import android.content.Intent
@@ -66,6 +70,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.togetherWith
@@ -80,20 +85,49 @@ import org.json.JSONObject
 object ThemeState {
     var mode by mutableStateOf("auto")
     var systemDark by mutableStateOf(true)
+    /** Farben vom Hintergrundbild (Material You, ab Android 12). */
+    var dynamic by mutableStateOf(false)
+    /** Farbschemata vom Hintergrundbild – null, wenn aus oder nicht verfügbar. */
+    var dynDark by mutableStateOf<androidx.compose.material3.ColorScheme?>(null)
+    var dynLight by mutableStateOf<androidx.compose.material3.ColorScheme?>(null)
     val light: Boolean get() = mode == "light" || (mode == "auto" && !systemDark)
-    fun load(p: android.content.SharedPreferences) { mode = p.getString("theme", "auto") ?: "auto" }
+    val dyn: androidx.compose.material3.ColorScheme? get() = if (!dynamic) null else if (light) dynLight else dynDark
+    val dynamicAvailable get() = android.os.Build.VERSION.SDK_INT >= 31
+
+    fun load(p: android.content.SharedPreferences, ctx: android.content.Context? = null) {
+        mode = p.getString("theme", "auto") ?: "auto"
+        dynamic = p.getBoolean("theme_dynamic", false)
+        ctx?.let { refreshDynamic(it) }
+    }
     fun save(p: android.content.SharedPreferences, m: String) { p.edit().putString("theme", m).apply(); mode = m }
+    fun saveDynamic(p: android.content.SharedPreferences, on: Boolean, ctx: android.content.Context) {
+        p.edit().putBoolean("theme_dynamic", on).apply(); dynamic = on; refreshDynamic(ctx)
+    }
+    /** Liest die Farben des Hintergrundbilds (bei Wechsel des Hintergrunds startet Android die App ohnehin neu). */
+    fun refreshDynamic(ctx: android.content.Context) {
+        if (dynamic && android.os.Build.VERSION.SDK_INT >= 31) {
+            dynDark = androidx.compose.material3.dynamicDarkColorScheme(ctx)
+            dynLight = androidx.compose.material3.dynamicLightColorScheme(ctx)
+        } else { dynDark = null; dynLight = null }
+    }
 }
 
 private fun pick(dark: Long, light: Long) = if (ThemeState.light) Color(light) else Color(dark)
-val Bg: Color get() = pick(0xFF000000, 0xFFF3F4F6)
-val CardBg: Color get() = pick(0xFF121418, 0xFFFFFFFF)
-val CardBg2: Color get() = pick(0xFF1B1E23, 0xFFECEEF2)
-val Track: Color get() = pick(0xFF262A30, 0xFFDFE2E7)
-val TextPrimary: Color get() = pick(0xFFFFFFFF, 0xFF12151A)
-val TextSecondary: Color get() = pick(0xFF8B929C, 0xFF6A717C)
+private inline fun dynOr(f: (androidx.compose.material3.ColorScheme) -> Color, dark: Long, light: Long): Color =
+    ThemeState.dyn?.let(f) ?: pick(dark, light)
+
+val Bg: Color get() = dynOr({ if (ThemeState.light) it.surfaceContainer else it.surfaceContainerLowest }, 0xFF000000, 0xFFF3F4F6)
+val CardBg: Color get() = dynOr({ if (ThemeState.light) it.surfaceContainerLowest else it.surfaceContainer }, 0xFF121418, 0xFFFFFFFF)
+val CardBg2: Color get() = dynOr({ it.surfaceContainerHigh }, 0xFF1B1E23, 0xFFECEEF2)
+val Track: Color get() = dynOr({ it.surfaceContainerHighest }, 0xFF262A30, 0xFFDFE2E7)
+val TextPrimary: Color get() = dynOr({ it.onSurface }, 0xFFFFFFFF, 0xFF12151A)
+val TextSecondary: Color get() = dynOr({ it.onSurfaceVariant }, 0xFF8B929C, 0xFF6A717C)
 /** Schrift auf einer Fläche in TextPrimary (z. B. weiße Knöpfe im dunklen Design). */
-val OnText: Color get() = pick(0xFF000000, 0xFFFFFFFF)
+val OnText: Color get() = dynOr({ it.surface }, 0xFF000000, 0xFFFFFFFF)
+/** Kleine Überschriften: grau, mit Material You in der Farbe des Hintergrundbilds. */
+val CapsColor: Color get() = ThemeState.dyn?.primary ?: TextSecondary
+/** Akzentfarbe für Ladebalken, Links und Auswahl: Grün oder die Farbe vom Hintergrundbild. */
+val Accent: Color get() = ThemeState.dyn?.primary ?: RecGreen
 
 val RecGreen: Color get() = pick(0xFF1ED67A, 0xFF0EA85C)
 val RecYellow: Color get() = pick(0xFFFFC53D, 0xFFC98A00)
@@ -120,7 +154,11 @@ fun AthleteTheme(content: @Composable () -> Unit) {
     val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
     androidx.compose.runtime.SideEffect { ThemeState.systemDark = sysDark }
     val light = ThemeState.light
-    val scheme = if (light) androidx.compose.material3.lightColorScheme(
+    val scheme = ThemeState.dyn?.copy(
+        background = Bg, surface = Bg, surfaceVariant = CardBg, onSurface = TextPrimary, onBackground = TextPrimary,
+        onSurfaceVariant = TextSecondary, outlineVariant = Track, secondaryContainer = CardBg2,
+        surfaceContainer = CardBg, surfaceContainerHigh = CardBg2,
+    ) ?: if (light) androidx.compose.material3.lightColorScheme(
         primary = RecGreen, onPrimary = Color.White, secondary = LoadBlue,
         background = Bg, surface = Bg, surfaceVariant = CardBg, onSurface = TextPrimary,
         onSurfaceVariant = TextSecondary, outlineVariant = Track, secondaryContainer = CardBg2,
@@ -148,7 +186,7 @@ fun AthleteTheme(content: @Composable () -> Unit) {
 fun Caps(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = TextSecondary,
+    color: Color = CapsColor,
     info: Info? = null,
     infoExtra: String? = null,
 ) {
@@ -396,19 +434,12 @@ fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> 
 fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         Load.Idle -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(t("Bitte zuerst den API-Key in den Einstellungen (Zahnrad) eintragen.", "Please enter your API key in Settings (gear icon) first."), color = TextSecondary)
+            EmptyState(androidx.compose.material.icons.Icons.Filled.Key, t("Noch nicht verbunden", "Not connected yet"),
+                t("Trag deinen athletedata-API-Key in den Einstellungen (Zahnrad oben rechts) ein.", "Enter your athletedata API key in Settings (gear icon, top right)."))
         }
         Load.Loading -> Skeleton(modifier)
         is Load.Error -> Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Caps(t("Fehler", "Error"), color = RecRed)
-                Spacer(Modifier.height(8.dp))
-                Text(state.message.take(600), color = TextPrimary)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
-                    Text(t("Erneut versuchen", "Try again"))
-                }
-            }
+            ErrorState(state.message, onRetry)
         }
         is Load.Ok -> PullRefresh(state.refreshing, onRetry, modifier) {
             content(state.value)
@@ -416,9 +447,86 @@ fun <T> LoadContent(state: Load<T>, modifier: Modifier = Modifier, onRetry: () -
     }
 }
 
+/** Fehlertext für Menschen: Art des Problems + was man tun kann; die technische Meldung nur auf Wunsch. */
+object Problem {
+    enum class Kind { OFFLINE, AUTH, SERVER, OTHER }
+    fun kind(msg: String): Kind {
+        val m = msg.lowercase()
+        return when {
+            listOf("unknownhost", "unable to resolve", "failed to connect", "timeout", "timed out", "network", "connection reset", "socket").any { it in m } -> Kind.OFFLINE
+            listOf("401", "403", "unauthorized", "forbidden", "api key", "api-key", "invalid key").any { it in m } -> Kind.AUTH
+            listOf("500", "502", "503", "504", "internal server", "bad gateway", "unavailable").any { it in m } -> Kind.SERVER
+            else -> Kind.OTHER
+        }
+    }
+    fun title(k: Kind) = when (k) {
+        Kind.OFFLINE -> t("Keine Verbindung", "No connection")
+        Kind.AUTH -> t("API-Key prüfen", "Check your API key")
+        Kind.SERVER -> t("athletedata antwortet gerade nicht", "athletedata isn't responding")
+        Kind.OTHER -> t("Das hat nicht geklappt", "That didn't work")
+    }
+    fun hint(k: Kind) = when (k) {
+        Kind.OFFLINE -> t("Prüf WLAN oder mobile Daten und versuch es noch einmal.", "Check Wi-Fi or mobile data and try again.")
+        Kind.AUTH -> t("Der Key wurde nicht angenommen. Trag ihn in den Einstellungen neu ein.", "The key was not accepted. Enter it again in Settings.")
+        Kind.SERVER -> t("Meist ist das nach ein paar Minuten vorbei.", "This usually clears up within a few minutes.")
+        Kind.OTHER -> t("Versuch es noch einmal. Hilft das nicht, schick uns die Details über „Feedback“ in den Einstellungen.",
+            "Try again. If that doesn't help, send us the details via “Feedback” in Settings.")
+    }
+    fun icon(k: Kind) = when (k) {
+        Kind.OFFLINE -> androidx.compose.material.icons.Icons.Filled.CloudOff
+        Kind.AUTH -> androidx.compose.material.icons.Icons.Filled.Key
+        Kind.SERVER -> androidx.compose.material.icons.Icons.Filled.Schedule
+        Kind.OTHER -> androidx.compose.material.icons.Icons.Filled.ErrorOutline
+    }
+}
+
+@Composable
+fun ErrorState(message: String, onRetry: () -> Unit) {
+    val k = Problem.kind(message)
+    var details by remember { mutableStateOf(false) }
+    EmptyState(Problem.icon(k), Problem.title(k), Problem.hint(k), color = if (k == Problem.Kind.OTHER) RecRed else RecYellow,
+        action = t("Erneut versuchen", "Try again") to onRetry) {
+        Text(if (details) t("Details ausblenden", "Hide details") else t("Details", "Details"), color = TextSecondary, fontSize = 12.sp,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { details = !details }.padding(horizontal = 10.dp, vertical = 6.dp))
+        if (details) Text(message.take(600), color = TextSecondary, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/**
+ * Einheitlicher leerer Zustand: Symbol im getönten Kreis, kurze Überschrift, Erklärung und optional ein Knopf.
+ * Ersetzt die früheren grauen Einzelsätze.
+ */
+@Composable
+fun EmptyState(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String,
+    modifier: Modifier = Modifier, color: Color = Accent, action: Pair<String, () -> Unit>? = null,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(icon, null, tint = color, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(text, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        action?.let { (label, go) ->
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = go, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(label) }
+        }
+        Spacer(Modifier.height(4.dp))
+        extra()
+    }
+}
+
+/** Leerer Zustand als eigene Karte. */
+@Composable
+fun EmptyCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, action: Pair<String, () -> Unit>? = null) =
+    DarkCard { EmptyState(icon, title, text, action = action) }
+
 /** Laufende grüne Leiste statt drehendem Kreis – überall, wo die App lädt. */
 @Composable
-fun LoadingBar(modifier: Modifier = Modifier, color: Color = RecGreen, height: androidx.compose.ui.unit.Dp = 3.dp) {
+fun LoadingBar(modifier: Modifier = Modifier, color: Color = Accent, height: androidx.compose.ui.unit.Dp = 3.dp) {
     androidx.compose.material3.LinearProgressIndicator(
         color = color, trackColor = Color.Transparent,
         strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp,
@@ -450,7 +558,7 @@ fun PullRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier =
             else {
                 val f = state.distanceFraction.coerceIn(0f, 1f)
                 if (f > 0f) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(f).height(3.dp).clip(RoundedCornerShape(50))
-                    .background(RecGreen.copy(alpha = 0.35f + 0.65f * f)))
+                    .background(Accent.copy(alpha = 0.35f + 0.65f * f)))
             }
         },
     ) {
@@ -503,20 +611,63 @@ fun AnimatedNumber(value: String, color: Color, fontSize: androidx.compose.ui.un
     Text(m.groupValues[1] + anim.value.toInt(), color = color, fontSize = fontSize, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = modifier)
 }
 
+/** Fortschritt der Zurück-Geste (0..1), den [SlideNav] an die offene Detailseite weitergibt. */
+val LocalBackProgress = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableFloatState?> { null }
+
+/**
+ * Zurück auf einer Detailseite – mit Vorschau-Geste (Android 14+): Beim Wischen vom Rand wird die Seite kleiner
+ * und rundet ihre Ecken ab, loslassen schließt sie, zurückziehen bricht ab. Ältere Android-Versionen: normales Zurück.
+ */
+@Composable
+fun DetailBack(enabled: Boolean = true, onBack: () -> Unit) {
+    val progress = LocalBackProgress.current
+    val current = androidx.compose.runtime.rememberUpdatedState(onBack)
+    androidx.activity.compose.PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { progress?.floatValue = it.progress.coerceAtLeast(0.001f) }
+            current.value()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            progress?.floatValue = 0f
+            throw e
+        }
+    }
+}
+
+/** Seite während der Zurück-Geste: etwas kleiner, mit runden Ecken. */
+fun Modifier.backPreview(p: Float): Modifier = if (p <= 0f) this else graphicsLayer {
+    val e = androidx.compose.animation.core.FastOutSlowInEasing.transform(p.coerceIn(0f, 1f))
+    scaleX = 1f - 0.1f * e; scaleY = 1f - 0.1f * e
+    shape = RoundedCornerShape((32 * e).dp); clip = true
+}
+
 /** Weicher Übergang beim Öffnen/Schließen von Detailseiten. */
 @Composable
 fun <K> SlideNav(key: K, content: @Composable (K) -> Unit) {
+    val back = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // Nach dem Schließen per Geste: erst nach dem Ausblenden zurücksetzen, sonst springt die Seite kurz auf volle Größe
+    LaunchedEffect(key) { if (back.floatValue > 0f) { kotlinx.coroutines.delay(300); back.floatValue = 0f } }
     androidx.compose.animation.AnimatedContent(
         targetState = key,
+        // Während der Geste liegt hinter der verkleinerten Seite eine etwas hellere Fläche
+        modifier = Modifier.background(if (back.floatValue > 0f) CardBg2 else Bg),
         transitionSpec = {
             if (!Motion.enabled) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else if (back.floatValue > 0f)
+                // Geste: die verkleinerte Seite blendet aus, die Seite darunter blendet ein
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleOut(targetScale = 0.85f))
             else if (targetState != null && initialState == null)
                 (androidx.compose.animation.slideInHorizontally { it / 3 } + androidx.compose.animation.fadeIn()) togetherWith androidx.compose.animation.fadeOut()
             else (androidx.compose.animation.slideInHorizontally { -it / 3 } + androidx.compose.animation.fadeIn()) togetherWith
                 (androidx.compose.animation.slideOutHorizontally { it / 3 } + androidx.compose.animation.fadeOut())
         },
         label = "nav",
-    ) { k -> content(k) }
+    ) { k ->
+        if (k == null) content(k)
+        else androidx.compose.runtime.CompositionLocalProvider(LocalBackProgress provides back) {
+            Box(Modifier.fillMaxSize().backPreview(back.floatValue).background(Bg)) { content(k) }
+        }
+    }
 }
 
 // ---------- JSON-Helfer ----------

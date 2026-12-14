@@ -147,7 +147,29 @@ class Demo(
             }.toString()
             "get_anomalies" -> file("anomalies.json")
             "list_workouts_on_watch" -> watch(args).toString()
-            "analyze_pattern" -> sessions(args).toString()
+            "analyze_pattern" -> when (args.optString("view")) {
+                "compare" -> if (args.optJSONObject("group")?.optString("kind") == "late_bedtime")
+                    """{"status":"ok","view":"compare","in_group":{"n":48,"mean":49.2},"others":{"n":309,"mean":53.6},"diff":-4.4,"diff_pct_of_others":-8.2,"enough":true,"cutoff":{"median":"22:40","threshold":"23:40","nights":357}}"""
+                else """{"status":"ok","view":"compare","in_group":{"n":41,"mean":50.1},"others":{"n":316,"mean":53.2},"diff":-3.1,"diff_pct_of_others":-5.8,"enough":true}"""
+                "weekday" -> """{"status":"ok","view":"weekday","by_weekday":[{"label":"Mon","n":25,"value":7.3},{"label":"Tue","n":25,"value":7.1},{"label":"Wed","n":26,"value":7.4},{"label":"Thu","n":26,"value":7.2},{"label":"Fri","n":26,"value":6.9},{"label":"Sat","n":26,"value":8.1},{"label":"Sun","n":23,"value":7.6}],"lowest":{"day":"Fri","mean":6.9,"others_mean":7.45,"sd_units":0.6,"stands_apart":false},"highest":{"day":"Sat","mean":8.1,"others_mean":7.25,"sd_units":1.2,"stands_apart":true}}"""
+                "scatter" -> """{"status":"ok","view":"scatter","n":341,"r":0.31,"slope_y_per_x":2.4,"enough":true}"""
+                else -> sessions(args).toString()
+            }
+            "analyze_dose_response" -> if (args.optString("stimulus_type") == "strength")
+                """{"status":"ok","bins":{"low":{"n":9,"dose_range":[20,38],"median_delta":0.5},"med":{"n":9,"dose_range":[38,55],"median_delta":-1},"high":{"n":8,"dose_range":[55,90],"median_delta":-2.5}}}"""
+            else """{"status":"ok","bins":{"low":{"n":17,"dose_range":[60,95],"median_delta":-1.5},"med":{"n":17,"dose_range":[95,140],"median_delta":-4},"high":{"n":16,"dose_range":[140,320],"median_delta":-7.5}}}"""
+            "get_connection_status" -> JSONObject().put("connections", JSONArray()
+                .put(JSONObject().put("provider", "garmin").put("label", "Garmin").put("state", "live").put("stores_records", true).put("newest_record_date", today.toString()))
+                .put(JSONObject().put("provider", "hevy").put("label", "Hevy").put("state", "live").put("stores_records", true).put("newest_record_date", today.minusDays(2).toString()))
+                .put(JSONObject().put("provider", "withings").put("label", "Withings").put("state", "live").put("stores_records", true).put("newest_record_date", today.minusDays(1).toString()))
+                .put(JSONObject().put("provider", "google-calendar").put("label", "Google Calendar").put("state", "live").put("stores_records", false))).toString()
+            "get_data_coverage" -> JSONObject().put("period", JSONObject().put("end", today.toString()).put("days", 28))
+                .put("metrics", JSONObject()
+                    .put("activities", JSONObject().put("days_present", 18).put("sources", JSONObject().put("garmin", 15).put("hevy", 6)))
+                    .put("sleep", JSONObject().put("days_present", 28).put("sources", JSONObject().put("garmin", 28)))
+                    .put("hrv", JSONObject().put("days_present", 28).put("sources", JSONObject().put("garmin", 28)))
+                    .put("weight", JSONObject().put("days_present", 20).put("sources", JSONObject().put("withings", 20))))
+                .put("no_activity_ranges", JSONArray()).toString()
             "garmin_get_activities" -> file("routes.json")
             "get_activity_stream" -> stream().toString()
             "get_historical_weather" -> """{"daily":{"time":[],"temperature_2m_max":[]}}"""

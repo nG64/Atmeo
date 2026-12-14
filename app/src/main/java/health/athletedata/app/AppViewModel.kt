@@ -586,6 +586,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Was dir guttut: Muster vom Server ----------
+
+    private val _patterns = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** {late, long, hard, strength, weekday, scatter} – jeder Teil fehlt, wenn sein Aufruf scheitert. */
+    val patterns: StateFlow<Load<JSONObject>> = _patterns
+
+    fun loadPatterns(force: Boolean = false) = loadCachedOnce(_patterns, "patterns", force) {
+        coroutineScope {
+            fun call(k: String, tool: String, a: JSONObject) = k to async { runCatching { client.callTool(tool, a) }.getOrNull() }
+            fun y(f: String) = JSONObject().put("field", f)
+            val calls = listOf(
+                call("late", "analyze_pattern", JSONObject().put("view", "compare").put("days", 365).put("y", y("hrv"))
+                    .put("group", JSONObject().put("kind", "late_bedtime").put("minutes_late", 60))),
+                call("long", "analyze_pattern", JSONObject().put("view", "compare").put("days", 365).put("y", y("hrv"))
+                    .put("group", JSONObject().put("min_minutes", 90)).put("lag_days", 1)),
+                call("hard", "analyze_dose_response", JSONObject().put("stimulus_type", "high_intensity_session").put("response_metric", "hrv").put("lookback_days", 365)),
+                call("strength", "analyze_dose_response", JSONObject().put("stimulus_type", "strength").put("response_metric", "hrv").put("lookback_days", 365)),
+                call("weekday", "analyze_pattern", JSONObject().put("view", "weekday").put("days", 180).put("y", y("sleep_hours"))),
+                call("scatter", "analyze_pattern", JSONObject().put("view", "scatter").put("days", 365).put("x", y("sleep_hours")).put("y", y("hrv"))),
+            )
+            val o = JSONObject()
+            calls.forEach { (k, d) -> d.await()?.let { o.put(k, it) } }
+            if (o.length() == 0) throw McpException(t("Keine Muster verfügbar", "No patterns available"))
+            withContext(Dispatchers.IO) { cache.put("patterns", o.toString()) }
+            o
+        }
+    }
+
+    // ---------- Daten-Check ----------
+
+    private val _dataCheck = MutableStateFlow<DataCheck.Result?>(null)
+    /** Liefern alle Quellen noch? null = noch nicht geprüft. */
+    val dataCheck: StateFlow<DataCheck.Result?> = _dataCheck
+    private var dataCheckAt = 0L
+    /** Ausgeblendeter Hinweis (Fingerabdruck der Warnungen) – kommt wieder, sobald sich etwas ändert. */
+    val dataCheckHidden = MutableStateFlow(prefs.getString("data_check_hidden", "").orEmpty())
+    fun dismissDataCheck(r: DataCheck.Result) {
+        val k = dataCheckKey(r); prefs.edit().putString("data_check_hidden", k).apply(); dataCheckHidden.value = k
+    }
+    fun dataCheckKey(r: DataCheck.Result) = r.alerts.joinToString("|") { it.text }.hashCode().toString()
+
+    fun loadDataCheck(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - dataCheckAt < 3 * 3_600_000L) return
+        dataCheckAt = System.currentTimeMillis()
+        viewModelScope.launch {
+            coroutineScope {
+                val s = async { runCatching { client.callTool("get_connection_status", JSONObject()) }.getOrNull() }
+                val c = async { runCatching { client.callTool("get_data_coverage", JSONObject().put("days", 28)) }.getOrNull() }
+                val st = s.await()
+                if (st == null) { dataCheckAt = 0L; return@coroutineScope }
+                _dataCheck.value = DataCheck.check(st, c.await(), java.time.LocalDate.now())
+            }
+        }
+    }
+
     // ---------- Ziel-Check ----------
 
     private val _goalCheck = MutableStateFlow<Load<Analysis.GoalResult>>(Load.Idle)
@@ -650,7 +705,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
             }
             3 -> loadSeason(force)
-            5, 6 -> loadTrends(force)
+            5 -> loadTrends(force)
+            6 -> { loadTrends(force); loadPatterns(force) }
             4 -> loadCachedOnce(_routes, "routes", force) {
                 val today = java.time.LocalDate.now()
                 fetch("routes", "garmin_get_activities",
@@ -1013,6 +1069,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             TAB_TODAY -> {
                 loadToday(force = stale("today", 5))
                 if (stale("season", 60)) loadSeason(force = true)
+                loadDataCheck()
             }
             TAB_PLAN -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
             TAB_NUTRITION -> { if (_today.value is Load.Idle) loadToday() else loadNutrition() }
