@@ -126,6 +126,23 @@ class RecapTest {
         assertTrue(p.first { it.key == "plan" }.lines.any { it.first == "Schlüsseleinheiten" && it.second == "3 von 3" })
     }
 
+    @Test fun heroRankAndStairs() {
+        val h = allPages().first { it.key == "week" }.hero!!
+        assertEquals("Beste von 12", h.rank)                     // 17,1 h ist die meiste der 12 Wochen
+        assertEquals(0, h.stairs!!.you)
+        assertEquals("Platz 1 von 12 Wochen", h.stairs!!.caption)
+        // mittlere Woche landet auf der dritten Stufe
+        val mid = WeekStory.rank(ctx(), START, 8.0)!!
+        assertEquals(7, mid.first)
+        assertEquals(3, WeekStory.stairs(mid.first, mid.second.size).you)
+        assertEquals(2, WeekStory.stairs(5, 12).you)
+        // zu wenig Wochen: keine Platzierung
+        assertNull(WeekStory.rank(ctx(listOf(3.0, 4.0, 5.0)), START, 5.0))
+        // Jahres-Treppe zählt Wochen über ¾, ½, ¼ der besten
+        val y = YearRecap.yearStairs(listOf(10.0, 8.0, 6.0, 4.0, 3.0, 2.0, 1.0))!!
+        assertEquals(listOf("10,0 h", "2 Wo.", "3 Wo.", "5 Wo."), y.steps)
+    }
+
     @Test fun outlook() {
         val o = WeekStory.outlookPage(next(), "Langdistanz Musterstadt", LocalDate.parse("2027-06-27"), START.plusWeeks(1), LocalDate.parse("2026-12-14"))!!
         assertEquals("6:04", o.big) // 10+64+65+225 Minuten, ohne Ruhetag

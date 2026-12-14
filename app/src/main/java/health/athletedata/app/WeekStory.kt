@@ -38,6 +38,41 @@ object WeekStory {
         d to (w.d("hours") ?: 0.0)
     }.sortedBy { it.first }
 
+    /** Platz dieser Woche unter den letzten (bis zu) 12 Wochen; null bei weniger als 6 Wochen. */
+    fun rank(ctx: JSONObject?, start: LocalDate, hours: Double): Pair<Int, List<Double>>? {
+        val vals = weeks(ctx).filter { it.first <= start }.takeLast(12).map { if (it.first == start) hours else it.second }
+            .let { if (weeks(ctx).none { it.first == start }) (it + hours).takeLast(12) else it }
+        if (vals.size < 6) return null
+        return (1 + vals.count { it > hours + 1e-9 }) to vals
+    }
+
+    /** Treppe: in welchem Teil deiner letzten Wochen diese Woche liegt. */
+    fun stairs(rank: Int, n: Int): RecapStairs {
+        val f = rank.toDouble() / n
+        val you = when { rank == 1 || f <= 0.1 -> 0; f <= 0.25 -> 1; f <= 0.5 -> 2; else -> 3 }
+        return RecapStairs(
+            listOf(t("Top 10 %", "Top 10 %"), t("Top 25 %", "Top 25 %"), t("Top 50 %", "Top 50 %"), t("Rest", "Rest")), you,
+            t("Platz $rank von $n Wochen", "Rank $rank of $n weeks"),
+            if (rank < n) t("Mehr als in ${n - rank} deiner letzten Wochen", "More than ${n - rank} of your recent weeks") else null,
+        )
+    }
+
+    fun hero(totals: JSONObject, ctx: JSONObject?, start: LocalDate, hours: Double, active: Int?): RecapHero {
+        val end = start.plusDays(6)
+        val r = rank(ctx, start, hours)
+        return RecapHero(
+            t("Deine Woche", "Your week"), "${start.dayOfMonth}.${start.monthValue}. – ${end.dayOfMonth}.${end.monthValue}.",
+            t("Trainingszeit", "Training time"),
+            rank = r?.let { (k, v) -> if (k == 1) t("Beste von ${v.size}", "Best of ${v.size}") else t("Platz $k / ${v.size}", "#$k of ${v.size}") },
+            tiles = listOfNotNull(
+                t("Einheiten", "Sessions") to "${totals.optInt("sessions")}",
+                active?.let { t("Aktive Tage", "Active days") to "$it / 7" },
+                t("Belastung", "Load") to "${totals.optInt("load")}",
+            ).take(3),
+            stairs = r?.let { (k, v) -> stairs(k, v.size) },
+        )
+    }
+
     fun prevHours(ctx: JSONObject?, start: LocalDate) = weeks(ctx).firstOrNull { it.first == start.minusWeeks(1) }?.second
 
     /** Schnitt der vier Wochen davor (mindestens zwei vorhanden). */

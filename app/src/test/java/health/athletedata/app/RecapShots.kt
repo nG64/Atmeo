@@ -3,8 +3,10 @@ package health.athletedata.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
 import health.athletedata.app.ui.Bg
@@ -53,6 +55,38 @@ class RecapShots {
     @Test fun storySleep() = story("140d_story_erholung", "sleep")
     @Test fun storyBadges() = story("140e_story_erfolge", "badges")
     @Test fun storyOutlook() = story("140f_story_ausblick", "outlook")
+
+    private fun reveal(file: String, page: RecapPage, at: Float) = shot(file) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp, vertical = 24.dp)) {
+            health.athletedata.app.ui.RecapReveal(page, page.hero!!, true, revealAt = at, onShare = {})
+        }
+    }
+
+    @Test fun revealWeek() {
+        val p = pages.first { it.key == "week" }
+        listOf(0.1f, 0.24f, 0.4f, 0.62f, 1f).forEachIndexed { i, at -> reveal("145${"abcde"[i]}_enthuellung_woche", p, at) }
+    }
+
+    /** Einzelbilder für ein kurzes Vorschauvideo (nur mit -Dframes=true). */
+    @Test fun revealFrames() {
+        if (System.getProperty("frames") == null && System.getenv("FRAMES") == null) return
+        val p = pages.first { it.key == "week" }
+        for (i in 0..44) reveal("frames/f%03d".format(i), p, i / 44f)
+    }
+
+    @Test fun revealYear() {
+        fun json(n: String) = org.json.JSONObject(javaClass.classLoader!!.getResource(n)!!.readText())
+        // ganzes Jahr: 50 Wochen zwischen 2 und 17 h
+        val weeks = org.json.JSONArray().apply {
+            val rnd = java.util.Random(7)
+            for (i in 0 until 50) put(org.json.JSONObject().put("week", LocalDate.parse("2025-12-29").plusWeeks(i.toLong()).toString())
+                .put("hours", if (i == 30) 17.2 else 2.0 + rnd.nextDouble() * 12))
+        }
+        val older = json("year_older.json").put("weekly_volume", weeks)
+        val p = YearRecap.pages(json("year.json"), older, 2026, today = LocalDate.parse("2026-12-14")).first()
+        reveal("145f_enthuellung_jahr_funken", p, 0.3f)
+        reveal("145g_enthuellung_jahr", p, 1f)
+    }
 
     @Test fun archive() = shot("141_archiv") {
         health.athletedata.app.ui.RecapArchiveContent(WeekStory.weeks(RecapTest.ctx()), LocalDate.parse("2026-12-14"), {}, {})
