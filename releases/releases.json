@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.36.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Rückblick: Eröffnungskarte mit Enthüllung",
+   "changes": [
+    "Neue Eröffnungskarte im Wochen- und Jahresrückblick: Die Trainingszeit leuchtet auf, zählt hoch und sprüht Funken, eine Figur jubelt",
+    "Platzierung der Woche unter deinen letzten 12 Wochen als Treppe (Top 10 / 25 / 50 %); im Jahr: stärkste Woche und wie viele Wochen nah dran waren",
+    "Kacheln mit Einheiten, aktiven Tagen bzw. Kilometern und Belastung, dazu ein Knopf „Karte teilen“",
+    "Ohne Animationen (Systemeinstellung) erscheint die Karte gleich fertig"
+   ],
+   "title_en": "Recap: opening card with a reveal",
+   "changes_en": [
+    "New opening card in the weekly and yearly recap: your training time lights up, counts up and throws sparks, a figure cheers",
+    "Your week's rank among your last 12 weeks as a staircase (top 10 / 25 / 50 %); for the year: biggest week and how many weeks came close",
+    "Tiles with sessions, active days or kilometres and load, plus a “Share card” button",
+    "With animations turned off (system setting) the card appears finished right away"
+   ]
+  },
+  {
    "version": "3.35.0",
    "name": "atmeo",
    "commit": null,
