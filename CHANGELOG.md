@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.34.0 – Was dir guttut, Daten-Check und Material You
+
+- Was dir guttut (Fortschritt): Wie deine HRV am Folgetag auf leichtere, mittlere und härtere Einheiten und auf Krafttraining reagiert – dazu spät ins Bett, lange Einheiten, Schlafdauer und Schlaf nach Wochentag
+- Daten-Check: Hinweis auf „Heute“, wenn eine Quelle deutlich länger schweigt als sonst oder neu verbunden werden muss; alle Quellen mit Ampel in den Einstellungen unter „Datenquellen“
+- Material You: In den Einstellungen unter Design übernehmen Flächen, Überschriften und Leiste auf Wunsch die Farben deines Hintergrundbilds (ab Android 12)
+- Leere Seiten zeigen jetzt Symbol, Überschrift und einen Tipp, was zu tun ist
+- Klare Fehlermeldungen wie „Keine Verbindung“ oder „API-Key prüfen“ mit „Erneut versuchen“; die technische Meldung unter „Details“
+- Zurück-Geste mit Vorschau (ab Android 14): Detailseiten werden beim Wischen kleiner, loslassen schließt, zurückziehen bricht ab
+
 ## 3.33.0 – Teilen-Studio
 
 - Neues Teilen-Fenster: Stile seitlich wischen, der zuletzt benutzte Stil wird gemerkt
