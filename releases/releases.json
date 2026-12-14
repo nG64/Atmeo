@@ -2,6 +2,37 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.33.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Teilen-Studio",
+   "changes": [
+    "Neues Teilen-Fenster: Stile seitlich wischen, der zuletzt benutzte Stil wird gemerkt",
+    "Formate Story, Feed und Quadrat",
+    "Eigenes Foto direkt in atmeo wählen und die Einblendung mit zwei Fingern verschieben und vergrößern",
+    "Werte und ihre Reihenfolge selbst wählen (wird gespeichert), Titel bearbeiten",
+    "Abzeichen auf der Karte: Renntag, längste Einheit, schneller als im Vorjahr auf derselben Strecke",
+    "Strecke an Start und Ziel um 200 m, 500 m oder 1 km kürzen",
+    "Bildtext-Vorschlag mit Hashtags, bearbeitbar und beim Teilen in die Zwischenablage kopiert",
+    "Neue Bilder: Rennergebnis (Teilen-Symbol im Ergebnis) und Countdown zum Rennen (Saison → „Countdown teilen“)",
+    "Nach einer starken Einheit führt die Benachrichtigung mit einem Tipp direkt zum Teilen",
+    "Kleinere Bilddateien: Bilder ohne Transparenz werden als JPEG gespeichert"
+   ],
+   "title_en": "Share studio",
+   "changes_en": [
+    "New share screen: swipe between styles, the last used style is remembered",
+    "Story, feed and square formats",
+    "Pick your own photo inside atmeo and move or zoom the overlay with two fingers",
+    "Choose which stats appear and in which order (saved), edit the title",
+    "Badges on the card: race day, longest session, faster than last year on the same route",
+    "Trim the route at start and finish by 200 m, 500 m or 1 km",
+    "Suggested caption with hashtags, editable and copied to the clipboard when sharing",
+    "New images: race result (share icon on the result) and race countdown (Season → “Share countdown”)",
+    "After a strong session the notification takes you straight to sharing",
+    "Smaller image files: images without transparency are saved as JPEG"
+   ]
+  },
+  {
    "version": "3.32.0",
    "name": "atmeo",
    "commit": null,
