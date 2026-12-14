@@ -2,7 +2,6 @@ package health.athletedata.app.ui
 
 import androidx.compose.foundation.verticalScroll
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -134,7 +133,7 @@ fun recapVisible(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) =
 /** Wochenrückblick als wischbare Story. */
 @Composable
 fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
-    BackHandler(onBack = onClose)
+    DetailBack(onBack = onClose)
     LaunchedEffect(Unit) { vm.loadRecap() }
     val state by vm.recap.collectAsState()
     Column(Modifier.fillMaxSize()) {
@@ -150,7 +149,7 @@ fun RecapScreen(vm: AppViewModel, onClose: () -> Unit) {
 /** Jahresrückblick als Story; teilen als einzelne Karte oder als Jahreskarte in drei Stilen. */
 @Composable
 fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
-    BackHandler(onBack = onClose)
+    DetailBack(onBack = onClose)
     LaunchedEffect(Unit) { vm.loadYearRecap() }
     val state by vm.yearRecap.collectAsState()
     Column(Modifier.fillMaxSize()) {

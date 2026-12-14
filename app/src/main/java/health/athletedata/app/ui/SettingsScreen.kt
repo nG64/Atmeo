@@ -83,6 +83,8 @@ fun SettingsDialog(
     backup: BackupUi? = null,
     demo: Boolean = false,
     onEndDemo: () -> Unit = {},
+    dataCheck: health.athletedata.app.DataCheck.Result? = null,
+    onCheckData: (() -> Unit)? = null,
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
     // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
@@ -94,7 +96,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData)
     }
 }
 
@@ -121,6 +123,8 @@ fun SettingsContent(
     backup: BackupUi? = null,
     demo: Boolean = false,
     onEndDemo: () -> Unit = {},
+    dataCheck: health.athletedata.app.DataCheck.Result? = null,
+    onCheckData: (() -> Unit)? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -200,6 +204,27 @@ fun SettingsContent(
                         Spacer(Modifier.height(6.dp))
                         Text(t("„Automatisch“ folgt dem Handy – tagsüber hell, abends dunkel.", "“Automatic” follows your phone – light by day, dark in the evening."),
                             color = TextSecondary, fontSize = 12.sp)
+                        if (ThemeState.dynamicAvailable) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(t("Farben vom Hintergrundbild", "Colours from your wallpaper"), color = TextPrimary, fontSize = 14.sp)
+                                    Text(t("Material You: Flächen und Akzente passen sich deinem Hintergrund an. Ampelfarben bleiben.",
+                                        "Material You: surfaces and accents follow your wallpaper. Traffic-light colours stay."), color = TextSecondary, fontSize = 12.sp)
+                                }
+                                androidx.compose.material3.Switch(checked = ThemeState.dynamic, onCheckedChange = {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    ThemeState.saveDynamic(health.athletedata.app.appPrefs(ctx), it, ctx)
+                                })
+                            }
+                        }
+                    }
+
+                    if (onCheckData != null && current.isNotBlank() || demo) DarkCard {
+                        androidx.compose.runtime.LaunchedEffect(Unit) { onCheckData?.invoke() }
+                        Caps(t("Datenquellen", "Data sources"))
+                        Spacer(Modifier.height(4.dp))
+                        DataSourcesList(dataCheck, loading = true)
                     }
 
                     DarkCard {

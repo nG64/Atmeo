@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.EmojiEvents
 import health.athletedata.app.objects
 
 import androidx.compose.foundation.Canvas
@@ -69,7 +70,7 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
     val hasSwim = swim != null && swim.best365.isNotEmpty()
     val sports = listOfNotNull(if (ride.isNotEmpty()) 0 else null, if (run.isNotEmpty()) 1 else null, if (hasSwim) 2 else null)
     if (sports.isEmpty() && swim == null) {
-        DarkCard { Text(t("Noch keine Bestwerte – sie entstehen aus deinen Einheiten mit Leistung, Pace oder Bahnzeiten.", "No bests yet – they come from sessions with power, pace or pool lengths."), color = TextSecondary, fontSize = 13.sp) }
+        EmptyCard(androidx.compose.material.icons.Icons.Filled.EmojiEvents, t("Noch keine Bestwerte", "No bests yet"), t("Sie entstehen aus deinen Einheiten mit Leistung, Pace oder Bahnzeiten.", "They come from sessions with power, pace or pool lengths."))
         return@Scroll
     }
     Highlights(ride, run, swim, weightKg, perf)

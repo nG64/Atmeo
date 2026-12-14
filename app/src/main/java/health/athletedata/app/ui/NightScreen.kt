@@ -1,7 +1,6 @@
 package health.athletedata.app.ui
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,7 @@ val StageAwake = Color(0xFFFF8A65)
 
 @Composable
 fun NightScreen(vm: AppViewModel, night: JSONObject, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     val date = night.str("date") ?: ""
     val isGarmin = night.str("source") == "garmin"
     LaunchedEffect(date) { if (isGarmin) vm.loadNight(date) }

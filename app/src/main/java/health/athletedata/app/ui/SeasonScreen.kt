@@ -1,7 +1,6 @@
 package health.athletedata.app.ui
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -137,7 +136,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
 
 @Composable
 fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     LaunchedEffect(Unit) { vm.loadSeason() }
     val state by vm.season.collectAsState()
     Column(Modifier.fillMaxSize()) {

@@ -98,7 +98,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
-        health.athletedata.app.ui.ThemeState.load(appPrefs(this))
+        health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
@@ -219,9 +219,9 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                         icon = { Icon(t.icon, t.title) },
                         label = { health.athletedata.app.ui.FitText(t.title, androidx.compose.material3.MaterialTheme.typography.labelMedium, androidx.compose.material3.LocalContentColor.current) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
+                            selectedIconColor = health.athletedata.app.ui.ThemeState.dyn?.onSecondaryContainer ?: TextPrimary, selectedTextColor = TextPrimary,
                             unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,
-                            indicatorColor = CardBg2,
+                            indicatorColor = health.athletedata.app.ui.ThemeState.dyn?.secondaryContainer ?: CardBg2,
                         ),
                     )
                 }
@@ -322,6 +322,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             lockAvailable = AppLock.available(ctx),
             lock = AppLock.enabled(ctx),
             onLock = { AppLock.set(ctx, it); onLockChanged() },
+            dataCheck = vm.dataCheck.collectAsState().value,
+            onCheckData = { vm.loadDataCheck(force = true) },
         )
     }
 }

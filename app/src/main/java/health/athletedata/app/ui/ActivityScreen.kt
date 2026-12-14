@@ -5,7 +5,6 @@ import health.athletedata.app.strings
 import health.athletedata.app.range
 
 import health.athletedata.app.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawBehind
@@ -58,7 +57,7 @@ import org.json.JSONObject
 
 @Composable
 fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: String?, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    DetailBack(onBack = onBack)
     LaunchedEffect(id) { vm.loadActivity(id, source) }
     val state by vm.activity.collectAsState()
     Column(Modifier.fillMaxSize()) {
