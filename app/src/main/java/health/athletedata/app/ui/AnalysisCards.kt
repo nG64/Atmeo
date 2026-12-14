@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -336,18 +337,23 @@ fun RaceResultCard(r: ResultsUi) {
             is Load.Error -> Text(s.message, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             is Load.Ok -> if (s.value.isEmpty()) Text(t("Kein Ergebnis gefunden – Schreibweise des Namens und das Jahr prüfen.", "No result found – check the spelling of the name and the year."),
                 color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                else s.value.forEach { ResultBlock(it) }
+                else s.value.forEach { ResultBlock(it, event.trim(), year.toIntOrNull() ?: java.time.LocalDate.now().year) }
             else -> {}
         }
     }
 }
 
 @Composable
-private fun ResultBlock(e: Analysis.RaceResult) {
+private fun ResultBlock(e: Analysis.RaceResult, event: String, year: Int) {
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) ShareStudioDialog(remember(e, event, year) { raceResultShareContent(e, event, year) }, onDismiss = { sharing = false })
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(e.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (e.otherAthlete) Text(t("andere Person?", "someone else?"), color = RecYellow, fontSize = 11.sp)
+        androidx.compose.material3.IconButton(onClick = { sharing = true }) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, t("Ergebnis teilen", "Share result"), tint = TextPrimary)
+        }
     }
     e.finish?.let { Text(it, color = RecGreen, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold) }
     if (e.placement.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -364,3 +370,17 @@ private fun ResultBlock(e: Analysis.RaceResult) {
         }
     }
 }
+
+/** Inhalt des Teilen-Studios für ein offizielles Ergebnis. */
+fun raceResultShareContent(e: Analysis.RaceResult, event: String, year: Int): ShareContent {
+    val main = setOf("swim", "bike", "run")
+    val stats = e.splits.sortedBy { if (it.name.lowercase() in main) 0 else 1 }.map { Analysis.splitLabel(it.name) to it.time } +
+        e.placement.map { (k, v) -> Analysis.placementLabel(k) to "$v." }
+    return ShareContent(
+        key = "result", dialogTitle = t("Ergebnis teilen", "Share result"), title = null, stats = stats, cardStats = 3,
+        card = { c, _ -> health.athletedata.app.Share.raceResult(c, e, event, year) },
+        overlay = { sel -> health.athletedata.app.Share.raceResultOverlay(e, event, year, sel.stats) },
+        caption = { health.athletedata.app.ShareStudio.captionResult(e, event) },
+    )
+}
+

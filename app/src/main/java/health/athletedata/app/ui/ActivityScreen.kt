@@ -90,63 +90,51 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     }
 }
 
-/** Teilen mit Vorschau: Stil (Karte oder Overlay), Strecke zeigen und Start/Ziel ausblenden (Schutz der Wohnadresse). */
+/** Teilen-Studio für eine Einheit; Strecke zeigen und Start/Ziel kürzen (Schutz der Wohnadresse). */
 @Composable
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
-    initialStyle: health.athletedata.app.OverlayStyle = health.athletedata.app.OverlayStyle.CARD, onDismiss: () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false, onDismiss: () -> Unit) {
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    var hide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    var style by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initialStyle) }
-    var dark by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val loading = route == null
-    val card = androidx.compose.runtime.remember(json, route, show, hide) {
-        val pts = route?.let { if (hide) health.athletedata.app.RouteShape.trim(it) else it }?.takeIf { show && it.size >= 2 }
-        activityShareCard(json).copy(route = pts)
-    }
-    val render: (android.content.Context) -> android.graphics.Bitmap = { c ->
-        if (style == health.athletedata.app.OverlayStyle.CARD) health.athletedata.app.Share.activity(c, card)
-        else health.athletedata.app.Share.overlay(c, health.athletedata.app.OverlayData.of(card), style, dark)
-    }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            Text(t("Einheit teilen", "Share session"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            StylePicker(style) { style = it }
-            Spacer(Modifier.height(10.dp))
-            SharePreview(listOf(card, style, dark), style.transparent, Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally), render)
-            Spacer(Modifier.height(10.dp))
-            if (style.transparent) {
-                Text(style.sub + t(" · Hintergrund durchsichtig – über dein Foto oder Video legen.", " · transparent background – place it over your photo or video."),
-                    color = TextSecondary, fontSize = 12.sp)
-                if (style != health.athletedata.app.OverlayStyle.STICKER)
-                    ShareSwitch(t("Dunkle Schrift", "Dark text"), t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), dark) { dark = it }
-            }
-            when {
-                loading -> Text(t("Strecke wird geladen …", "Loading route …"), color = TextSecondary, fontSize = 13.sp)
-                route.isEmpty() -> Text(t("Für diese Einheit gibt es keine GPS-Spur.", "There is no GPS track for this session."), color = TextSecondary, fontSize = 13.sp)
-                else -> {
-                    ShareSwitch(t("Strecke zeigen", "Show route"), null, show) { show = it }
-                    if (show) ShareSwitch(t("Start und Ziel ausblenden", "Hide start and finish"),
-                        t("Die ersten und letzten 500 m fehlen, damit niemand deine Adresse sieht.", "The first and last 500 m are left out so nobody sees your address."), hide) { hide = it }
-                }
-            }
-            ShareActions(render, onDismiss)
-        }
+    var trimM by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(500) }
+    val content = androidx.compose.runtime.remember(json, route, show, trimM, badges) { activityShareContent(json, route, show, trimM, badges, triathlete) }
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size), onDismiss = onDismiss) {
+        RouteOptions(route, show, trimM, { show = it }) { trimM = it }
     }
 }
 
-/** Auswahl Karte · Overlay · Leiste · Sticker. */
+/** Inhalt des Teilen-Studios für eine Einheit. */
+fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
+    badges: List<String> = emptyList(), triathlete: Boolean = false): ShareContent {
+    val pts = route?.let { if (trimM > 0) health.athletedata.app.RouteShape.trim(it, trimM.toDouble()) else it }?.takeIf { show && it.size >= 2 }
+    val card = activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, badges = badges)
+    fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges)
+    return ShareContent(
+        key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
+        stats = card.stats, badges = badges,
+        card = { c, sel -> health.athletedata.app.Share.activity(c, with(sel)) },
+        overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
+        caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
+    )
+}
+
 @Composable
-private fun StylePicker(selected: health.athletedata.app.OverlayStyle, onSelect: (health.athletedata.app.OverlayStyle) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        health.athletedata.app.OverlayStyle.entries.forEach { s ->
-            val on = s == selected
-            Text(s.title, color = if (on) OnText else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
-                modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .background(if (on) RecGreen else CardBg2).clickable { onSelect(s) }.padding(vertical = 8.dp))
+private fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, onShow: (Boolean) -> Unit, onTrim: (Int) -> Unit) {
+    when {
+        route == null -> Text(t("Strecke wird geladen …", "Loading route …"), color = TextSecondary, fontSize = 13.sp)
+        route.isEmpty() -> {}
+        else -> {
+            ShareSwitch(t("Strecke zeigen", "Show route"), null, show, onShow)
+            if (show) {
+                Text(t("Start und Ziel kürzen", "Trim start and finish"), color = TextPrimary, fontSize = 14.sp)
+                Text(t("Damit niemand deine Adresse sieht", "So nobody sees your address"), color = TextSecondary, fontSize = 11.5.sp)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to t("Aus", "Off"), 200 to "200 m", 500 to "500 m", 1000 to "1 km").forEach { (m, l) ->
+                        androidx.compose.material3.FilterChip(selected = trimM == m, onClick = { onTrim(m) }, label = { Text(l) }, border = null,
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = CardBg2, labelColor = TextPrimary,
+                                selectedContainerColor = TextPrimary, selectedLabelColor = OnText))
+                    }
+                }
+            }
         }
     }
 }
@@ -732,7 +720,7 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
                 val auto by vm.autoShare.collectAsState()
-                var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.OverlayStyle.CARD) }
+                var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<health.athletedata.app.OverlayStyle?>(null) }
                 LaunchedEffect(auto) {
                     auto?.let { style ->
                         vm.autoShare.value = null
@@ -742,7 +730,17 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 }
                 if (sharing) {
                     val routes by vm.routeShapes.collectAsState()
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial) { sharing = false; initial = health.athletedata.app.OverlayStyle.CARD }
+                    val milestones by vm.milestones.collectAsState()
+                    val season = (vm.season.collectAsState().value as? health.athletedata.app.Load.Ok)?.value
+                    val same by vm.sameRoute.collectAsState()
+                    val date = a?.str("date")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
+                    val sportKey = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType"))
+                    val races = season?.let { s -> listOf(s.raceName to s.raceDate) + (s.recentRaces + s.upcomingRaces).map { it.name to it.date } }.orEmpty()
+                    val badges = androidx.compose.runtime.remember(milestones, season, same, id) {
+                        health.athletedata.app.ShareStudio.badges(sportKey, date, milestones, races.firstOrNull { it.second == date }, same[id])
+                    }
+                    val tri = season?.let { s -> health.athletedata.app.RaceDistances.detect(s.raceName, null)?.let { it.swimKm > 0 && it.bikeKm > 0 } } == true
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri) { sharing = false; initial = null }
                 }
                 var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 IconButton(onClick = { hiding = true }) {
