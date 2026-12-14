@@ -29,6 +29,18 @@ object YearRecap {
         s?.optJSONArray("weekly_volume")?.let { a -> a.objects() }.orEmpty()
     }.distinctBy { it.optString("week") }.sortedBy { it.optString("week") }
 
+    /** Treppe fürs Jahr: die stärkste Woche oben, darunter wie viele Wochen über 75 / 50 / 25 % davon lagen. */
+    fun yearStairs(hours: List<Double>): RecapStairs? {
+        val best = hours.maxOrNull()?.takeIf { it > 0 && hours.size >= 6 } ?: return null
+        fun n(f: Double) = hours.count { it >= best * f }
+        val wk = t("Wo.", "wks")
+        return RecapStairs(
+            listOf("${f1(best)} h", "${n(0.75)} $wk", "${n(0.5)} $wk", "${n(0.25)} $wk"), 0,
+            t("Stärkste Woche: ${f1(best)} h", "Biggest week: ${f1(best)} h"),
+            t("Stufen: Wochen mit mehr als ¾, ½ und ¼ davon", "Steps: weeks above ¾, ½ and ¼ of it"),
+        )
+    }
+
     fun pages(
         summary: JSONObject?, older: JSONObject?, year: Int,
         curves: JSONObject? = null, swim: SwimBests.Summary? = null,
@@ -39,7 +51,17 @@ object YearRecap {
         val hours = t.d("hours") ?: 0.0
         pages += RecapPage(t("Dein Jahr $year", "Your $year"), int(hours), "h",
             t("${t.optInt("sessions")} Einheiten · ${f1(t.d("hours_per_week") ?: 0.0)} h pro Woche", "${t.optInt("sessions")} sessions · ${f1(t.d("hours_per_week") ?: 0.0)} h per week"),
-            listOfNotNull(t.d("load")?.let { t("Belastung", "Load") to int(it) }), 0xFF1ED67A, key = "year")
+            listOfNotNull(t.d("load")?.let { t("Belastung", "Load") to int(it) }), 0xFFFFC53D, key = "year",
+            hero = RecapHero(t("Dein Jahr", "Your year"), "$year", t("Trainingszeit", "Training time"),
+                rank = t.d("hours_per_week")?.let { t("Ø ${f1(it)} h / Woche", "Avg ${f1(it)} h / week") },
+                tiles = listOfNotNull(
+                    t("Einheiten", "Sessions") to "${t.optInt("sessions")}",
+                    listOf("Ride", "Run", "Swim").mapNotNull { km(t.optJSONObject("by_sport_distance_display")?.optString(it)) }.sum()
+                        .takeIf { it > 0 }?.let { t("Kilometer", "Kilometres") to int(it) },
+                    t.d("load")?.let { t("Belastung", "Load") to int(it) },
+                ),
+                stairs = yearStairs(weeks(older, summary).map { it.d("hours") ?: 0.0 }),
+            ))
 
         // Kilometer pro Sportart, dazu „um die Erde“
         val dist = t.optJSONObject("by_sport_distance_display")

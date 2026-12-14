@@ -10,7 +10,18 @@ data class RecapPage(val kicker: String, val big: String, val unit: String, val 
     val key: String = "",
     /** Vergleich, z. B. „+2:10 h zur Vorwoche“; [deltaGood] färbt ihn grün oder orange (null = neutral). */
     val delta: String? = null, val deltaGood: Boolean? = null,
-    val chart: RecapChart? = null)
+    val chart: RecapChart? = null,
+    /** Große Eröffnungskarte mit Enthüllungs-Animation (erste Seite von Woche und Jahr). */
+    val hero: RecapHero? = null)
+
+/** Eröffnungskarte: Titel in zwei Zeilen, leuchtender Hauptwert mit Platz-Plakette, Treppe und kleine Kacheln. */
+data class RecapHero(
+    val line1: String, val line2: String, val label: String,
+    val rank: String? = null, val tiles: List<Pair<String, String>> = emptyList(), val stairs: RecapStairs? = null,
+)
+
+/** Treppe von oben (bestes Viertel) nach unten; [you] = Stufe der gezeigten Woche. */
+data class RecapStairs(val steps: List<String>, val you: Int, val caption: String, val sub: String? = null)
 
 object WeekRecap {
     private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
@@ -46,6 +57,7 @@ object WeekRecap {
             t("${t.optInt("sessions")} Einheiten · Belastung ${t.optInt("load")}", "${t.optInt("sessions")} sessions · load ${t.optInt("load")}"),
             listOfNotNull(avg4?.let { t("Ø der 4 Wochen davor", "Avg of the 4 weeks before") to hm(it) + " h" }),
             color = 0xFF1ED67A, key = "week",
+            hero = if (monthMode) null else WeekStory.hero(t, ctx, start, hours, WeekStory.activeDays(WeekStory.days(sessions, start)).takeIf { sessions != null }),
             delta = WeekStory.deltaText(ctx, start, hours), deltaGood = prev?.let { hours >= it },
             chart = hist.takeIf { it.size >= 3 && it.last().first == start }?.let { h ->
                 RecapChart.Bars(h.map { "${it.first.dayOfMonth}.${it.first.monthValue}." }, h.map { it.second })

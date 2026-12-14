@@ -45,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -193,7 +197,7 @@ fun RecapStory(
             ShareStudioDialog(remember(page, week, year) { recapShareContent(pages, page, week, year, footer) }, onDismiss = { choose = false })
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
-            RecapPageView(pages[i], pager.currentPage == i, Modifier.pointerInput(i) {
+            RecapPageView(pages[i], pager.currentPage == i, onShare = { choose = true }, modifier = Modifier.pointerInput(i) {
                 detectTapGestures(
                     onPress = { paused = true; tryAwaitRelease(); paused = false },
                     onTap = { o ->
@@ -217,7 +221,8 @@ fun RecapStory(
 }
 
 @Composable
-private fun RecapPageView(p: RecapPage, visible: Boolean, modifier: Modifier = Modifier) {
+private fun RecapPageView(p: RecapPage, visible: Boolean, modifier: Modifier = Modifier, revealAt: Float? = null, onShare: (() -> Unit)? = null) {
+    p.hero?.let { RecapReveal(p, it, visible, modifier, revealAt, onShare); return }
     val accent = Color(p.color)
     Column(
         modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
@@ -477,4 +482,265 @@ fun weekShareContent(w: WeekShare): ShareContent {
         caption = { sel -> health.athletedata.app.ShareStudio.captionWeek(w, sel.badges) },
         cards = WeekStyle.entries.map { st -> StudioCard(st.title) { c, sel -> Share.week(c, w.copy(badges = sel.badges), st) } },
     )
+}
+
+
+/** Zeitpunkt innerhalb der Enthüllung (0..1) auf einen Abschnitt [a]..[b] abbilden. */
+private fun phase(p: Float, a: Float, b: Float) = ((p - a) / (b - a)).coerceIn(0f, 1f)
+
+/**
+ * Eröffnungskarte mit Enthüllung: Figur und Titel, dann leuchtet der Hauptwert mit Funkenregen auf,
+ * die Treppe baut sich auf, die Kacheln kommen nacheinander. [revealAt] hält einen Zeitpunkt fest (Vorschaubilder).
+ */
+@Composable
+fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Boolean, modifier: Modifier = Modifier, revealAt: Float? = null, onShare: (() -> Unit)? = null) {
+    val accent = Color(p.color)
+    val anim = remember(p) { Animatable(revealAt ?: if (Motion.enabled) 0f else 1f) }
+    LaunchedEffect(p, visible, revealAt) {
+        if (revealAt != null) anim.snapTo(revealAt)
+        else if (visible && Motion.enabled) anim.animateTo(1f, tween(3400, easing = LinearEasing))
+    }
+    val r = anim.value
+    val night = Color(0xFF14121F)
+    Column(
+        modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF221D38), night, night)))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 22.dp),
+    ) {
+        // Kopf: Figur + Titel
+        val head = phase(r, 0f, 0.14f)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 24f }) {
+            CheerFigure(accent, phase(r, 0.08f, 0.4f), r, Modifier.size(84.dp, 104.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(h.line1.uppercase(), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp)
+                Text(h.line2, color = TextPrimary, fontSize = if (h.line2.length <= 4) 52.sp else 26.sp, fontFamily = NumberFont,
+                    fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+
+        // Leuchtender Hauptwert mit Funken und Lichtstreif
+        val pop = phase(r, 0.14f, 0.26f)
+        val burst = phase(r, 0.16f, 0.6f)
+        val sweep = phase(r, 0.18f, 0.42f)
+        Box(
+            Modifier.fillMaxWidth().graphicsLayer { alpha = pop; val s = 0.9f + 0.1f * pop; scaleX = s; scaleY = s }
+                .drawBehind {
+                    val glow = 1f - 0.6f * phase(r, 0.3f, 0.7f)
+                    drawRoundRect(accent.copy(alpha = 0.10f * glow + 0.05f), cornerRadius = CornerRadius(18.dp.toPx()))
+                    for (k in 3 downTo 1) drawRoundRect(accent.copy(alpha = 0.10f * glow), Offset(-k * 3f, -k * 3f), Size(size.width + k * 6f, size.height + k * 6f),
+                        CornerRadius(18.dp.toPx() + k * 3f), style = Stroke(k * 4f))
+                    drawRoundRect(accent, cornerRadius = CornerRadius(18.dp.toPx()), style = Stroke(2.dp.toPx()))
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (sweep in 0.001f..0.999f) {
+                        val x = -size.width * 0.3f + size.width * 1.6f * sweep
+                        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent), x - 90f, x + 90f))
+                    }
+                    sparks(accent, burst)
+                }
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(h.label.uppercase(), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, modifier = Modifier.weight(1f))
+                    h.rank?.let {
+                        Text(it.uppercase(), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(countShown(p.big, FastOutSlowInEasing.transform(phase(r, 0.15f, 0.5f))), color = accent, fontSize = 76.sp,
+                        fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+                    Spacer(Modifier.width(8.dp))
+                    Text(p.unit.uppercase(), color = accent, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
+                        modifier = Modifier.padding(bottom = 12.dp))
+                }
+            }
+        }
+        p.delta?.let { DeltaChip(it, p.deltaGood, Modifier.padding(top = 12.dp).graphicsLayer { alpha = phase(r, 0.35f, 0.45f) }) }
+
+        // Treppe
+        h.stairs?.let { st ->
+            Spacer(Modifier.height(18.dp))
+            Stairs(st, accent, phase(r, 0.42f, 0.7f))
+        }
+
+        // Kacheln nacheinander
+        if (h.tiles.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                h.tiles.forEachIndexed { i, (l, v) ->
+                    val a = phase(r, 0.66f + i * 0.07f, 0.78f + i * 0.07f)
+                    Column(
+                        Modifier.weight(1f).graphicsLayer { alpha = a; translationY = (1 - a) * 30f }
+                            .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(l, color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                        Spacer(Modifier.height(4.dp))
+                        Text(v, color = TextPrimary, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(p.text, color = TextSecondary, fontSize = 15.sp, modifier = Modifier.graphicsLayer { alpha = phase(r, 0.85f, 1f) })
+        onShare?.let { share ->
+            Spacer(Modifier.height(18.dp))
+            val a = phase(r, 0.88f, 1f)
+            androidx.compose.material3.Button(
+                onClick = share, enabled = a > 0.5f,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF14121F)),
+                modifier = Modifier.fillMaxWidth().height(50.dp).graphicsLayer { alpha = a; val sc = 0.92f + 0.08f * a; scaleX = sc; scaleY = sc },
+            ) { Text(t("Karte teilen", "Share card").uppercase(), fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
+        }
+    }
+}
+
+/** Zwischenwert beim Hochzählen ([f] 0..1) – Zeiten (6:05), Kommazahlen (4,2) und Tausender (5.490). */
+private fun countShown(value: String, f: Float): String {
+    if (f >= 1f) return value
+    val time = Regex("^(\\d+):(\\d{2})$").find(value)
+    val dec = Regex("^(\\d+)([.,])(\\d)$").find(value)
+    val digits = value.filter { it.isDigit() }
+    return when {
+        time != null -> { val m = ((time.groupValues[1].toInt() * 60 + time.groupValues[2].toInt()) * f).toInt(); "${m / 60}:${"%02d".format(m % 60)}" }
+        dec != null -> { val tenth = ((dec.groupValues[1].toInt() * 10 + dec.groupValues[3].toInt()) * f).toInt(); "${tenth / 10}${dec.groupValues[2]}${tenth % 10}" }
+        digits.isNotEmpty() && digits.length <= 9 && value.all { it.isDigit() || it == '.' || it == ',' || it == '\u202F' || it == ' ' } ->
+            String.format(health.athletedata.app.I18n.locale, "%,d", (digits.toLong() * f).toLong())
+        else -> value
+    }
+}
+
+/** Funkenregen aus der Mitte des Rahmens; feste Zufallswerte, damit Vorschaubilder gleich bleiben. */
+private val sparkSeeds = List(70) { i ->
+    val rnd = java.util.Random(i * 7919L + 13)
+    floatArrayOf(rnd.nextFloat() * 6.283f, 0.35f + rnd.nextFloat() * 0.9f, 1.5f + rnd.nextFloat() * 3.5f, rnd.nextFloat())
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.sparks(accent: Color, t: Float) {
+    if (t <= 0f || t >= 1f) return
+    val c = Offset(size.width * 0.32f, size.height * 0.62f)
+    sparkSeeds.forEach { (ang, speed, rad, hue) ->
+        val d = speed * t * size.width * 0.75f
+        val o = Offset(c.x + kotlin.math.cos(ang) * d, c.y + kotlin.math.sin(ang) * d * 0.6f + t * t * 40f)
+        val a = ((1f - t) * 1.3f).coerceAtMost(1f) * (0.65f + 0.35f * hue)
+        val col = if (hue > 0.65f) Color.White else accent
+        drawCircle(col.copy(alpha = a * 0.3f), rad * 3f * (1.2f - 0.5f * t), o)
+        drawCircle(col.copy(alpha = a), rad * 1.4f * (1.2f - 0.5f * t), o)
+    }
+}
+
+/** Selbst gezeichnete Figur in Leuchtlinien, reißt den Arm hoch; ein Stern funkelt über der Hand. */
+@Composable
+private fun CheerFigure(accent: Color, raise: Float, r: Float, modifier: Modifier) {
+    val line = Color(0xFFB9A8FF)
+    Canvas(modifier) {
+        val w = size.width; val hh = size.height
+        val sw = 3.dp.toPx()
+        fun glowLine(a: Offset, b: Offset) {
+            drawLine(line.copy(alpha = 0.25f), a, b, sw * 3, StrokeCap.Round)
+            drawLine(line, a, b, sw, StrokeCap.Round)
+        }
+        val head = Offset(w * 0.5f, hh * 0.2f)
+        drawCircle(line.copy(alpha = 0.25f), hh * 0.1f, head, style = Stroke(sw * 3))
+        drawCircle(line, hh * 0.1f, head, style = Stroke(sw))
+        val neck = Offset(w * 0.5f, hh * 0.32f); val hip = Offset(w * 0.5f, hh * 0.64f)
+        glowLine(neck, hip)
+        glowLine(hip, Offset(w * 0.36f, hh * 0.97f)); glowLine(hip, Offset(w * 0.64f, hh * 0.97f))
+        val shoulder = Offset(w * 0.5f, hh * 0.38f)
+        glowLine(shoulder, Offset(w * 0.3f, hh * 0.6f))
+        // rechter Arm: von unten nach oben gerissen
+        val ang = Math.toRadians((55.0 - 100.0 * raise)).toFloat()
+        val len = hh * 0.34f
+        val sh = Offset(w * 0.53f, hh * 0.38f)
+        val hand = Offset(sh.x + kotlin.math.cos(ang) * len, sh.y + kotlin.math.sin(ang) * len)
+        glowLine(sh, hand)
+        // Medaille
+        drawLine(accent.copy(alpha = 0.8f), Offset(w * 0.44f, hh * 0.33f), Offset(w * 0.5f, hh * 0.44f), sw * 0.7f)
+        drawLine(accent.copy(alpha = 0.8f), Offset(w * 0.56f, hh * 0.33f), Offset(w * 0.5f, hh * 0.44f), sw * 0.7f)
+        drawCircle(accent, hh * 0.045f, Offset(w * 0.5f, hh * 0.47f))
+        // Stern über der Hand, funkelt
+        if (raise > 0.6f) {
+            val tw = 0.75f + 0.25f * kotlin.math.sin(r * 40f)
+            val s = hh * 0.09f * phase(raise, 0.6f, 1f) * tw
+            val c = Offset(hand.x, hand.y - s * 0.9f)
+            val star = Path()
+            for (k in 0 until 10) {
+                val rr = if (k % 2 == 0) s else s * 0.45f
+                val a = Math.toRadians(-90.0 + k * 36.0)
+                val pt = Offset(c.x + (kotlin.math.cos(a) * rr).toFloat(), c.y + (kotlin.math.sin(a) * rr).toFloat())
+                if (k == 0) star.moveTo(pt.x, pt.y) else star.lineTo(pt.x, pt.y)
+            }
+            star.close()
+            drawCircle(accent.copy(alpha = 0.25f), s * 1.6f, c)
+            drawPath(star, accent)
+        }
+    }
+}
+
+/** Treppe: vier Stufen von links oben nach rechts unten, die eigene Stufe leuchtet, darauf ein Stern. */
+@Composable
+private fun Stairs(st: health.athletedata.app.RecapStairs, accent: Color, g: Float) {
+    val dim = Color(0xFF8E7CF0)
+    Column(Modifier.fillMaxWidth().graphicsLayer { alpha = phase(g, 0f, 0.3f) }) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(st.caption.uppercase(), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                st.sub?.let { Text(it.uppercase(), color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        val n = st.steps.size
+        Box(Modifier.fillMaxWidth().height(120.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stepW = size.width / n
+                val top = 34.dp.toPx(); val drop = (size.height - top - 26.dp.toPx()) / n
+                for (i in 0 until n) {
+                    val grow = phase(g, i * 0.15f, i * 0.15f + 0.4f)
+                    if (grow <= 0f) continue
+                    val y = top + i * drop
+                    val you = i == st.you
+                    val c = if (you) accent else dim
+                    val x0 = i * stepW; val x1 = x0 + stepW * grow
+                    drawRect((if (you) accent else dim).copy(alpha = if (you) 0.18f else 0.08f), Offset(x0, y), Size(x1 - x0, size.height - y))
+                    drawLine(c.copy(alpha = 0.3f), Offset(x0, y), Offset(x1, y), 8f, StrokeCap.Round)
+                    drawLine(c, Offset(x0, y), Offset(x1, y), 3f)
+                    if (i > 0) drawLine(dim, Offset(x0, y - drop), Offset(x0, y), 3f)
+                    // kleine Figur auf jeder Stufe, auf der eigenen ein Stern
+                    if (grow >= 1f) {
+                        val cx = x0 + stepW / 2; val base = y - 4f
+                        val fh = if (you) 30.dp.toPx() else 20.dp.toPx()
+                        val fc = if (you) accent else dim.copy(alpha = 0.8f)
+                        drawCircle(fc, fh * 0.13f, Offset(cx, base - fh * 0.85f), style = Stroke(3f))
+                        drawLine(fc, Offset(cx, base - fh * 0.72f), Offset(cx, base - fh * 0.3f), 3f)
+                        drawLine(fc, Offset(cx, base - fh * 0.3f), Offset(cx - fh * 0.15f, base), 3f)
+                        drawLine(fc, Offset(cx, base - fh * 0.3f), Offset(cx + fh * 0.15f, base), 3f)
+                        if (you) {
+                            drawLine(fc, Offset(cx, base - fh * 0.62f), Offset(cx - fh * 0.25f, base - fh * 0.95f), 3f)
+                            drawLine(fc, Offset(cx, base - fh * 0.62f), Offset(cx + fh * 0.25f, base - fh * 0.95f), 3f)
+                        } else {
+                            drawLine(fc, Offset(cx, base - fh * 0.62f), Offset(cx - fh * 0.2f, base - fh * 0.4f), 3f)
+                            drawLine(fc, Offset(cx, base - fh * 0.62f), Offset(cx + fh * 0.2f, base - fh * 0.4f), 3f)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxSize()) {
+                st.steps.forEachIndexed { i, l ->
+                    val you = i == st.you
+                    Box(Modifier.weight(1f).fillMaxSize()) {
+                        Text(l.uppercase(), color = if (you) accent else TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                            textAlign = TextAlign.Center, maxLines = 1,
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 4.dp)
+                                .graphicsLayer { alpha = phase(g, i * 0.15f + 0.3f, i * 0.15f + 0.5f) })
+                    }
+                }
+            }
+        }
+    }
 }
