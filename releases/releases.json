@@ -2,6 +2,29 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.34.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Was dir guttut, Daten-Check und Material You",
+   "changes": [
+    "Was dir guttut (Fortschritt): Wie deine HRV am Folgetag auf leichtere, mittlere und härtere Einheiten und auf Krafttraining reagiert – dazu spät ins Bett, lange Einheiten, Schlafdauer und Schlaf nach Wochentag",
+    "Daten-Check: Hinweis auf „Heute“, wenn eine Quelle deutlich länger schweigt als sonst oder neu verbunden werden muss; alle Quellen mit Ampel in den Einstellungen unter „Datenquellen“",
+    "Material You: In den Einstellungen unter Design übernehmen Flächen, Überschriften und Leiste auf Wunsch die Farben deines Hintergrundbilds (ab Android 12)",
+    "Leere Seiten zeigen jetzt Symbol, Überschrift und einen Tipp, was zu tun ist",
+    "Klare Fehlermeldungen wie „Keine Verbindung“ oder „API-Key prüfen“ mit „Erneut versuchen“; die technische Meldung unter „Details“",
+    "Zurück-Geste mit Vorschau (ab Android 14): Detailseiten werden beim Wischen kleiner, loslassen schließt, zurückziehen bricht ab"
+   ],
+   "title_en": "What helps you, data check and Material You",
+   "changes_en": [
+    "What helps you (Progress): how your next-day HRV responds to lighter, medium and harder sessions and to strength training – plus late bedtimes, long sessions, sleep duration and sleep by weekday",
+    "Data check: a note on “Today” when a source stays silent much longer than usual or needs reconnecting; every source with a status light in Settings under “Data sources”",
+    "Material You: in Settings under Design, surfaces, headings and the bar can follow your wallpaper colours (Android 12+)",
+    "Empty pages now show an icon, a heading and a tip on what to do",
+    "Clear error messages like “No connection” or “Check your API key” with “Try again”; the technical message under “Details”",
+    "Back gesture with preview (Android 14+): detail pages shrink as you swipe, release closes, pulling back cancels"
+   ]
+  },
+  {
    "version": "3.33.0",
    "name": "atmeo",
    "commit": null,
