@@ -66,6 +66,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     when {
         navSport == "recap" -> RecapScreen(vm) { openSport = null }
         navSport == "year" -> YearRecapScreen(vm) { openSport = null }
+        navSport == "month" -> { DetailBack { openSport = null }; MonthRecapScreen(vm, health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())) { openSport = null } }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
@@ -75,6 +76,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
                 val analysis by vm.analysis.collectAsState()
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                    onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
                     yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value) { openSport = it }
             }
@@ -89,6 +91,7 @@ fun TrainingContent(
     analysis: JSONObject? = null,
     onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
     yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
+    onMonthStory: (() -> Unit)? = null,
     onSport: (String) -> Unit = {},
 ) {
             Column(
@@ -99,7 +102,12 @@ fun TrainingContent(
                     val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, emoji = "🎆")
                 }
-                onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – zum Teilen", "Your last week as a story – to share"), it) }
+                onMonthStory?.let {
+                    val m = health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())
+                    RecapTeaser(t("Dein ${health.athletedata.app.WeekStory.monthName(m)}", "Your ${health.athletedata.app.WeekStory.monthName(m)}"),
+                        t("Der Monat als Story – mit Vergleich zum Vormonat", "The month as a story – compared with the month before"), it, emoji = "🗓")
+                }
+                onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – mit Archiv und Ausblick", "Your last week as a story – with archive and outlook"), it) }
                 yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()), partial = true) }
                 onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, monthError, it) }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }

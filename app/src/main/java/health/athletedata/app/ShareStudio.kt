@@ -171,10 +171,11 @@ object ShareStudio {
         return lines.joinToString("\n") + "\n\n" + tg
     }
 
-    fun captionWeek(w: WeekShare): String {
+    fun captionWeek(w: WeekShare, badges: List<String> = w.badges): String {
         val lines = mutableListOf(t("Woche ${w.weekNo}: ${Share.hm(w.hours * 60)} h Training in ${w.sessions} Einheiten 💪",
             "Week ${w.weekNo}: ${Share.hm(w.hours * 60)} h of training in ${w.sessions} sessions 💪"))
         w.planPct?.let { lines += t("Plan zu $it % erfüllt", "Plan $it % completed") }
+        badges.take(2).forEach { lines += "★ $it" }
         return lines.joinToString("\n") + "\n\n" + t("#Trainingswoche #Ausdauersport #Triathlon", "#TrainingWeek #Endurance #Triathlon")
     }
 

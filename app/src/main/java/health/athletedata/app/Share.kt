@@ -267,6 +267,30 @@ object Share {
     private fun countdown(w: WeekShare) =
         if (w.daysToRace != null && w.raceName != null) t("noch ${w.daysToRace} Tage bis ${w.raceName}", "${w.daysToRace} days to ${w.raceName}") else t("getrackt mit atmeo", "tracked with atmeo")
 
+    // ---------- Woche: Abzeichen und Vergleich ----------
+
+    /** Abzeichen als Reihe von Plaketten (bricht in eine zweite Zeile um); gibt die Unterkante zurück. */
+    private fun badgeRow(g: Pen, badges: List<String>, l: Float, r: Float, top: Float, size: Float = 32f, rows: Int = 2): Float {
+        if (badges.isEmpty()) return top
+        var x = l; var y = top; var row = 1
+        val h = size * 1.9f
+        for (b in badges) {
+            val s = "★ $b"
+            val w = g.measure(s, size, g.semi) + size * 1.4f
+            if (x > l && x + w > r) { if (row >= rows) break; row++; x = l; y += h + 14f }
+            x += g.pill(s, x, y, size, 0x33FFC53D, 0xFFFFD873.toInt(), maxW = r - l) + 14f
+        }
+        return y + h
+    }
+
+    /** Vorwochen-Vergleich als Plakette (grün bei mehr, grau bei weniger). */
+    private fun deltaPill(g: Pen, w: WeekShare, x: Float, top: Float, size: Float, right: Boolean = false): Float {
+        val d = w.delta ?: return 0f
+        val up = d.startsWith("+")
+        val pw = g.measure(d, size, g.semi) + size * 1.4f
+        return g.pill(d, if (right) x - pw else x, top, size, if (up) 0x331ED67A else 0x22FFFFFF, if (up) 0xFF5CF0A6.toInt() else 0xFFCFD6DD.toInt())
+    }
+
     // ---------- Woche: Dashboard ----------
 
     fun weekDashboard(ctx: Context, w: WeekShare): Bitmap {
@@ -281,6 +305,7 @@ object Share {
         val l = 76f; val r = W - 76f
         g.brand(l, 136f)
         g.text(t("MEINE WOCHE", "MY WEEK") + " · ${w.range}", l, 236f, 34f, GREY, g.semi, 0.15f)
+        deltaPill(g, w, r, 92f, 32f, right = true)
         val hw = g.text(hm(w.hours * 60), l - 6f, 520f, 300f)
         g.text("h", l + hw + 14f, 510f, 90f, GREEN)
         g.text(t("${w.sessions} Einheiten", "${w.sessions} sessions") + (w.daysToRace?.let { t(" · noch $it Tage bis ${w.raceName ?: "zum Rennen"} 🏁", " · $it days to ${w.raceName ?: "race day"} 🏁") } ?: ""),
@@ -363,6 +388,7 @@ object Share {
         g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 6f; g.p.strokeCap = Paint.Cap.ROUND
         g.p.color = if (up) 0xFF3D8BFF.toInt() else 0xFFFFC53D.toInt(); c.drawPath(spark, g.p)
         g.p.style = Paint.Style.FILL; c.drawCircle(sx + sw2, top + (if (up) 80f else 140f), 9f, g.p)
+        badgeRow(g, w.badges, l, r, top + 206f, rows = if (top + 206f + 150f < H - 110f) 2 else 1)
 
         g.text(countdown(w), l, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
         g.text("atmeo", r, H - 56f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
@@ -414,6 +440,7 @@ object Share {
 
         val l = 80f; val r = W - 80f
         g.text(t("atmeo · WOCHE ${w.weekNo}", "atmeo · WEEK ${w.weekNo}"), l, 190f, 34f, GREEN, g.semi, 0.15f)
+        deltaPill(g, w, r, 150f, 30f, right = true)
         w.motto.split("\n").forEachIndexed { i, line -> g.text(line, l, 400f + i * 170f, 196f, maxW = r - l) }
         val stats = listOf(hm(w.hours * 60) to t("TRAINING", "TRAINING"), w.sessions.toString() to t("EINHEITEN", "SESSIONS"), (w.ctl?.let { Math.round(it).toString() } ?: "–") to t("FITNESS", "FITNESS"))
         var x = l
@@ -442,6 +469,7 @@ object Share {
         }
         val legend = w.sports.joinToString(" · ") { "${sportNames[it.first]} ${hm(it.second * 60)}" }
         g.text(legend, l, 1656f, 32f, GREY, g.semi, maxW = r - l)
+        badgeRow(g, w.badges, l, r, 1696f, 30f, rows = 1)
 
         g.logo(l, H - 112f, 56f)
         g.text(countdown(w) + t(" · getrackt mit atmeo", " · tracked with atmeo"), l + 74f, H - 70f, 32f, GREY, g.semi, maxW = r - l - 74f)
@@ -461,6 +489,7 @@ object Share {
         val hw = g.text(hm(w.hours * 60), l - 8f, 640f, 320f)
         g.text("h", l + hw + 18f, 640f, 90f, GREEN, g.semi)
         g.text(t("Trainingszeit diese Woche", "Training time this week"), l, 760f, 64f, WHITE, g.semi)
+        deltaPill(g, w, r, 236f, 34f, right = true)
         val stats = buildList {
             add(t("EINHEITEN", "SESSIONS") to w.sessions.toString())
             if (w.highlightLabel != null && w.highlightKm != null) add(w.highlightLabel.uppercase() to hlDist(w))
@@ -476,9 +505,47 @@ object Share {
             g.text(lab, x + 32f, y + 56f, 32f, GREY, g.semi, 0.08f, maxW = colW - 50f)
             g.text(v, x + 32f, y + 128f, 66f, maxW = colW - 50f)
         }
+        badgeRow(g, w.badges, l, r, 880f + ((stats.size + 1) / 2) * 190f + 10f, 34f)
         g.round(l, H - 230f, l + 90f, H - 222f, GREEN, 4f)
         g.text(countdown(w), l, H - 160f, 38f, GREY, g.semi, 0.04f)
         g.text(t("getrackt mit atmeo", "tracked with atmeo"), l, H - 108f, 32f, 0xFF6B7280.toInt(), g.semi)
+        return bmp
+    }
+
+    /** Querformat-Vorschau (2:1) für die Benachrichtigung: Stunden, Vergleich, Tage, ein Abzeichen. */
+    fun weekBanner(ctx: Context, w: WeekShare): Bitmap {
+        val bw = 1080; val bh = 540
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); val c = Canvas(bmp); val g = Pen(ctx, c)
+        c.drawColor(0xFF06080B.toInt())
+        g.p.reset(); g.p.isAntiAlias = true
+        g.p.shader = RadialGradient(bw * 0.9f, 0f, bw * 0.8f, 0x991D6B4A.toInt(), 0x001D6B4A, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, bw.toFloat(), bh.toFloat(), g.p); g.p.shader = null
+        val l = 60f
+        g.text(t("WOCHE ${w.weekNo}", "WEEK ${w.weekNo}") + " · ${w.range}", l, 84f, 32f, GREY, g.semi, 0.12f)
+        val hw = g.text(hm(w.hours * 60), l - 4f, 270f, 190f)
+        g.text("h", l + hw + 10f, 262f, 64f, GREEN)
+        g.text(t("${w.sessions} Einheiten", "${w.sessions} sessions"), l, 330f, 38f, 0xFFCFD6DD.toInt(), g.semi)
+        if (w.delta != null) deltaPill(g, w, l, 362f, 30f)
+        w.badges.firstOrNull()?.let { g.pill("★ $it", l, 440f, 28f, 0x33FFC53D, 0xFFFFD873.toInt(), maxW = 520f) }
+        // Tage
+        val x0 = 600f; val x1 = bw - 50f; val base = 440f; val maxH = 300f
+        val maxMin = w.days.maxOfOrNull { it.second.values.sum() }?.coerceAtLeast(30.0) ?: 30.0
+        val colW = (x1 - x0) / 7f; val barW = colW * 0.6f
+        w.days.forEachIndexed { i, (name, m) ->
+            val cx = x0 + colW * i + colW / 2
+            val total = m.values.sum()
+            if (total <= 0) g.round(cx - barW / 2, base - 10f, cx + barW / 2, base, 0xFF2A2F37.toInt(), 5f)
+            else {
+                var y = base
+                listOf("ride", "run", "swim", "strength", "other").forEach { k ->
+                    val v = m[k] ?: return@forEach
+                    val h = (v / maxMin * maxH).toFloat().coerceAtLeast(8f)
+                    g.round(cx - barW / 2, y - h, cx + barW / 2, y, sportColors.getValue(k), 10f); y -= h + 3f
+                }
+            }
+            g.text(name, cx, base + 44f, 26f, if (total > 0) WHITE else GREY, g.semi, align = Paint.Align.CENTER)
+        }
+        g.text("atmeo", bw - 50f, 84f, 32f, 0xFF7D8590.toInt(), g.semi, 0.06f, Paint.Align.RIGHT)
         return bmp
     }
 
@@ -647,7 +714,7 @@ object Share {
 
     // ---------- Einzelne Story-Karte ----------
 
-    fun page(ctx: Context, page: RecapPage, w: WeekShare?): Bitmap {
+    fun page(ctx: Context, page: RecapPage, w: WeekShare?, footer: String? = null): Bitmap {
         val (bmp, c) = canvas(); val g = Pen(ctx, c)
         val accent = page.color.toInt()
         c.drawColor(0xFF06080B.toInt())
@@ -664,15 +731,109 @@ object Share {
         else { g.text(page.unit, l, 850f, 64f, accent, maxW = r - l); y = 960f }
         // Text in bis zu drei Zeilen
         wrap(page.text, g, 52f, r - l).take(3).forEach { g.text(it, l, y, 52f, WHITE, g.semi); y += 66f }
+        page.delta?.let { d ->
+            val good = page.deltaGood
+            g.pill(d, l, y - 10f, 38f, when (good) { true -> 0x331ED67A; false -> 0x33FF8A3D; null -> 0x22FFFFFF },
+                when (good) { true -> 0xFF5CF0A6.toInt(); false -> 0xFFFFB27A.toInt(); null -> 0xFFCFD6DD.toInt() }, maxW = r - l)
+            y += 72f
+        }
         y += 40f
+        page.chart?.let { ch ->
+            val bottom = y + 340f
+            g.tile(l, y, r, bottom)
+            drawChart(g, ch, l + 36f, y + 40f, r - 36f, bottom - 30f, accent)
+            y = bottom + 30f
+        }
         page.lines.take(5).forEach { (lab, v) ->
+            if (y + 130f > H - 150f) return@forEach
             g.tile(l, y, r, y + 130f)
-            g.text(lab, l + 36f, y + 82f, 44f, GREY, g.semi)
-            g.text(v, r - 36f, y + 86f, 60f, align = Paint.Align.RIGHT)
+            if (lab == "★") {
+                g.text("★", l + 36f, y + 84f, 52f, 0xFFFFC53D.toInt())
+                g.text(v, l + 100f, y + 82f, 46f, WHITE, g.semi, maxW = r - l - 136f)
+            } else {
+                val vw = g.measure(v, 60f)
+                g.text(lab, l + 36f, y + 82f, 44f, GREY, g.semi, maxW = (r - l - 108f - vw).coerceAtLeast(120f))
+                g.text(v, r - 36f, y + 86f, 60f, align = Paint.Align.RIGHT)
+            }
             y += 150f
         }
-        g.text(w?.let { t("Woche ${it.range} · ", "Week ${it.range} · ") + countdown(it) } ?: t("getrackt mit atmeo", "tracked with atmeo"), l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
+        g.text(footer ?: w?.let { t("Woche ${it.range} · ", "Week ${it.range} · ") + countdown(it) } ?: t("getrackt mit atmeo", "tracked with atmeo"), l, H - 90f, 34f, 0xFF7D8590.toInt(), g.semi, maxW = r - l)
         return bmp
+    }
+
+    /** Grafik einer Story-Seite in das Rechteck zeichnen (Beschriftung unten inklusive). */
+    private fun drawChart(g: Pen, ch: RecapChart, l: Float, top: Float, r: Float, bottom: Float, accent: Int) {
+        val labelY = bottom
+        val base = bottom - 48f
+        when (ch) {
+            is RecapChart.Bars -> {
+                val n = ch.values.size.coerceAtLeast(1)
+                val max = (ch.values.maxOrNull() ?: 0.0).coerceAtLeast(0.1)
+                val colW = (r - l) / n; val bw = colW * 0.6f
+                ch.values.forEachIndexed { i, v ->
+                    val cx = l + colW * i + colW / 2
+                    val h = ((v / max) * (base - top - 44f)).toFloat().coerceAtLeast(8f)
+                    val hi = i == ch.highlight
+                    g.round(cx - bw / 2, base - h, cx + bw / 2, base, if (hi) ch.color.toInt() else 0x33FFFFFF, 10f)
+                    if (hi) g.text(hm(v * 60), cx, base - h - 12f, 30f, WHITE, g.semi, align = Paint.Align.CENTER)
+                    if (n <= 8 || i % 2 == n % 2 || hi) g.text(ch.labels.getOrElse(i) { "" }, cx, labelY, 24f, if (hi) WHITE else GREY, g.semi, align = Paint.Align.CENTER)
+                }
+            }
+            is RecapChart.Days -> {
+                val maxMin = ch.days.maxOfOrNull { it.second.values.sum() }?.coerceAtLeast(30.0) ?: 30.0
+                val colW = (r - l) / 7f; val bw = colW * 0.6f
+                ch.days.forEachIndexed { i, (name, m) ->
+                    val cx = l + colW * i + colW / 2
+                    val total = m.values.sum()
+                    if (total <= 0) g.round(cx - bw / 2, base - 12f, cx + bw / 2, base, 0xFF2A2F37.toInt(), 6f)
+                    else {
+                        var y = base
+                        listOf("ride", "run", "swim", "strength", "other").forEach { k ->
+                            val v = m[k] ?: return@forEach
+                            val h = (v / maxMin * (base - top - 10f)).toFloat().coerceAtLeast(10f)
+                            g.round(cx - bw / 2, y - h, cx + bw / 2, y, sportColors.getValue(k), 12f)
+                            y -= h + 4f
+                        }
+                    }
+                    g.text(name, cx, labelY, 26f, if (total > 0) WHITE else GREY, g.semi, align = Paint.Align.CENTER)
+                }
+            }
+            is RecapChart.Split -> {
+                val mid = (top + base) / 2
+                var x = l; val gap = 8f; val avail = r - l - gap * (ch.parts.count { it.second > 0 } - 1).coerceAtLeast(0)
+                ch.parts.filter { it.second > 0 }.forEach { (_, f, col) ->
+                    val w = (f * avail).toFloat().coerceAtLeast(16f)
+                    g.round(x, mid - 34f, x + w, mid + 34f, col.toInt(), 18f); x += w + gap
+                }
+                val colW = (r - l) / ch.parts.size
+                ch.parts.forEachIndexed { i, (name, f, col) ->
+                    val x0 = l + colW * i
+                    g.round(x0, labelY - 22f, x0 + 18f, labelY - 4f, col.toInt(), 9f)
+                    g.text("$name ${Math.round(f * 100)} %", x0 + 28f, labelY, 28f, WHITE, g.semi, maxW = colW - 34f)
+                }
+            }
+            is RecapChart.Line -> {
+                val vals = ch.values
+                val present = vals.filterNotNull() + listOfNotNull(ch.baseline)
+                if (present.isEmpty()) return
+                val lo = present.min(); val hi = present.max(); val span = (hi - lo).coerceAtLeast(1.0)
+                val n = vals.size.coerceAtLeast(2)
+                fun px(i: Int) = l + (r - l) * i / (n - 1)
+                fun py(v: Double) = (base - 20f - (v - lo) / span * (base - top - 60f)).toFloat()
+                ch.baseline?.let { b ->
+                    g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 3f; g.p.color = 0x55FFFFFF
+                    g.p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 12f), 0f)
+                    g.c.drawLine(l, py(b), r, py(b), g.p); g.p.pathEffect = null; g.p.style = Paint.Style.FILL
+                }
+                val path = Path(); var started = false
+                vals.forEachIndexed { i, v -> if (v != null) { if (!started) path.moveTo(px(i), py(v)) else path.lineTo(px(i), py(v)); started = true } }
+                g.p.reset(); g.p.isAntiAlias = true; g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 8f; g.p.strokeCap = Paint.Cap.ROUND; g.p.strokeJoin = Paint.Join.ROUND
+                g.p.color = ch.color.toInt(); g.c.drawPath(path, g.p); g.p.style = Paint.Style.FILL
+                vals.forEachIndexed { i, v -> if (v != null) { g.p.color = ch.color.toInt(); g.c.drawCircle(px(i), py(v), 10f, g.p) } }
+                vals.lastIndex.takeIf { it >= 0 }?.let { i -> vals.lastOrNull { it != null }?.let { v -> g.text("${Math.round(v)}", px(vals.indexOfLast { it != null }), py(v) - 24f, 32f, WHITE, g.semi, align = Paint.Align.CENTER) } }
+                ch.labels.forEachIndexed { i, s -> g.text(s, px(i), labelY, 24f, GREY, g.semi, align = if (i == 0) Paint.Align.LEFT else if (i == ch.labels.lastIndex) Paint.Align.RIGHT else Paint.Align.CENTER) }
+            }
+        }
     }
 
     // ---------- Einheit ----------
@@ -1012,6 +1173,24 @@ object Share {
             r.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             true
         }.getOrElse { r.delete(uri, null, null); false }
+    }
+
+    /** Mehrere Bilder auf einmal teilen (Karussell, z. B. für Instagram). */
+    fun shareMany(ctx: Context, bmps: List<Bitmap>, text: String? = null) {
+        if (bmps.size == 1) return share(ctx, bmps[0], text)
+        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val uris = ArrayList<android.net.Uri>()
+        bmps.forEachIndexed { i, b ->
+            val f = File(dir, "atmeo-${i + 1}.jpg")
+            f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            uris += FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f)
+        }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            .apply { text?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_TEXT, it) } }
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** Speichert das Bild und öffnet den Android-Teilen-Dialog. */

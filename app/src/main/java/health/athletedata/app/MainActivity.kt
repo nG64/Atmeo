@@ -167,11 +167,13 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     val poolDays by vm.pool.collectAsState()
     val products by vm.products.collectAsState()
     var showRecap by rememberSaveable { mutableStateOf(false) }
+    var recapShare by rememberSaveable { mutableStateOf(false) }
     var showYear by rememberSaveable { mutableStateOf(false) }
     var showTools by rememberSaveable { mutableStateOf(false) }
     val shareCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(openRequest) {
-        if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
+        if (openRequest == "recap") { showRecap = true; recapShare = false; tab = 0; onOpened() }
+        if (openRequest == "recap_share") { showRecap = true; recapShare = true; tab = 0; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
         if (openRequest == "sleep") { tab = 3; onOpened() }
         if (openRequest == "plan") { tab = 1; onOpened() }
@@ -237,7 +239,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             }
         }
         // Rückblicke ersetzen den Tab-Inhalt (vorher lag der Wochenrückblick über „Heute“)
-        if (showRecap) androidx.compose.foundation.layout.Box(mod.fillMaxSize().then(Modifier.background(Bg))) { health.athletedata.app.ui.RecapScreen(vm) { showRecap = false } }
+        if (showRecap) androidx.compose.foundation.layout.Box(mod.fillMaxSize().then(Modifier.background(Bg))) { health.athletedata.app.ui.RecapScreen(vm, shareNow = recapShare) { showRecap = false; recapShare = false } }
         else if (showYear) androidx.compose.foundation.layout.Box(mod.fillMaxSize().then(Modifier.background(Bg))) { health.athletedata.app.ui.YearRecapScreen(vm) { showYear = false } }
         else androidx.compose.animation.Crossfade(tab, label = "tab") { t -> when (t) {
             0 -> TodayScreen(vm, mod) { tab = 2 }

@@ -1391,44 +1391,107 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Wochenrückblick: Story-Seiten und die Daten für die Teilen-Karten. */
-    data class Recap(val pages: List<RecapPage>, val week: WeekShare?)
+    data class Recap(val pages: List<RecapPage>, val week: WeekShare?, val start: java.time.LocalDate? = null)
 
     private val _recap = MutableStateFlow<Load<Recap>>(Load.Idle)
     val recap: StateFlow<Load<Recap>> = _recap
 
-    private fun recapOf(summary: JSONObject?, sessions: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: java.time.LocalDate): Recap {
-        val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
-        return Recap(WeekRecap.pages(summary, sleep, pmc, start),
-            WeekShareBuilder.build(summary, sessions, sleep, pmc, start, cd?.name, cd?.date))
+    /** PMC-Werte am Ende einer vergangenen Woche (aus der Wochen-Zusammenfassung). */
+    private fun pmcOfWeek(summary: JSONObject?): JSONObject? {
+        val w = summary?.optJSONObject("pmc")?.optJSONObject("window") ?: return null
+        val end = w.optJSONObject("end") ?: return null
+        return JSONObject().put("ctl", end.opt("ctl")).put("tsb", end.opt("tsb")).put("ramp_rate", w.opt("ctl_change"))
     }
 
-    fun loadRecap(force: Boolean = false) {
-        if (!force && _recap.value is Load.Ok) return
+    private fun recapOf(
+        summary: JSONObject?, sessions: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: java.time.LocalDate,
+        ctx: JSONObject? = null, daily: JSONObject? = null, next: JSONObject? = null, old: JSONObject? = null,
+    ): Recap {
+        val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
+        var pages = WeekRecap.pages(summary, sleep, pmc, start, ctx, sessions, daily, next, cd?.name, cd?.date)
+        Compare.yearAgo(summary, old)?.let { y ->
+            val i = pages.indexOfFirst { it.key == "outlook" }.takeIf { it >= 0 } ?: pages.size
+            pages = pages.toMutableList().apply { add(i, Compare.page(y, start.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()))) }
+        }
+        return Recap(pages, WeekShareBuilder.build(summary, sessions, sleep, pmc, start, cd?.name, cd?.date, ctx), start)
+    }
+
+    /** [start] = Montag einer früheren Woche (Archiv); null = die aktuelle Rückblick-Woche. */
+    fun loadRecap(force: Boolean = false, start: java.time.LocalDate? = null) {
+        val latest = WeekRecap.weekStart(java.time.LocalDate.now())
+        val wk = start ?: latest
+        val cur = (_recap.value as? Load.Ok)?.value
+        if (!force && cur != null && (start == null || cur.start == wk)) return
         viewModelScope.launch {
-            val start = WeekRecap.weekStart(java.time.LocalDate.now())
-            val end = start.plusDays(6)
-            if (_recap.value !is Load.Ok) {
-                val s = cached("recap_week")?.first
-                _recap.value = if (s != null && s.optString("period").startsWith(start.toString()))
-                    Load.Ok(recapOf(s, cached("recap_sessions")?.first, cached("sleep_8")?.first, cached("pmc")?.first, start), refreshing = true)
+            val end = wk.plusDays(6)
+            val isLatest = wk == latest
+            val key = if (isLatest) "recap_week" else "recap_week_$wk"
+            if (_recap.value !is Load.Ok || (_recap.value as? Load.Ok)?.value?.start != wk) {
+                val s = cached(key)?.first
+                _recap.value = if (s != null && s.optString("period").startsWith(wk.toString()))
+                    Load.Ok(recapOf(s, cached(if (isLatest) "recap_sessions" else "recap_sessions_$wk")?.first, if (isLatest) cached("sleep_8")?.first else null,
+                        if (isLatest) cached("pmc")?.first else pmcOfWeek(s), wk, cached("recap_ctx_$wk")?.first, cached("recap_daily_$wk")?.first,
+                        if (isLatest) cached("recap_next")?.first else null), refreshing = true)
                 else Load.Loading
             }
             runCatching {
-                val summary = fetch("recap_week", "get_analytics_summary", JSONObject().put("start", start.toString()).put("end", end.toString()))
-                val sessions = runCatching {
-                    fetch("recap_sessions", "analyze_pattern", JSONObject().put("view", "sessions").put("start", start.toString()).put("end", end.toString()))
-                }.getOrNull()
-                val sleep = runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull()
-                val pmc = runCatching { fetch("pmc", "get_pmc_status") }.getOrNull()
-                val old = runCatching { fetch("recap_week_ago", "get_analytics_summary", JSONObject().put("start", start.minusWeeks(52).toString())
-                    .put("end", start.minusWeeks(52).plusDays(6).toString())) }.getOrNull()
-                recapOf(summary, sessions, sleep, pmc, start).let { r ->
-                    Compare.yearAgo(summary, old)?.let { y -> r.copy(pages = r.pages + Compare.page(y, start.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()))) } ?: r
+                coroutineScope {
+                    val summary = async { fetch(key, "get_analytics_summary", JSONObject().put("start", wk.toString()).put("end", end.toString())) }
+                    val sessions = async { runCatching { fetch(if (isLatest) "recap_sessions" else "recap_sessions_$wk", "analyze_pattern",
+                        JSONObject().put("view", "sessions").put("start", wk.toString()).put("end", end.toString())) }.getOrNull() }
+                    val ctx = async { runCatching { fetch("recap_ctx_$wk", "get_analytics_summary", JSONObject().put("start", wk.minusWeeks(11).toString())
+                        .put("end", end.toString()).put("include", JSONArray().put("volume").put("zones"))) }.getOrNull() }
+                    val daily = async { runCatching { fetch("recap_daily_$wk", "get_daily_metrics", JSONObject().put("start", wk.toString()).put("end", end.toString())) }.getOrNull() }
+                    val sleep = async { if (isLatest) runCatching { fetch("sleep_8", "get_sleep", JSONObject().put("days", 8)) }.getOrNull() else null }
+                    val pmc = async { if (isLatest) runCatching { fetch("pmc", "get_pmc_status") }.getOrNull() else null }
+                    val next = async { if (isLatest) runCatching { fetch("recap_next", "get_planned_workouts", JSONObject().put("start_date", end.plusDays(1).toString())
+                        .put("end_date", end.plusDays(7).toString())) }.getOrNull() else null }
+                    val old = async { runCatching { fetch("recap_week_ago_$wk", "get_analytics_summary", JSONObject().put("start", wk.minusWeeks(52).toString())
+                        .put("end", wk.minusWeeks(52).plusDays(6).toString())) }.getOrNull() }
+                    val s = summary.await()
+                    recapOf(s, sessions.await(), sleep.await(), if (isLatest) pmc.await() else pmcOfWeek(s), wk, ctx.await(), daily.await(), next.await(), old.await())
                 }.also {
                     if (it.pages.isEmpty()) throw McpException(t("Für diese Woche gibt es noch keine Daten.", "There is no data for this week yet."))
                 }
             }.onSuccess { _recap.value = Load.Ok(it) }
-                .onFailure { e -> val c = _recap.value; _recap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
+                .onFailure { e -> val c = _recap.value; _recap.value = if (c is Load.Ok && c.value.start == wk) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
+        }
+    }
+
+    private val _recapArchive = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    /** Die letzten 12 Wochen (weekly_volume) fürs Archiv. */
+    val recapArchive: StateFlow<Load<JSONObject>> = _recapArchive
+
+    fun loadRecapArchive(force: Boolean = false) {
+        val wk = WeekRecap.weekStart(java.time.LocalDate.now())
+        loadCached(_recapArchive, "recap_ctx_$wk", force) {
+            fetch("recap_ctx_$wk", "get_analytics_summary", JSONObject().put("start", wk.minusWeeks(11).toString())
+                .put("end", wk.plusDays(6).toString()).put("include", JSONArray().put("volume").put("zones")))
+        }
+    }
+
+    private val _monthRecap = MutableStateFlow<Load<List<RecapPage>>>(Load.Idle)
+    val monthRecap: StateFlow<Load<List<RecapPage>>> = _monthRecap
+    private val _monthShown = MutableStateFlow<java.time.YearMonth?>(null)
+    val monthShown: StateFlow<java.time.YearMonth?> = _monthShown
+
+    fun loadMonthRecap(month: java.time.YearMonth, force: Boolean = false) {
+        if (!force && _monthShown.value == month && _monthRecap.value is Load.Ok) return
+        _monthShown.value = month
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            val end = minOf(month.atEndOfMonth(), today)
+            val prev = month.minusMonths(1)
+            val c = cached("month_$month")?.first
+            _monthRecap.value = if (c != null) Load.Ok(WeekStory.monthPages(c, cached("month_$prev")?.first, month), refreshing = true) else Load.Loading
+            runCatching {
+                coroutineScope {
+                    val s = async { fetch("month_$month", "get_analytics_summary", JSONObject().put("start", month.atDay(1).toString()).put("end", end.toString())) }
+                    val p = async { runCatching { fetch("month_$prev", "get_analytics_summary", JSONObject().put("start", prev.atDay(1).toString()).put("end", prev.atEndOfMonth().toString())) }.getOrNull() }
+                    WeekStory.monthPages(s.await(), p.await(), month)
+                }.also { if (it.isEmpty()) throw McpException(t("Für diesen Monat gibt es noch keine Daten.", "There is no data for this month yet.")) }
+            }.onSuccess { if (_monthShown.value == month) _monthRecap.value = Load.Ok(it) }
+                .onFailure { e -> if (_monthShown.value == month) { val cur = _monthRecap.value; _monthRecap.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e)) } }
         }
     }
 
