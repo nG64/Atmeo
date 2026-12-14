@@ -15,6 +15,10 @@ data class Message(
     val rate: Pair<String?, String>? = null,
     /** Favorit, der direkt aus der Benachrichtigung eingetragen werden kann (Eiweiß-Erinnerung). */
     val food: health.athletedata.app.Nutrition.Favorite? = null,
+    /** Großes Vorschaubild (z. B. die Wochenkarte). */
+    val image: android.graphics.Bitmap? = null,
+    /** Ziel der Aktion „Teilen“ (z. B. "recap_share"); null = keine. */
+    val shareOpen: String? = null,
 )
 
 object Channels {
@@ -223,14 +227,17 @@ object NotificationPlanner {
             listOfNotNull(t("${first.big} h Training · ${first.text}", "${first.big} h of training · ${first.text}"), km?.let { "${it.big} km · ${it.text}" }).joinToString("\n"), open = "year")
     }
 
-    fun recap(pages: List<health.athletedata.app.RecapPage>): Message? {
+    fun recap(pages: List<health.athletedata.app.RecapPage>, image: android.graphics.Bitmap? = null): Message? {
         val first = pages.firstOrNull() ?: return null
         val more = listOfNotNull(
+            first.delta,
             pages.firstOrNull { it.key == "highlight" }?.let { "${it.text.substringBefore(t(" am ", " on "))}: ${it.big} ${it.unit}" },
             pages.firstOrNull { it.key == "plan" }?.let { t("Plan zu ${it.big} % erfüllt", "Plan ${it.big} % completed") },
+            pages.firstOrNull { it.key == "badges" }?.lines?.firstOrNull()?.let { "★ ${it.second}" },
         )
         return Message(Channels.HIGHLIGHTS, 6000, t("📊 Dein Wochenrückblick", "📊 Your weekly recap"),
-            (listOf(t("${first.big} h Training · ${first.text}", "${first.big} h training · ${first.text}")) + more).joinToString("\n"), open = "recap")
+            (listOf(t("${first.big} h Training · ${first.text}", "${first.big} h training · ${first.text}")) + more).joinToString("\n"), open = "recap",
+            image = image, shareOpen = "recap_share")
     }
 
     fun milestone(m: health.athletedata.app.Milestone) =

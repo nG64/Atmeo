@@ -71,7 +71,8 @@ class DelightTest {
 
     @Test fun recapPages() {
         val pages = WeekRecap.pages(json("training.json"), json("sleep.json"), json("pmc.json"), LocalDate.parse("2026-11-16"))
-        assertEquals(listOf("Deine Woche · 16.11. – 22.11.", "Sportarten", "Highlight", "Plan", "Fitness"), pages.map { it.kicker }.filter { it != "Schlaf" })
+        assertEquals(listOf("week", "sports", "intensity", "highlight", "plan", "fitness", "badges"), pages.map { it.key }.filter { it != "sleep" })
+        assertEquals("Deine Woche · 16.11. – 22.11.", pages[0].kicker)
         assertEquals("22:36", pages[0].big)
         assertEquals("152,7", pages.first { it.kicker == "Highlight" }.big)
         assertEquals("75", pages.first { it.kicker == "Plan" }.big)

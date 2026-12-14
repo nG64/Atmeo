@@ -203,8 +203,18 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val summary = call("recap_week", "get_analytics_summary",
                 JSONObject().put("start", start.toString()).put("end", start.plusDays(6).toString()))
             if (summary != null) {
-                val pages = health.athletedata.app.WeekRecap.pages(summary, call("sleep_8", "get_sleep", JSONObject().put("days", 8)), call("pmc", "get_pmc_status"), start)
-                NotificationPlanner.recap(pages)?.let { Notifier.show(applicationContext, it) }
+                val end = start.plusDays(6)
+                val sleep = call("sleep_8", "get_sleep", JSONObject().put("days", 8))
+                val pmc = call("pmc", "get_pmc_status")
+                val ctx = call("recap_ctx_$start", "get_analytics_summary", JSONObject().put("start", start.minusWeeks(11).toString())
+                    .put("end", end.toString()).put("include", org.json.JSONArray().put("volume").put("zones")))
+                val sessions = call("recap_sessions", "analyze_pattern", JSONObject().put("view", "sessions").put("start", start.toString()).put("end", end.toString()))
+                val pages = health.athletedata.app.WeekRecap.pages(summary, sleep, pmc, start, ctx, sessions)
+                val image = runCatching {
+                    health.athletedata.app.WeekShareBuilder.build(summary, sessions, sleep, pmc, start, ctx = ctx)
+                        ?.let { health.athletedata.app.Share.weekBanner(applicationContext, it) }
+                }.getOrNull()
+                NotificationPlanner.recap(pages, image)?.let { Notifier.show(applicationContext, it) }
                 prefs.edit().putString("n_last_recap", today).apply()
             }
         }

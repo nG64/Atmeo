@@ -339,7 +339,7 @@ class ScreenshotTest {
         saveBitmap("33_teilen_woche_dashboard", Share.week(ctx, w, WeekStyle.DASHBOARD))
         saveBitmap("33b_teilen_woche_poster", Share.week(ctx, w, WeekStyle.POSTER))
         saveBitmap("33c_teilen_woche_kompakt", Share.week(ctx, w, WeekStyle.COMPACT))
-        saveBitmap("33d_teilen_karte", Share.page(ctx, recapPages().first { it.kicker == "Schlaf" }, w))
+        saveBitmap("33d_teilen_karte", Share.page(ctx, recapPages().first { it.key == "sleep" }, w))
     }
 
     @Test fun shareOverlays() {

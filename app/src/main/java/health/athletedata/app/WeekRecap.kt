@@ -6,8 +6,11 @@ import java.util.Locale
 
 /** Wochenrückblick als Folge von Story-Karten. */
 data class RecapPage(val kicker: String, val big: String, val unit: String, val text: String, val lines: List<Pair<String, String>> = emptyList(), val color: Long,
-    /** Stabiler Schlüssel (week, sports, highlight, plan, sleep, fitness) – unabhängig von der Sprache. */
-    val key: String = "")
+    /** Stabiler Schlüssel (week, days, sports, intensity, highlight, plan, sleep, fitness, badges, yearago, outlook) – unabhängig von der Sprache. */
+    val key: String = "",
+    /** Vergleich, z. B. „+2:10 h zur Vorwoche“; [deltaGood] färbt ihn grün oder orange (null = neutral). */
+    val delta: String? = null, val deltaGood: Boolean? = null,
+    val chart: RecapChart? = null)
 
 object WeekRecap {
     private fun JSONObject?.d(k: String) = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
@@ -22,14 +25,43 @@ object WeekRecap {
         return if (today.dayOfWeek == java.time.DayOfWeek.SUNDAY) monday else monday.minusWeeks(1)
     }
 
-    fun pages(summary: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: LocalDate): List<RecapPage> {
+    /**
+     * [ctx] = Zusammenfassung der letzten ~12 Wochen bis Ende dieser Woche (Vergleiche, Abzeichen),
+     * [sessions] = Einheitenliste der Woche, [daily] = get_daily_metrics der Woche, [next] = Plan der Folgewoche.
+     */
+    fun pages(
+        summary: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: LocalDate,
+        ctx: JSONObject? = null, sessions: JSONObject? = null, daily: JSONObject? = null, next: JSONObject? = null,
+        raceName: String? = null, raceDate: LocalDate? = null, today: LocalDate = LocalDate.now(), monthMode: Boolean = false,
+    ): List<RecapPage> {
         val t = summary?.optJSONObject("range_totals") ?: return emptyList()
         val end = start.plusDays(6)
         val range = "${start.dayOfMonth}.${start.monthValue}. – ${end.dayOfMonth}.${end.monthValue}."
         val pages = mutableListOf<RecapPage>()
         val hours = t.d("hours") ?: 0.0
+        val prev = WeekStory.prevHours(ctx, start)
+        val avg4 = WeekStory.avg4(ctx, start)
+        val hist = WeekStory.weeks(ctx).filter { it.first <= start }.takeLast(8)
         pages += RecapPage(t("Deine Woche · $range", "Your week · $range"), hm(hours), "h",
-            t("${t.optInt("sessions")} Einheiten · Belastung ${t.optInt("load")}", "${t.optInt("sessions")} sessions · load ${t.optInt("load")}"), color = 0xFF1ED67A, key = "week")
+            t("${t.optInt("sessions")} Einheiten · Belastung ${t.optInt("load")}", "${t.optInt("sessions")} sessions · load ${t.optInt("load")}"),
+            listOfNotNull(avg4?.let { t("Ø der 4 Wochen davor", "Avg of the 4 weeks before") to hm(it) + " h" }),
+            color = 0xFF1ED67A, key = "week",
+            delta = WeekStory.deltaText(ctx, start, hours), deltaGood = prev?.let { hours >= it },
+            chart = hist.takeIf { it.size >= 3 && it.last().first == start }?.let { h ->
+                RecapChart.Bars(h.map { "${it.first.dayOfMonth}.${it.first.monthValue}." }, h.map { it.second })
+            })
+
+        val days = WeekStory.days(sessions, start)
+        val active = WeekStory.activeDays(days)
+        if (!monthMode && sessions != null && active > 0) {
+            val longestDay = days.maxBy { it.second.values.sum() }
+            pages += RecapPage(t("Tag für Tag", "Day by day"), "$active", t("von 7 Tagen aktiv", "of 7 days active"), when {
+                active == 7 -> t("Jeden Tag in Bewegung – stark!", "Moving every single day – strong!")
+                active <= 2 -> t("Wenige Tage, dafür gezielt.", "Few days, but focused.")
+                else -> t("Am meisten los war am ${longestDay.first}.", "${longestDay.first} was your biggest day.")
+            }, listOf(t("Längster Tag", "Biggest day") to "${longestDay.first} · ${hm(longestDay.second.values.sum() / 60)} h"), 0xFF3D8BFF, key = "days",
+                chart = RecapChart.Days(days))
+        }
 
         val by = t.optJSONObject("by_sport")
         val dist = t.optJSONObject("by_sport_distance_display")
@@ -39,6 +71,8 @@ object WeekRecap {
             }.toList()
             pages += RecapPage(t("Sportarten", "Sports"), lines.size.toString(), if (lines.size == 1) t("Sportart", "Sport") else t("Sportarten", "Sports"), t("So hast du deine Zeit verteilt.", "How you spent your time."), lines, 0xFF3D8BFF, key = "sports")
         }
+
+        if (!monthMode) WeekStory.intensityPage(summary, ctx)?.let { pages += it }
 
         val best = summary.optJSONObject("daily_records")?.optJSONObject("by_sport")
         val highlight = listOf("ride" to "Längste Radfahrt", "run" to "Längster Lauf", "swim" to "Längstes Schwimmen").mapNotNull { (k, l0) ->
@@ -52,8 +86,10 @@ object WeekRecap {
             val (lbl, km, date) = highlight.first
             val d = runCatching { LocalDate.parse(date) }.getOrNull()
             val (hlBig, hlUnit) = if (highlightSport == "swim") Units.bigUnit(km, "swim") else f1(km).removeSuffix(",0").removeSuffix(".0") to "km"
+            val since = if (monthMode) null else WeekStory.badges(summary, ctx, null, start).firstOrNull { it.startsWith(lbl) }
             pages += RecapPage("Highlight", hlBig, hlUnit,
-                lbl + (d?.let { t(" am ${weekday(it)}", " on ${weekday(it)}") } ?: ""), color = 0xFFFFC53D, key = "highlight")
+                lbl + (d?.let { if (monthMode) t(" am ${it.dayOfMonth}.${it.monthValue}.", " on ${it.dayOfMonth}/${it.monthValue}") else t(" am ${weekday(it)}", " on ${weekday(it)}") } ?: ""),
+                color = 0xFFFFC53D, key = "highlight", delta = since?.let { "★ $it" }, deltaGood = since?.let { true })
         }
 
         summary.optJSONObject("plan_adherence")?.takeIf { it.optInt("planned_graded") > 0 }?.let { a ->
@@ -62,17 +98,36 @@ object WeekRecap {
                 pct >= 90 -> t("Fast alles umgesetzt – top!", "Almost everything done – great!")
                 pct >= 70 -> t("Solide Woche, ein paar Einheiten sind ausgefallen.", "Solid week, a few sessions were missed.")
                 else -> t("Diese Woche lief anders als geplant – passiert.", "This week didn't go to plan – it happens.")
-            }, listOf(t("Erledigt", "Done") to t("${a.optInt("completed")} von ${a.optInt("planned_graded")}", "${a.optInt("completed")} of ${a.optInt("planned_graded")}")), 0xFFFF8A3D, key = "plan")
+            }, listOfNotNull(t("Erledigt", "Done") to t("${a.optInt("completed")} von ${a.optInt("planned_graded")}", "${a.optInt("completed")} of ${a.optInt("planned_graded")}"),
+                a.optJSONObject("key_sessions")?.takeIf { it.optInt("completed") + it.optInt("missed") > 0 }?.let { k ->
+                    t("Schlüsseleinheiten", "Key sessions") to t("${k.optInt("completed")} von ${k.optInt("completed") + k.optInt("missed")}", "${k.optInt("completed")} of ${k.optInt("completed") + k.optInt("missed")}")
+                }), 0xFFFF8A3D, key = "plan")
         }
 
         val nights = sleep?.optJSONArray("nights")?.let { arr -> arr.objects() }.orEmpty()
             .filter { n -> runCatching { LocalDate.parse(n.optString("date")) }.getOrNull()?.let { !it.isBefore(start) && !it.isAfter(end) } == true }
-        if (nights.isNotEmpty()) {
+        val rec = WeekStory.recovery(daily, start)
+        if (nights.isNotEmpty() || rec != null) {
             fun avg(k: String) = nights.mapNotNull { it.d(k) }.takeIf { it.isNotEmpty() }?.average()
-            val asleep = avg("asleep_min")
-            pages += RecapPage(t("Schlaf", "Sleep"), asleep?.let { hm(it / 60) } ?: "–", t("h pro Nacht", "h per night"), t("Durchschnitt aus ${nights.size} Nächten", "Average of ${nights.size} nights"),
-                listOfNotNull(avg("score")?.let { t("Schlaf-Score", "Sleep score") to "${Math.round(it)} %" }, avg("hrv_ms")?.let { "HRV" to "${Math.round(it)} ms" },
-                    avg("resting_hr")?.let { t("Ruhepuls", "Resting HR") to "${Math.round(it)}" }), 0xFF9D92FF, key = "sleep")
+            val asleep = avg("asleep_min") ?: daily?.optJSONArray("rows").objects().filter { r -> r.optString("date").let { it >= start.toString() && it <= end.toString() } }
+                .mapNotNull { it.d("sleepDurationMin") }.takeIf { it.isNotEmpty() }?.average()
+            val hrv = avg("hrv_ms") ?: rec?.hrvAvg
+            val rhr = avg("resting_hr") ?: rec?.rhrAvg
+            val dHrv = hrv?.let { h -> rec?.hrvBase?.let { Math.round(h - it).toInt() } }
+            val n = nights.size.takeIf { it > 0 } ?: rec?.hrv?.count { it != null } ?: 0
+            pages += RecapPage(t("Schlaf & Erholung", "Sleep & recovery"), asleep?.let { hm(it / 60) } ?: hrv?.let { "${Math.round(it)}" } ?: "–",
+                if (asleep != null) t("h pro Nacht", "h per night") else "ms HRV",
+                when {
+                    dHrv != null && dHrv >= 3 -> t("HRV über deinem Schnitt – dein Körper steckt das Training gut weg.", "HRV above your average – your body is handling the training well.")
+                    dHrv != null && dHrv <= -5 -> t("HRV unter deinem Schnitt – gönn dir etwas mehr Ruhe.", "HRV below your average – allow yourself a bit more rest.")
+                    else -> t("Durchschnitt aus $n Nächten", "Average of $n nights")
+                },
+                listOfNotNull(avg("score")?.let { t("Schlaf-Score", "Sleep score") to "${Math.round(it)} %" }, hrv?.let { "HRV" to "${Math.round(it)} ms" },
+                    rhr?.let { r -> t("Ruhepuls", "Resting HR") to "${Math.round(r)}" + (rec?.rhrBase?.let { b -> Math.round(r - b).toInt().let { d -> " (" + (if (d > 0) "+" else if (d < 0) "−" else "±") + kotlin.math.abs(d) + ")" } } ?: "") }),
+                0xFF9D92FF, key = "sleep",
+                delta = dHrv?.let { t("HRV ${if (it >= 0) "+" else "−"}${kotlin.math.abs(it)} ms zum 60-Tage-Schnitt", "HRV ${if (it >= 0) "+" else "−"}${kotlin.math.abs(it)} ms vs 60-day avg") },
+                deltaGood = dHrv?.let { it >= -2 },
+                chart = rec?.takeIf { r -> r.hrv.count { it != null } >= 3 }?.let { RecapChart.Line(it.hrv, WeekStory.dayNames, it.hrvBase) })
         }
 
         pmc?.d("ctl")?.let { ctl ->
@@ -82,7 +137,13 @@ object WeekRecap {
                 ramp > 0.3 -> t("Steigend (+${f1(ramp)} pro Woche) – du wirst fitter.", "Rising (+${f1(ramp)} per week) – you're getting fitter.")
                 ramp < -0.3 -> t("Leicht fallend (${f1(ramp)} pro Woche) – Erholung zahlt sich aus.", "Slightly falling (${f1(ramp)} per week) – recovery pays off.")
                 else -> t("Stabil – gute Basis für die nächste Woche.", "Stable – a good base for next week.")
-            }, listOfNotNull(pmc.d("tsb")?.let { "Form" to (if (it > 0) "+" else "") + Math.round(it) }), 0xFF3FC1E8, key = "fitness")
+            }, listOfNotNull(pmc.d("tsb")?.let { "Form" to (if (it > 0) "+" else "") + Math.round(it) }), 0xFF3FC1E8, key = "fitness",
+                delta = ramp?.let { t("${if (it >= 0) "+" else "−"}${f1(kotlin.math.abs(it))} zur Vorwoche", "${if (it >= 0) "+" else "−"}${f1(kotlin.math.abs(it))} vs last week") }, deltaGood = ramp?.let { it >= -0.3 },
+                chart = rec?.ctl?.takeIf { c -> c.count { it != null } >= 3 }?.let { RecapChart.Line(it, WeekStory.dayNames, color = 0xFF3FC1E8) })
+        }
+        if (!monthMode) {
+            WeekStory.badgesPage(WeekStory.badges(summary, ctx, sessions, start))?.let { pages += it }
+            WeekStory.outlookPage(next, raceName, raceDate, start.plusWeeks(1), today)?.let { pages += it }
         }
         return pages
     }
@@ -106,6 +167,10 @@ data class WeekShare(
     val sleepAvgMin: Double?,
     val ctl: Double?, val ramp: Double?,
     val raceName: String?, val daysToRace: Long?,
+    /** Auszeichnungen (ohne Emoji), z. B. „Meiste Stunden seit 8 Wochen“. */
+    val badges: List<String> = emptyList(),
+    /** Vergleich zur Vorwoche, z. B. „+2:10 h zur Vorwoche“. */
+    val delta: String? = null,
 ) {
     val motto: String get() = when {
         hours >= 10 -> t("VOLLGAS-\nWOCHE.", "FULL-GAS\nWEEK.")
@@ -136,7 +201,7 @@ object WeekShareBuilder {
 
     fun build(
         summary: JSONObject?, sessions: JSONObject?, sleep: JSONObject?, pmc: JSONObject?, start: LocalDate,
-        raceName: String? = null, raceDate: LocalDate? = null,
+        raceName: String? = null, raceDate: LocalDate? = null, ctx: JSONObject? = null,
     ): WeekShare? {
         val t = summary?.optJSONObject("range_totals") ?: return null
         val end = start.plusDays(6)
@@ -174,6 +239,8 @@ object WeekShareBuilder {
             sleepAvgMin = sleepAvg,
             ctl = pmc?.optDouble("ctl")?.takeIf { !it.isNaN() }, ramp = pmc?.optDouble("ramp_rate")?.takeIf { !it.isNaN() },
             raceName = raceName, daysToRace = raceDate?.let { java.time.temporal.ChronoUnit.DAYS.between(today, it) }?.takeIf { it >= 0 },
+            badges = WeekStory.badges(summary, ctx, sessions, start),
+            delta = WeekStory.deltaText(ctx, start, t.optDouble("hours").takeIf { !it.isNaN() } ?: 0.0),
         )
     }
 }

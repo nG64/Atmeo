@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,6 +82,9 @@ import kotlinx.coroutines.withContext
 /** Was im Teilen-Studio gerade gewählt ist. */
 data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, val badges: List<String>)
 
+/** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Poster“). */
+class StudioCard(val title: String, val sub: String = "", val render: (Context, ShareSel) -> Bitmap)
+
 /** Inhalt für das Teilen-Studio (Einheit, Woche, Rennergebnis, Countdown). */
 class ShareContent(
     /** Schlüssel, unter dem die gewählten Werte gemerkt werden (z. B. Sportart). */
@@ -93,11 +97,21 @@ class ShareContent(
     val badges: List<String> = emptyList(),
     /** Wie viele Werte die Karte zeigt (Overlays zeigen immer höchstens 3). */
     val cardStats: Int = 6,
-    /** Deckende Karte; null = nur durchsichtige Stile. */
+    /** Deckende Karte; null = nur durchsichtige Stile (oder [cards]). */
     val card: ((Context, ShareSel) -> Bitmap)?,
-    val overlay: (ShareSel) -> OverlayData,
+    /** Durchsichtige Stile; null = keine. */
+    val overlay: ((ShareSel) -> OverlayData)?,
     val caption: (ShareSel) -> String,
-)
+    /** Mehrere deckende Karten zum Durchwischen (ersetzt [card]). */
+    val cards: List<StudioCard> = emptyList(),
+    /** Alle Seiten auf einmal (Karussell); null = kein „Als Serie teilen“. */
+    val series: ((Context, ShareSel) -> List<Bitmap>)? = null,
+) {
+    val allCards: List<StudioCard> get() = cards.ifEmpty { card?.let { listOf(StudioCard(OverlayStyle.CARD.title, OverlayStyle.CARD.sub, it)) }.orEmpty() }
+}
+
+/** Ein Platz zum Durchwischen im Studio: eine Karte oder ein durchsichtiger Stil. */
+private data class Slot(val title: String, val sub: String, val card: StudioCard?, val style: OverlayStyle)
 
 private fun scaled(b: Bitmap, w: Int): ImageBitmap = Bitmap.createScaledBitmap(b, w, (b.height.toLong() * w / b.width).toInt().coerceAtLeast(1), true).asImageBitmap()
 
@@ -135,10 +149,14 @@ fun ShareStudio(
     val ctx = LocalContext.current
     val prefs = remember { appPrefs(ctx) }
     val scope = rememberCoroutineScope()
-    val styles = remember(content) { OverlayStyle.entries.filter { it.transparent || content.card != null } }
-    val start = (initialStyle ?: ShareStudio.lastStyle(prefs))?.let { styles.indexOf(it) }?.takeIf { it >= 0 } ?: 0
-    val pager = rememberPagerState(start) { styles.size }
-    val style = styles[pager.currentPage]
+    val slots = remember(content) {
+        content.allCards.map { Slot(it.title, it.sub, it, OverlayStyle.CARD) } +
+            (if (content.overlay != null) OverlayStyle.entries.filter { it.transparent }.map { Slot(it.title, it.sub, null, it) } else emptyList())
+    }
+    val start = (initialStyle ?: (if (content.cards.isEmpty()) ShareStudio.lastStyle(prefs) else null))?.let { st -> slots.indexOfFirst { it.style == st } }?.takeIf { it >= 0 } ?: 0
+    val pager = rememberPagerState(start) { slots.size }
+    val slot = slots[pager.currentPage.coerceIn(0, slots.lastIndex)]
+    val style = slot.style
     var format by remember { mutableStateOf(previewFormat) }
     var photo by remember { mutableStateOf(previewPhoto) }
     val places = remember { mutableStateMapOf<OverlayStyle, Placement>() }
@@ -155,20 +173,38 @@ fun ShareStudio(
     var busy by remember { mutableStateOf(false) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
-    fun base(c: Context, s: OverlayStyle): Bitmap =
-        if (s == OverlayStyle.CARD) content.card!!(c, sel.copy(stats = sel.stats.take(content.cardStats)))
-        else Share.overlay(c, content.overlay(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull()), s, dark)
-    fun render(c: Context, s: OverlayStyle): Bitmap = ShareStudio.compose(base(c, s), s.transparent, format, if (s.transparent) photo else null, place(s))
+    fun base(c: Context, sl: Slot): Bitmap =
+        sl.card?.render?.invoke(c, sel.copy(stats = sel.stats.take(content.cardStats)))
+            ?: Share.overlay(c, content.overlay!!(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull()), sl.style, dark)
+    fun render(c: Context, sl: Slot): Bitmap = ShareStudio.compose(base(c, sl), sl.style.transparent, format, if (sl.style.transparent) photo else null, place(sl.style))
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { scope.launch { photo = withContext(Dispatchers.IO) { ShareStudio.loadPhoto(ctx, it) } ?: photo } }
+    }
+
+    fun shareSeries() {
+        val series = content.series ?: return
+        if (busy) return
+        busy = true
+        scope.launch {
+            val list = withContext(Dispatchers.Default) {
+                runCatching { series(ctx, sel).map { ShareStudio.compose(it, false, format, null, place(OverlayStyle.CARD)) } }.getOrNull()
+            }
+            busy = false
+            if (list.isNullOrEmpty()) { android.widget.Toast.makeText(ctx, t("Bilder konnten nicht erstellt werden", "Couldn't create the images"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
+            if (copyCaption && caption.isNotBlank()) {
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
+            }
+            runCatching { Share.shareMany(ctx, list, if (copyCaption) caption else null) }
+            onDismiss()
+        }
     }
 
     fun finish(save: Boolean) {
         if (busy) return
         busy = true
         scope.launch {
-            val bmp = withContext(Dispatchers.Default) { runCatching { render(ctx, style) }.getOrNull() }
+            val bmp = withContext(Dispatchers.Default) { runCatching { render(ctx, slot) }.getOrNull() }
             busy = false
             if (bmp == null) { android.widget.Toast.makeText(ctx, t("Bild konnte nicht erstellt werden", "Couldn't create the image"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
             ShareStudio.saveLastStyle(prefs, style)
@@ -199,27 +235,30 @@ fun ShareStudio(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             // Vorschau: Stile zum Durchwischen (mit Foto stattdessen Overlay verschieben)
             HorizontalPager(pager, Modifier.fillMaxWidth().height(400.dp), contentPadding = PaddingValues(horizontal = 56.dp),
-                pageSpacing = 14.dp, userScrollEnabled = photo == null) { i ->
-                val s = styles[i]
+                pageSpacing = 14.dp, userScrollEnabled = photo == null || !style.transparent) { i ->
+                val sl = slots[i]; val s = sl.style
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    StudioPreview(s, format, if (s.transparent) photo else null, place(s), listOf(sel, dark, format, extraKey, captionEdited == null),
-                        { c -> base(c, s) }, { c -> render(c, s) }) { places[s] = it }
+                    StudioPreview(s, format, if (s.transparent) photo else null, place(s), listOf(sel, dark, format, extraKey, captionEdited == null, i),
+                        { c -> base(c, sl) }, { c -> render(c, sl) }) { places[s] = it }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                styles.forEachIndexed { i, s ->
+            val few = slots.size <= 4
+            Row(Modifier.fillMaxWidth().then(if (few) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                slots.forEachIndexed { i, s ->
                     val on = i == pager.currentPage
                     Text(s.title, color = if (on) OnText else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) RecGreen else CardBg2)
-                            .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp))
+                        modifier = Modifier.then(if (few) Modifier.weight(1f) else Modifier).clip(RoundedCornerShape(10.dp)).background(if (on) RecGreen else CardBg2)
+                            .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = if (few) 0.dp else 14.dp))
                 }
             }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(when {
                     photo != null && style.transparent -> t("Overlay mit einem Finger verschieben, mit zwei Fingern vergrößern.", "Drag the overlay with one finger, pinch to resize.")
                     photo != null -> t("Die Karte hat ihren eigenen Hintergrund – für dein Foto Overlay, Leiste oder Sticker wählen.", "The card has its own background – choose overlay, bar or sticker for your photo.")
-                    style.transparent -> style.sub + t(" · durchsichtig – Foto wählen oder später in Instagram & Co. darüberlegen.", " · transparent – pick a photo or place it over one later in Instagram & co.")
+                    style.transparent -> slot.sub + t(" · durchsichtig – Foto wählen oder später in Instagram & Co. darüberlegen.", " · transparent – pick a photo or place it over one later in Instagram & co.")
+                    slot.sub.isNotBlank() && content.cards.isNotEmpty() -> slot.sub + t(" · zum Durchwischen der Stile links oder rechts wischen.", " · swipe left or right to switch styles.")
                     else -> t("Zum Durchwischen der Stile links oder rechts wischen.", "Swipe left or right to switch styles.")
                 }, color = TextSecondary, fontSize = 12.sp)
 
@@ -285,8 +324,13 @@ fun ShareStudio(
             }
         }
         Row(Modifier.fillMaxWidth().background(CardBg).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (Share.canSave) androidx.compose.material3.OutlinedButton(onClick = { finish(true) }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text(t("Speichern", "Save"), color = TextPrimary)
+            if (Share.canSave) androidx.compose.material3.OutlinedButton(onClick = { finish(true) }, enabled = !busy, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(t("Speichern", "Save"), color = TextPrimary, maxLines = 1)
+            }
+            if (content.series != null) androidx.compose.material3.OutlinedButton(onClick = { shareSeries() }, enabled = !busy, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(t("Als Serie", "As series"), color = TextPrimary, maxLines = 1)
             }
             androidx.compose.material3.Button(onClick = { finish(false) }, enabled = !busy, modifier = Modifier.weight(1f),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {

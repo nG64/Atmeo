@@ -339,11 +339,37 @@ class Demo(
 
     private fun summary(args: JSONObject): String {
         val start = args.optString("start")
+        val s = runCatching { LocalDate.parse(start) }.getOrNull()
+        val e = runCatching { LocalDate.parse(args.optString("end")) }.getOrNull()
+        if (s != null && e != null && args.has("include") && ChronoUnit.DAYS.between(s, e) in 60..120) return recapContext(s, e).toString()
         return when {
             start.endsWith("-01-01") && args.optString("end").endsWith("-06-30") -> file("year_older.json")
             start.endsWith("-01-01") -> file("year.json")
             else -> file("training.json")
         }
+    }
+
+    /** 12 Wochen Umfang für Vergleiche und Archiv im Wochenrückblick (Wochen beginnen am Montag). */
+    private fun recapContext(start: LocalDate, end: LocalDate): JSONObject {
+        val base = obj("training.json")
+        val hours = listOf(9.4, 11.1, 8.2, 12.6, 6.3, 13.2, 10.8, 14.1, 12.0, 8.9, 15.5, base.getJSONObject("range_totals").optDouble("hours", 12.0))
+        val first = start.with(java.time.DayOfWeek.MONDAY)
+        val n = (ChronoUnit.WEEKS.between(first, end) + 1).toInt().coerceIn(1, hours.size)
+        val weeks = JSONArray()
+        hours.takeLast(n).forEachIndexed { i, h ->
+            weeks.put(JSONObject().put("week", first.plusWeeks(i.toLong()).toString()).put("hours", h).put("load", (h * 52).toInt())
+                .put("sessions", (h / 1.4).toInt()).put("days_covered", 7).put("is_partial_week", false))
+        }
+        val last = first.plusWeeks(n - 1L)
+        // Längste Radfahrt fällt in die letzte Woche – zeigt das Abzeichen „Längste Radfahrt seit 12 Wochen“.
+        val rec = JSONObject().put("by_sport", JSONObject()
+            .put("ride", JSONObject().put("best_day", JSONObject().put("date", last.plusDays(5).toString()).put("distance_display", "152.7km")))
+            .put("run", JSONObject().put("best_day", JSONObject().put("date", first.plusWeeks(3).plusDays(6).toString()).put("distance_display", "21.1km"))))
+        return JSONObject().put("period", "$first to $end").put("range_totals", JSONObject().put("hours", hours.takeLast(n).sum()))
+            .put("weekly_volume", weeks).put("daily_records", rec)
+            .put("hr_zones", JSONObject().put("total_hours", 60).put("zones", JSONObject()
+                .put("z1", JSONObject().put("hours", 9.0)).put("z2", JSONObject().put("hours", 36.0)).put("z3", JSONObject().put("hours", 11.0))
+                .put("z4", JSONObject().put("hours", 3.4)).put("z5", JSONObject().put("hours", 0.6))))
     }
 
     private fun weights(): JSONObject {

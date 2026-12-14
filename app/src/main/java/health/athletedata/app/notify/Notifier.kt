@@ -58,10 +58,16 @@ object Notifier {
             .setColor(0xFF1ED67A.toInt())
             .setContentTitle(m.title)
             .setContentText(m.text.lineSequence().first())
-            .setStyle(NotificationCompat.BigTextStyle().bigText(m.text))
+            .setStyle(m.image?.let { NotificationCompat.BigPictureStyle().bigPicture(it).setSummaryText(m.text.lineSequence().first()) }
+                ?: NotificationCompat.BigTextStyle().bigText(m.text))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .apply {
+                m.shareOpen?.let { target ->
+                    val si = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        .putExtra(MainActivity.EXTRA_OPEN, target)
+                    addAction(0, t("Teilen", "Share"), PendingIntent.getActivity(ctx, m.id + 1, si, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
                 // Mit App-Sperre: auf dem Sperrbildschirm nur „atmeo – neue Nachricht“, keine Gesundheitswerte.
                 if (health.athletedata.app.AppLock.enabled(ctx)) {
                     setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
