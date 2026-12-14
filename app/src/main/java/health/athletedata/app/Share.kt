@@ -33,6 +33,8 @@ data class ActivityShare(
     val route: List<RouteShape.Point>? = null,
     /** Start-Punkt und Zielflagge zeichnen (aus, wenn Start und Ziel ausgeblendet sind, wirkt trotzdem gut). */
     val routeMarkers: Boolean = true,
+    /** Auszeichnungen, z. B. „Längste Radfahrt seit 4 Wochen“ (ohne Emoji). */
+    val badges: List<String> = emptyList(),
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -61,6 +63,8 @@ data class OverlayData(
     val accent: Int,
     val route: List<RouteShape.Point>? = null,
     val routeMarkers: Boolean = true,
+    /** Eine Auszeichnung als Plakette, z. B. „Längste Radfahrt seit 4 Wochen“. */
+    val badge: String? = null,
 ) {
     companion object {
         /** Die wichtigsten drei Werte einer Einheit. */
@@ -68,7 +72,7 @@ data class OverlayData(
             kicker = a.kicker, title = a.title, big = a.big, unit = a.unit,
             bigLabel = when (a.unit) { "km", "m" -> t("Distanz", "Distance"); "h", "min" -> t("Zeit", "Time"); else -> "" },
             stats = a.stats.take(3), accent = Share.sportColors[a.sport] ?: 0xFF1ED67A.toInt(),
-            route = a.route, routeMarkers = a.routeMarkers,
+            route = a.route, routeMarkers = a.routeMarkers, badge = a.badges.firstOrNull(),
         )
 
         fun of(w: WeekShare) = OverlayData(
@@ -201,6 +205,19 @@ object Share {
             }
             c.drawPath(pulse, p)
             p.style = Paint.Style.FILL
+        }
+
+        /** Plakette (abgerundet) mit Text; [x] links bzw. Mitte bei [center]; gibt die Breite zurück. */
+        fun pill(s: String, x: Float, top: Float, size: Float, fill: Int, fg: Int, center: Boolean = false, maxW: Float = 0f): Float {
+            val padX = size * 0.7f; val h = size * 1.9f
+            var tw = measure(s, size, semi); if (maxW > 0) tw = tw.coerceAtMost(maxW - 2 * padX)
+            val w = tw + 2 * padX
+            val l = if (center) x - w / 2 else x
+            val sh = shadow; shadow = 0
+            round(l, top, l + w, top + h, fill)
+            text(s, l + padX, top + h / 2 + size * 0.36f, size, fg, semi, maxW = tw + 1f)
+            shadow = sh
+            return w
         }
 
         fun radial(cx: Float, cy: Float, r: Float, color: Int) {
@@ -674,6 +691,15 @@ object Share {
         g.text("atmeo", r, 184f, 44f, GREY, align = Paint.Align.RIGHT)
         var y = 280f
         wrap(a.title, g, 62f, r - l).take(2).forEach { g.text(it, l, y, 62f, WHITE, g.semi); y += 72f }
+        if (a.badges.isNotEmpty()) {
+            var bx = l
+            a.badges.take(2).forEach { b ->
+                val w = g.measure(b, 34f, g.semi) + 48f
+                if (bx > l && bx + w > r) return@forEach
+                bx += g.pill("★ $b", bx, y - 24f, 34f, (accent and 0x00FFFFFF) or 0x33000000, accent, maxW = r - l) + 16f
+            }
+            y += 70f
+        }
         val bw = g.text(a.big, l - 8f, y + 280f, 340f)
         val uw = g.text(a.unit, l + bw + 16f, y + 270f, 96f, accent)
         // Streckenverlauf rechts neben der großen Zahl
@@ -778,7 +804,8 @@ object Share {
         val hasRoute = (d.route?.size ?: 0) >= 2
         val rows = listOf(d.bigLabel.ifBlank { " " } to (d.big + " " + d.unit).trim()) + d.stats
         val block = 90f + (if (hasRoute) 420f else 0f) + rows.size * 230f + 150f
-        var y = (H - block) / 2f
+        var y = (H - block - (if (d.badge != null) 100f else 0f)) / 2f
+        d.badge?.let { g.pill("★ $it", cx, y, 34f, if (dark) 0x33000000 else (d.accent and 0x00FFFFFF) or 0xCC000000.toInt(), if (dark) fg else 0xFF06080B.toInt(), center = true, maxW = W - 160f); y += 100f }
         g.text(d.kicker, cx, y + 40f, 32f, if (dark) fg else d.accent, g.semi, 0.14f, Paint.Align.CENTER, maxW = W - 120f)
         y += 90f
         if (hasRoute) { drawRoute(g, d.route!!, cx - 260f, y, cx + 260f, y + 360f, if (dark) fg else d.accent, d.routeMarkers); y += 420f }
@@ -813,6 +840,7 @@ object Share {
         var y = bigBase - 250f
         d.title?.let { g.text(it, l, y, 56f, fg, g.semi, maxW = r - l); y -= 70f }
         g.text(d.kicker, l, y, 32f, lab, g.semi, 0.12f, maxW = r - l)
+        d.badge?.let { g.pill("★ $it", l, y - 110f, 34f, if (dark) 0x33000000 else (d.accent and 0x00FFFFFF) or 0xCC000000.toInt(), if (dark) fg else 0xFF06080B.toInt(), maxW = r - l) }
         overlayBrand(g, l, H - 70f, dark, center = false)
         return bmp
     }
@@ -820,7 +848,7 @@ object Share {
     /** Kleine Karte mit halbdurchsichtigem dunklem Glas – auf jedem Foto lesbar. Nur so groß wie nötig. */
     private fun overlaySticker(ctx: Context, d: OverlayData): Bitmap {
         val w = 1000; val hasRoute = (d.route?.size ?: 0) >= 2
-        val h = 560
+        val h = if (d.badge != null) 650 else 560
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(bmp); val g = Pen(ctx, c)
         if (glassStyle) {
             // Getöntes Glas mit Glanz und Lichtkante – das Foto dahinter bleibt sichtbar, die Schrift lesbar
@@ -844,6 +872,7 @@ object Share {
             g.text(k.uppercase(), x, 410f, 26f, GREY, g.semi, 0.12f, maxW = colW - 16f)
             g.text(v, x, 488f, 66f, maxW = colW - 16f)
         }
+        d.badge?.let { g.pill("★ $it", l, 540f, 32f, (d.accent and 0x00FFFFFF) or 0x40000000, d.accent, maxW = r - l) }
         return bmp
     }
 
@@ -865,6 +894,104 @@ object Share {
         return lines
     }
 
+    /** true, wenn das Bild durchsichtige Stellen hat (Overlay) – dann PNG, sonst JPEG. Prüft ein grobes Raster. */
+    fun hasAlpha(b: Bitmap): Boolean {
+        if (!b.hasAlpha()) return false
+        val step = (minOf(b.width, b.height) / 40).coerceAtLeast(1)
+        var y = 0
+        while (y < b.height) { var x = 0; while (x < b.width) { if ((b.getPixel(x, y) ushr 24) < 250) return true; x += step }; y += step }
+        return false
+    }
+
+    // ---------- Rennergebnis und Countdown ----------
+
+    /** Karte mit offiziellem Ergebnis: Endzeit, Platzierungen und Splits. */
+    fun raceResult(ctx: Context, r: Analysis.RaceResult, event: String, year: Int): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        val accent = 0xFFFFC53D.toInt()
+        if (glassStyle) startGlass(g, bmp, accent) else c.drawColor(0xFF06080B.toInt())
+        val l = 76f; val rr = W - 76f
+        g.text(t("OFFIZIELLES ERGEBNIS · $year", "OFFICIAL RESULT · $year"), l, 184f, 36f, accent, g.semi, 0.12f, maxW = rr - l - 260f)
+        g.logo(rr - 180f, 134f, 64f)
+        g.text("atmeo", rr, 184f, 44f, GREY, align = Paint.Align.RIGHT)
+        var y = 290f
+        wrap(event, g, 72f, rr - l).take(2).forEach { g.text(it, l, y, 72f, WHITE, g.semi); y += 84f }
+        g.text(r.name, l, y, 44f, GREY, g.semi, maxW = rr - l); y += 40f
+        val fin = r.finish ?: "–"
+        g.text(fin, l - 8f, y + 300f, (300f * (rr - l) / g.measure(fin, 300f)).coerceAtMost(300f))
+        y += 360f
+        if (r.placement.isNotEmpty()) {
+            var x = l
+            r.placement.take(3).forEach { (k, v) ->
+                x += g.pill("${Analysis.placementLabel(k)} $v.", x, y, 40f, 0x22FFFFFF, WHITE) + 18f
+            }
+            y += 130f
+        }
+        val legs = r.splits.take(7)
+        if (legs.isNotEmpty()) {
+            g.tile(l, y, rr, y + 70f + legs.size * 96f)
+            legs.forEachIndexed { i, sp ->
+                val ly = y + 96f + i * 96f
+                g.text(Analysis.splitLabel(sp.name), l + 40f, ly, 46f, WHITE, g.semi)
+                val main = sp.name.lowercase() in setOf("swim", "bike", "run")
+                g.text(sp.time, rr - 200f, ly, 56f, if (main) WHITE else GREY, align = Paint.Align.RIGHT)
+                sp.pos?.let { g.text("#$it", rr - 40f, ly, 38f, accent, g.semi, align = Paint.Align.RIGHT) }
+            }
+        }
+        g.text(t("Offizielle Zeitnahme · geteilt mit atmeo", "Official timing · shared with atmeo"), l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
+        return bmp
+    }
+
+    fun raceResultOverlay(r: Analysis.RaceResult, event: String, year: Int, stats: List<Pair<String, String>>) = OverlayData(
+        kicker = "$event · $year".uppercase(), title = r.name, big = r.finish ?: "–", unit = "", bigLabel = t("Endzeit", "Finish"),
+        stats = stats, accent = 0xFFFFC53D.toInt(),
+    )
+
+    /** Countdown bis zum Zielrennen mit Fitness-Verlauf. */
+    fun countdownCard(ctx: Context, race: String, date: java.time.LocalDate, days: Long, stats: List<Pair<String, String>>, ctl: List<Double>): Bitmap {
+        val (bmp, c) = canvas(); val g = Pen(ctx, c)
+        val accent = GREEN
+        if (glassStyle) startGlass(g, bmp, accent) else c.drawColor(0xFF06080B.toInt())
+        val l = 76f; val r = W - 76f
+        g.text(t("COUNTDOWN", "COUNTDOWN"), l, 184f, 36f, accent, g.semi, 0.12f)
+        g.logo(r - 180f, 134f, 64f)
+        g.text("atmeo", r, 184f, 44f, GREY, align = Paint.Align.RIGHT)
+        var y = 330f
+        val bw = g.text(days.toString(), l - 10f, y + 360f, 460f)
+        g.text(if (days == 1L) t("Tag", "day") else t("Tage", "days"), l + bw + 20f, y + 350f, 110f, accent)
+        y += 470f
+        wrap(t("bis $race", "to $race"), g, 72f, r - l).take(2).forEach { g.text(it, l, y, 72f, WHITE, g.semi); y += 84f }
+        g.text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", I18n.locale)), l, y, 44f, GREY, g.semi); y += 70f
+        if (ctl.size >= 2) {
+            g.tile(l, y, r, y + 380f)
+            g.text(t("FITNESS (CTL)", "FITNESS (CTL)"), l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+            val lo = ctl.min(); val hi = ctl.max().coerceAtLeast(lo + 1)
+            val top = y + 100f; val bot = y + 340f; val left = l + 36f; val right = r - 36f
+            val path = Path()
+            ctl.forEachIndexed { i, v ->
+                val px = left + (right - left) * i / (ctl.size - 1); val py = (bot - (bot - top) * (v - lo) / (hi - lo)).toFloat()
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            val p = g.p; p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = 8f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+            p.color = accent; g.c.drawPath(path, p); p.style = Paint.Style.FILL
+            y += 410f
+        }
+        val colW = (r - l - 40f) / 3
+        stats.take(3).forEachIndexed { i, (lab, v) ->
+            val x = l + i * (colW + 20f)
+            g.tile(x, y, x + colW, y + 170f)
+            g.text(lab.uppercase(), x + 30f, y + 56f, 28f, GREY, g.semi, 0.1f, maxW = colW - 44f)
+            g.text(v, x + 30f, y + 136f, 66f, maxW = colW - 44f)
+        }
+        g.text(t("Mein Weg zum Rennen · atmeo", "My road to race day · atmeo"), l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
+        return bmp
+    }
+
+    fun countdownOverlay(race: String, date: java.time.LocalDate, days: Long, stats: List<Pair<String, String>>) = OverlayData(
+        kicker = t("COUNTDOWN · ", "COUNTDOWN · ") + race.uppercase(), title = race, big = days.toString(),
+        unit = if (days == 1L) t("Tag", "day") else t("Tage", "days"), bigLabel = t("bis zum Rennen", "to race day"), stats = stats, accent = GREEN,
+    )
+
     /** Galerie-Speichern geht ohne Berechtigung erst ab Android 10. */
     val canSave: Boolean get() = android.os.Build.VERSION.SDK_INT >= 29
 
@@ -872,28 +999,32 @@ object Share {
     fun saveToGallery(ctx: Context, bmp: Bitmap): Boolean {
         if (!canSave) return false
         val r = ctx.contentResolver
+        val jpg = !hasAlpha(bmp)
         val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "atmeo-${System.currentTimeMillis()}.png")
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "atmeo-${System.currentTimeMillis()}." + if (jpg) "jpg" else "png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, if (jpg) "image/jpeg" else "image/png")
             put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/atmeo")
             put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
         return runCatching {
-            r.openOutputStream(uri)!!.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            r.openOutputStream(uri)!!.use { if (jpg) bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) else bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             r.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             true
         }.getOrElse { r.delete(uri, null, null); false }
     }
 
     /** Speichert das Bild und öffnet den Android-Teilen-Dialog. */
-    fun share(ctx: Context, bmp: Bitmap) {
+    fun share(ctx: Context, bmp: Bitmap, text: String? = null) {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-        val f = File(dir, "atmeo.png")
-        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val jpg = !hasAlpha(bmp)
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, if (jpg) "atmeo.jpg" else "atmeo.png")
+        f.outputStream().use { if (jpg) bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) else bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f)
-        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+        val send = Intent(Intent.ACTION_SEND).setType(if (jpg) "image/jpeg" else "image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
+            .apply { text?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_TEXT, it) } }
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

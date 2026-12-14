@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -238,6 +240,17 @@ fun SeasonContent(
     ) {
         reports.forEach { RaceReportCard(it) }
         SeasonCard(s) {}
+        val daysLeft = ChronoUnit.DAYS.between(today, s.raceDate)
+        if (daysLeft >= 0) {
+            val sharingState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var sharing by sharingState
+            androidx.compose.material3.OutlinedButton(onClick = { sharing = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Share, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(t("Countdown teilen", "Share countdown"), color = TextPrimary)
+            }
+            if (sharing) ShareStudioDialog(androidx.compose.runtime.remember(s) { countdownShareContent(s, today) }, onDismiss = { sharing = false })
+        }
         DarkCard(padding = 14.dp) {
             Caps(t("Trainingsbogen", "Training arc"), Modifier.padding(start = 4.dp), info = Info.ARC)
             Spacer(Modifier.height(10.dp))
@@ -428,5 +441,24 @@ private fun ArcChart(s: Season, today: LocalDate) {
         }
         drawLine(Track, Offset(left, bottom), Offset(left + w, bottom), strokeWidth = 2f)
     }
+}
+
+/** Inhalt des Teilen-Studios für den Countdown zum Zielrennen. */
+fun countdownShareContent(s: Season, today: LocalDate): ShareContent {
+    val days = ChronoUnit.DAYS.between(today, s.raceDate)
+    val phase = s.phases.firstOrNull { !today.isBefore(it.start) && !today.isAfter(it.end) }
+    val stats = buildList {
+        s.currentCtl?.let { add(t("Fitness", "Fitness") to it.fmt()) }
+        add(t("Ziel-Fitness", "Target fitness") to s.targetCtl.fmt())
+        phase?.let { add(t("Phase", "Phase") to it.phase.title) }
+        add(t("Wochen", "Weeks") to ((days + 6) / 7).toString())
+    }
+    val ctl = s.history.mapNotNull { it.ctl }.takeLast(120)
+    return ShareContent(
+        key = "countdown", dialogTitle = t("Countdown teilen", "Share countdown"), title = null, stats = stats, cardStats = 3,
+        card = { c, sel -> health.athletedata.app.Share.countdownCard(c, s.raceName, s.raceDate, days, sel.stats, ctl) },
+        overlay = { sel -> health.athletedata.app.Share.countdownOverlay(s.raceName, s.raceDate, days, sel.stats) },
+        caption = { sel -> health.athletedata.app.ShareStudio.captionCountdown(s.raceName, days, sel.stats) },
+    )
 }
 

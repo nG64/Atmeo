@@ -283,6 +283,45 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.AnalysisCards(JSONObject().put("intensity", o)) }
     }
 
+    /** Neutrales „Foto“ für Vorschaubilder: Himmel, Sonne, Hügel. */
+    private fun fakePhoto(): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(1200, 1600, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 1600f, intArrayOf(0xFF2B4C7E.toInt(), 0xFFE58C5A.toInt(), 0xFFF4C27A.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 1200f, 1600f, p); p.shader = null
+        p.color = 0xFFFFE2A8.toInt(); c.drawCircle(820f, 900f, 120f, p)
+        p.color = 0xFF3A4A3F.toInt(); c.drawPath(android.graphics.Path().apply { moveTo(0f, 1150f); cubicTo(300f, 950f, 600f, 1250f, 1200f, 1050f); lineTo(1200f, 1600f); lineTo(0f, 1600f); close() }, p)
+        p.color = 0xFF1F2A24.toInt(); c.drawPath(android.graphics.Path().apply { moveTo(0f, 1350f); cubicTo(400f, 1250f, 800f, 1450f, 1200f, 1300f); lineTo(1200f, 1600f); lineTo(0f, 1600f); close() }, p)
+        return b
+    }
+
+    private val demoBadges = listOf("Längste Radfahrt seit 4 Wochen: 152,7 km", "12 min schneller als vor einem Jahr")
+
+    @Test fun studioActivity() = shot("120a_teilen_studio") {
+        val c = health.athletedata.app.ui.activityShareContent(json("ride_detail.json"), RouteShapeTest.loop(), badges = demoBadges, triathlete = true)
+        health.athletedata.app.ui.ShareStudio(c, OverlayStyle.CARD)
+    }
+
+    @Test fun studioPhoto() = shot("120b_teilen_studio_foto") {
+        val c = health.athletedata.app.ui.activityShareContent(json("ride_detail.json"), RouteShapeTest.loop(), badges = demoBadges, triathlete = true)
+        health.athletedata.app.ui.ShareStudio(c, OverlayStyle.STICKER, previewPhoto = fakePhoto(), previewFormat = ShareFormat.FEED)
+    }
+
+    @Test fun shareNewCards() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val a = health.athletedata.app.ui.activityShareCard(json("ride_detail.json")).copy(route = RouteShape.trim(RouteShapeTest.loop()), badges = demoBadges)
+        saveBitmap("121a_karte_abzeichen", Share.activity(ctx, a))
+        val photoFeed = ShareStudio.compose(Share.overlay(ctx, OverlayData.of(a), OverlayStyle.STICKER), true, ShareFormat.FEED, fakePhoto(), Placement.default(OverlayStyle.STICKER, ShareFormat.FEED))
+        saveBitmap("121b_foto_sticker_feed", photoFeed)
+        saveBitmap("121c_foto_overlay_story", ShareStudio.compose(Share.overlay(ctx, OverlayData.of(a), OverlayStyle.STACK), true, ShareFormat.STORY, fakePhoto(), Placement(0.5f, 0.42f, 0.7f)))
+        saveBitmap("121d_karte_quadrat", ShareStudio.compose(Share.activity(ctx, a), false, ShareFormat.SQUARE, null, Placement(0.5f, 0.5f, 1f)))
+        val text = Demo({ res(it) }).respond("race_results_lookup", JSONObject().put("athlete_name", "Alex Muster"))
+        val r = Analysis.results(text).first()
+        saveBitmap("121e_karte_rennergebnis", Share.raceResult(ctx, r, "IRONMAN Musterstadt", 2026))
+        saveBitmap("121f_karte_countdown", Share.countdownCard(ctx, "Langdistanz Musterstadt", java.time.LocalDate.now().plusDays(87), 87,
+            listOf("Fitness" to "58", "Ziel-Fitness" to "85", "Phase" to "Grundlage"), (0 until 90).map { 30 + it * 0.3 + kotlin.math.sin(it / 5.0) * 3 }))
+    }
+
     @Test fun updateBanner() = shot("86_update_hinweis") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(vertical = 40.dp)) {
             listOf(UpdateState.Available(65), UpdateState.Downloading(62), UpdateState.Ready, UpdateState.Rejected("3.31.4", notNewer = true)).forEach {

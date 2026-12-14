@@ -169,6 +169,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     var showRecap by rememberSaveable { mutableStateOf(false) }
     var showYear by rememberSaveable { mutableStateOf(false) }
     var showTools by rememberSaveable { mutableStateOf(false) }
+    val shareCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(openRequest) {
         if (openRequest == "recap") { showRecap = true; tab = 0; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
@@ -178,7 +179,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
         if (openRequest == "nutrition") { tab = 2; onOpened() }
         // Neue Einheit → Details der Einheit; offene geplante Einheit → deren Details
-        if (openRequest?.startsWith("share:") == true) { tab = 0; vm.autoShare.value = OverlayStyle.STICKER; vm.todayNav.value = openRequest.removePrefix("share:") + "|"; onOpened() }
+        if (openRequest?.startsWith("share:") == true) { tab = 0; vm.autoShare.value = health.athletedata.app.ShareStudio.lastStyle(health.athletedata.app.appPrefs(shareCtx)) ?: OverlayStyle.STICKER; vm.todayNav.value = openRequest.removePrefix("share:") + "|"; onOpened() }
         if (openRequest?.startsWith("activity:") == true) { tab = 0; vm.todayNav.value = openRequest.removePrefix("activity:") + "|"; onOpened() }
         if (openRequest?.startsWith("plansession:") == true) { tab = 0; vm.todayNav.value = "plan:" + openRequest.removePrefix("plansession:"); onOpened() }
         if (openRequest == "progress") { tab = 4; onOpened() }

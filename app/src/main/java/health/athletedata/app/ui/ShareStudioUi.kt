@@ -1,0 +1,361 @@
+package health.athletedata.app.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import health.athletedata.app.OverlayData
+import health.athletedata.app.OverlayStyle
+import health.athletedata.app.Placement
+import health.athletedata.app.Share
+import health.athletedata.app.ShareFormat
+import health.athletedata.app.ShareStudio
+import health.athletedata.app.appPrefs
+import health.athletedata.app.t
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Was im Teilen-Studio gerade gewählt ist. */
+data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, val badges: List<String>)
+
+/** Inhalt für das Teilen-Studio (Einheit, Woche, Rennergebnis, Countdown). */
+class ShareContent(
+    /** Schlüssel, unter dem die gewählten Werte gemerkt werden (z. B. Sportart). */
+    val key: String,
+    val dialogTitle: String,
+    /** Bearbeitbarer Titel; null = kein Titel. */
+    val title: String?,
+    /** Alle verfügbaren Werte (Name → Wert). */
+    val stats: List<Pair<String, String>>,
+    val badges: List<String> = emptyList(),
+    /** Wie viele Werte die Karte zeigt (Overlays zeigen immer höchstens 3). */
+    val cardStats: Int = 6,
+    /** Deckende Karte; null = nur durchsichtige Stile. */
+    val card: ((Context, ShareSel) -> Bitmap)?,
+    val overlay: (ShareSel) -> OverlayData,
+    val caption: (ShareSel) -> String,
+)
+
+private fun scaled(b: Bitmap, w: Int): ImageBitmap = Bitmap.createScaledBitmap(b, w, (b.height.toLong() * w / b.width).toInt().coerceAtLeast(1), true).asImageBitmap()
+
+/**
+ * Teilen-Studio im Vollbild: Stil wischen, Format, eigenes Foto (Overlay verschieben und mit zwei Fingern vergrößern),
+ * Werte und Titel wählen, Abzeichen, Bildtext zum Kopieren.
+ * [extra] erscheint unter den Einstellungen (z. B. Strecke); [extraKey] löst eine neue Vorschau aus.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ShareStudioDialog(
+    content: ShareContent,
+    initialStyle: OverlayStyle? = null,
+    extraKey: Any? = null,
+    onDismiss: () -> Unit,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ShareStudio(content, initialStyle, extraKey, onDismiss, extra)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ShareStudio(
+    content: ShareContent,
+    initialStyle: OverlayStyle? = null,
+    extraKey: Any? = null,
+    onDismiss: () -> Unit = {},
+    extra: @Composable ColumnScope.() -> Unit = {},
+    /** Nur für Vorschaubilder: Foto vorgeben. */
+    previewPhoto: Bitmap? = null,
+    previewFormat: ShareFormat = ShareFormat.STORY,
+) {
+    val ctx = LocalContext.current
+    val prefs = remember { appPrefs(ctx) }
+    val scope = rememberCoroutineScope()
+    val styles = remember(content) { OverlayStyle.entries.filter { it.transparent || content.card != null } }
+    val start = (initialStyle ?: ShareStudio.lastStyle(prefs))?.let { styles.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+    val pager = rememberPagerState(start) { styles.size }
+    val style = styles[pager.currentPage]
+    var format by remember { mutableStateOf(previewFormat) }
+    var photo by remember { mutableStateOf(previewPhoto) }
+    val places = remember { mutableStateMapOf<OverlayStyle, Placement>() }
+    var dark by remember { mutableStateOf(false) }
+    var title by remember(content) { mutableStateOf(content.title.orEmpty()) }
+    val chosen = remember(content) {
+        mutableStateListOf<String>().apply { addAll(ShareStudio.pick(content.stats, ShareStudio.savedStats(prefs, content.key), content.cardStats)) }
+    }
+    val badgeOn = remember(content) { mutableStateListOf<String>().apply { addAll(content.badges) } }
+    val sel = ShareSel(content.title?.let { title.ifBlank { it } }, chosen.mapNotNull { l -> content.stats.firstOrNull { it.first == l } }, content.badges.filter { it in badgeOn })
+    var captionEdited by remember(content) { mutableStateOf<String?>(null) }
+    val caption = captionEdited ?: content.caption(sel.copy(stats = sel.stats.take(3)))
+    var copyCaption by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
+    fun base(c: Context, s: OverlayStyle): Bitmap =
+        if (s == OverlayStyle.CARD) content.card!!(c, sel.copy(stats = sel.stats.take(content.cardStats)))
+        else Share.overlay(c, content.overlay(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull()), s, dark)
+    fun render(c: Context, s: OverlayStyle): Bitmap = ShareStudio.compose(base(c, s), s.transparent, format, if (s.transparent) photo else null, place(s))
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { scope.launch { photo = withContext(Dispatchers.IO) { ShareStudio.loadPhoto(ctx, it) } ?: photo } }
+    }
+
+    fun finish(save: Boolean) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val bmp = withContext(Dispatchers.Default) { runCatching { render(ctx, style) }.getOrNull() }
+            busy = false
+            if (bmp == null) { android.widget.Toast.makeText(ctx, t("Bild konnte nicht erstellt werden", "Couldn't create the image"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
+            ShareStudio.saveLastStyle(prefs, style)
+            if (copyCaption && caption.isNotBlank()) {
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
+            }
+            if (save) {
+                val ok = withContext(Dispatchers.IO) { runCatching { Share.saveToGallery(ctx, bmp) }.getOrDefault(false) }
+                android.widget.Toast.makeText(ctx, when {
+                    !ok -> t("Speichern fehlgeschlagen", "Saving failed")
+                    copyCaption -> t("Gespeichert (Bilder/atmeo) · Bildtext kopiert", "Saved (Pictures/atmeo) · caption copied")
+                    else -> t("In der Galerie gespeichert (Bilder/atmeo)", "Saved to gallery (Pictures/atmeo)")
+                }, android.widget.Toast.LENGTH_SHORT).show()
+                if (ok) onDismiss()
+            } else {
+                if (copyCaption) android.widget.Toast.makeText(ctx, t("Bildtext kopiert – beim Posten einfügen", "Caption copied – paste it when posting"), android.widget.Toast.LENGTH_SHORT).show()
+                runCatching { Share.share(ctx, bmp, if (copyCaption) caption else null) }
+                onDismiss()
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
+            Text(content.dialogTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            // Vorschau: Stile zum Durchwischen (mit Foto stattdessen Overlay verschieben)
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(400.dp), contentPadding = PaddingValues(horizontal = 56.dp),
+                pageSpacing = 14.dp, userScrollEnabled = photo == null) { i ->
+                val s = styles[i]
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    StudioPreview(s, format, if (s.transparent) photo else null, place(s), listOf(sel, dark, format, extraKey, captionEdited == null),
+                        { c -> base(c, s) }, { c -> render(c, s) }) { places[s] = it }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                styles.forEachIndexed { i, s ->
+                    val on = i == pager.currentPage
+                    Text(s.title, color = if (on) OnText else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) RecGreen else CardBg2)
+                            .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp))
+                }
+            }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(when {
+                    photo != null && style.transparent -> t("Overlay mit einem Finger verschieben, mit zwei Fingern vergrößern.", "Drag the overlay with one finger, pinch to resize.")
+                    photo != null -> t("Die Karte hat ihren eigenen Hintergrund – für dein Foto Overlay, Leiste oder Sticker wählen.", "The card has its own background – choose overlay, bar or sticker for your photo.")
+                    style.transparent -> style.sub + t(" · durchsichtig – Foto wählen oder später in Instagram & Co. darüberlegen.", " · transparent – pick a photo or place it over one later in Instagram & co.")
+                    else -> t("Zum Durchwischen der Stile links oder rechts wischen.", "Swipe left or right to switch styles.")
+                }, color = TextSecondary, fontSize = 12.sp)
+
+                StudioCaps(t("Format", "Format"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShareFormat.entries.forEach { f -> StudioChip(f.title, format == f) { format = f; places.clear() } }
+                }
+                StudioCaps(t("Foto", "Photo"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioChip(if (photo == null) t("Foto wählen", "Pick photo") else t("Anderes Foto", "Other photo"), false) {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                    if (photo != null) StudioChip(t("Foto entfernen", "Remove photo"), false) { photo = null; places.clear() }
+                    if (photo != null && style.transparent) StudioChip(t("Zurücksetzen", "Reset"), false) { places.remove(style) }
+                }
+                if (style.transparent && style != OverlayStyle.STICKER) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Dunkle Schrift", "Dark text"), color = TextPrimary, fontSize = 14.sp)
+                        Text(t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), color = TextSecondary, fontSize = 11.5.sp)
+                    }
+                    androidx.compose.material3.Switch(dark, { dark = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
+                }
+
+                if (content.stats.size > 1) {
+                    StudioCaps(t("Werte", "Values"))
+                    Text(t("Antippen zum Auswählen – die Reihenfolge zählt. Overlays zeigen die ersten 3.", "Tap to choose – order matters. Overlays show the first 3."),
+                        color = TextSecondary, fontSize = 11.5.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        content.stats.forEach { (l, v) ->
+                            val idx = chosen.indexOf(l)
+                            StudioChip((if (idx >= 0) "${idx + 1} · " else "") + "$l $v", idx >= 0) {
+                                if (idx >= 0) { if (chosen.size > 1) chosen.remove(l) } else if (chosen.size < content.cardStats) chosen.add(l)
+                                ShareStudio.saveStats(prefs, content.key, chosen.toList())
+                            }
+                        }
+                    }
+                }
+                if (content.title != null) {
+                    StudioCaps(t("Titel", "Title"))
+                    OutlinedTextField(title, { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
+                }
+                if (content.badges.isNotEmpty()) {
+                    StudioCaps(t("Auszeichnung", "Badge"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        content.badges.forEach { b -> StudioChip("★ $b", b in badgeOn) { if (b in badgeOn) badgeOn.remove(b) else badgeOn.add(b) } }
+                    }
+                }
+                extra()
+
+                StudioCaps(t("Bildtext", "Caption"))
+                OutlinedTextField(caption, { captionEdited = it }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Beim Teilen und Speichern kopieren", "Copy when sharing or saving"), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(copyCaption, { copyCaption = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
+                }
+                if (captionEdited != null) TextButton(onClick = { captionEdited = null }, contentPadding = PaddingValues(0.dp)) {
+                    Text(t("Vorschlag wiederherstellen", "Restore suggestion"), color = TextSecondary, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(CardBg).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (Share.canSave) androidx.compose.material3.OutlinedButton(onClick = { finish(true) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Text(t("Speichern", "Save"), color = TextPrimary)
+            }
+            androidx.compose.material3.Button(onClick = { finish(false) }, enabled = !busy, modifier = Modifier.weight(1f),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {
+                Text(if (busy) "…" else t("Teilen", "Share"), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioCaps(s: String) = Caps(s, Modifier.padding(top = 10.dp))
+
+@Composable
+private fun StudioChip(label: String, on: Boolean, onClick: () -> Unit) = FilterChip(
+    selected = on, onClick = onClick, label = { Text(label, maxLines = 1) },
+    colors = FilterChipDefaults.filterChipColors(containerColor = CardBg2, labelColor = TextPrimary, selectedContainerColor = TextPrimary, selectedLabelColor = OnText),
+    border = null,
+)
+
+/**
+ * Vorschau einer Seite. Durchsichtige Stile mit eigener Lage (Foto oder anderes Format) werden in Ebenen gezeigt –
+ * Foto unten, Overlay darüber –, damit Verschieben und Zoomen flüssig bleiben.
+ */
+@Composable
+private fun StudioPreview(
+    style: OverlayStyle, format: ShareFormat, photo: Bitmap?, place: Placement, key: Any,
+    base: (Context) -> Bitmap, full: (Context) -> Bitmap, onPlace: (Placement) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val layered = style.transparent && (photo != null || format != ShareFormat.STORY)
+    var img by remember { mutableStateOf<ImageBitmap?>(null) }
+    var aspect by remember { mutableStateOf(1f) }
+    LaunchedEffect(key, style, layered) {
+        img = null
+        img = withContext(Dispatchers.Default) {
+            runCatching {
+                if (layered) {
+                    val b = base(ctx); val r = ShareStudio.opaqueBounds(b)
+                    val cut = Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height())
+                    aspect = r.width().toFloat() / r.height()
+                    scaled(cut, 600.coerceAtMost(cut.width))
+                } else scaled(full(ctx), 420)
+            }.getOrNull()
+        }
+    }
+    val photoImg = remember(photo) { photo?.let { scaled(it, 900.coerceAtMost(it.width)) } }
+    val current = rememberUpdatedPlace(place)
+    BoxWithConstraints(Modifier.fillMaxHeight().aspectRatio(format.ratio).clip(RoundedCornerShape(14.dp)).background(CardBg2)
+        .then(if (style.transparent && photo == null) Modifier.checker() else Modifier)
+        .then(if (layered && photo != null) Modifier.pointerInput(format) {
+            detectTransformGestures { _, pan, zoom, _ ->
+                val p = current.value
+                onPlace(Placement((p.cx + pan.x / size.width).coerceIn(0f, 1f), (p.cy + pan.y / size.height).coerceIn(0f, 1f), (p.width * zoom).coerceIn(0.2f, 1.4f)))
+            }
+        } else Modifier)) {
+        val w = maxWidth; val h = maxHeight
+        if (layered) {
+            photoImg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            img?.let {
+                val fp = ShareStudio.fit(place, aspect, format)
+                val ow = w * fp.width; val oh = ow / aspect
+                Image(it, t("Vorschau", "Preview"), Modifier.offset(w * fp.cx - ow / 2, h * fp.cy - oh / 2).size(ow, oh))
+            } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingBar(Modifier.fillMaxWidth(0.4f)) }
+        } else {
+            img?.let { Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingBar(Modifier.fillMaxWidth(0.4f)) }
+        }
+    }
+}
+
+@Composable
+private fun rememberUpdatedPlace(p: Placement) = androidx.compose.runtime.rememberUpdatedState(p)

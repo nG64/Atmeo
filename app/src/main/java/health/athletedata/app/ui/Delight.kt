@@ -235,7 +235,7 @@ private fun RecapPageView(p: RecapPage, modifier: Modifier = Modifier) {
 fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year: health.athletedata.app.YearShare? = null, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    data class Option(val title: String, val sub: String, val transparent: Boolean = false, val render: (android.content.Context) -> android.graphics.Bitmap)
+    data class Option(val title: String, val sub: String, val transparent: Boolean = false, val style: health.athletedata.app.OverlayStyle? = null, val render: (android.content.Context) -> android.graphics.Bitmap)
     val options = buildList {
         add(Option(t("Diese Karte", "This card"), page.kicker) { Share.page(it, page, week) })
         if (week != null) health.athletedata.app.WeekStyle.entries.forEach { st ->
@@ -246,7 +246,7 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
             }) { Share.week(it, week, st) })
         }
         if (week != null) listOf(health.athletedata.app.OverlayStyle.STACK, health.athletedata.app.OverlayStyle.STICKER).forEach { st ->
-            add(Option(t("Woche · ${st.title}", "Week · ${st.title}"), t("Durchsichtig, für Foto/Video", "Transparent, for photo/video"), transparent = true) {
+            add(Option(t("Woche · ${st.title}", "Week · ${st.title}"), t("Mit Foto oder durchsichtig", "With a photo or transparent"), transparent = true, style = st) {
                 Share.overlay(it, health.athletedata.app.OverlayData.of(week), st)
             })
         }
@@ -259,18 +259,8 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
         }
     }
     var chosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Option?>(null) }
-    chosen?.let { o ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { chosen = null }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
-                Text(o.title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                SharePreview(o.title, true, Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally), o.render)
-                Spacer(Modifier.height(8.dp))
-                Text(t("Hintergrund durchsichtig – speichern und z. B. bei Instagram als Sticker über dein Foto oder Video legen.",
-                    "Transparent background – save it and place it as a sticker over your photo or video, e.g. on Instagram."), color = TextSecondary, fontSize = 12.sp)
-                ShareActions(o.render) { chosen = null; onDismiss() }
-            }
-        }
+    if (chosen != null && week != null) {
+        ShareStudioDialog(androidx.compose.runtime.remember(week) { weekShareContent(week) }, chosen!!.style, onDismiss = { chosen = null; onDismiss() })
         return
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -318,3 +308,23 @@ fun ShareChooser(page: RecapPage, week: health.athletedata.app.WeekShare?, year:
         }
     }
 }
+
+/** Inhalt des Teilen-Studios für eine Woche. */
+fun weekShareContent(w: health.athletedata.app.WeekShare): ShareContent {
+    val base = health.athletedata.app.OverlayData.of(w)
+    val stats = buildList {
+        add(t("Einheiten", "Sessions") to w.sessions.toString())
+        if (w.highlightLabel != null && w.highlightKm != null)
+            add(w.highlightLabel to (if (w.highlightSport == "swim") health.athletedata.app.Units.meters(w.highlightKm) else "${w.highlightKm.fmt(1).removeSuffix(",0").removeSuffix(".0")} km"))
+        w.planPct?.let { add(t("Plan erfüllt", "Plan done") to "$it %") }
+        w.sports.take(4).forEach { (k, h) -> add((Share.sportNames[k] ?: k) to Share.hm(h * 60) + " h") }
+        w.ctl?.let { add(t("Fitness", "Fitness") to it.fmt()) }
+    }.distinctBy { it.first }
+    return ShareContent(
+        key = "week", dialogTitle = t("Woche teilen", "Share week"), title = null, stats = stats, cardStats = 3,
+        card = { c, _ -> Share.week(c, w, health.athletedata.app.WeekStyle.DASHBOARD) },
+        overlay = { sel -> base.copy(stats = sel.stats) },
+        caption = { health.athletedata.app.ShareStudio.captionWeek(w) },
+    )
+}
+

@@ -153,7 +153,15 @@ object NotificationPlanner {
             a.load?.let { t("Last ${r(it)}", "Load ${r(it)}") },
             a.source?.let { sources[it] ?: it.replaceFirstChar { c -> c.uppercase() } },
         ).joinToString(" · ")
-        return Message(Channels.ACTIVITIES, 2000 + (a.id.hashCode() and 0xFFFF), t("Neue Einheit: ${a.name ?: sport ?: "Training"}", "New session: ${a.name ?: sport ?: "Training"}"),
+        val min = a.duration?.let { health.athletedata.app.TriEstimate.parseHms(it) }?.div(60)
+        val km = health.athletedata.app.Units.km(a.distance)
+        val id = 2000 + (a.id.hashCode() and 0xFFFF)
+        val name = a.name ?: sport ?: "Training"
+        // Lange oder weite Einheit: Tippen öffnet direkt das Teilen
+        if (health.athletedata.app.ShareStudio.worthSharing(a.sport, min, km, a.load))
+            return Message(Channels.ACTIVITIES, id, t("Starke Einheit: $name 📸", "Great session: $name 📸"),
+                text + t("\nTippen zum Teilen", "\nTap to share"), open = "share:${a.id}|${a.source.orEmpty()}", rate = a.source to a.id)
+        return Message(Channels.ACTIVITIES, id, t("Neue Einheit: $name", "New session: $name"),
             text, open = "activity:${a.id}|${a.source.orEmpty()}", rate = a.source to a.id)
     }
 
