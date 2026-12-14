@@ -2,6 +2,19 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.35.0 – Wochenrückblick neu: Story, Vergleich, Archiv und Teilen
+
+- Wochenrückblick als Story: Seiten laufen von selbst weiter, Gedrückthalten pausiert, links tippen geht zurück; Zahlen zählen hoch, Grafiken wachsen
+- Vergleich auf den Seiten: zur Vorwoche, zum Schnitt der 4 Wochen davor, HRV zum 60-Tage-Schnitt; Balken der letzten 8 Wochen
+- Neue Seiten: Tag für Tag, Locker vs. hart, Schlaf & Erholung mit HRV-Verlauf, Fitness-Verlauf, Erfolge der Woche
+- Ausblick: geplante Stunden und wichtigste Einheiten der nächsten Woche, Countdown zum Rennen
+- Archiv: die letzten 12 Wochen und 6 Monate nachträglich ansehen
+- Monatsrückblick als Story mit Vergleich zum Vormonat
+- Teilen-Studio direkt aus dem Rückblick: diese Seite, Dashboard, Poster, Kompakt und Overlays zum Durchwischen
+- Abzeichen und Vorwochen-Vergleich auf den Wochenkarten, z. B. „Meiste Stunden seit 8 Wochen“
+- Als Serie teilen: alle Seiten auf einmal, z. B. als Instagram-Karussell
+- Sonntags-Benachrichtigung mit Vorschaubild der Woche und „Teilen“-Knopf
+
 ## 3.34.0 – Was dir guttut, Daten-Check und Material You
 
 - Was dir guttut (Fortschritt): Wie deine HRV am Folgetag auf leichtere, mittlere und härtere Einheiten und auf Krafttraining reagiert – dazu spät ins Bett, lange Einheiten, Schlafdauer und Schlaf nach Wochentag
