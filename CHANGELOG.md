@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.36.0 – Rückblick: Eröffnungskarte mit Enthüllung
+
+- Neue Eröffnungskarte im Wochen- und Jahresrückblick: Die Trainingszeit leuchtet auf, zählt hoch und sprüht Funken, eine Figur jubelt
+- Platzierung der Woche unter deinen letzten 12 Wochen als Treppe (Top 10 / 25 / 50 %); im Jahr: stärkste Woche und wie viele Wochen nah dran waren
+- Kacheln mit Einheiten, aktiven Tagen bzw. Kilometern und Belastung, dazu ein Knopf „Karte teilen“
+- Ohne Animationen (Systemeinstellung) erscheint die Karte gleich fertig
+
 ## 3.35.0 – Wochenrückblick neu: Story, Vergleich, Archiv und Teilen
 
 - Wochenrückblick als Story: Seiten laufen von selbst weiter, Gedrückthalten pausiert, links tippen geht zurück; Zahlen zählen hoch, Grafiken wachsen
