@@ -527,6 +527,13 @@ fun EmptyCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Stri
 /** Laufende grüne Leiste statt drehendem Kreis – überall, wo die App lädt. */
 @Composable
 fun LoadingBar(modifier: Modifier = Modifier, color: Color = Accent, height: androidx.compose.ui.unit.Dp = 3.dp) {
+    // Ohne Animationen (Bedienungshilfen, Vorschaubilder): ruhender Balken statt endloser Bewegung
+    if (!Motion.enabled) {
+        Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50))) {
+            Box(Modifier.fillMaxWidth(0.4f).height(height).align(Alignment.Center).clip(RoundedCornerShape(50)).background(color))
+        }
+        return
+    }
     androidx.compose.material3.LinearProgressIndicator(
         color = color, trackColor = Color.Transparent,
         strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp,
