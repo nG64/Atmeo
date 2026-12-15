@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.36.2",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Teilen-Knopf wieder da",
+   "changes": [
+    "Einheit teilen: Der „Teilen“-Knopf sitzt jetzt zusätzlich oben neben dem Titel und ist damit immer sichtbar",
+    "Das Teilen-Fenster ist jetzt genau bildschirmgroß – die untere Leiste mit „Speichern“ und „Teilen“ wird auf neueren Android-Versionen nicht mehr abgeschnitten (in 3.36.1 fehlte sie noch)"
+   ],
+   "title_en": "Share button is back",
+   "changes_en": [
+    "Share activity: the “Share” button now also sits at the top next to the title, so it's always visible",
+    "The share window now fits the screen exactly – the bottom bar with “Save” and “Share” is no longer cut off on newer Android versions (it was still missing in 3.36.1)"
+   ]
+  },
+  {
    "version": "3.36.1",
    "name": "atmeo",
    "commit": null,
