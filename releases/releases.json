@@ -9,13 +9,15 @@
    "changes": [
     "Uhr nachts nicht getragen: „Heute“ zeigt jetzt „Keine Schlafdaten von letzter Nacht“, statt endlos auf die Nacht zu warten; kein Nachladen alle 15 Minuten mehr",
     "Beim Neuladen blitzen keine Werte einer älteren Nacht mehr auf; der Schlaf-Ring zeigt nur die Nacht von heute",
-    "Morgen-Hinweis mit passendem Text, wenn die Uhr Daten, aber keinen Schlaf geschickt hat"
+    "Morgen-Hinweis mit passendem Text, wenn die Uhr Daten, aber keinen Schlaf geschickt hat",
+    "Einheit teilen: Die Leiste mit „Speichern“ und „Teilen“ lag unter der Navigationsleiste und war nicht zu sehen – jetzt wieder sichtbar"
    ],
    "title_en": "Night without the watch",
    "changes_en": [
     "Watch not worn overnight: Today now says “No sleep data from last night” instead of waiting forever; no more reloading every 15 minutes",
     "Reloading no longer flashes values from an older night; the sleep ring only shows last night",
-    "Morning notice with fitting text when the watch sent data but no sleep"
+    "Morning notice with fitting text when the watch sent data but no sleep",
+    "Share activity: the bar with “Save” and “Share” sat under the navigation bar and was hidden – visible again"
    ]
   },
   {
