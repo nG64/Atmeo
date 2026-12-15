@@ -287,7 +287,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         morningRetry?.cancel()
         val today = java.time.LocalDate.now()
         val min = MorningData.retryMinutes(MorningData.state(d.readiness, d.sleep, today.toString())) ?: return
-        if (java.time.LocalTime.now().hour >= 14) return // nachmittags kommt die Nacht nicht mehr
+        if (java.time.LocalTime.now().hour >= MorningData.GIVE_UP_HOUR) return // nachmittags kommt die Nacht nicht mehr
         morningRetry = viewModelScope.launch {
             kotlinx.coroutines.delay(min * 60_000)
             if (java.time.LocalDate.now() == today) loadToday(force = true)

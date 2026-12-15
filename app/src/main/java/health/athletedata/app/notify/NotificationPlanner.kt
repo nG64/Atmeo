@@ -85,11 +85,17 @@ object NotificationPlanner {
     fun morningDecision(readiness: JSONObject?, plan: JSONObject?, today: String, extras: List<String>, minutesSinceWake: Long, hintSent: Boolean): Morning {
         val computed = readiness != null && readiness.str("as_of") == today && readiness.num("readiness_score") != null
         if (!computed) {
-            if (minutesSinceWake < 120 || hintSent) return Morning(null)
-            val lines = mutableListOf(t("Öffne kurz die App deiner Uhr, damit sie synchronisiert.", "Briefly open your watch's app so it syncs."))
+            val none = health.athletedata.app.MorningData.noNight(readiness)
+            if ((minutesSinceWake < 120 && !none) || hintSent) return Morning(null)
+            val lines = mutableListOf(
+                if (none) t("Die Uhr hat Daten geschickt, aber keinen Schlaf – heute gibt es keine Bereitschaft. Training wie geplant.",
+                    "Your watch sent data but no sleep – no readiness today. Train as planned.")
+                else t("Öffne kurz die App deiner Uhr, damit sie synchronisiert.", "Briefly open your watch's app so it syncs."))
             val todays = plannedToday(plan, today).filter { it.str("sport") != "Rest" }
             if (todays.isNotEmpty()) lines += t("Geplant: ", "Planned: ") + todays.joinToString(", ") { it.str("title") ?: t("Einheit", "Session") }
-            return Morning(Message(Channels.MORNING, 1000, t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), lines.joinToString("\n")), hint = true)
+            return Morning(Message(Channels.MORNING, 1000,
+                if (none) t("Keine Schlafdaten von letzter Nacht", "No sleep data from last night") else t("Deine Nacht ist noch nicht da", "Last night isn't here yet"),
+                lines.joinToString("\n")), hint = true)
         }
         val unscored = readiness!!.optJSONObject("adjusted_zones").str("signal_status") == "unscored"
         if (unscored && minutesSinceWake < 60) return Morning(null)
