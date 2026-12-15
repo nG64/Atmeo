@@ -35,6 +35,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
@@ -129,7 +131,7 @@ fun ShareStudioDialog(
     onDismiss: () -> Unit,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ShareStudio(content, initialStyle, extraKey, onDismiss, extra)
     }
 }
@@ -227,7 +229,9 @@ fun ShareStudio(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    // Abstand zu Status- und Navigationsleiste: Das Vollbild-Fenster reicht bis unter die Gestenleiste,
+    // sonst verschwindet die Leiste mit „Teilen“ darunter. Mit Tastatur rutscht sie darüber.
+    Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
             Text(content.dialogTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
