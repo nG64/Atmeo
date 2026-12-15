@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.36.1 – Nacht ohne Uhr
+
+- Uhr nachts nicht getragen: „Heute“ zeigt jetzt „Keine Schlafdaten von letzter Nacht“, statt endlos auf die Nacht zu warten; kein Nachladen alle 15 Minuten mehr
+- Beim Neuladen blitzen keine Werte einer älteren Nacht mehr auf; der Schlaf-Ring zeigt nur die Nacht von heute
+- Morgen-Hinweis mit passendem Text, wenn die Uhr Daten, aber keinen Schlaf geschickt hat
+
 ## 3.36.0 – Rückblick: Eröffnungskarte mit Enthüllung
 
 - Neue Eröffnungskarte im Wochen- und Jahresrückblick: Die Trainingszeit leuchtet auf, zählt hoch und sprüht Funken, eine Figur jubelt
