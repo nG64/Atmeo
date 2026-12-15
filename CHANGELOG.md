@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.36.2 – Teilen-Knopf wieder da
+
+- Einheit teilen: Der „Teilen“-Knopf sitzt jetzt zusätzlich oben neben dem Titel und ist damit immer sichtbar
+- Das Teilen-Fenster ist jetzt genau bildschirmgroß – die untere Leiste mit „Speichern“ und „Teilen“ wird auf neueren Android-Versionen nicht mehr abgeschnitten (in 3.36.1 fehlte sie noch)
+
 ## 3.36.1 – Nacht ohne Uhr
 
 - Uhr nachts nicht getragen: „Heute“ zeigt jetzt „Keine Schlafdaten von letzter Nacht“, statt endlos auf die Nacht zu warten; kein Nachladen alle 15 Minuten mehr
