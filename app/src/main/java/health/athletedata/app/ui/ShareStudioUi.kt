@@ -35,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
@@ -132,6 +133,13 @@ fun ShareStudioDialog(
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // Fenster genau bildschirmgroß: sonst wird es auf neueren Android-Versionen höher als sichtbar
+        // und die Leiste mit „Teilen“ verschwindet unten aus dem Bild.
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                ?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        }
         ShareStudio(content, initialStyle, extraKey, onDismiss, extra)
     }
 }
@@ -234,7 +242,15 @@ fun ShareStudio(
     Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
-            Text(content.dialogTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(content.dialogTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            // Teilen auch oben – immer sichtbar, egal wie das Fenster unten abschneidet
+            androidx.compose.material3.Button(onClick = { finish(false) }, enabled = !busy,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText),
+                contentPadding = PaddingValues(horizontal = 14.dp)) {
+                Icon(Icons.Filled.Share, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (busy) "…" else t("Teilen", "Share"), fontWeight = FontWeight.Bold)
+            }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             // Vorschau: Stile zum Durchwischen (mit Foto stattdessen Overlay verschieben)
