@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.36.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Nacht ohne Uhr",
+   "changes": [
+    "Uhr nachts nicht getragen: „Heute“ zeigt jetzt „Keine Schlafdaten von letzter Nacht“, statt endlos auf die Nacht zu warten; kein Nachladen alle 15 Minuten mehr",
+    "Beim Neuladen blitzen keine Werte einer älteren Nacht mehr auf; der Schlaf-Ring zeigt nur die Nacht von heute",
+    "Morgen-Hinweis mit passendem Text, wenn die Uhr Daten, aber keinen Schlaf geschickt hat"
+   ],
+   "title_en": "Night without the watch",
+   "changes_en": [
+    "Watch not worn overnight: Today now says “No sleep data from last night” instead of waiting forever; no more reloading every 15 minutes",
+    "Reloading no longer flashes values from an older night; the sleep ring only shows last night",
+    "Morning notice with fitting text when the watch sent data but no sleep"
+   ]
+  },
+  {
    "version": "3.36.0",
    "name": "atmeo",
    "commit": null,
