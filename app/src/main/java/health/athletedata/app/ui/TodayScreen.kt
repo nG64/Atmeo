@@ -237,8 +237,9 @@ fun TodayContent(
     onDataCheck: () -> Unit = {},
     onDismissDataCheck: () -> Unit = {},
 ) {
-        val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString())
-        val missing = morning == health.athletedata.app.MorningData.State.MISSING
+        val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString(), hour)
+        val noNight = morning == health.athletedata.app.MorningData.State.NO_NIGHT
+        val missing = morning == health.athletedata.app.MorningData.State.MISSING || noNight
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -258,8 +259,9 @@ fun TodayContent(
             recovery?.let { RecoveryCard(it) }
             season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
             androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) {
-                if (missing && !refreshing) MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload)
-                else Dials(data.readiness, data.pmc, data.sleep, sessionsOf(data.activities).isNotEmpty(),
+                // auch beim Neuladen die Karte zeigen – sonst blitzen kurz alte Werte (die vorletzte Nacht) auf
+                if (missing) MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload, noNight, data.pmc.num("tsb"))
+                else Dials(data.readiness, data.pmc, health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString()), sessionsOf(data.activities).isNotEmpty(),
                     provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
             }
             if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }) } }
@@ -684,21 +686,32 @@ private fun WarningBanner(w: health.athletedata.app.Weather.Warning, onDismiss: 
     }
 }
 
-/** Statt Strichen: die letzte Nacht ist noch nicht bei athletedata angekommen. */
+/**
+ * Statt Strichen: Die letzte Nacht ist noch nicht bei athletedata angekommen ([noNight] = false, sie kommt wohl noch)
+ * oder sie kommt nicht mehr, weil die Uhr nachts nicht getragen wurde ([noNight] = true).
+ */
 @Composable
-private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?, onReload: () -> Unit) {
+private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?, onReload: () -> Unit, noNight: Boolean = false, tsb: Double? = null) {
     DarkCard(padding = 16.dp) {
         Caps(t("Erholung", "Recovery"))
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Text("⌚", fontSize = 26.sp)
+            Text(if (noNight) "🌙" else "⌚", fontSize = 26.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(t("Öffne die App deiner Uhr kurz, damit sie synchronisiert. atmeo lädt danach von selbst nach.",
-                    "Briefly open your watch's app so it syncs. atmeo reloads by itself afterwards."),
-                    color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                if (noNight) {
+                    Text(t("Keine Schlafdaten von letzter Nacht", "No sleep data from last night"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(t("Die Uhr hat heute Daten geschickt, aber keinen Schlaf – vermutlich lag sie nachts nicht am Handgelenk. Ohne Nacht gibt es heute keine Bereitschaft; Fitness, Form und dein Training sind davon nicht betroffen.",
+                        "Your watch sent data today, but no sleep – it probably wasn't on your wrist overnight. Without a night there's no readiness today; fitness, form and your training aren't affected."),
+                        color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                } else {
+                    Text(t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(t("Öffne die App deiner Uhr kurz, damit sie synchronisiert. atmeo lädt danach von selbst nach.",
+                        "Briefly open your watch's app so it syncs. atmeo reloads by itself afterwards."),
+                        color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                }
             }
         }
         prev?.let { pv ->
@@ -718,7 +731,8 @@ private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?,
             }
         }
         Spacer(Modifier.height(10.dp))
-        androidx.compose.material3.OutlinedButton(onClick = onReload) { Text(t("Neu laden", "Reload")) }
+        if (noNight) androidx.compose.material3.TextButton(onClick = onReload) { Text(t("Doch synchronisiert? Neu laden", "Synced after all? Reload")) }
+        else androidx.compose.material3.OutlinedButton(onClick = onReload) { Text(t("Neu laden", "Reload")) }
     }
 }
 

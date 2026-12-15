@@ -30,10 +30,30 @@ class MorningRoundTest {
 
     @Test fun missingWhenOnlyYesterday() {
         val r = readiness("2026-06-09")
-        assertEquals(MorningData.State.MISSING, MorningData.state(r, null, today))
+        assertEquals(MorningData.State.MISSING, MorningData.state(r, null, today, hour = 8))
         val p = MorningData.previous(r)!!
         assertEquals("2026-06-09", p.date); assertEquals(71.0, p.readiness!!, 0.1); assertEquals(55.0, p.hrv!!, 0.1)
         assertEquals(15L, MorningData.retryMinutes(MorningData.State.MISSING))
+    }
+
+    @Test fun noNightWhenWatchWasOff() {
+        // athletedata: Uhr hat heute Daten geschickt (Ruhepuls zurückgehalten), aber keinen Schlaf – kommt nicht mehr
+        val r = JSONObject("""{"status":"not_computed","message":"Recovery score has not been computed yet, and it will NOT compute from waiting - see withheld_resting_hr.",
+            "date":"$today","withheld_resting_hr":"Garmin DID report a resting HR of 48 bpm","context":{"hrv":null}}""")
+        assertTrue(MorningData.noNight(r))
+        assertEquals(MorningData.State.NO_NIGHT, MorningData.state(r, null, today, hour = 7))
+        assertNull(MorningData.retryMinutes(MorningData.State.NO_NIGHT))
+        // ohne Hinweis von athletedata: morgens warten, ab 14 Uhr aufgeben
+        val old = readiness("2026-06-09")
+        assertFalse(MorningData.noNight(old))
+        assertEquals(MorningData.State.MISSING, MorningData.state(old, null, today, hour = 13))
+        assertEquals(MorningData.State.NO_NIGHT, MorningData.state(old, null, today, hour = 19))
+        // Benachrichtigung sofort mit passendem Text statt „Öffne die App deiner Uhr“
+        val m = NotificationPlanner.morningDecision(r, null, today, emptyList(), 20, false)
+        assertTrue(m.hint); assertEquals("Keine Schlafdaten von letzter Nacht", m.message!!.title)
+        // Alte Nacht zählt nicht als heutiger Schlaf
+        assertNull(MorningData.sleepOfToday(JSONObject("""{"date":"2026-06-09","score":92}"""), today))
+        assertNotNull(MorningData.sleepOfToday(JSONObject("""{"date":"$today","score":80}"""), today))
     }
 
     @Test fun provisionalWhileSyncingOrUnscored() {

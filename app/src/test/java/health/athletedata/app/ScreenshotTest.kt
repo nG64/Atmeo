@@ -662,7 +662,12 @@ class ScreenshotTest {
     @Test fun morningRound() {
         val today = java.time.LocalDate.now()
         val r = json("readiness.json").put("as_of", today.minusDays(1).toString())
-        shot("80_heute_nacht_fehlt") { TodayContent(TodayData(r, json("pmc.json"), null, emptyList()), today = today) }
+        shot("80_heute_nacht_fehlt") { TodayContent(TodayData(r, json("pmc.json"), null, emptyList()), today = today, hour = 8) }
+        val none = JSONObject().put("status", "not_computed").put("date", today.toString())
+            .put("message", "Recovery score has not been computed yet, and it will NOT compute from waiting - see withheld_resting_hr.")
+            .put("withheld_resting_hr", "Garmin DID report a resting HR")
+        val oldNight = json("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today.minusDays(1).toString())
+        shot("80b_heute_keine_nacht") { TodayContent(TodayData(none, json("pmc.json"), oldNight, emptyList()), today = today, hour = 19) }
         val prov = json("readiness.json").put("as_of", today.toString()).put("adjusted_zones", JSONObject().put("signal_status", "unscored"))
         val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today.toString())
         shot("81_heute_vorlaeufig") { TodayContent(TodayData(prov, json("pmc.json"), sleep, emptyList()), today = today) }
