@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.38.0 – Pace-Graph beim Lauf teilen
+
+- Einheit teilen: Läufe zeigen jetzt einen Pace-Graphen über die Zeit – je höher, desto schneller; Steigerungen werden als Spitzen sichtbar, Pausen bleiben Lücken
+- Gefärbt nach deinen Laufpuls-Zonen, mit Pace-Achse, gestrichelter Schnitt-Linie, schnellster Pace und Legende Puls Z1–Z5
+- Ohne bekannte Laufpuls-Zonen ist der Graph einfarbig und der Pulszonen-Balken bleibt
+
 ## 3.37.2 – Leistungsgraph nur fürs Rad
 
 - Einheit teilen: Der Leistungsgraph mit FTP-Linie erscheint nur noch bei Radeinheiten – beim Laufen passte die Rad-FTP nicht und fast alles landete in Zone 5–7
