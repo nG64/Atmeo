@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.37.2 – Leistungsgraph nur fürs Rad
+
+- Einheit teilen: Der Leistungsgraph mit FTP-Linie erscheint nur noch bei Radeinheiten – beim Laufen passte die Rad-FTP nicht und fast alles landete in Zone 5–7
+
 ## 3.37.1 – Story blättert sauber weiter
 
 - Wochen-, Monats- und Jahresrückblick: Beim automatischen Weiterblättern blieb die Story manchmal halb zwischen zwei Seiten stehen – jetzt rastet die nächste Seite immer ganz ein
