@@ -11,6 +11,10 @@ on:
       ATHLETEDATA_API_KEY:
         required: false
 
+# Nur lesen: Selbst wenn ein Schritt kompromittiert wäre, kann er nichts am Repo ändern
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
