@@ -239,6 +239,13 @@ class ScreenshotTest {
         // Laufen mit Watt: kein Leistungsgraph (FTP gilt nur fürs Rad)
         val run = health.athletedata.app.ui.activityShareCard(json("ride_detail.json")).copy(sport = "run", power = demoPower(), powerSec = 90 * 60, ftp = 215.0)
         saveBitmap("32f_teilen_lauf_ohne_leistungsgraph", Share.activity(ctx, run))
+        // Laufen: Pace-Graph in Pulszonen-Farben (Steigerungen als Spitzen, Ampelstopp als Lücke)
+        val bounds = RunZones.parse(json("readiness.json"))
+        val runCard = health.athletedata.app.ui.activityShareContent(runJson(), RouteShape.trim(RouteShapeTest.loop()),
+            pace = health.athletedata.app.ui.paceTrace(demoRunStream(), bounds))
+        saveBitmap("32g_teilen_lauf_pace", runCard.card!!(ctx, health.athletedata.app.ui.ShareSel(runCard.title, runCard.stats, emptyList())))
+        saveBitmap("32h_teilen_lauf_pace_ohne_zonen", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(runJson())
+            .copy(speed = health.athletedata.app.ui.paceTrace(demoRunStream(), null)!!.speed, paceSec = 41 * 60)))
         saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
     }
 
@@ -256,6 +263,37 @@ class ScreenshotTest {
             }
             (base + rnd.nextGaussian() * base * 0.06).coerceAtLeast(0.0)
         }
+    }
+
+    /** Lauf (aus der Rad-Vorlage umgebaut), ohne Watt. */
+    private fun runJson() = json("ride_detail.json").also { j ->
+        j.getJSONObject("activity").put("sportType", "Run").put("name", "Lockerer Lauf mit Steigerungen").put("distanceDisplay", "6.82km")
+            .put("distanceMeters", 6820).put("durationDisplay", "41m02s").put("elapsedSec", 2462).put("avgHr", 141).put("elevationGainM", 38)
+            .apply { listOf("avgPower", "normalizedPower", "maxPower", "powerZones").forEach { remove(it) } }
+            .getJSONObject("hrZones").getJSONObject("zones").apply {
+                listOf(6, 22, 61, 9, 2).forEachIndexed { i, pct -> getJSONObject("z${i + 1}").put("pct", pct) }
+            }
+    }
+
+    /** Synthetischer Lauf-Stream wie von get_activity_stream: alle 2 s Tempo und Puls; 5 × 20 s Steigerungen und ein Ampelstopp. */
+    private fun demoRunStream(): JSONObject {
+        val rnd = java.util.Random(11)
+        var hr = 95.0
+        val lines = (0..1230).map { i ->
+            val t = i * 2; val m = t / 60.0
+            val v = when {
+                m < 3 -> 8.8 + m * 0.4
+                m in 14.0..14.4 -> 0.0                                  // Ampel
+                m >= 31 && m < 37 && ((m - 31) % 1.2) < 0.34 -> 15.5     // Steigerung 20 s
+                m >= 38 -> 9.0
+                else -> 10.4 + 0.25 * kotlin.math.sin(m / 3)
+            }
+            val target = when { v == 0.0 -> 118.0; v > 14 -> 162.0; m < 3 -> 128.0; m >= 38 -> 132.0; else -> 136.0 + m * 0.35 }
+            hr += (target - hr) * 0.06
+            val speed = if (v == 0.0) 0.0 else v + rnd.nextGaussian() * 0.25
+            "t=$t hr${Math.round(hr + rnd.nextGaussian())} ${"%.1f".format(java.util.Locale.ROOT, speed)}km/h"
+        }
+        return JSONObject().put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
     }
 
     /** Schwimm-Einheit (aus der Rad-Vorlage umgebaut): Distanz in Metern. */
