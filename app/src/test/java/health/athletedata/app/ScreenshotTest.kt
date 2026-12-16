@@ -234,7 +234,25 @@ class ScreenshotTest {
         saveBitmap("32_teilen_einheit", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))))
         saveBitmap("32c_teilen_einheit_strecke", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))
             .copy(route = RouteShape.trim(RouteShapeTest.loop()))))
+        saveBitmap("32e_teilen_einheit_leistung", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))
+            .copy(route = RouteShape.trim(RouteShapeTest.loop()), power = demoPower(), powerSec = 90 * 60, ftp = 215.0)))
         saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
+    }
+
+    /** Synthetische Rad-Einheit, 90 min alle 10 s: Einfahren, 3 × 12 min Sweet Spot, Sprints, Ausfahren. */
+    private fun demoPower(): List<Double> {
+        val rnd = java.util.Random(7)
+        return (0 until 540).map { i ->
+            val m = i / 6.0
+            val base = when {
+                m < 15 -> 110 + m * 4
+                m < 75 && ((m - 15) % 17) < 12 -> 200.0
+                m < 75 -> 135.0
+                m < 80 -> if (i % 6 < 2) 520.0 else 150.0
+                else -> 140 - (m - 80) * 3
+            }
+            (base + rnd.nextGaussian() * base * 0.06).coerceAtLeast(0.0)
+        }
     }
 
     /** Schwimm-Einheit (aus der Rad-Vorlage umgebaut): Distanz in Metern. */
