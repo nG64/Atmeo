@@ -1782,7 +1782,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadIntervalStream(id: String, source: String?, durationSec: Double?) {
         if (_intervalStreams.value.containsKey(id)) return
         viewModelScope.launch {
-            val args = JSONObject().put("source_activity_id", id).put("channels", "watts,velocity")
+            val args = JSONObject().put("source_activity_id", id).put("channels", "watts,hr,velocity")
                 .put("sample_seconds", ((durationSec ?: 3600.0) / 900).toInt().coerceIn(2, 10))
             if (source != null) args.put("source", source)
             runCatching { client.callTool("get_activity_stream", args) }.getOrNull()?.let { _intervalStreams.value = _intervalStreams.value + (id to it) }

@@ -40,6 +40,12 @@ data class ActivityShare(
     val powerSec: Int = 0,
     /** FTP für die Zonenfarben im Leistungsgraphen. */
     val ftp: Double? = null,
+    /** Laufen: Tempo in km/h (null = kein Wert, unter 3 = Pause) und Puls je Wert, gleichmäßig über [paceSec] Sekunden. */
+    val speed: List<Double?>? = null,
+    val speedHr: List<Double?>? = null,
+    val paceSec: Int = 0,
+    /** Obergrenzen der Laufpuls-Zonen Z1–Z4 in bpm; färben den Pace-Graphen. null = einfarbig. */
+    val hrBounds: List<Double>? = null,
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -896,7 +902,12 @@ object Share {
             g.text(t("Meiste Zeit in Zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %", "Most time in zone ${top.index + 1} · ${Math.round(top.value / total * 100)} %"), l + 36f, y + 178f, 34f, colors[top.index % colors.size], g.semi)
             y += 234f
         }
-        zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
+        val hz = listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt())
+        // Laufen: Pace-Graph in Pulszonen-Farben; dessen Legende ersetzt dann den Pulszonen-Balken
+        val speed = a.speed?.takeIf { a.sport == "run" && it.count { v -> (v ?: 0.0) >= MOVING_KMH } >= 20 && y + 420f < H - 130f }
+        val bounds = a.hrBounds?.takeIf { it.size == 4 && a.speedHr?.any { h -> h != null } == true }
+        if (speed == null || bounds == null) zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, hz)
+        if (speed != null && y + 400f < H - 130f) y += drawPaceGraph(g, speed, a.speedHr, bounds, a.paceSec, a.hrZones, hz, accent, l, y, r) + 24f
         val pz = listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt())
         val ftp = a.ftp?.takeIf { it > 0 }
         // Nur Rad: Die FTP ist ein Rad-Wert, Laufleistung läge damit fast komplett in Zone 5–7
@@ -924,6 +935,89 @@ object Share {
         }
         g.text(a.footer, l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
         return bmp
+    }
+
+    /** Darunter zählt ein Wert beim Laufen als Pause (Ampel, Schuh binden). */
+    private const val MOVING_KMH = 3.0
+
+    /** Pulszone 1–5 (Index 0–4) aus den Obergrenzen Z1–Z4. */
+    fun hrZone(hr: Double, bounds: List<Double>): Int = bounds.indexOfFirst { hr < it }.let { if (it < 0) bounds.size else it }
+
+    /** „6:54“ aus km/h. */
+    fun paceLabel(kmh: Double): String { val s = Math.round(3600 / kmh).toInt(); return "%d:%02d".format(s / 60, s % 60) }
+
+    /**
+     * Tempo über die Zeit als Balken (schneller = höher), gefärbt nach Pulszone, wenn [bounds] da sind.
+     * Pausen bleiben Lücken. Pace-Achse rechts, gestrichelte Linie beim Schnitt. Gibt die Höhe zurück.
+     */
+    private fun drawPaceGraph(g: Pen, speed: List<Double?>, hr: List<Double?>?, bounds: List<Double>?, sec: Int, zones: List<Double>,
+                              colors: List<Int>, accent: Int, l: Float, y: Float, r: Float): Float {
+        val h = if (bounds != null) 420f else 350f
+        g.tile(l, y, r, y + h)
+        val moving = speed.filterNotNull().filter { it >= MOVING_KMH }
+        val avg = moving.average()
+        g.text("PACE", l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+        val axisW = 76f
+        val cl = l + 36f; val cr = r - 36f - axisW; val ct = y + 84f; val cb = y + 296f
+        val n = ((cr - cl) / 4f).toInt().coerceAtMost(speed.size)
+        fun bucket(i: Int) = (i * speed.size / n) until ((i + 1) * speed.size / n).coerceAtLeast(i * speed.size / n + 1)
+        val bars = (0 until n).map { i -> bucket(i).mapNotNull { speed[it] }.takeIf { it.isNotEmpty() }?.average() }
+        val hrBars = (0 until n).map { i -> hr?.let { list -> bucket(i).mapNotNull { list.getOrNull(it) }.takeIf { it.isNotEmpty() }?.average() } }
+        // Achse gleichmäßig in Pace (s/km): unten langsam, oben schnell
+        val sorted = moving.sorted()
+        fun pct(q: Double) = sorted[(sorted.size * q).toInt().coerceIn(0, sorted.lastIndex)]
+        val slowSec = 3600 / pct(0.05) * 1.25
+        val movingBars = bars.filterNotNull().filter { it >= MOVING_KMH }
+        val fastest = movingBars.maxOrNull() ?: pct(0.99)
+        val fastSec = 3600 / fastest * 0.95
+        g.text(t("Schnellste ${paceLabel(fastest)} /km", "Fastest ${paceLabel(fastest)} /km"), r - 36f, y + 58f, 28f, GREY, g.semi, align = Paint.Align.RIGHT)
+        fun yOf(v: Double) = (cb - ((slowSec - 3600 / v) / (slowSec - fastSec)).coerceIn(0.0, 1.0) * (cb - ct)).toFloat()
+        val p = g.p
+        p.reset(); p.isAntiAlias = false; p.style = Paint.Style.FILL
+        // Pace-Achse: 3–4 runde Werte (Schritt 30 s, 1 min oder 2 min)
+        val step = listOf(30, 60, 120, 300).first { (slowSec - fastSec) / it <= 4 }
+        val shown = ((fastSec / step).toInt() + 1..(slowSec / step).toInt()).map { it * step }.filter { it > fastSec && it < slowSec }
+        shown.forEach { s ->
+            val gy = yOf(3600.0 / s)
+            p.color = 0x14FFFFFF; g.c.drawRect(cl, gy - 1f, cr, gy + 1f, p)
+            g.text("%d:%02d".format(s / 60, s % 60), r - 36f, gy + 9f, 24f, GREY, align = Paint.Align.RIGHT)
+        }
+        p.reset(); p.isAntiAlias = false; p.style = Paint.Style.FILL
+        val bw = (cr - cl) / n
+        bars.forEachIndexed { i, v ->
+            if (v == null || v < MOVING_KMH) return@forEachIndexed   // Pause: Lücke
+            val zh = hrBars[i]
+            p.color = if (bounds != null && zh != null) colors[hrZone(zh, bounds)] else accent
+            g.c.drawRect(cl + i * bw, minOf(yOf(v), cb - 4f), cl + (i + 1) * bw + 1f, cb, p)
+        }
+        p.isAntiAlias = true
+        // Schnitt gestrichelt
+        val ay = yOf(avg)
+        p.color = WHITE; p.alpha = 220
+        var x = cl
+        while (x < cr) { g.c.drawRect(x, ay - 2f, minOf(x + 18f, cr), ay + 2f, p); x += 30f }
+        p.alpha = 255
+        g.text("Ø", cl + 8f, ay - 12f, 24f, WHITE, g.semi)
+        fun clock(s: Int) = if (s >= 3600) "%d:%02d h".format(s / 3600, s % 3600 / 60) else "%d min".format(s / 60)
+        if (sec > 0) {
+            g.text("0", cl, cb + 40f, 26f, GREY)
+            g.text(clock(sec / 2), (cl + cr) / 2, cb + 40f, 26f, GREY, align = Paint.Align.CENTER)
+            g.text(clock(sec), cr, cb + 40f, 26f, GREY, align = Paint.Align.RIGHT)
+        }
+        if (bounds != null) {
+            // Zeit in Zonen: wie überall in der App aus den Zonendaten der Einheit, sonst aus dem Verlauf
+            val share = zones.takeIf { it.size == 5 && it.sum() > 0 }?.let { z -> z.map { it / z.sum() } }
+                ?: hr.orEmpty().filterNotNull().let { list -> List(5) { z -> list.count { hrZone(it, bounds) == z }.toDouble() / list.size.coerceAtLeast(1) } }
+            val slot = (r - l - 72f) / 5
+            share.forEachIndexed { z, f ->
+                val x0 = l + 36f + z * slot
+                val col = colors[z % colors.size]
+                g.round(x0, y + 360f, x0 + 18f, y + 378f, if (f > 0) col else (col and 0x00FFFFFF) or 0x55000000, 5f)
+                g.text(t("Puls Z${z + 1}", "HR Z${z + 1}"), x0 + 26f, y + 378f, 26f, if (f > 0) WHITE else GREY, g.semi)
+                g.text("${Math.round(f * 100)}%", x0 + 26f, y + 404f, 22f, GREY)
+            }
+        }
+        return h
     }
 
     /** Coggan-Zone 1–7 (Index 0–6) für [w] Watt. */

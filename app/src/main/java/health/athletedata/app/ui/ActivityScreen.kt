@@ -93,10 +93,10 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
 @Composable
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
     initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false,
-    power: PowerTrace? = null, onDismiss: () -> Unit) {
+    power: PowerTrace? = null, pace: PaceTrace? = null, onDismiss: () -> Unit) {
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var trimM by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(500) }
-    val content = androidx.compose.runtime.remember(json, route, show, trimM, badges, power) { activityShareContent(json, route, show, trimM, badges, triathlete, power) }
+    val content = androidx.compose.runtime.remember(json, route, show, trimM, badges, power, pace) { activityShareContent(json, route, show, trimM, badges, triathlete, power, pace) }
     ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size), onDismiss = onDismiss) {
         RouteOptions(route, show, trimM, { show = it }) { trimM = it }
     }
@@ -113,12 +113,29 @@ fun powerTrace(stream: JSONObject?, ftp: Double?): PowerTrace? {
     return PowerTrace(s.map { it.second!! }, s.last().first - s.first().first, ftp)
 }
 
+/** Laufen: Tempo (km/h, null = kein Wert) und Puls je Wert gleichmäßig über [sec] Sekunden; [bounds] = Laufpuls-Zonen Z1–Z4. */
+data class PaceTrace(val speed: List<Double?>, val hr: List<Double?>, val sec: Int, val bounds: List<Double>?)
+
+/** Pace-Verlauf aus get_activity_stream (Kanäle velocity und hr); null mit zu wenig Bewegung. */
+fun paceTrace(stream: JSONObject?, bounds: List<Double>?): PaceTrace? {
+    val arr = stream?.optJSONObject("stream")?.optJSONArray("samples") ?: return null
+    val tRe = Regex("t=(\\d+)"); val vRe = Regex("(\\d+(?:\\.\\d+)?)km/h"); val hRe = Regex("(?:^|\\s)hr(\\d+)")
+    val rows = (0 until arr.length()).mapNotNull { i ->
+        val s = arr.optString(i)
+        val t = tRe.find(s)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+        Triple(t, vRe.find(s)?.groupValues?.get(1)?.toDoubleOrNull(), hRe.find(s)?.groupValues?.get(1)?.toDoubleOrNull())
+    }
+    if (rows.count { (it.second ?: 0.0) >= 3.0 } < 20) return null
+    return PaceTrace(rows.map { it.second }, rows.map { it.third }, rows.last().first - rows.first().first, bounds)
+}
+
 /** Inhalt des Teilen-Studios für eine Einheit. */
 fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
-    badges: List<String> = emptyList(), triathlete: Boolean = false, power: PowerTrace? = null): ShareContent {
+    badges: List<String> = emptyList(), triathlete: Boolean = false, power: PowerTrace? = null, pace: PaceTrace? = null): ShareContent {
     val pts = route?.let { if (trimM > 0) health.athletedata.app.RouteShape.trim(it, trimM.toDouble()) else it }?.takeIf { show && it.size >= 2 }
     val card = activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, badges = badges,
-        power = power?.watts, powerSec = power?.sec ?: 0, ftp = power?.ftp)
+        power = power?.watts, powerSec = power?.sec ?: 0, ftp = power?.ftp,
+        speed = pace?.speed, speedHr = pace?.hr, paceSec = pace?.sec ?: 0, hrBounds = pace?.bounds)
     fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges)
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
@@ -727,9 +744,12 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 val gps = a?.num("startLat") != null
                 // Leistungsgraph nur fürs Rad (FTP gilt nur dort)
                 val hasPower = a?.num("avgPower") != null && health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")) == "ride"
+                // Pace-Graph fürs Laufen (Tempo und Puls aus demselben Stream)
+                val isRun = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType")) == "run"
                 IconButton(onClick = {
                     if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                     if (hasPower) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec")) }
+                    if (isRun) vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                     sharing = true
                 }) {
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
@@ -741,6 +761,7 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                         vm.autoShare.value = null
                         if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                         if (hasPower) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec")) }
+                        if (isRun) vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                         initial = style; sharing = true
                     }
                 }
@@ -759,7 +780,12 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     val streams by vm.intervalStreams.collectAsState()
                     val perf by vm.perf.collectAsState()
                     val power = androidx.compose.runtime.remember(streams[id], perf) { if (hasPower) powerTrace(streams[id], vm.ftp()) else null }
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri, power) { sharing = false; initial = null }
+                    val todayState by vm.today.collectAsState()
+                    val readiness = (todayState as? health.athletedata.app.Load.Ok)?.value?.readiness
+                    val pace = androidx.compose.runtime.remember(streams[id], readiness) {
+                        if (isRun) paceTrace(streams[id], health.athletedata.app.RunZones.bounds(readiness, health.athletedata.app.appPrefs(ctx))) else null
+                    }
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri, power, pace) { sharing = false; initial = null }
                 }
                 var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 IconButton(onClick = { hiding = true }) {
