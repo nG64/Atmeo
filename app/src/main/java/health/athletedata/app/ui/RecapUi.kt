@@ -170,7 +170,9 @@ fun RecapStory(
         if (!auto || paused || choose) return@LaunchedEffect
         val left = ((1f - progress.value) * PAGE_MS).toInt()
         if (left > 0) progress.animateTo(1f, tween(left, easing = LinearEasing))
-        if (pager.currentPage < pages.size - 1) pager.animateScrollToPage(pager.currentPage + 1)
+        // Eigene Coroutine: currentPage wechselt schon mitten im Blättern, das startet diesen Effekt neu
+        // und würde die Bewegung sonst abbrechen (Seite bliebe halb verschoben stehen).
+        if (pager.currentPage < pages.size - 1) { val next = pager.currentPage + 1; scope.launch { pager.animateScrollToPage(next) } }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
