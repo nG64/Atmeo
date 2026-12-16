@@ -236,6 +236,9 @@ class ScreenshotTest {
             .copy(route = RouteShape.trim(RouteShapeTest.loop()))))
         saveBitmap("32e_teilen_einheit_leistung", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("ride_detail.json"))
             .copy(route = RouteShape.trim(RouteShapeTest.loop()), power = demoPower(), powerSec = 90 * 60, ftp = 215.0)))
+        // Laufen mit Watt: kein Leistungsgraph (FTP gilt nur fürs Rad)
+        val run = health.athletedata.app.ui.activityShareCard(json("ride_detail.json")).copy(sport = "run", power = demoPower(), powerSec = 90 * 60, ftp = 215.0)
+        saveBitmap("32f_teilen_lauf_ohne_leistungsgraph", Share.activity(ctx, run))
         saveBitmap("32b_teilen_kraft", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(json("strength_detail.json"))))
     }
 
