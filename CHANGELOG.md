@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.37.0 – Leistungsgraph beim Teilen
+
+- Einheit teilen: Radeinheiten mit Wattdaten zeigen jetzt einen Leistungsgraphen über die Zeit, jeder Abschnitt in der Farbe seiner Leistungszone, mit gestrichelter FTP-Linie und Zeitachse
+- Darunter eine Legende Z1–Z7 mit dem Zeitanteil je Zone; ohne Wattverlauf oder FTP bleibt der bisherige Zonenbalken
+
 ## 3.36.2 – Teilen-Knopf wieder da
 
 - Einheit teilen: Der „Teilen“-Knopf sitzt jetzt zusätzlich oben neben dem Titel und ist damit immer sichtbar
