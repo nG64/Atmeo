@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.37.1 – Story blättert sauber weiter
+
+- Wochen-, Monats- und Jahresrückblick: Beim automatischen Weiterblättern blieb die Story manchmal halb zwischen zwei Seiten stehen – jetzt rastet die nächste Seite immer ganz ein
+
 ## 3.37.0 – Leistungsgraph beim Teilen
 
 - Einheit teilen: Radeinheiten mit Wattdaten zeigen jetzt einen Leistungsgraphen über die Zeit, jeder Abschnitt in der Farbe seiner Leistungszone, mit gestrichelter FTP-Linie und Zeitachse
