@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.37.2",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Leistungsgraph nur fürs Rad",
+   "changes": [
+    "Einheit teilen: Der Leistungsgraph mit FTP-Linie erscheint nur noch bei Radeinheiten – beim Laufen passte die Rad-FTP nicht und fast alles landete in Zone 5–7"
+   ],
+   "title_en": "Power graph for rides only",
+   "changes_en": [
+    "Share session: the power graph with FTP line now only appears for rides – for runs the cycling FTP didn't fit and almost everything ended up in zones 5–7"
+   ]
+  },
+  {
    "version": "3.37.1",
    "name": "atmeo",
    "commit": null,
