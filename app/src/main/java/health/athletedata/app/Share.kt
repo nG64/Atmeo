@@ -35,6 +35,11 @@ data class ActivityShare(
     val routeMarkers: Boolean = true,
     /** Auszeichnungen, z. B. „Längste Radfahrt seit 4 Wochen“ (ohne Emoji). */
     val badges: List<String> = emptyList(),
+    /** Leistungsverlauf in Watt, gleichmäßig über [powerSec] Sekunden verteilt; null/leer = kein Graph. */
+    val power: List<Double>? = null,
+    val powerSec: Int = 0,
+    /** FTP für die Zonenfarben im Leistungsgraphen. */
+    val ftp: Double? = null,
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -892,7 +897,11 @@ object Share {
             y += 234f
         }
         zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
-        zoneTile(t("LEISTUNGSZONEN", "POWER ZONES"), a.powerZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt()))
+        val pz = listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt())
+        val ftp = a.ftp?.takeIf { it > 0 }
+        val watts = a.power?.takeIf { it.size >= 20 && ftp != null && it.any { w -> w > 0 } }
+        if (watts != null && ftp != null) { drawPowerGraph(g, watts, a.powerSec, ftp, pz, l, y, r); y += 444f }
+        else zoneTile(t("LEISTUNGSZONEN", "POWER ZONES"), a.powerZones, pz)
         if (a.extras.isNotEmpty()) {
             val n = a.extras.size.coerceAtMost(((H - 300f - y - 90f) / 80f).toInt()).coerceAtLeast(0)
             if (n > 0) {
@@ -914,6 +923,65 @@ object Share {
         }
         g.text(a.footer, l, H - 70f, 32f, 0xFF7D8590.toInt(), g.semi, 0.04f)
         return bmp
+    }
+
+    /** Coggan-Zone 1–7 (Index 0–6) für [w] Watt. */
+    fun powerZone(w: Double, ftp: Double): Int {
+        val p = w / ftp
+        return listOf(0.55, 0.75, 0.90, 1.05, 1.20, 1.50).indexOfFirst { p < it }.let { if (it < 0) 6 else it }
+    }
+
+    /** Leistung über die Zeit als Balken in Zonenfarben, gestrichelte FTP-Linie, Zeitachse. Höhe 420. */
+    private fun drawPowerGraph(g: Pen, watts: List<Double>, sec: Int, ftp: Double, colors: List<Int>, l: Float, y: Float, r: Float) {
+        g.tile(l, y, r, y + 420f)
+        g.text(t("LEISTUNG", "POWER"), l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+        g.text("FTP ${Math.round(ftp)} W", r - 36f, y + 58f, 28f, GREY, g.semi, align = Paint.Align.RIGHT)
+        val cl = l + 36f; val cr = r - 36f; val ct = y + 84f; val cb = y + 296f
+        val n = ((cr - cl) / 4f).toInt().coerceAtMost(watts.size)
+        val bars = (0 until n).map { i ->
+            val a = i * watts.size / n; val b = ((i + 1) * watts.size / n).coerceAtLeast(a + 1)
+            watts.subList(a, b).average()
+        }
+        val sorted = bars.sorted()
+        // Skala nach dem 95. Perzentil, damit kurze Sprints den Graphen nicht platt drücken (sie werden oben gekappt)
+        val top = maxOf(sorted[(sorted.size * 0.95).toInt().coerceAtMost(sorted.size - 1)] * 1.2, ftp * 1.3)
+        val bw = (cr - cl) / n
+        val p = g.p
+        p.reset(); p.isAntiAlias = false; p.style = Paint.Style.FILL
+        // Raster
+        p.color = 0x14FFFFFF
+        for (k in 1..3) { val gy = cb - (cb - ct) * k / 4f; g.c.drawRect(cl, gy - 1f, cr, gy + 1f, p) }
+        bars.forEachIndexed { i, w ->
+            val h = ((w / top).coerceIn(0.0, 1.0) * (cb - ct)).toFloat()
+            if (h <= 0f) return@forEachIndexed
+            p.color = colors[powerZone(w, ftp)]
+            g.c.drawRect(cl + i * bw, cb - h, cl + (i + 1) * bw + 1f, cb, p)
+        }
+        p.isAntiAlias = true
+        // FTP-Linie gestrichelt
+        val fy = (cb - (ftp / top) * (cb - ct)).toFloat()
+        p.color = WHITE; p.alpha = 220
+        var x = cl
+        while (x < cr) { g.c.drawRect(x, fy - 2f, minOf(x + 18f, cr), fy + 2f, p); x += 30f }
+        p.alpha = 255
+        g.text("FTP", cl + 8f, fy - 12f, 24f, WHITE, g.semi, 0.08f)
+        // Zeitachse
+        fun clock(s: Int) = if (s >= 3600) "%d:%02d h".format(s / 3600, s % 3600 / 60) else "%d min".format(s / 60)
+        if (sec > 0) {
+            g.text("0", cl, cb + 40f, 26f, GREY)
+            g.text(clock(sec / 2), (cl + cr) / 2, cb + 40f, 26f, GREY, align = Paint.Align.CENTER)
+            g.text(clock(sec), cr, cb + 40f, 26f, GREY, align = Paint.Align.RIGHT)
+        }
+        // Legende: Anteil je Zone, aus demselben Verlauf wie der Graph (passt so immer zusammen)
+        val share = List(7) { z -> watts.count { powerZone(it, ftp) == z }.toDouble() / watts.size }
+        val slot = (cr - cl) / 7
+        share.forEachIndexed { z, f ->
+            val x0 = cl + z * slot
+            val col = colors[z % colors.size]
+            g.round(x0, y + 360f, x0 + 18f, y + 378f, if (f > 0) col else (col and 0x00FFFFFF) or 0x55000000, 5f)
+            g.text("Z${z + 1}", x0 + 26f, y + 378f, 26f, if (f > 0) WHITE else GREY, g.semi)
+            g.text("${Math.round(f * 100)}%", x0 + 26f, y + 404f, 22f, GREY)
+        }
     }
 
     /** Strecke als Linie mit Schein, Start-Punkt und Zielflagge. */
