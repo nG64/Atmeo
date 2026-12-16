@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.37.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Leistungsgraph beim Teilen",
+   "changes": [
+    "Einheit teilen: Radeinheiten mit Wattdaten zeigen einen Leistungsgraphen über die Zeit in den Farben der Leistungszonen, mit FTP-Linie und Zeitachse",
+    "Legende Z1–Z7 mit dem Zeitanteil je Zone; ohne Wattverlauf oder FTP bleibt der bisherige Zonenbalken"
+   ],
+   "title_en": "Power graph when sharing",
+   "changes_en": [
+    "Share session: rides with power data show a power-over-time graph coloured by power zone, with an FTP line and time axis",
+    "Legend Z1–Z7 with the time share per zone; without a power stream or FTP the previous zone bar stays"
+   ]
+  },
+  {
    "version": "3.36.2",
    "name": "atmeo",
    "commit": null,
