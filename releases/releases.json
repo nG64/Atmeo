@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.37.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Story blättert sauber weiter",
+   "changes": [
+    "Wochen-, Monats- und Jahresrückblick: Beim automatischen Weiterblättern blieb die Story manchmal halb zwischen zwei Seiten stehen – jetzt rastet die nächste Seite immer ganz ein"
+   ],
+   "title_en": "Story advances cleanly",
+   "changes_en": [
+    "Weekly, monthly and yearly recap: when advancing automatically the story sometimes got stuck halfway between two pages – the next page now always snaps fully into place"
+   ]
+  },
+  {
    "version": "3.37.0",
    "name": "atmeo",
    "commit": null,
