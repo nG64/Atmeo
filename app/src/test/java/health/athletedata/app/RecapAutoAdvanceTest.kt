@@ -16,7 +16,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
 class RecapAutoAdvanceTest {
-    @get:Rule val rule = createComposeRule()
+    /** Wie in FuzzTest: Test-Fenster auch in der Release-Variante anmelden. */
+    @get:Rule(order = 0) val testActivity = object : org.junit.rules.ExternalResource() {
+        override fun before() {
+            val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+            val cn = android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java)
+            val pm = org.robolectric.Shadows.shadowOf(app.packageManager)
+            pm.addActivityIfNotPresent(cn)
+            pm.addIntentFilterForActivity(cn, android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply { addCategory(android.content.Intent.CATEGORY_LAUNCHER) })
+        }
+    }
+    @get:Rule(order = 1) val rule = createComposeRule()
     private val before = Motion.enabled
 
     @After fun restore() { Motion.enabled = before }
