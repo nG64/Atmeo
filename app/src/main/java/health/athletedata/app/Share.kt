@@ -899,7 +899,8 @@ object Share {
         zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF4D57.toInt()))
         val pz = listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt())
         val ftp = a.ftp?.takeIf { it > 0 }
-        val watts = a.power?.takeIf { it.size >= 20 && ftp != null && it.any { w -> w > 0 } }
+        // Nur Rad: Die FTP ist ein Rad-Wert, Laufleistung läge damit fast komplett in Zone 5–7
+        val watts = a.power?.takeIf { a.sport == "ride" && it.size >= 20 && ftp != null && it.any { w -> w > 0 } }
         if (watts != null && ftp != null) { drawPowerGraph(g, watts, a.powerSec, ftp, pz, l, y, r); y += 444f }
         else zoneTile(t("LEISTUNGSZONEN", "POWER ZONES"), a.powerZones, pz)
         if (a.extras.isNotEmpty()) {

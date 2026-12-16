@@ -725,7 +725,8 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 val id = idArg ?: json.optJSONObject("activity")?.str("sourceActivityId") ?: return@let
                 val a = json.optJSONObject("activity")
                 val gps = a?.num("startLat") != null
-                val hasPower = a?.num("avgPower") != null
+                // Leistungsgraph nur fürs Rad (FTP gilt nur dort)
+                val hasPower = a?.num("avgPower") != null && health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")) == "ride"
                 IconButton(onClick = {
                     if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                     if (hasPower) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec")) }
