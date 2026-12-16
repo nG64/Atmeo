@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.38.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Pace-Graph beim Lauf teilen",
+   "changes": [
+    "Einheit teilen: Läufe zeigen einen Pace-Graphen über die Zeit – je höher, desto schneller; Steigerungen werden als Spitzen sichtbar, Pausen bleiben Lücken",
+    "Gefärbt nach deinen Laufpuls-Zonen, mit Pace-Achse, Schnitt-Linie, schnellster Pace und Legende Puls Z1–Z5",
+    "Ohne bekannte Laufpuls-Zonen ist der Graph einfarbig und der Pulszonen-Balken bleibt"
+   ],
+   "title_en": "Pace graph when sharing runs",
+   "changes_en": [
+    "Share session: runs show a pace-over-time graph – the higher, the faster; strides show up as peaks, stops stay gaps",
+    "Coloured by your running HR zones, with a pace axis, average line, fastest pace and a legend HR Z1–Z5",
+    "Without known running HR zones the graph is single-coloured and the HR zone bar stays"
+   ]
+  },
+  {
    "version": "3.37.2",
    "name": "atmeo",
    "commit": null,
