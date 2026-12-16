@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Nur lesen: Selbst wenn ein Schritt kompromittiert wäre, kann er nichts am Repo ändern
+permissions:
+  contents: read
+
 # Ein neuer Push auf denselben Zweig bricht den alten, noch laufenden Testlauf ab
 concurrency:
   group: tests-${{ github.ref }}
