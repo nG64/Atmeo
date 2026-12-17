@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.39.0 – Schwimmen als Welle
+
+- Einheit teilen: Schwimmeinheiten im Becken zeigen die Pace jeder Bahn als Welle in Wasserblau – je höher, desto schneller
+- Die Wellenkrone ist nach Schwimmart gefärbt (Kraul, Rücken, Brust, Delfin), dazu beste 100 m am Stück, Pace-Achse und Meter je Lage
+- Pausen und Fehlmessungen der Uhr (Wandberührungen, halbe Bahnen) werden herausgefiltert
+
 ## 3.38.0 – Pace-Graph beim Lauf teilen
 
 - Einheit teilen: Läufe zeigen jetzt einen Pace-Graphen über die Zeit – je höher, desto schneller; Steigerungen werden als Spitzen sichtbar, Pausen bleiben Lücken
