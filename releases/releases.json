@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.39.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Schwimmen als Welle",
+   "changes": [
+    "Einheit teilen: Schwimmeinheiten im Becken zeigen die Pace jeder Bahn als Welle in Wasserblau – je höher, desto schneller",
+    "Wellenkrone nach Schwimmart gefärbt (Kraul, Rücken, Brust, Delfin), dazu beste 100 m am Stück, Pace-Achse und Meter je Lage",
+    "Pausen und Fehlmessungen der Uhr (Wandberührungen, halbe Bahnen) werden herausgefiltert"
+   ],
+   "title_en": "Swimming as a wave",
+   "changes_en": [
+    "Share session: pool swims show the pace of every length as a water-blue wave – the higher, the faster",
+    "Wave crest coloured by stroke (free, back, breast, fly), plus best continuous 100 m, a pace axis and metres per stroke",
+    "Rests and watch misreads (wall touches, half lengths) are filtered out"
+   ]
+  },
+  {
    "version": "3.38.0",
    "name": "atmeo",
    "commit": null,
