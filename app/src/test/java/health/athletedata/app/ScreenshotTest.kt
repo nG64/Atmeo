@@ -296,6 +296,27 @@ class ScreenshotTest {
         return JSONObject().put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
     }
 
+    /**
+     * Becken-Einheit 25 m, 2.000 m: 300 Einschwimmen (Kraul, Rücken, Brust), 8 × 100 Kraul mit Pausen und leichtem Steigern,
+     * 4 × 50 Lagen-Wechsel, 300 Kraul locker, 400 Kraul ruhig – dazu eine Fehlmessung (halbe Bahn).
+     */
+    private fun swimWaveJson(): JSONObject {
+        val rnd = java.util.Random(5)
+        val lines = mutableListOf<String>()
+        fun len(stroke: String, sec: Double) { val s = sec + rnd.nextGaussian() * 0.8; lines += "#${lines.size + 1} $stroke ${"%.1f".format(java.util.Locale.ROOT, s)}s ${(s * 4).toInt() / 60}:${"%02d".format((s * 4).toInt() % 60)}/100m 18str swolf${(s + 18).toInt()} cad30" }
+        fun rest(sec: Double) { lines += "#${lines.size + 1} rest ${sec}s" }
+        repeat(8) { len("freestyle", 31.0) }; repeat(2) { len("backstroke", 35.0) }; repeat(2) { len("breaststroke", 37.0) }; rest(30.0)
+        for (i in 0 until 8) { repeat(4) { len("freestyle", 27.5 - i * 0.35) }; rest(20.0) }
+        lines += "#${lines.size + 1} freestyle 9.2s 0:36/100m 6str swolf15 cad30"   // Wandberührung
+        repeat(2) { len("backstroke", 33.0) }; repeat(2) { len("breaststroke", 35.0) }; repeat(2) { len("butterfly", 30.5) }; repeat(2) { len("freestyle", 26.0) }; rest(40.0)
+        repeat(12) { len("freestyle", 29.5) }; repeat(16) { len("freestyle", 30.5) }
+        return json("ride_detail.json").also { j ->
+            j.getJSONObject("activity").put("sportType", "Swim").put("name", "Hallenbad").put("distanceMeters", 2000).put("distanceDisplay", "2.00km")
+                .put("durationDisplay", "52m30s").put("elapsedSec", 3150).put("poolLengthMeters", 25).put("poolLengths", org.json.JSONArray(lines))
+                .apply { listOf("avgPower", "normalizedPower", "maxPower", "powerZones", "elevationGainM").forEach { remove(it) } }
+        }
+    }
+
     /** Schwimm-Einheit (aus der Rad-Vorlage umgebaut): Distanz in Metern. */
     private fun swimJson() = json("ride_detail.json").also { j ->
         j.getJSONObject("activity").put("sportType", "Swim").put("distanceDisplay", "1.85km").put("durationDisplay", "48m10s").put("name", "Schwimmen Hallenbad")
@@ -304,6 +325,7 @@ class ScreenshotTest {
 
     @Test fun shareSwim() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        saveBitmap("32i_teilen_schwimmen_welle", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(swimWaveJson())))
         saveBitmap("32d_teilen_schwimmen", Share.activity(ctx, health.athletedata.app.ui.activityShareCard(swimJson())))
     }
 
