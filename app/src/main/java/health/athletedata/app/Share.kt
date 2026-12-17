@@ -46,6 +46,8 @@ data class ActivityShare(
     val paceSec: Int = 0,
     /** Obergrenzen der Laufpuls-Zonen Z1–Z4 in bpm; färben den Pace-Graphen. null = einfarbig. */
     val hrBounds: List<Double>? = null,
+    /** Schwimmen im Becken: Bahnen für die Wellen-Grafik. */
+    val swim: SwimWave.Trace? = null,
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -908,6 +910,11 @@ object Share {
         val bounds = a.hrBounds?.takeIf { it.size == 4 && a.speedHr?.any { h -> h != null } == true }
         if (speed == null || bounds == null) zoneTile(t("PULSZONEN", "HR ZONES"), a.hrZones, hz)
         if (speed != null && y + 400f < H - 130f) y += drawPaceGraph(g, speed, a.speedHr, bounds, a.paceSec, a.hrZones, hz, accent, l, y, r) + 24f
+        // Schwimmen: Pace je Bahn als Welle (passt sich dem Platz an, ab 330 hoch)
+        a.swim?.takeIf { a.sport == "swim" }?.let { sw ->
+            val room = H - 130f - y
+            if (room >= 330f) y += drawSwimWave(g, sw, l, y, r, minOf(440f, room)) + 24f
+        }
         val pz = listOf(0xFF8B929C.toInt(), 0xFF3D8BFF.toInt(), GREEN, 0xFFFFC53D.toInt(), 0xFFFF8A3D.toInt(), 0xFFFF4D57.toInt(), 0xFFB04DFF.toInt())
         val ftp = a.ftp?.takeIf { it > 0 }
         // Nur Rad: Die FTP ist ein Rad-Wert, Laufleistung läge damit fast komplett in Zone 5–7
@@ -1016,6 +1023,101 @@ object Share {
                 g.text(t("Puls Z${z + 1}", "HR Z${z + 1}"), x0 + 26f, y + 378f, 26f, if (f > 0) WHITE else GREY, g.semi)
                 g.text("${Math.round(f * 100)}%", x0 + 26f, y + 404f, 22f, GREY)
             }
+        }
+        return h
+    }
+
+    /**
+     * Pace je Bahn als Welle: oben = schneller. Weiche Linie durch alle gültigen Bahnen, darunter Wasser mit Verlauf,
+     * eine zweite, blassere Welle für Tiefe; Punkte in der Farbe der Lage. Pace-Achse rechts, Lagen mit Metern unten.
+     */
+    private fun drawSwimWave(g: Pen, sw: SwimWave.Trace, l: Float, y: Float, r: Float, h: Float): Float {
+        g.tile(l, y, r, y + h)
+        val unit = if (sw.yards) "/100 yd" else "/100 m"
+        g.text(t("PACE JE BAHN", "PACE PER LENGTH"), l + 36f, y + 58f, 28f, GREY, g.semi, 0.12f)
+        fun mmss(s: Double) = Math.round(s).toInt().let { "%d:%02d".format(it / 60, it % 60) }
+        val head = sw.best100?.let { t("Beste 100 m ${mmss(it)}", "Best 100 m ${mmss(it)}") }
+            ?: t("Schnellste ${mmss(sw.lengths.minOf { it.per100 })} $unit", "Fastest ${mmss(sw.lengths.minOf { it.per100 })} $unit")
+        g.text(head, r - 36f, y + 58f, 28f, GREY, g.semi, align = Paint.Align.RIGHT)
+        val axisW = 76f
+        val cl = l + 44f; val cr = r - 36f - axisW; val ct = y + 100f; val cb = y + h - 120f
+        val paces = sw.lengths.map { it.per100 }
+        val fastSec = paces.min() * 0.96; val slowSec = paces.max() * 1.08 + 5
+        fun yOf(sec: Double) = (cb - ((slowSec - sec) / (slowSec - fastSec)).coerceIn(0.0, 1.0) * (cb - ct) * 0.88f).toFloat()
+        val n = sw.lengths.size
+        // Leicht geglättet (1-2-1), damit es nach Welle aussieht und nicht nach Messrauschen
+        val smooth = paces.indices.map { i -> if (i == 0 || i == n - 1) paces[i] else (paces[i - 1] + 2 * paces[i] + paces[i + 1]) / 4 }
+        val pts = smooth.mapIndexed { i, sec -> (cl + (cr - cl) * (if (n == 1) 0.5f else i / (n - 1f))) to yOf(sec) }
+        val p = g.p
+        // Pace-Achse: runde Werte, Schritt 15 s, 30 s oder 1 min
+        p.reset(); p.isAntiAlias = false; p.style = Paint.Style.FILL
+        val step = listOf(15, 30, 60, 120).first { (slowSec - fastSec) / it <= 4 }
+        ((fastSec / step).toInt() + 1..(slowSec / step).toInt()).map { it * step }.filter { it > fastSec && it < slowSec }.forEach { sec ->
+            val gy = yOf(sec.toDouble())
+            p.color = 0x14FFFFFF; g.c.drawRect(cl, gy - 1f, cr, gy + 1f, p)
+            g.text(mmss(sec.toDouble()), r - 36f, gy + 9f, 24f, GREY, align = Paint.Align.RIGHT)
+        }
+        // Weiche Kurve (Catmull-Rom als kubische Bézier-Stücke)
+        fun wave(dx: Float, dy: Float): Path = Path().apply {
+            val q = pts.map { (x, yy) -> x + dx to yy + dy }
+            moveTo(q[0].first, q[0].second)
+            for (i in 0 until q.size - 1) {
+                val p0 = q[maxOf(i - 1, 0)]; val p1 = q[i]; val p2 = q[i + 1]; val p3 = q[minOf(i + 2, q.size - 1)]
+                cubicTo(p1.first + (p2.first - p0.first) / 6, p1.second + (p2.second - p0.second) / 6,
+                    p2.first - (p3.first - p1.first) / 6, p2.second - (p3.second - p1.second) / 6, p2.first, p2.second)
+            }
+        }
+        fun water(path: Path, dx: Float, top: Int, bottom: Int) {
+            val fill = Path(path).apply { lineTo(pts.last().first + dx, cb); lineTo(pts.first().first + dx, cb); close() }
+            p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL
+            p.shader = LinearGradient(0f, ct, 0f, cb, top, bottom, Shader.TileMode.CLAMP)
+            g.c.drawPath(fill, p); p.shader = null
+        }
+        // Hintere, blassere Welle (leicht versetzt) und vordere Welle
+        g.c.save(); g.c.clipRect(cl, ct - 20f, cr, cb)
+        val back = -(cr - cl) / maxOf(n - 1, 1) * 0.5f
+        water(wave(back, 18f), back, 0x553DA9FF, 0x081B4DFF)
+        g.c.restore()
+        val front = wave(0f, 0f)
+        water(front, 0f, 0xCC3DD6FF.toInt(), 0x221B4DFF)
+        // Wellenkrone in der Farbe der Lage: Schein, Farbband, weiße Schaumlinie
+        fun piece(i: Int): Path = Path().apply {
+            val p0 = pts[maxOf(i - 1, 0)]; val p1 = pts[i]; val p2 = pts[i + 1]; val p3 = pts[minOf(i + 2, n - 1)]
+            moveTo(p1.first, p1.second)
+            cubicTo(p1.first + (p2.first - p0.first) / 6, p1.second + (p2.second - p0.second) / 6,
+                p2.first - (p3.first - p1.first) / 6, p2.second - (p3.second - p1.second) / 6, p2.first, p2.second)
+        }
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        for (pass in 0..1) for (i in 0 until n - 1) {
+            // Wechsel der Lage in der Mitte zwischen zwei Bahnen: Farbe der Bahn, zu der das Stück mehr gehört
+            val col = SwimWave.color(sw.lengths[i + 1].stroke)
+            if (pass == 0) { p.color = (col and 0x00FFFFFF) or 0x55000000; p.strokeWidth = 22f }
+            else { p.color = col; p.strokeWidth = 9f }
+            g.c.drawPath(piece(i), p)
+        }
+        p.color = 0xDDFFFFFF.toInt(); p.strokeWidth = 2.5f; g.c.drawPath(front, p)
+        if (n <= 40) {
+            p.style = Paint.Style.FILL
+            sw.lengths.forEachIndexed { i, len ->
+                val (x, yy) = pts[i]
+                p.color = 0xFF07131F.toInt(); g.c.drawCircle(x, yy, 10f, p)
+                p.color = SwimWave.color(len.stroke); g.c.drawCircle(x, yy, 7f, p)
+            }
+        }
+        // Achse unten: erste und letzte Bahn
+        g.text(t("1. Bahn", "Length 1"), cl, cb + 40f, 26f, GREY)
+        g.text(t("$n Bahnen", "$n lengths"), cr, cb + 40f, 26f, GREY, align = Paint.Align.RIGHT)
+        // Lagen mit Metern
+        var lx = l + 36f
+        sw.strokes.take(4).forEach { (stroke, m) ->
+            val label = SwimWave.name(stroke)
+            val dist = if (sw.yards) "$m yd" else "%,d m".format(java.util.Locale.GERMANY, m)
+            val w = 30f + g.measure(label, 30f, g.semi) + 12f + g.measure(dist, 30f) + 40f
+            if (lx + w > r - 20f) return@forEach
+            p.color = SwimWave.color(stroke); g.c.drawCircle(lx + 10f, y + h - 46f, 10f, p)
+            g.text(label, lx + 30f, y + h - 35f, 30f, WHITE, g.semi)
+            g.text(dist, lx + 30f + g.measure(label, 30f, g.semi) + 12f, y + h - 35f, 30f, GREY)
+            lx += w
         }
         return h
     }

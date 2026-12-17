@@ -280,6 +280,7 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · ").uppercase(),
         title = a.str("name") ?: st.name, big = big, unit = unit, stats = stats.take(6),
         hrZones = hr, powerZones = pw, feel = feel,
+        swim = if (key == "swim") health.athletedata.app.SwimWave.parse(a) else null,
         footer = t("getrackt mit atmeo", "tracked with atmeo") + (sourceLabel(a.str("source"))?.let { " · $it" } ?: ""),
         extras = a.optJSONArray("strengthExercises")?.let { arr ->
             arr.objects().mapNotNull { e ->
