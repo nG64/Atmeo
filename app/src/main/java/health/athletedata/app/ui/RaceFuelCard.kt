@@ -231,7 +231,7 @@ private fun SweatTestSection(f: FuelUi) {
         Chip(t("Selbst eintragen", "Enter manually"), manual) { manual = !manual }
     }
     when (val c = f.candidates) {
-        is Load.Loading -> Text(t("Suche Wiegungen und Einheiten der letzten 30 Tage …", "Looking for weigh-ins and sessions in the last 30 days …"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
+        is Load.Loading -> SkeletonLines(2, Modifier.padding(top = 10.dp))
         is Load.Ok -> if (c.value.isEmpty()) Text(t("Keine Einheit mit Wiegung direkt davor und danach gefunden (bis 2 h Abstand, z. B. mit Withings).",
             "No session found with a weigh-in right before and after (up to 2 h apart, e.g. with Withings)."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
         else c.value.filter { cand -> f.tests.none { it.date == cand.date && it.name == cand.name } }.forEach { cand -> CandidateRow(cand, f) }

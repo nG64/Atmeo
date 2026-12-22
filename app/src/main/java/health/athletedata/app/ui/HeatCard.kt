@@ -51,7 +51,7 @@ fun HeatCard(h: AppViewModel.Heat?, today: LocalDate = LocalDate.now(), onAdd: (
                 Text("$n", color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                 Text(" / ${HeatPrep.TARGET}", color = Heat, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 Spacer(Modifier.weight(1f))
-                if (h.loading) Text(t("lädt …", "loading …"), color = TextSecondary, fontSize = TextSize.Label)
+                if (h.loading) SkeletonLines(1, Modifier.width(56.dp).padding(bottom = 10.dp))
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(HeatPrep.TARGET) { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(if (i < n) Heat else Track)) }

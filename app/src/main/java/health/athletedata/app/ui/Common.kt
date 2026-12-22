@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -305,6 +306,18 @@ object Sym {
     val Finish get() = Icons.Filled.SportsScore
     val Ride get() = Icons.Filled.DirectionsBike
     val Run get() = Icons.Filled.DirectionsRun
+    val Language get() = Icons.Filled.Language
+    val Palette get() = Icons.Filled.Palette
+    val Bell get() = Icons.Filled.Notifications
+    val Key get() = Icons.Filled.Key
+    val Sources get() = Icons.Filled.Sync
+    val Backup get() = Icons.Filled.Backup
+    val Hidden get() = Icons.Filled.VisibilityOff
+    val Goal get() = Icons.Filled.EmojiEvents
+    val Widget get() = Icons.Filled.Widgets
+    val Tools get() = Icons.Filled.Build
+    val Feedback get() = Icons.Filled.Feedback
+    val Info get() = Icons.Filled.Info
 
     /** Meilensteine: Symbol und Farbe statt Emoji. */
     fun milestone(emoji: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (emoji) {
@@ -766,23 +779,92 @@ fun PullRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier =
     }
 }
 
-/** Schimmernde Platzhalter-Karten während des ersten Ladens. */
+/** Schimmer-Verlauf für Platzhalter; ohne Animationen (Tests, „Bewegung reduzieren“) eine ruhige Fläche. */
 @Composable
-fun Skeleton(modifier: Modifier = Modifier) {
+fun shimmerBrush(): androidx.compose.ui.graphics.Brush {
+    val base = Track.copy(alpha = 0.55f)
+    if (!Motion.enabled) return androidx.compose.ui.graphics.SolidColor(base)
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
     val x by t.animateFloat(
         -1f, 2f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)),
         label = "x",
     )
-    val brush = androidx.compose.ui.graphics.Brush.linearGradient(
-        listOf(CardBg, CardBg2, CardBg),
+    return androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(base, Track, base),
         start = androidx.compose.ui.geometry.Offset(x * 1000f, 0f),
         end = androidx.compose.ui.geometry.Offset(x * 1000f + 600f, 300f),
     )
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf(190.dp, 120.dp, 220.dp, 140.dp).forEach { h ->
-            Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(Corner.Card)).background(brush))
+}
+
+/** Platzhalter-Zeilen in der Form von Text, solange Inhalte laden – statt „wird geladen …“. */
+@Composable
+fun SkeletonLines(lines: Int = 2, modifier: Modifier = Modifier, brush: androidx.compose.ui.graphics.Brush = shimmerBrush()) {
+    val label = t("Wird geladen", "Loading")
+    Column(modifier.fillMaxWidth().semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        repeat(lines) { i ->
+            Box(Modifier.fillMaxWidth(if (i == lines - 1 && lines > 1) 0.55f else 0.9f).height(12.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+        }
+    }
+}
+
+/** Platzhalter für eine Zeile mit Symbol links (z. B. Einheit): Kreis, Titel, Untertitel. */
+@Composable
+fun SkeletonRow(modifier: Modifier = Modifier, brush: androidx.compose.ui.graphics.Brush = shimmerBrush()) {
+    Row(modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(brush))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(Modifier.fillMaxWidth(0.6f).height(13.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+            Box(Modifier.fillMaxWidth(0.4f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+        }
+    }
+}
+
+/** Platzhalter-Karten während des ersten Ladens – in der Form echter Karten: Überschrift, große Zahl, Zeilen. */
+@Composable
+fun Skeleton(modifier: Modifier = Modifier) {
+    val brush = shimmerBrush()
+    val label = t("Wird geladen", "Loading")
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Karte 1: Ring links, Zahlen rechts (wie die Tagesantwort)
+        Row(Modifier.fillMaxWidth().card().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(96.dp).clip(CircleShape).background(brush))
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.fillMaxWidth(0.35f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+                Box(Modifier.fillMaxWidth(0.7f).height(22.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+                Box(Modifier.fillMaxWidth(0.9f).height(12.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+            }
+        }
+        // Karte 2: drei Kennzahlen nebeneinander
+        Column(Modifier.fillMaxWidth().card().padding(18.dp)) {
+            Box(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                repeat(3) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.fillMaxWidth(0.8f).height(26.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+                        Box(Modifier.fillMaxWidth(0.5f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+                    }
+                }
+            }
+        }
+        // Karte 3: Liste mit Einheiten
+        Column(Modifier.fillMaxWidth().card().padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Box(Modifier.padding(top = 6.dp, bottom = 4.dp).fillMaxWidth(0.4f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+            repeat(3) { SkeletonRow(brush = brush) }
+        }
+        // Karte 4: Diagramm
+        Column(Modifier.fillMaxWidth().card().padding(18.dp)) {
+            Box(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                listOf(0.5f, 0.8f, 0.35f, 0.9f, 0.6f, 0.7f, 0.45f).forEach { f ->
+                    Box(Modifier.weight(1f).fillMaxHeight(f).clip(RoundedCornerShape(Corner.Bar)).background(brush))
+                }
+            }
         }
     }
 }

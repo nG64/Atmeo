@@ -666,12 +666,12 @@ private fun SessionsCard(
             Caps(t("Einheiten heute", "Sessions today"), Modifier.weight(1f), info = Info.SESSIONS, area = Area.TRAINING)
             if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) t("Einheit", "session") else t("Einheiten", "sessions")}", color = TextPrimary)
         }
-        if (sessions.isEmpty()) {
+        if (sessions.isEmpty() && activities == null && refreshing) {
+            Spacer(Modifier.height(4.dp))
+            SkeletonRow()
+        } else if (sessions.isEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text(
-                if (activities == null && refreshing) t("Einheiten werden geladen …", "Loading sessions …") else t("Heute noch keine Einheit aufgezeichnet.", "No session recorded yet today."),
-                color = TextSecondary, fontSize = TextSize.Body,
-            )
+            Text(t("Heute noch keine Einheit aufgezeichnet.", "No session recorded yet today."), color = TextSecondary, fontSize = TextSize.Body)
         } else {
             Spacer(Modifier.height(12.dp))
             val totalMin = sessions.mapNotNull { it.minutes }.sum()
@@ -705,8 +705,8 @@ private fun SessionsCard(
                 PlanRow(next, dateLabel = prettyDate(next.str("date"))) { onPlan(next) }
             }
         } else if (plan == null && refreshing) {
-            Spacer(Modifier.height(12.dp))
-            Text("Plan wird geladen …", color = TextSecondary, fontSize = TextSize.Caption)
+            Spacer(Modifier.height(14.dp))
+            SkeletonLines(2)
         }
     }
 }

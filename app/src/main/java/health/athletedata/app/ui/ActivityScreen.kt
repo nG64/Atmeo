@@ -149,7 +149,7 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
 @Composable
 private fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, onShow: (Boolean) -> Unit, onTrim: (Int) -> Unit) {
     when {
-        route == null -> Text(t("Strecke wird geladen …", "Loading route …"), color = TextSecondary, fontSize = TextSize.Footnote)
+        route == null -> SkeletonLines(1, Modifier.padding(vertical = 6.dp))
         route.isEmpty() -> {}
         else -> {
             ShareSwitch(t("Strecke zeigen", "Show route"), null, show, onShow)
@@ -515,25 +515,46 @@ internal fun StrengthCard(ex: JSONArray, cmp: health.athletedata.app.Workout.Str
             }
             row?.plan?.let { Text(t("Plan: $it", "Plan: $it"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 2.dp)) }
             val sets = e.optJSONArray("sets") ?: JSONArray()
-            Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (j in 0 until sets.length()) {
-                    val s = sets.optJSONObject(j) ?: continue
-                    val warm = s.str("type") == "warmup"
-                    val w = s.num("weightKg")
-                    // Halten (Plank) in Sekunden, sonst Wiederholungen; Gewicht nur, wenn eingetragen
-                    val base = s.num("reps")?.fmt() ?: s.num("durationSec")?.let { d -> val x = d.toInt(); if (x >= 60) "${x / 60}:${"%02d".format(x % 60)} min" else "$x s" } ?: "–"
-                    val txt = base + (w?.takeIf { it > 0 }?.let { " × ${it.fmt(if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "")
-                    Text(
-                        txt, fontSize = TextSize.Caption, color = if (warm) TextSecondary else TextPrimary,
-                        modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (warm) CardBg else CardBg2)
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                    )
-                }
-            }
+            Spacer(Modifier.height(8.dp))
+            SetTable(sets)
         }
         Spacer(Modifier.height(10.dp))
-        Text(t("Graue Sätze = Aufwärmen", "Grey sets = warm-up"), color = TextSecondary, fontSize = TextSize.Label)
+        Text(t("A = Aufwärmsatz", "W = warm-up set"), color = TextSecondary, fontSize = TextSize.Label)
+    }
+}
+
+/** Sätze einer Übung als Tabelle: Satz, Wiederholungen bzw. Dauer, Gewicht – Zahlen rechtsbündig untereinander. */
+@Composable
+private fun SetTable(sets: JSONArray) {
+    val list = (0 until sets.length()).mapNotNull { sets.optJSONObject(it) }
+    if (list.isEmpty()) return
+    val hasWeight = list.any { (it.num("weightKg") ?: 0.0) > 0 }
+    val timed = list.all { it.num("reps") == null && it.num("durationSec") != null }
+    val head = androidx.compose.ui.text.TextStyle(fontSize = TextSize.Label, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = TextSecondary)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Text(t("SATZ", "SET"), style = head, modifier = Modifier.width(48.dp))
+            Text(if (timed) t("DAUER", "TIME") else t("WDH.", "REPS"), style = head, modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            if (hasWeight) Text(t("GEWICHT", "WEIGHT"), style = head, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        var n = 0
+        list.forEach { s ->
+            val warm = s.str("type") == "warmup"
+            val w = s.num("weightKg")
+            // Halten (Plank) in Sekunden, sonst Wiederholungen
+            val amount = s.num("reps")?.fmt() ?: s.num("durationSec")?.let { d -> val x = d.toInt(); if (x >= 60) "${x / 60}:${"%02d".format(x % 60)} min" else "$x s" } ?: "–"
+            val col = if (warm) TextSecondary else TextPrimary
+            HorizontalDivider(color = Track, thickness = 0.5.dp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (warm) t("A", "W") else "${++n}", color = if (warm) RecYellow else TextSecondary, fontSize = TextSize.Footnote,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.width(48.dp))
+                Text(amount, color = col, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                if (hasWeight) Text(w?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "–", color = col, fontSize = TextSize.Body,
+                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
     }
 }
 
