@@ -86,7 +86,7 @@ fun NutritionContent(
                     else {
                         NutritionTrendCard(trend, null)
                         if (trend.count { it.eaten != null } < 3) Text(t("Wenige Wochen mit Einträgen – der Trend wird mit der Zeit aussagekräftiger.",
-                            "Only a few weeks with entries – the trend becomes more meaningful over time."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                            "Only a few weeks with entries – the trend becomes more meaningful over time."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(horizontal = 4.dp))
                     }
                 }
             }
@@ -103,8 +103,8 @@ private fun CarbLoadCard(rw: RaceWeekUi, today: LocalDate) {
         rw.carbLoad.forEach { (d, g) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, health.athletedata.app.I18n.locale) + " · 10 g/kg",
-                    color = if (d == today) RecGreen else TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text("$g g", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    color = if (d == today) RecGreen else TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                Text("$g g", color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -127,15 +127,15 @@ fun WeekCarbs(plan: JSONObject?, today: LocalDate) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text((if (d == today) t("Heute", "Today") else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, health.athletedata.app.I18n.locale)) +
-                        " · " + Workout2.duration(mins(d)), color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text(what + if (why) t(" · morgen viel", " · big day tomorrow") else "", color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                        " · " + Workout2.duration(mins(d)), color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
+                    Text(what + if (why) t(" · morgen viel", " · big day tomorrow") else "", color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                 }
                 CarbPill(lv, g, why)
             }
         }
         Text(t("Am Vortag langer oder harter Einheiten mehr, an Ruhetagen weniger. Die Verpflegung während langer Einheiten siehst du bei der jeweiligen Einheit.",
             "More on the day before long or hard sessions, less on rest days. Fueling during long sessions is shown with each session."),
-            color = TextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

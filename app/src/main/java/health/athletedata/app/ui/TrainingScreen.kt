@@ -61,7 +61,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     // Geöffnete Sportart ("ride") bzw. Einheit ("datum|name")
     var openSport by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var openSession by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    SlideNav(openSport to openSession) { (navSport, navSession) ->
+    SlideNav(openSport to openSession, open = openSport != null || openSession != null) { (navSport, navSession) ->
     val sess = navSession?.split("|", limit = 2)
     when {
         navSport == "recap" -> RecapScreen(vm) { openSport = null }
@@ -100,12 +100,12 @@ fun TrainingContent(
             ) {
                 onYear?.let {
                     val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
-                    RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, emoji = "🎆")
+                    RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, icon = Sym.Sparkle)
                 }
                 onMonthStory?.let {
                     val m = health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())
                     RecapTeaser(t("Dein ${health.athletedata.app.WeekStory.monthName(m)}", "Your ${health.athletedata.app.WeekStory.monthName(m)}"),
-                        t("Der Monat als Story – mit Vergleich zum Vormonat", "The month as a story – compared with the month before"), it, emoji = "🗓")
+                        t("Der Monat als Story – mit Vergleich zum Vormonat", "The month as a story – compared with the month before"), it, icon = Sym.Calendar)
                 }
                 onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – mit Archiv und Ausblick", "Your last week as a story – with archive and outlook"), it) }
                 yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()), partial = true) }
@@ -135,13 +135,13 @@ fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
     val names = mapOf("swim" to t("Schwimmen", "Swim"), "ride" to t("Rad", "Bike"), "run" to t("Laufen", "Run"))
     DarkCard {
         Caps(t("Verteilung", "Split"), info = Info.SPORT_SPLIT)
-        Text(t("Anteil der Trainingszeit · Richtwert ${r.profile}", "Share of training time · guide for ${r.profile}"), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Anteil der Trainingszeit · Richtwert ${r.profile}", "Share of training time · guide for ${r.profile}"), color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(6.dp))
         val scale = 70f
         r.shares.forEach { sh ->
             val c = colors[sh.key] ?: TextSecondary
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FitText(names[sh.key] ?: sh.key, TextStyle(fontSize = 14.sp), TextPrimary, Modifier.width(90.dp).padding(end = 6.dp))
+                FitText(names[sh.key] ?: sh.key, TextStyle(fontSize = TextSize.Body), TextPrimary, Modifier.width(90.dp).padding(end = 6.dp))
                 androidx.compose.foundation.Canvas(Modifier.weight(1f).height(16.dp)) {
                     val w = size.width; val h = size.height
                     drawRoundRect(Track, size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
@@ -151,15 +151,15 @@ fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
                     val x = (w * (sh.pct.toFloat() / scale)).coerceIn(0f, w)
                     drawRoundRect(c, size = androidx.compose.ui.geometry.Size(x, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2), alpha = 0.85f)
                 }
-                Text("${Math.round(sh.pct)} %", color = when (sh.status) { -1 -> RecYellow; else -> TextPrimary }, fontSize = 15.sp, fontFamily = NumberFont,
+                Text("${Math.round(sh.pct)} %", color = when (sh.status) { -1 -> RecYellow; else -> TextPrimary }, fontSize = TextSize.Body, fontFamily = NumberFont,
                     fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
-            Text(t("${sh.hours.fmt(1)} h · Richtwert ${sh.low}–${sh.high} %", "${sh.hours.fmt(1)} h · guide ${sh.low}–${sh.high} %"), color = TextSecondary, fontSize = 11.sp,
+            Text(t("${sh.hours.fmt(1)} h · Richtwert ${sh.low}–${sh.high} %", "${sh.hours.fmt(1)} h · guide ${sh.low}–${sh.high} %"), color = TextSecondary, fontSize = TextSize.Label,
                 modifier = Modifier.padding(start = 90.dp))
         }
         Spacer(Modifier.height(10.dp))
         Text(r.hint ?: t("Passt zur Renndistanz – alle drei Disziplinen im Richtbereich.", "Fits the race distance – all three disciplines within the guide."),
-            color = if (r.hint != null) RecYellow else RecGreen, fontSize = 13.sp)
+            color = if (r.hint != null) RecYellow else RecGreen, fontSize = TextSize.Footnote)
     }
 }
 
@@ -186,7 +186,7 @@ private fun TotalsCard(t: JSONObject) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(sport(sp).color))
                         Spacer(Modifier.width(4.dp))
-                        Text("${(h / total * 100).fmt()} %", color = TextSecondary, fontSize = 11.sp)
+                        Text("${(h / total * 100).fmt()} %", color = TextSecondary, fontSize = TextSize.Label)
                     }
                 }
             }
@@ -206,7 +206,7 @@ private fun DisciplineCard(
     val st = sport(d.sport)
     // Schwimmen in Metern
     fun k(v: Double?) = if (health.athletedata.app.Units.isSwim(d.key)) v?.let { health.athletedata.app.Units.meters(it) } ?: "–" else kmTxt(v)
-    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(CardBg)
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Card)).background(CardBg)
         .clickable(onClick = onClick).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -214,8 +214,8 @@ private fun DisciplineCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(st.name, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(t("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", "${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % of your time"), color = TextSecondary, fontSize = 12.sp)
+                Text(st.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+                Text(t("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", "${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % of your time"), color = TextSecondary, fontSize = TextSize.Caption)
             }
             Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
         }
@@ -230,16 +230,16 @@ private fun DisciplineCard(
             val pct = d.longestKm / target.longestTargetKm
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text(t("Für ${raceName ?: "dein Zielrennen"}", "For ${raceName ?: "your goal race"}"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(t("Für ${raceName ?: "dein Zielrennen"}", "For ${raceName ?: "your goal race"}"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
                 Text(t("${k(d.longestKm)} von ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %", "${k(d.longestKm)} of ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %"),
-                    color = if (pct >= 1) RecGreen else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    color = if (pct >= 1) RecGreen else TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(pct.toFloat(), st.color, height = 6.dp)
             if (target.longestTargetKm < target.raceKm) {
                 Spacer(Modifier.height(4.dp))
                 Text(t("Richtwert ${k(target.longestTargetKm)} – die volle Renndistanz (${k(target.raceKm)}) läuft man im Training nicht.", "Guide ${k(target.longestTargetKm)} – you don't run the full race distance (${k(target.raceKm)}) in training."),
-                    color = TextSecondary, fontSize = 11.sp)
+                    color = TextSecondary, fontSize = TextSize.Label)
             }
         }
     }
@@ -258,11 +258,11 @@ private fun WeeksCard(weeks: List<JSONObject>) {
                 val bySport = w.optJSONObject("by_sport")
                 val segs = bySport?.keys()?.asSequence()?.map { (bySport.num(it) ?: 0.0) to sport(it).color }?.filter { it.first > 0 }?.toList().orEmpty()
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(w.num("hours").fmt(1), color = TextSecondary, fontSize = 10.sp)
+                    Text(w.num("hours").fmt(1), color = TextSecondary, fontSize = TextSize.Label)
                     Spacer(Modifier.height(2.dp))
                     Column(
                         Modifier.fillMaxWidth().fillMaxHeight((((w.num("hours") ?: 0.0) / maxH) * 0.85).toFloat().coerceIn(0.01f, 0.85f))
-                            .clip(RoundedCornerShape(5.dp)).background(if (partial) Track else Color.Transparent)
+                            .clip(RoundedCornerShape(Corner.Bar)).background(if (partial) Track else Color.Transparent)
                     ) {
                         segs.forEach { (h, c) -> Box(Modifier.fillMaxWidth().weight(h.toFloat()).background(if (partial) c.copy(alpha = 0.45f) else c)) }
                     }
@@ -272,12 +272,12 @@ private fun WeeksCard(weeks: List<JSONObject>) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             weeks.forEach { w ->
-                Text(w.str("week")?.let { it.substring(8, 10) + "." + it.substring(5, 7) + "." } ?: "", color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                Text(w.str("week")?.let { it.substring(8, 10) + "." + it.substring(5, 7) + "." } ?: "", color = TextSecondary, fontSize = TextSize.Label, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
         if (weeks.any { it.optBoolean("is_partial_week") }) {
             Spacer(Modifier.height(8.dp))
-            Text(t("Blasse Balken = Woche noch nicht vollständig", "Faded bars = week not complete yet"), color = TextSecondary, fontSize = 11.sp)
+            Text(t("Blasse Balken = Woche noch nicht vollständig", "Faded bars = week not complete yet"), color = TextSecondary, fontSize = TextSize.Label)
         }
     }
 }
@@ -291,13 +291,13 @@ private fun PlanCard(p: JSONObject) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(((pct ?: 0.0) / 100).toFloat(), color, 84.dp, stroke = 8.dp) {
-                Text("${pct.fmt()}%", color = TextPrimary, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                Text("${pct.fmt()}%", color = TextPrimary, fontWeight = FontWeight.Black, fontSize = TextSize.Title)
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text(t("${p.num("completed").fmt()} von ${p.num("planned_graded").fmt()} Einheiten", "${p.num("completed").fmt()} of ${p.num("planned_graded").fmt()} sessions"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(t("${p.num("completed").fmt()} von ${p.num("planned_graded").fmt()} Einheiten", "${p.num("completed").fmt()} of ${p.num("planned_graded").fmt()} sessions"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
                 p.optJSONObject("key_sessions")?.let {
-                    Text(t("Schlüsseleinheiten: ${it.num("completed").fmt()} erledigt, ${it.num("missed").fmt()} verpasst", "Key sessions: ${it.num("completed").fmt()} done, ${it.num("missed").fmt()} missed"), color = TextSecondary, fontSize = 13.sp)
+                    Text(t("Schlüsseleinheiten: ${it.num("completed").fmt()} erledigt, ${it.num("missed").fmt()} verpasst", "Key sessions: ${it.num("completed").fmt()} done, ${it.num("missed").fmt()} missed"), color = TextSecondary, fontSize = TextSize.Footnote)
                 }
             }
         }
@@ -310,8 +310,8 @@ private fun PlanCard(p: JSONObject) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(s.str("title") ?: "", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(prettyDate(s.str("date")), color = TextSecondary, fontSize = 12.sp)
+                    Text(s.str("title") ?: "", color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+                    Text(prettyDate(s.str("date")), color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
         }
@@ -330,11 +330,11 @@ private fun HrZonesCard(z: JSONObject) {
             val zo = zones.optJSONObject("z$i") ?: return@forEach
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(110.dp)) {
-                    Text("Zone $i", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(names[i - 1], color = TextSecondary, fontSize = 11.sp)
+                    Text("Zone $i", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                    Text(names[i - 1], color = TextSecondary, fontSize = TextSize.Label)
                 }
                 ProgressBar(((zo.num("pct") ?: 0.0) / 100).toFloat(), colors[i - 1], Modifier.weight(1f), height = 10.dp)
-                Text("${zo.num("pct").fmt()} %", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(50.dp))
+                Text("${zo.num("pct").fmt()} %", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(50.dp))
             }
         }
     }

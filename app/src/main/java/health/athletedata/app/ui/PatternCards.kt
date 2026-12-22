@@ -35,7 +35,7 @@ fun PatternCards(p: Patterns.Result) {
     p.weekday?.let { WeekdayCard(it) }
     if (p.thin.isNotEmpty()) Text(
         t("Noch zu wenige Daten für: ${p.thin.joinToString()}.", "Not enough data yet for: ${p.thin.joinToString()}."),
-        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp),
+        color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 4.dp),
     )
 }
 
@@ -49,17 +49,17 @@ private fun tone(s: Patterns.Strength, better: Boolean) = when {
 private fun Head(title: String, sub: String, value: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(sub, color = TextSecondary, fontSize = 12.sp)
+            Text(title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
         }
-        Text(value, color = color, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Text(value, color = color, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun Sentence(s: String) {
     Spacer(Modifier.height(10.dp))
-    Text(s, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+    Text(s, color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
 }
 
 @Composable
@@ -70,11 +70,11 @@ private fun CompareCard(c: Patterns.Compare) = DarkCard {
     val mx = maxOf(c.inMean, c.outMean).coerceAtLeast(1.0)
     listOf(Triple(c.outMean, c.outLabel, TextSecondary.copy(alpha = 0.6f)), Triple(c.inMean, c.inLabel, col)).forEach { (v, l, bar) ->
         Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Track)) {
-                Box(Modifier.fillMaxWidth((v / mx).toFloat().coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(bar))
+            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+                Box(Modifier.fillMaxWidth((v / mx).toFloat().coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(bar))
             }
             Spacer(Modifier.width(10.dp))
-            Text("${Patterns.fmt(v)} ${c.unit} · $l", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(150.dp), maxLines = 1)
+            Text("${Patterns.fmt(v)} ${c.unit} · $l", color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.width(150.dp), maxLines = 1)
         }
     }
     Sentence(c.sentence)
@@ -92,9 +92,9 @@ private fun DoseCard(d: Patterns.Dose) = DarkCard {
     d.bins.forEach { b ->
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(112.dp)) {
-                Text(b.label.replaceFirstChar { it.uppercase() }, color = TextPrimary, fontSize = 13.sp)
+                Text(b.label.replaceFirstChar { it.uppercase() }, color = TextPrimary, fontSize = TextSize.Footnote)
                 val range = if (b.from != null && b.to != null) "${b.from.toInt()}–${b.to.toInt()}" else ""
-                Text(t("Last $range · ${b.n}×", "Load $range · ${b.n}×"), color = TextSecondary, fontSize = 10.sp, maxLines = 1)
+                Text(t("Last $range · ${b.n}×", "Load $range · ${b.n}×"), color = TextSecondary, fontSize = TextSize.Label, maxLines = 1)
             }
             Row(Modifier.weight(1f).height(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 // linke Hälfte: negativ
@@ -111,7 +111,7 @@ private fun DoseCard(d: Patterns.Dose) = DarkCard {
                 }
             }
             Text(if (b.usable) Patterns.signed(b.delta!!) + " ms" else t("zu wenige", "too few"),
-                color = if (b.usable) TextPrimary else TextSecondary, fontSize = 12.sp, fontFamily = NumberFont,
+                color = if (b.usable) TextPrimary else TextSecondary, fontSize = TextSize.Caption, fontFamily = NumberFont,
                 textAlign = TextAlign.End, modifier = Modifier.width(60.dp))
         }
     }
@@ -126,8 +126,8 @@ private fun SlopeCard(s: Patterns.Slope) = DarkCard {
 
 @Composable
 private fun WeekdayCard(w: Patterns.Weekday) = DarkCard {
-    Text(w.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    Text(t("Ø Stunden, letzte 6 Monate", "avg hours, last 6 months"), color = TextSecondary, fontSize = 12.sp)
+    Text(w.title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
+    Text(t("Ø Stunden, letzte 6 Monate", "avg hours, last 6 months"), color = TextSecondary, fontSize = TextSize.Caption)
     Spacer(Modifier.height(12.dp))
     val vals = w.days.mapNotNull { it.value }
     val lo = (vals.minOrNull() ?: 0.0) - 0.6
@@ -137,13 +137,13 @@ private fun WeekdayCard(w: Patterns.Weekday) = DarkCard {
             val v = d.value
             val mark = d.label == w.lowest || d.label == w.highest
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(v?.let { Patterns.fmt(it) } ?: "–", color = if (mark) TextPrimary else TextSecondary, fontSize = 11.sp, fontFamily = NumberFont)
+                Text(v?.let { Patterns.fmt(it) } ?: "–", color = if (mark) TextPrimary else TextSecondary, fontSize = TextSize.Label, fontFamily = NumberFont)
                 Spacer(Modifier.height(4.dp))
                 val f = if (v == null) 0.04f else ((v - lo) / (hi - lo)).toFloat().coerceIn(0.06f, 1f)
-                Box(Modifier.fillMaxWidth().height((70 * f).dp).clip(RoundedCornerShape(6.dp))
+                Box(Modifier.fillMaxWidth().height((70 * f).dp).clip(RoundedCornerShape(Corner.Bar))
                     .background(when { !mark -> SleepPurple.copy(alpha = 0.55f); d.label == w.lowest -> RecYellow; else -> SleepPurple }))
                 Spacer(Modifier.height(6.dp))
-                Text(d.label, color = if (mark) TextPrimary else TextSecondary, fontSize = 11.sp)
+                Text(d.label, color = if (mark) TextPrimary else TextSecondary, fontSize = TextSize.Label)
             }
         }
     }

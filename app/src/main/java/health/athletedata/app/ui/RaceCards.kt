@@ -49,17 +49,17 @@ fun RaceReportCard(r: RaceReport.Report, advice: String? = null, title: String? 
                 Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
             }
         }
-        Text(r.race.name, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(r.race.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(RaceReport.hm(r.totalSec), color = TextPrimary, fontSize = 46.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(" h", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Text(" h", color = TextSecondary, fontSize = TextSize.Headline, modifier = Modifier.padding(bottom = 8.dp))
         }
         r.goalHours?.let { g ->
             Text(t("Ziel ${RaceReport.goal(g)}", "Goal ${RaceReport.goal(g)}") + if (r.inGoal == true) " ✓" else "",
-                color = if (r.inGoal == true) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                color = if (r.inGoal == true) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(Corner.Bar)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             r.legs.forEach { l -> Box(Modifier.weight(l.sec.toFloat()).height(10.dp).background(legColor[l.key] ?: TextSecondary)) }
         }
         r.legs.forEach { l ->
@@ -67,24 +67,24 @@ fun RaceReportCard(r: RaceReport.Report, advice: String? = null, title: String? 
                 Box(Modifier.size(10.dp).clip(CircleShape).background(legColor[l.key] ?: TextSecondary))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(l.label + (l.km?.let { " " + health.athletedata.app.Distances.fmt(it) + " km" } ?: ""), color = TextPrimary, fontSize = 14.sp)
+                    Text(l.label + (l.km?.let { " " + health.athletedata.app.Distances.fmt(it) + " km" } ?: ""), color = TextPrimary, fontSize = TextSize.Body)
                     Text(listOfNotNull(RaceReport.pace(l), l.estimate?.let { e ->
                         val inside = l.sec in e.low..e.high
                         t("geschätzt ${RaceReport.hm(e.low)}–${RaceReport.hm(e.high)}", "estimated ${RaceReport.hm(e.low)}–${RaceReport.hm(e.high)}") + if (inside) " ✓" else ""
-                    }).joinToString(" · "), color = TextSecondary, fontSize = 11.sp)
+                    }).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Label)
                 }
-                Text(RaceReport.hm(l.sec), color = TextPrimary, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(RaceReport.hm(l.sec), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
         }
         r.transitionsSec?.let {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text(t("Wechsel", "Transitions"), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text(RaceReport.hm(it), color = TextPrimary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(t("Wechsel", "Transitions"), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                Text(RaceReport.hm(it), color = TextPrimary, fontSize = TextSize.Body, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
         }
         advice?.let {
             Spacer(Modifier.height(10.dp))
-            Text(it, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
         }
     }
 }
@@ -95,16 +95,16 @@ fun RecoveryCard(rc: RaceReport.Recovery) {
     DarkCard {
         Caps(t("Erholung nach dem Rennen", "Recovery after the race"), info = Info.RACE_RECOVERY)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(t("Tag ${rc.day}", "Day ${rc.day}"), color = TextPrimary, fontSize = 38.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(t("  von etwa ${rc.expectedDays}", "  of about ${rc.expectedDays}"), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Text(t("Tag ${rc.day}", "Day ${rc.day}"), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(t("  von etwa ${rc.expectedDays}", "  of about ${rc.expectedDays}"), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(bottom = 8.dp))
         }
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
-            Box(Modifier.fillMaxWidth((rc.day.toFloat() / rc.expectedDays).coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(RecGreen))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+            Box(Modifier.fillMaxWidth((rc.day.toFloat() / rc.expectedDays).coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(RecGreen))
         }
         Spacer(Modifier.height(8.dp))
         @Composable fun line(label: String, v: String, good: Boolean?) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-            Text(label, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(v, color = when (good) { true -> RecGreen; false -> RecYellow; null -> TextPrimary }, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(label, color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text(v, color = when (good) { true -> RecGreen; false -> RecYellow; null -> TextPrimary }, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         }
         rc.hrvDiff?.let { line(t("HRV gegenüber Normalwert", "HRV vs. your normal"), (if (it >= 0) "+" else "−") + abs(it).fmt() + " ms", it >= -3) }
         rc.rhrDiff?.let { line(t("Ruhepuls", "Resting HR"), (if (it >= 0) "+" else "−") + abs(it).fmt(), it <= 2) }
@@ -119,13 +119,13 @@ fun RecoveryCard(rc: RaceReport.Recovery) {
                 for (k in 1 until pts.size) drawLine(RecGreen, pts[k - 1], pts[k], 2.5.dp.toPx(), StrokeCap.Round)
                 drawCircle(RecGreen, 4.dp.toPx(), pts.last())
             }
-            Text(t("HRV der letzten Tage · gestrichelt: dein Normalwert", "HRV of the last days · dashed: your normal"), color = TextSecondary, fontSize = 11.sp)
+            Text(t("HRV der letzten Tage · gestrichelt: dein Normalwert", "HRV of the last days · dashed: your normal"), color = TextSecondary, fontSize = TextSize.Label)
         }
         Spacer(Modifier.height(6.dp))
         Text(if (rc.recovered) t("Wieder bereit: HRV und Ruhepuls sind seit zwei Tagen im Normalbereich – härteres Training passt wieder.",
                 "Ready again: HRV and resting HR have been normal for two days – harder training fits again.")
             else t("Locker bewegen, noch keine Intensität. Sobald HRV und Ruhepuls zwei Tage im Normalbereich liegen, meldet sich atmeo hier.",
                 "Move easily, no intensity yet. Once HRV and resting HR are normal for two days, atmeo will tell you here."),
-            color = if (rc.recovered) RecGreen else TextPrimary, fontSize = 13.sp)
+            color = if (rc.recovered) RecGreen else TextPrimary, fontSize = TextSize.Footnote)
     }
 }

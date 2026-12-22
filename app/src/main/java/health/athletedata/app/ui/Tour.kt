@@ -127,14 +127,14 @@ fun TourOverlay(startDelayMs: Long = 700, onlyNew: Boolean = false, startAt: Int
             // Beim Überblenden den Text der jeweiligen Seite zeigen, nicht zweimal den neuen
             val (_, title, body) = visible[shown.coerceAtMost(visible.size - 1)]
             val idx = shown
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TextPrimary).padding(14.dp)) {
-                Text("$title · ${idx + 1}/${visible.size}", color = OnText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(body, color = OnText, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(TextPrimary).padding(14.dp)) {
+                Text("$title · ${idx + 1}/${visible.size}", color = OnText, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                Text(body, color = OnText, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Button(onClick = {
+                    AppButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (idx < visible.size - 1) i = idx + 1 else onDone()
-                    }, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = OnText, contentColor = TextPrimary)) {
+                    }, shape = RoundedCornerShape(Corner.Tile), colors = ButtonDefaults.buttonColors(containerColor = OnText, contentColor = TextPrimary)) {
                         Text(if (idx < visible.size - 1) t("Weiter", "Next") else t("Verstanden", "Got it"), fontWeight = FontWeight.SemiBold)
                     }
                     if (idx < visible.size - 1) androidx.compose.material3.TextButton(onClick = onDone) {

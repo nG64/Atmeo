@@ -54,6 +54,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -180,7 +189,160 @@ fun AthleteTheme(content: @Composable () -> Unit) {
             androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
         }
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme) {
+        // Ziffern mit fester Breite: Zahlen springen beim Hochzählen nicht, Spalten stehen bündig
+        androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), content)
+    }
+}
+
+// ---------- Design-Regeln ----------
+
+/**
+ * Feste Schriftstufen. Jede Schriftgröße der App kommt von hier – so wirken alle Seiten wie aus einem Guss.
+ * Ausnahme: sehr große Zahlen in Ringen und Rückblicken.
+ */
+object TextSize {
+    /** Achsen, Kleingedrucktes, Überschriften in Großbuchstaben */
+    val Label = 11.sp
+    /** Zweite Zeilen, Quellen, Hinweise */
+    val Caption = 12.sp
+    /** Text in Karten */
+    val Footnote = 13.sp
+    /** Listentitel, Fließtext, Knöpfe */
+    val Body = 15.sp
+    /** Hervorgehobene Zeilen */
+    val Headline = 17.sp
+    /** Kartentitel, Werte */
+    val Title = 20.sp
+    /** Große Titel und Werte */
+    val Title1 = 26.sp
+    /** Seitentitel, große Zahlen */
+    val Display = 34.sp
+}
+
+/** Feste Eckenrundungen: Balken, Kacheln und Knöpfe, Karten, Blätter. */
+object Corner {
+    val Bar = 4.dp
+    val Tile = 12.dp
+    val Card = 20.dp
+    val Sheet = 28.dp
+}
+
+/**
+ * Kartenfläche mit Tiefe: im Dunkeln eine hauchdünne helle Kante und ein leichter Verlauf von oben,
+ * im Hellen ein weicher Schatten – statt flach auf dem Hintergrund zu liegen.
+ */
+fun Modifier.card(color: Color = CardBg, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(Corner.Card)): Modifier =
+    if (ThemeState.light) this
+        .shadow(3.dp, shape, clip = false, ambientColor = Color(0x14000000), spotColor = Color(0x22000000))
+        .clip(shape).background(color)
+        .border(1.dp, Color(0x0A000000), shape)
+    else this.clip(shape)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(color, Color.White, 0.035f), color)))
+        .border(1.dp, Color.White.copy(alpha = 0.07f), shape)
+
+// ---------- Knöpfe: genau zwei Sorten, überall gleich ----------
+
+/** Hauptknopf: gefüllt, 48 dp hoch, Kachel-Rundung. Farben nur ändern, wenn es etwas bedeutet. */
+@Composable
+fun AppButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") shape: androidx.compose.ui.graphics.Shape? = null,
+    colors: androidx.compose.material3.ButtonColors? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) = Button(
+    onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(Corner.Tile),
+    colors = colors ?: ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText, disabledContainerColor = Track, disabledContentColor = TextSecondary),
+    contentPadding = contentPadding,
+) { androidx.compose.material3.ProvideTextStyle(ButtonText) { content() } }
+
+/** Nebenknopf: dünner Rand, Schrift in Textfarbe, sonst wie [AppButton]. */
+@Composable
+fun AppOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") shape: androidx.compose.ui.graphics.Shape? = null,
+    colors: androidx.compose.material3.ButtonColors? = null,
+    border: androidx.compose.foundation.BorderStroke? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) = androidx.compose.material3.OutlinedButton(
+    onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(Corner.Tile),
+    colors = colors ?: ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary, disabledContentColor = TextSecondary),
+    border = border ?: androidx.compose.foundation.BorderStroke(1.dp, if (enabled) TextSecondary.copy(alpha = 0.45f) else Track),
+    contentPadding = contentPadding,
+) { androidx.compose.material3.ProvideTextStyle(ButtonText) { content() } }
+
+private val ButtonText get() = TextStyle(fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+
+// ---------- Symbole statt Emojis ----------
+
+/** Alle Symbole, die früher Emojis waren – an einer Stelle, damit sie überall gleich aussehen. */
+object Sym {
+    val Warning get() = Icons.Filled.WarningAmber
+    val Night get() = Icons.Filled.Bedtime
+    val Watch get() = Icons.Filled.Watch
+    val Holiday get() = Icons.Filled.BeachAccess
+    val Report get() = Icons.Filled.Description
+    val Calendar get() = Icons.Filled.CalendarMonth
+    val Chart get() = Icons.Filled.BarChart
+    val Sparkle get() = Icons.Filled.AutoAwesome
+    val Drop get() = Icons.Filled.WaterDrop
+    val Wind get() = Icons.Filled.Air
+    val Clothes get() = Icons.Filled.Checkroom
+    val Pool get() = Icons.Filled.Pool
+    val Lab get() = Icons.Filled.Science
+    val Fuel get() = Icons.Filled.Restaurant
+    val Bug get() = Icons.Filled.BugReport
+    val Idea get() = Icons.Filled.Lightbulb
+    val Coffee get() = Icons.Filled.LocalCafe
+    val Lock get() = Icons.Filled.Lock
+    val Edit get() = Icons.Filled.Edit
+    val Finish get() = Icons.Filled.SportsScore
+    val Ride get() = Icons.Filled.DirectionsBike
+    val Run get() = Icons.Filled.DirectionsRun
+
+    /** Meilensteine: Symbol und Farbe statt Emoji. */
+    fun milestone(emoji: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (emoji) {
+        "⚡" -> Icons.Filled.Bolt to LoadBlue
+        "🏅" -> Icons.Filled.MilitaryTech to RecYellow
+        "🎯" -> Icons.Filled.TrackChanges to RecGreen
+        "⏳" -> Icons.Filled.HourglassTop to SleepPurple
+        else -> Icons.Filled.EmojiEvents to RecYellow
+    }
+
+    /** Notizen: Symbol und Farbe je Art. */
+    fun note(kind: health.athletedata.app.Notes.Kind): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (kind) {
+        health.athletedata.app.Notes.Kind.PAIN -> Icons.Filled.Healing to RecRed
+        health.athletedata.app.Notes.Kind.ILL -> Icons.Filled.Sick to RecYellow
+        health.athletedata.app.Notes.Kind.TIRED -> Icons.Filled.BatteryAlert to SleepPurple
+        health.athletedata.app.Notes.Kind.OTHER -> Icons.Filled.EditNote to TextSecondary
+    }
+}
+
+/** Symbol in einem getönten Kreis – das Kartensymbol der App. */
+@Composable
+fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, size: Dp = 36.dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(size * 0.55f))
+    }
+}
+
+/** Textzeile mit kleinem Symbol davor. */
+@Composable
+fun IconLine(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color,
+    modifier: Modifier = Modifier, fontSize: androidx.compose.ui.unit.TextUnit = TextSize.Footnote,
+    iconColor: Color = color, fontWeight: FontWeight? = null,
+) {
+    Row(modifier, verticalAlignment = Alignment.Top) {
+        Icon(icon, null, tint = iconColor, modifier = Modifier.padding(top = 1.dp, end = 6.dp).size((fontSize.value + 3).dp))
+        Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight)
+    }
 }
 
 // ---------- Bausteine ----------
@@ -210,7 +372,7 @@ fun Caps(
     infoExtra: String? = null,
     area: Area? = null,
 ) {
-    val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+    val style = TextStyle(fontSize = TextSize.Label, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
     if (area != null) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Icon(area.icon, null, tint = area.color, modifier = Modifier.size(14.dp))
@@ -256,7 +418,7 @@ fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = M
 @Composable
 fun DarkCard(modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(padding),
+        modifier.fillMaxWidth().card().padding(padding),
         content = content,
     )
 }
@@ -309,7 +471,7 @@ fun DialStat(
     Column(
         // breit genug für die Beschriftung (Sperrschrift + Info-Symbol), auch wenn sie breiter ist als der Kreis
         modifier.widthIn(min = minOf(maxOf(size, (label.length * 8.6 + if (info != null) 20 else 4).dp), 132.dp))
-            .then(if (info != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable { show = true } else Modifier)
+            .then(if (info != null) Modifier.clip(RoundedCornerShape(Corner.Card)).clickable { show = true } else Modifier)
             // Vorlesetext für TalkBack: Wert, Einheit und eine kurze Einordnung
             .semantics(mergeDescendants = true) {
                 val u = when (unit) { "%" -> t(" Prozent", " percent"); null -> ""; else -> " $unit" }
@@ -335,7 +497,7 @@ fun DialStat(
             // Kurze Beschriftung unter der Kugel: wächst mit der Systemschrift nur bis 110 %, damit sie neben die Nachbarn passt
             val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
             val k = if (fs > 1.1f) 1.1f / fs else 1f
-            FitText(label.uppercase(), TextStyle(fontSize = 11.sp * k, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp * k), color, Modifier.weight(1f, fill = false))
+            FitText(label.uppercase(), TextStyle(fontSize = TextSize.Label * k, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp * k), color, Modifier.weight(1f, fill = false))
             if (info != null) {
                 Spacer(Modifier.width(3.dp))
                 Icon(androidx.compose.material.icons.Icons.Outlined.Info, null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(12.dp))
@@ -354,7 +516,7 @@ fun Metric(
         Spacer(Modifier.height(4.dp))
         Text(value, fontSize = (size * 1.18f).sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
             color = color ?: TextPrimary, maxLines = 1, softWrap = false)
-        if (sub != null) Text(sub, fontSize = 12.sp, color = TextSecondary)
+        if (sub != null) Text(sub, fontSize = TextSize.Caption, color = TextSecondary)
     }
 }
 
@@ -388,10 +550,10 @@ fun StatLine(
             }
             Spacer(Modifier.width(12.dp))
         }
-        Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
-            Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            if (compare != null) Text(compare, color = compareColor, fontSize = 12.sp)
+            Text(value, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+            if (compare != null) Text(compare, color = compareColor, fontSize = TextSize.Caption)
         }
         if (onClick != null) {
             Spacer(Modifier.width(4.dp))
@@ -431,11 +593,12 @@ fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, he
 }
 
 @Composable
-fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(
-        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.padding(end = 4.dp).size(13.dp))
+        Text(text, color = color, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    }
 }
 
 @Composable
@@ -513,9 +676,9 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
     var details by remember { mutableStateOf(false) }
     EmptyState(Problem.icon(k), Problem.title(k), Problem.hint(k), color = if (k == Problem.Kind.OTHER) RecRed else RecYellow,
         action = t("Erneut versuchen", "Try again") to onRetry) {
-        Text(if (details) t("Details ausblenden", "Hide details") else t("Details", "Details"), color = TextSecondary, fontSize = 12.sp,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { details = !details }.padding(horizontal = 10.dp, vertical = 6.dp))
-        if (details) Text(message.take(600), color = TextSecondary, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(if (details) t("Details ausblenden", "Hide details") else t("Details", "Details"), color = TextSecondary, fontSize = TextSize.Caption,
+            modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable { details = !details }.padding(horizontal = 10.dp, vertical = 6.dp))
+        if (details) Text(message.take(600), color = TextSecondary, fontSize = TextSize.Label, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -534,12 +697,12 @@ fun EmptyState(
             androidx.compose.material3.Icon(icon, null, tint = color, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Text(text, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(text, color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         action?.let { (label, go) ->
             Spacer(Modifier.height(14.dp))
-            Button(onClick = go, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(label) }
+            AppButton(onClick = go, colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(label) }
         }
         Spacer(Modifier.height(4.dp))
         extra()
@@ -596,7 +759,10 @@ fun PullRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier =
             }
         },
     ) {
-        content()
+        // Erst den großen Titel aufklappen, dann neu laden
+        val header = LocalHeaderScroll.current
+        if (header == null) content()
+        else Box(Modifier.fillMaxSize().nestedScroll(header)) { content() }
     }
 }
 
@@ -616,7 +782,7 @@ fun Skeleton(modifier: Modifier = Modifier) {
     )
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(190.dp, 120.dp, 220.dp, 140.dp).forEach { h ->
-            Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(20.dp)).background(brush))
+            Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(Corner.Card)).background(brush))
         }
     }
 }
@@ -674,12 +840,33 @@ fun Modifier.backPreview(p: Float): Modifier = if (p <= 0f) this else graphicsLa
     shape = RoundedCornerShape((32 * e).dp); clip = true
 }
 
+/** Bühne für gemeinsame Elemente (Symbol gleitet von der Liste in die Detailseite) – von [SlideNav] bereitgestellt. */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+val LocalSharedScope = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.animation.SharedTransitionScope?> { null }
+val LocalNavScope = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
+
+/** Markiert ein Element, das beim Öffnen einer Detailseite an seine neue Stelle gleitet (gleicher [key] auf beiden Seiten). */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.shared(key: String?): Modifier {
+    val s = LocalSharedScope.current
+    val a = LocalNavScope.current
+    if (key == null || s == null || a == null || !Motion.enabled) return this
+    return with(s) { this@shared.sharedElement(rememberSharedContentState(key), a) }
+}
+
 /** Weicher Übergang beim Öffnen/Schließen von Detailseiten. */
 @Composable
-fun <K> SlideNav(key: K, content: @Composable (K) -> Unit) {
+fun <K> SlideNav(key: K, open: Boolean = key != null, content: @Composable (K) -> Unit) {
     val back = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // Der App melden, ob eine Detailseite offen ist (dann ohne großen Titel)
+    val detail = LocalDetailOpen.current
+    androidx.compose.runtime.DisposableEffect(open, detail) { detail?.value = open; onDispose { detail?.value = false } }
     // Nach dem Schließen per Geste: erst nach dem Ausblenden zurücksetzen, sonst springt die Seite kurz auf volle Größe
     LaunchedEffect(key) { if (back.floatValue > 0f) { kotlinx.coroutines.delay(300); back.floatValue = 0f } }
+    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+    androidx.compose.animation.SharedTransitionLayout {
+    val stage = this
     androidx.compose.animation.AnimatedContent(
         targetState = key,
         // Während der Geste liegt hinter der verkleinerten Seite eine etwas hellere Fläche
@@ -697,10 +884,13 @@ fun <K> SlideNav(key: K, content: @Composable (K) -> Unit) {
         },
         label = "nav",
     ) { k ->
-        if (k == null) content(k)
-        else androidx.compose.runtime.CompositionLocalProvider(LocalBackProgress provides back) {
-            Box(Modifier.fillMaxSize().backPreview(back.floatValue).background(Bg)) { content(k) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSharedScope provides stage, LocalNavScope provides this) {
+            if (k == null) content(k)
+            else androidx.compose.runtime.CompositionLocalProvider(LocalBackProgress provides back) {
+                Box(Modifier.fillMaxSize().backPreview(back.floatValue).background(Bg)) { content(k) }
+            }
         }
+    }
     }
 }
 
@@ -786,6 +976,36 @@ fun prettyDuration(min: Double?): String = when {
  * Liniendiagramm für einige Tage. [values] darf Lücken (null) haben.
  * [reference] zeichnet eine gestrichelte Linie, z. B. deinen 60-Tage-Durchschnitt.
  */
+/**
+ * Diagramm antippen oder mit dem Finger seitlich darüberfahren: meldet die Spalte (0 bis [n]−1).
+ * Senkrechtes Wischen bleibt Scrollen der Seite. Nochmal auf dieselbe Spalte tippen hebt die Auswahl auf.
+ */
+fun Modifier.chartTouch(n: Int, selected: Int?, onSelect: (Int?) -> Unit): Modifier = if (n <= 0) this else this
+    .pointerInput(n, selected) {
+        detectTapGestures { o ->
+            val i = (o.x / (size.width.toFloat() / n)).toInt().coerceIn(0, n - 1)
+            onSelect(if (i == selected) null else i)
+        }
+    }
+    .pointerInput(n) {
+        fun idx(x: Float) = (x / (size.width.toFloat() / n)).toInt().coerceIn(0, n - 1)
+        detectHorizontalDragGestures(
+            onDragStart = { onSelect(idx(it.x)) },
+        ) { change, _ -> change.consume(); onSelect(idx(change.position.x)) }
+    }
+
+/** Wert-Blase über einem Punkt: dunkle Pille mit Text, bleibt innerhalb des Diagramms. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.chartTip(
+    layout: androidx.compose.ui.text.TextLayoutResult, x: Float, y: Float, bg: Color,
+) {
+    val padX = 8.dp.toPx(); val padY = 4.dp.toPx()
+    val w = layout.size.width + 2 * padX; val h = layout.size.height + 2 * padY
+    val left = (x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
+    val top = (y - h - 10.dp.toPx()).let { if (it < 0f) y + 10.dp.toPx() else it }
+    drawRoundRect(bg, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+    drawText(layout, topLeft = androidx.compose.ui.geometry.Offset(left + padX, top + padY))
+}
+
 @Composable
 fun LineChart(
     values: List<Double?>,
@@ -800,7 +1020,7 @@ fun LineChart(
 ) {
     val present = values.filterNotNull()
     if (present.isEmpty()) {
-        Text(t("Keine Werte im Zeitraum.", "No values in this period."), color = TextSecondary, fontSize = 13.sp)
+        Text(t("Keine Werte im Zeitraum.", "No values in this period."), color = TextSecondary, fontSize = TextSize.Footnote)
         return
     }
     val all = present + listOfNotNull(reference)
@@ -816,6 +1036,11 @@ fun LineChart(
             "Trend over ${n} values: from ${format(first)} to ${format(last)}, highest ${format(present.max())}, lowest ${format(present.min())}.")
     }
 
+    var sel by remember(values) { mutableStateOf<Int?>(null) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val tipStyle = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val tipBg = TextPrimary
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         // Werte über den Punkten
         Row(Modifier.fillMaxWidth()) {
@@ -823,14 +1048,17 @@ fun LineChart(
                 Text(
                     if (showValues || i == n - 1) v?.let(format) ?: "" else "",
                     color = if (i == n - 1) TextPrimary else TextSecondary,
-                    fontSize = 11.sp, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
+                    fontSize = TextSize.Label, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                 )
             }
         }
         Spacer(Modifier.height(4.dp))
-        Canvas(Modifier.fillMaxWidth().height(height)) {
+        Canvas(Modifier.fillMaxWidth().height(height).chartTouch(n, sel) { i ->
+            if (i != sel && i != null) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            sel = i
+        }) {
             val w = size.width; val h = size.height
             val step = w / n
             fun x(i: Int) = step * i + step / 2
@@ -871,6 +1099,15 @@ fun LineChart(
                 drawCircle(Bg, radius = (if (last) 7 else 5).dp.toPx(), center = p)
                 drawCircle(color, radius = (if (last) 5f else 3.5f).dp.toPx(), center = p)
             }
+            // Angetippter Punkt: Linie, großer Punkt und Wert-Blase
+            sel?.let { i -> values.getOrNull(i)?.let { v ->
+                val p = androidx.compose.ui.geometry.Offset(x(i), y(v))
+                drawLine(TextSecondary.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(p.x, 0f), androidx.compose.ui.geometry.Offset(p.x, h), strokeWidth = 1.dp.toPx())
+                drawCircle(Bg, radius = 9.dp.toPx(), center = p)
+                drawCircle(color, radius = 6.dp.toPx(), center = p)
+                val text = listOfNotNull(labels.getOrNull(i)?.takeIf { it.isNotBlank() }, format(v)).joinToString(" · ")
+                chartTip(measurer.measure(text, tipStyle), p.x, p.y, tipBg)
+            } }
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -878,7 +1115,7 @@ fun LineChart(
                 // Beschriftung darf breiter als die Spalte sein (bei vielen Punkten), aber nie umbrechen
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
-                        l, color = if (i == n - 1) TextPrimary else TextSecondary, fontSize = 11.sp,
+                        l, color = if (i == n - 1) TextPrimary else TextSecondary, fontSize = TextSize.Label,
                         maxLines = 1, softWrap = false,
                         modifier = Modifier.wrapContentWidth(unbounded = true),
                     )
@@ -888,9 +1125,9 @@ fun LineChart(
         if (reference != null) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("- - -", color = TextSecondary, fontSize = 11.sp)
+                Text("- - -", color = TextSecondary, fontSize = TextSize.Label)
                 Spacer(Modifier.width(6.dp))
-                Text(t("Dein Durchschnitt (${format(reference)})", "Your average (${format(reference)})"), color = TextSecondary, fontSize = 11.sp)
+                Text(t("Dein Durchschnitt (${format(reference)})", "Your average (${format(reference)})"), color = TextSecondary, fontSize = TextSize.Label)
             }
         }
     }
@@ -903,11 +1140,13 @@ fun LineChart(
 fun TimeChoice(label: String, time: java.time.LocalTime, modifier: Modifier = Modifier, onPick: (java.time.LocalTime) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
-        Text("${time.hour}:${"%02d".format(time.minute)}  ✎", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { open = true }
-                .semantics { contentDescription = t("$label ${time.hour}:${"%02d".format(time.minute)}, ändern", "$label ${time.hour}:${"%02d".format(time.minute)}, change") }
-                .padding(horizontal = 12.dp, vertical = 7.dp))
+        Text(label, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(end = 8.dp))
+        Row(Modifier.clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).clickable { open = true }
+                .semantics(mergeDescendants = true) { contentDescription = t("$label ${time.hour}:${"%02d".format(time.minute)}, ändern", "$label ${time.hour}:${"%02d".format(time.minute)}, change") }
+                .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${time.hour}:${"%02d".format(time.minute)}", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Icon(Sym.Edit, null, tint = TextSecondary, modifier = Modifier.padding(start = 8.dp).size(14.dp))
+        }
     }
     if (open) TimePickerDialog(label, time, { open = false }) { onPick(it); open = false }
 }
@@ -917,8 +1156,8 @@ fun TimeChoice(label: String, time: java.time.LocalTime, modifier: Modifier = Mo
 fun TimePickerDialog(title: String, time: java.time.LocalTime, onDismiss: () -> Unit, onPick: (java.time.LocalTime) -> Unit) {
     val state = androidx.compose.material3.rememberTimePickerState(time.hour, time.minute, is24Hour = true)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+        Column(Modifier.clip(RoundedCornerShape(Corner.Sheet)).background(CardBg).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
             androidx.compose.material3.TimeInput(state, colors = androidx.compose.material3.TimePickerDefaults.colors(
                 timeSelectorSelectedContainerColor = RecGreen.copy(alpha = 0.25f), timeSelectorSelectedContentColor = TextPrimary,
                 timeSelectorUnselectedContainerColor = CardBg2, timeSelectorUnselectedContentColor = TextPrimary))

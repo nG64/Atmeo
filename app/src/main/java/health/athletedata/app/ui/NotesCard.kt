@@ -45,14 +45,14 @@ internal fun sevColor(s: Int) = when { s == 0 -> RecGreen; s <= 2 -> RecYellow; 
 
 @Composable
 private fun Pill(text: String, color: Color) =
-    Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+    Text(text, color = color, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.15f)).padding(horizontal = 9.dp, vertical = 3.dp))
 
 /** Kleine Balken: ein Tag pro Balken, hoch und orange = stark, flach und grün = gut. */
 @Composable
 private fun SevBars(days: List<Notes.Note>) {
     Row(Modifier.padding(start = 30.dp, top = 6.dp).height(26.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-        days.forEach { d -> Spacer(Modifier.width(12.dp).height((6 + d.severity.coerceIn(0, 5) * 4).dp).clip(RoundedCornerShape(3.dp)).background(sevColor(d.severity))) }
+        days.forEach { d -> Spacer(Modifier.width(12.dp).height((6 + d.severity.coerceIn(0, 5) * 4).dp).clip(RoundedCornerShape(Corner.Bar)).background(sevColor(d.severity))) }
     }
 }
 
@@ -65,21 +65,22 @@ fun NotesCard(ui: NotesUi?, today: LocalDate = LocalDate.now()) {
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Befinden", "How you feel"), Modifier.weight(1f), info = Info.NOTES)
-            Text(t("+ Eintragen", "+ Add"), color = RecGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { edit = null; adding = true }.padding(6.dp))
+            Text(t("+ Eintragen", "+ Add"), color = RecGreen, fontSize = TextSize.Body, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable { edit = null; adding = true }.padding(6.dp))
         }
         if (issues.isEmpty()) {
             Text(t("Zwickt was, erkältet, schlapp? Kurz eintragen – der Coach-Plan bei athletedata kann es berücksichtigen.",
-                "Something niggling, a cold, feeling flat? Jot it down – your athletedata coach plan can take it into account."), color = TextSecondary, fontSize = 12.sp)
+                "Something niggling, a cold, feeling flat? Jot it down – your athletedata coach plan can take it into account."), color = TextSecondary, fontSize = TextSize.Caption)
         }
         issues.forEach { i ->
             val n = i.latest
-            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).clickable { edit = n; adding = true }.padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(Corner.Tile)).clickable { edit = n; adding = true }.padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(n.kind.emoji, fontSize = 20.sp)
+                    val (icon, color) = Sym.note(n.kind)
+                    IconBadge(icon, color)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(n.label, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(n.label, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
                         val sub = if (i.resolved && n.kind != Notes.Kind.OTHER) listOf(
                             if (i.since == n.date) prettyDate(n.date) else "${prettyDate(i.since)} – ${prettyDate(n.date)}",
                             if (i.days == 1) t("1 Tag", "1 day") else t("${i.days} Tage", "${i.days} days"))
@@ -87,7 +88,7 @@ fun NotesCard(ui: NotesUi?, today: LocalDate = LocalDate.now()) {
                             if (i.since == today.toString()) t("heute", "today") else prettyDate(i.since).let { t("seit $it", "since $it") },
                             when (i.trend) { -1 -> t("↘ besser", "↘ better"); 1 -> t("↗ schlechter", "↗ worse"); else -> null },
                             n.text.takeIf { it.isNotBlank() }?.take(40))
-                        Text(sub.joinToString(" · "), color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                        Text(sub.joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                     }
                     if (n.kind != Notes.Kind.OTHER) {
                         Spacer(Modifier.width(8.dp))
@@ -119,22 +120,22 @@ fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note
     var text by remember { mutableStateOf(todays?.text ?: draft?.text.orEmpty()) }
     var send by remember { mutableStateOf(true) }
     @Composable fun chip(label: String, sel: Boolean, color: Color = TextPrimary, outline: Boolean = false, onClick: () -> Unit) =
-        Text(label, color = if (sel) OnText else if (outline) color else TextPrimary, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) color else CardBg2)
-                .then(if (outline && !sel) Modifier.border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(10.dp)) else Modifier)
+        Text(label, color = if (sel) OnText else if (outline) color else TextPrimary, fontSize = TextSize.Footnote, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (sel) color else CardBg2)
+                .then(if (outline && !sel) Modifier.border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(Corner.Tile)) else Modifier)
                 .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp))
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(CardBg).verticalScroll(rememberScrollState()).padding(18.dp)) {
-            Text(if (base == null) t("Neue Notiz", "New note") else t("${base.kind.emoji} ${base.label} – wie geht's heute?", "${base.kind.emoji} ${base.label} – how is it today?"),
-                color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.card().verticalScroll(rememberScrollState()).padding(18.dp)) {
+            Text(if (base == null) t("Neue Notiz", "New note") else t("${base.label} – wie geht's heute?", "${base.label} – how is it today?"),
+                color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             if (base == null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Notes.Kind.entries.forEach { k -> chip("${k.emoji} ${k.title}", kind == k) { kind = k } }
+                    Notes.Kind.entries.forEach { k -> chip(k.title, kind == k) { kind = k } }
                 }
                 if (kind == Notes.Kind.PAIN) {
                     Spacer(Modifier.height(10.dp))
-                    Text(t("Wo?", "Where?"), color = TextSecondary, fontSize = 12.sp)
+                    Text(t("Wo?", "Where?"), color = TextSecondary, fontSize = TextSize.Caption)
                     Spacer(Modifier.height(4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Notes.areas.forEach { (de, _) -> chip(Notes.areaName(de), area == de) { area = de } }
@@ -151,38 +152,38 @@ fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note
                     (1..5).forEach { v -> chip("$v", sev == v, sevColor(v)) { sev = v } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text(t("1 kaum spürbar", "1 barely noticeable"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text(t("5 stark", "5 severe"), color = TextSecondary, fontSize = 11.sp)
+                    Text(t("1 kaum spürbar", "1 barely noticeable"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
+                    Text(t("5 stark", "5 severe"), color = TextSecondary, fontSize = TextSize.Label)
                 }
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(text, { text = it }, placeholder = { Text(t("Notiz, z. B. „Halskratzen, kein Fieber“ (optional)", "Note, e.g. “scratchy throat, no fever” (optional)"), fontSize = 13.sp) },
+            OutlinedTextField(text, { text = it }, placeholder = { Text(t("Notiz, z. B. „Halskratzen, kein Fieber“ (optional)", "Note, e.g. “scratchy throat, no fever” (optional)"), fontSize = TextSize.Footnote) },
                 modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(t("An den Coach senden", "Send to the coach"), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(t("An den Coach senden", "Send to the coach"), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
                 Switch(send, { send = it }, colors = SwitchDefaults.colors(checkedTrackColor = RecGreen))
             }
             if (days.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Text(t("VERLAUF · EIN EINTRAG PRO TAG", "HISTORY · ONE ENTRY PER DAY"), color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text(t("VERLAUF · EIN EINTRAG PRO TAG", "HISTORY · ONE ENTRY PER DAY"), color = TextSecondary, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 days.take(10).reversed().forEach { h ->
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Text(prettyDate(h.date), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(84.dp))
-                        Text(h.text, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                        if (h.kind != Notes.Kind.OTHER) Text(if (h.severity == 0) "✓" else "${h.severity}", color = sevColor(h.severity), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(prettyDate(h.date), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.width(84.dp))
+                        Text(h.text, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f), maxLines = 1)
+                        if (h.kind != Notes.Kind.OTHER) Text(if (h.severity == 0) "✓" else "${h.severity}", color = sevColor(h.severity), fontSize = TextSize.Caption, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             if (todays != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(t("Heute schon eingetragen – Speichern ändert den Eintrag von heute.", "Already entered today – saving updates today’s entry."), color = TextSecondary, fontSize = 12.sp)
+                Text(t("Heute schon eingetragen – Speichern ändert den Eintrag von heute.", "Already entered today – saving updates today’s entry."), color = TextSecondary, fontSize = TextSize.Caption)
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(t("Abbrechen", "Cancel"), color = TextSecondary) }
                 Spacer(Modifier.width(6.dp))
                 val ok = kind != Notes.Kind.PAIN || area != null || base != null
-                Text(t("Speichern", "Save"), color = if (ok) Color(0xFF03170C) else TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (ok) RecGreen else CardBg2).clickable(enabled = ok) {
+                Text(t("Speichern", "Save"), color = if (ok) Color(0xFF03170C) else TextSecondary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (ok) RecGreen else CardBg2).clickable(enabled = ok) {
                         val k = base?.kind ?: kind
                         val n = Notes.Note(System.currentTimeMillis().toString(), today.toString(), k, base?.area ?: area.takeIf { kind == Notes.Kind.PAIN },
                             if (k == Notes.Kind.OTHER) 0 else sev, text.trim())

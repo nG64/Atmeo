@@ -66,31 +66,31 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now(), now: Local
         // Am Renntag selbst: großer Countdown bis zum Start und der nächste Schritt statt Tapering-Check
         if (ui.days == 0L) RaceDayHero(ui, now)
         // Kopf mit Countdown und Tapering-Check
-        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
             .background(Brush.linearGradient(listOf(RecGreen.copy(alpha = 0.22f), CardBg))).padding(18.dp)) {
             Caps(t("Rennwoche · ${ui.race.name}", "Race week · ${ui.race.name}"))
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(if (ui.days == 0L) t("Heute!", "Today!") else ui.days.toString(), color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                 if (ui.days > 0) Text(t(if (ui.days == 1L) " Tag" else " Tage", if (ui.days == 1L) " day" else " days") + " · " +
-                    "${ui.race.date.dayOfMonth}.${ui.race.date.monthValue}.", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 7.dp))
+                    "${ui.race.date.dayOfMonth}.${ui.race.date.monthValue}.", color = TextSecondary, fontSize = TextSize.Body, modifier = Modifier.padding(bottom = 7.dp))
             }
             ui.taper.loadChangePct?.let { c ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(t("Belastung letzte 7 Tage", "Load last 7 days"), color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(t("Belastung letzte 7 Tage", "Load last 7 days"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
                     Text((if (c >= 0) "+" else "") + "${c.roundToInt()} %" + if (ui.taper.loadOk == true) " ✓" else "",
-                        color = if (ui.taper.loadOk == true) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        color = if (ui.taper.loadOk == true) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
                 }
             }
             ui.taper.tsbRaceDay?.let { f ->
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text(t("Form am Renntag (Prognose)", "Form on race day (forecast)"), color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(t("Form am Renntag (Prognose)", "Form on race day (forecast)"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
                     Text((if (f >= 0) "+" else "") + "${f.roundToInt()}" + if (ui.taper.formOk == true) " ✓" else "",
-                        color = if (ui.taper.formOk == true) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        color = if (ui.taper.formOk == true) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (ui.taper.loadOk == false) Text(t("Tipp: In der Rennwoche die Umfänge deutlich senken, kurze Reize mit Renntempo reichen.",
-                "Tip: cut volume clearly in race week, short efforts at race pace are enough."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                "Tip: cut volume clearly in race week, short efforts at race pace are enough."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
         }
         // Carb-Loading
         if (ui.carbLoad.isNotEmpty() && ui.days > 0) DarkCard {
@@ -98,20 +98,20 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now(), now: Local
             Spacer(Modifier.height(6.dp))
             ui.carbLoad.forEach { (d, g) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, I18n.locale) + " · 10 g/kg", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("$g g", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, I18n.locale) + " · 10 g/kg", color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                    Text("$g g", color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
                 }
             }
             ui.carbLoad.firstOrNull { it.first == today }?.let { (_, g) ->
                 val eaten = ui.carbsToday ?: 0.0
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(t("Heute bisher", "Today so far"), color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("${eaten.roundToInt()} / $g g", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(t("Heute bisher", "Today so far"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                    Text("${eaten.roundToInt()} / $g g", color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(6.dp))
                 ProgressBar((eaten / g).toFloat(), RecYellow)
             } ?: Text(t("Die zwei Tage vor dem Rennen: viel Reis, Nudeln, Brot, wenig Ballaststoffe und Fett.",
-                "The two days before the race: lots of rice, pasta, bread, little fibre and fat."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                "The two days before the race: lots of rice, pasta, bread, little fibre and fat."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
         }
         // Packliste
         DarkCard {
@@ -120,23 +120,23 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now(), now: Local
             Spacer(Modifier.height(4.dp))
             ui.items.forEach { item ->
                 val on = item.id in ui.checked
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { ui.onToggle(item.id) }.padding(vertical = 6.dp)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).clickable { ui.onToggle(item.id) }.padding(vertical = 6.dp)
                     .semantics { contentDescription = item.text + if (on) t(", erledigt", ", done") else "" },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(if (on) RecGreen else Track), contentAlignment = Alignment.Center) {
-                        if (on) Text("✓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(20.dp).clip(RoundedCornerShape(Corner.Bar)).background(if (on) RecGreen else Track), contentAlignment = Alignment.Center) {
+                        if (on) Text("✓", color = Color.White, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text("${item.group} ${item.text}", color = if (on) TextSecondary else TextPrimary, fontSize = 13.5.sp)
+                    Text("${item.group} ${item.text}", color = if (on) TextSecondary else TextPrimary, fontSize = TextSize.Footnote)
                 }
             }
             var adding by remember { mutableStateOf(false) }
             var txt by remember { mutableStateOf("") }
             if (adding) Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(txt, { txt = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text(t("Eigener Punkt", "Own item")) })
-                Text(t("Hinzufügen", "Add"), color = RecGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                Text(t("Hinzufügen", "Add"), color = RecGreen, fontWeight = FontWeight.Bold, fontSize = TextSize.Body,
                     modifier = Modifier.padding(start = 8.dp).clickable { if (txt.isNotBlank()) { ui.onAdd(txt.trim()); txt = ""; adding = false } })
-            } else Text(t("+ Eigener Punkt", "+ Own item"), color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            } else Text(t("+ Eigener Punkt", "+ Own item"), color = RecGreen, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp).clickable { adding = true })
         }
         // Ablauf am Renntag
@@ -145,17 +145,17 @@ fun RaceWeekCards(ui: RaceWeekUi, today: LocalDate = LocalDate.now(), now: Local
             Spacer(Modifier.height(6.dp))
             TimeChoice(t("Startzeit", "Start time"), ui.start ?: LocalTime.of(8, 0), onPick = ui.onStart)
             if (ui.start == null) Text(t("Trag deine Startzeit ein, dann rechnet atmeo den Ablauf rückwärts.", "Enter your start time and atmeo works the schedule backwards."),
-                color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
             else {
                 Spacer(Modifier.height(8.dp))
                 ui.timeline.forEach { (time, what) ->
                     Row(Modifier.padding(vertical = 3.dp)) {
-                        Text(hm(time), color = TextPrimary, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
-                        Text(what, color = TextPrimary, fontSize = 13.5.sp)
+                        Text(hm(time), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
+                        Text(what, color = TextPrimary, fontSize = TextSize.Footnote)
                     }
                 }
             }
-            ui.weather?.let { Text(it, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+            ui.weather?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp)) }
         }
     }
 }
@@ -170,41 +170,41 @@ private fun RaceDayHero(ui: RaceWeekUi, fixedNow: LocalTime?) {
     val toStart = start?.let { java.time.Duration.between(now, it).toMinutes() }
     val next = ui.timeline.firstOrNull { !it.first.isBefore(now.withSecond(0).withNano(0)) }
     val open = ui.items.count { it.id !in ui.checked }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
         .background(Brush.linearGradient(listOf(RecYellow.copy(alpha = 0.28f), RecGreen.copy(alpha = 0.14f), CardBg))).padding(18.dp)
         .semantics(mergeDescendants = true) {}) {
         Caps(t("Renntag · ${ui.race.name}", "Race day · ${ui.race.name}"), color = RecYellow)
         Spacer(Modifier.height(6.dp))
         when {
-            toStart == null -> Text(t("Heute ist dein Tag!", "Today is your day!"), color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            toStart == null -> Text(t("Heute ist dein Tag!", "Today is your day!"), color = TextPrimary, fontSize = TextSize.Display, fontWeight = FontWeight.Bold)
             toStart > 0 -> Row(verticalAlignment = Alignment.Bottom) {
                 Text(if (toStart >= 60) "${toStart / 60}:%02d".format(toStart % 60) else "$toStart", color = TextPrimary, fontSize = 44.sp,
                     fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                 Text((if (toStart >= 60) t(" h bis zum Start", " h to the start") else t(" min bis zum Start", " min to the start")) + " · ${hm(start)}",
-                    color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    color = TextSecondary, fontSize = TextSize.Body, modifier = Modifier.padding(bottom = 8.dp))
             }
-            toStart > -720 -> Text(t("Du bist unterwegs – viel Erfolg! 💪", "You're out there – good luck! 💪"), color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            else -> Text(t("Geschafft – erhol dich gut!", "Done – recover well!"), color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            toStart > -720 -> Text(t("Du bist unterwegs – viel Erfolg!", "You're out there – good luck!"), color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Bold)
+            else -> Text(t("Geschafft – erhol dich gut!", "Done – recover well!"), color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Bold)
         }
         if (toStart != null && toStart > 0 && next != null) {
             Spacer(Modifier.height(10.dp))
-            Text(t("Als Nächstes", "Next up"), color = TextSecondary, fontSize = 12.sp)
+            Text(t("Als Nächstes", "Next up"), color = TextSecondary, fontSize = TextSize.Caption)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(hm(next.first), color = RecYellow, fontSize = 20.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
-                Text(next.second, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(hm(next.first), color = RecYellow, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
+                Text(next.second, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
             }
         }
-        ui.weather?.let { Text(it, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        ui.weather?.let { Text(it, color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(top = 8.dp)) }
         if (open > 0 && (toStart == null || toStart > 0)) Text(
             t("Noch $open ${if (open == 1) "Punkt" else "Punkte"} auf der Packliste", "$open ${if (open == 1) "item" else "items"} left on the packing list"),
-            color = RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            color = RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
 @Composable
 fun ProgressBar(f: Float, color: Color) {
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
-        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(color))
     }
 }
 
@@ -216,27 +216,27 @@ fun TrainingFuelCard(e: TrainingFuel.Eval) {
         Caps(t("Verpflegung in der Einheit", "Fueling during the session"))
         Spacer(Modifier.height(6.dp))
         if (e.items.isEmpty()) {
-            Text(t("Nichts eingetragen", "Nothing logged"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Nichts eingetragen", "Nothing logged"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
             Text(t("Für ${f1(e.minutes / 60)} h wären ${e.targetLo}–${e.targetHi} g Kohlenhydrate pro Stunde gut. Trag beim nächsten Mal ein, was du unterwegs isst und trinkst (z. B. „2 Gels während der Ausfahrt“), dann wertet atmeo es hier aus.",
                 "For ${f1(e.minutes / 60)} h, ${e.targetLo}–${e.targetHi} g carbs per hour would be good. Next time log what you eat and drink on the way (e.g. “2 gels during the ride”) and atmeo evaluates it here."),
-                color = TextSecondary, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+                color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
             return@DarkCard
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("${e.carbsPerHour.roundToInt()}", color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(t(" g KH pro Stunde · Ziel ${e.targetLo}–${e.targetHi}", " g carbs per hour · target ${e.targetLo}–${e.targetHi}"), color = TextSecondary, fontSize = 13.sp,
+            Text("${e.carbsPerHour.roundToInt()}", color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(t(" g KH pro Stunde · Ziel ${e.targetLo}–${e.targetHi}", " g carbs per hour · target ${e.targetLo}–${e.targetHi}"), color = TextSecondary, fontSize = TextSize.Footnote,
                 modifier = Modifier.padding(bottom = 6.dp))
         }
         Spacer(Modifier.height(6.dp))
         ProgressBar((e.carbsPerHour / e.targetHi).toFloat(), if (e.onTarget) RecGreen else RecYellow)
         Spacer(Modifier.height(8.dp))
-        Text(t("Eingetragen: ", "Logged: ") + e.items.joinToString(", "), color = TextSecondary, fontSize = 12.sp, maxLines = 3)
-        e.waterPerHour?.let { Text(t("Flüssigkeit: ${f1(it)} l pro Stunde", "Fluids: ${f1(it)} l per hour"), color = TextSecondary, fontSize = 12.sp) }
+        Text(t("Eingetragen: ", "Logged: ") + e.items.joinToString(", "), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 3)
+        e.waterPerHour?.let { Text(t("Flüssigkeit: ${f1(it)} l pro Stunde", "Fluids: ${f1(it)} l per hour"), color = TextSecondary, fontSize = TextSize.Caption) }
         Spacer(Modifier.height(8.dp))
         Text(if (e.onTarget) t("Gut versorgt – so trainierst du die Renn-Verpflegung.", "Well fuelled – that's how you train race fueling.")
             else t("Steigere dich pro langer Einheit um etwa 10 g – nächstes Mal etwa ${e.next} g pro Stunde.", "Increase by about 10 g per long session – next time about ${e.next} g per hour."),
-            color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background((if (e.onTarget) RecGreen else RecYellow).copy(alpha = 0.14f)).padding(10.dp))
+            color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background((if (e.onTarget) RecGreen else RecYellow).copy(alpha = 0.14f)).padding(10.dp))
     }
 }
 
@@ -256,7 +256,7 @@ fun IntervalCard(r: Intervals.Result) {
         Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             r.reps.forEach { rep ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (r.pace) Intervals.pace(rep.value) else "${rep.value.roundToInt()}", color = TextPrimary, fontSize = 11.sp)
+                    Text(if (r.pace) Intervals.pace(rep.value) else "${rep.value.roundToInt()}", color = TextPrimary, fontSize = TextSize.Label)
                     Canvas(Modifier.fillMaxWidth().height(110.dp)) {
                         val h = y(rep.value, size.height).coerceAtLeast(6f)
                         // Zielbereich als heller Streifen hinter dem Balken
@@ -269,14 +269,14 @@ fun IntervalCard(r: Intervals.Result) {
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text(t("Im Ziel", "On target"), color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(t("${r.hits} von ${r.reps.size}", "${r.hits} of ${r.reps.size}"), color = if (r.hits == r.reps.size) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Im Ziel", "On target"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text(t("${r.hits} von ${r.reps.size}", "${r.hits} of ${r.reps.size}"), color = if (r.hits == r.reps.size) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
         }
         r.fade?.let { f ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(t("Gleichmäßig", "Even"), color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(t("Gleichmäßig", "Even"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
                 Text(if (f >= -3) t("✓ ja", "✓ yes") else t("${f.roundToInt()} % am Ende", "${f.roundToInt()} % at the end"),
-                    color = if (f >= -3) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    color = if (f >= -3) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
             }
         }
         val tip = when {
@@ -285,9 +285,9 @@ fun IntervalCard(r: Intervals.Result) {
             r.reps.count { !it.inTarget && (if (r.pace) it.value < r.lo else it.value > r.hi) } > r.reps.size / 2 -> t("Meist über dem Ziel – das kostet Erholung. Lieber im Bereich bleiben.", "Mostly above target – that costs recovery. Better stay in range.")
             else -> t("Einige Wiederholungen unter dem Ziel. War der Tag schwer, ist das in Ordnung.", "Some reps below target. If it was a tough day, that's fine.")
         }
-        Text(tip, color = TextSecondary, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(tip, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
         Text(t("Abschnitte nach der Zeit im Plan auf den Verlauf gelegt – bei Pausen unterwegs nur grob.", "Sections placed on the trace by planned timing – only rough if you paused on the way."),
-            color = TextSecondary, fontSize = 10.5.sp, modifier = Modifier.padding(top = 6.dp))
+            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -303,8 +303,8 @@ fun CarbPill(level: Nutrition.CarbLevel, gkg: Int, forTomorrow: Boolean) {
     Row(Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp)
         .semantics { contentDescription = "$txt $gkg g/kg" + if (forTomorrow) t(", wegen morgen", ", because of tomorrow") else "" },
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(dot))
-        Text(" $txt · $gkg g/kg" + if (forTomorrow) " ⤴" else "", color = TextPrimary, fontSize = 11.sp)
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(dot))
+        Text(" $txt · $gkg g/kg" + if (forTomorrow) " ⤴" else "", color = TextPrimary, fontSize = TextSize.Label)
     }
 }
 
@@ -340,7 +340,7 @@ fun NutritionTrendCard(weeks: List<Nutrition.TrendWeek>, weightKg: Double?) {
             }
         }
         Text(t("Balken: Bilanz pro Tag (grün Überschuss, gelb Defizit) · Linie: Gewicht", "Bars: daily balance (green surplus, yellow deficit) · line: weight"),
-            color = TextSecondary, fontSize = 11.sp)
+            color = TextSecondary, fontSize = TextSize.Label)
         Spacer(Modifier.height(8.dp))
         val bal = weeks.mapNotNull { it.balance }.takeIf { it.isNotEmpty() }?.average()
         bal?.let { Line(t("Ø Bilanz pro Tag", "Avg balance per day"), (if (it >= 0) "+" else "") + String.format(I18n.locale, "%,d", it.roundToInt()) + " kcal", TextPrimary) }
@@ -364,8 +364,8 @@ fun NutritionTrendCard(weeks: List<Nutrition.TrendWeek>, weightKg: Double?) {
 @Composable
 private fun Line(label: String, value: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(value, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+        Text(value, color = color, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -376,37 +376,37 @@ fun YearAgoCard(y: YearAgo, week: Int, partial: Boolean = false) {
     DarkCard {
         if (y.none) {
             Caps(t("Vor einem Jahr", "A year ago"))
-            Text(t("Um diese Zeit vor einem Jahr ist kein Training gespeichert.", "No training is stored for this time a year ago."), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(t("Um diese Zeit vor einem Jahr ist kein Training gespeichert.", "No training is stored for this time a year ago."), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(top = 6.dp))
             return@DarkCard
         }
         Caps(t("Vor einem Jahr · ", "A year ago · ") + (y.label ?: (t("KW $week", "week $week") + if (partial) t(" · Mo bis heute", " · Mon to today") else "")))
         Spacer(Modifier.height(6.dp))
         fun pct(a: Double, b: Double) = if (a > 0) ((b / a - 1) * 100).roundToInt() else 0
         @Composable fun row(label: String, a: String, b: String, p: Int?) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-            Text(label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("$a → ", color = TextSecondary, fontSize = 13.sp)
-            Text(b, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            p?.let { Text("  " + (if (it >= 0) "+" else "") + "$it %", color = if (it >= 0) RecGreen else RecYellow, fontSize = 13.sp) }
+            Text(label, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text("$a → ", color = TextSecondary, fontSize = TextSize.Footnote)
+            Text(b, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
+            p?.let { Text("  " + (if (it >= 0) "+" else "") + "$it %", color = if (it >= 0) RecGreen else RecYellow, fontSize = TextSize.Footnote) }
         }
         row(if (y.label != null) t("Stunden pro Woche", "Hours per week") else t("Stunden", "Hours"), f1(y.hoursThen), f1(y.hoursNow), pct(y.hoursThen, y.hoursNow))
         if (y.kmThen != null && y.kmNow != null) row(t("Kilometer", "Kilometres"), "${y.kmThen.roundToInt()}", "${y.kmNow.roundToInt()}", pct(y.kmThen, y.kmNow))
         if (y.ctlThen != null && y.ctlNow != null) row("Fitness", "${y.ctlThen.roundToInt()}", "${y.ctlNow.roundToInt()}", null)
         if (y.label != null) Text(t("In der Vorjahreswoche selbst war kein Training gespeichert – deshalb der Schnitt der Wochen drumherum, verglichen mit deinen letzten 4 Wochen.",
-            "No training was stored in that week last year – so this compares the weeks around it with your last 4 weeks."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            "No training was stored in that week last year – so this compares the weeks around it with your last 4 weeks."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
 @Composable
 fun MonthReportRow(label: String, busy: Boolean, error: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(enabled = !busy, onClick = onClick).padding(18.dp),
+    Row(Modifier.fillMaxWidth().card().clickable(enabled = !busy, onClick = onClick).padding(18.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("📄", fontSize = 26.sp)
+        IconBadge(Sym.Report, LoadBlue, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(t("Monatsbericht", "Monthly report"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(t("Monatsbericht", "Monthly report"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
             Text(if (busy) t("Wird erstellt …", "Creating …") else error ?: t("$label als PDF teilen", "Share $label as PDF"),
-                color = if (!busy && error != null) RecYellow else TextSecondary, fontSize = 12.sp)
+                color = if (!busy && error != null) RecYellow else TextSecondary, fontSize = TextSize.Caption)
         }
-        Text("›", color = TextSecondary, fontSize = 24.sp)
+        Text("›", color = TextSecondary, fontSize = TextSize.Title1)
     }
 }

@@ -62,8 +62,8 @@ object Greeting {
         val day = when {
             open.size == 1 -> t("${short(open[0].optString("title"))} steht an", "${short(open[0].optString("title"))} is up next")
             open.size > 1 -> t("${open.size} Einheiten stehen an", "${open.size} sessions planned")
-            todays.isNotEmpty() && hour >= 12 && tomorrow.isNotEmpty() -> t("Heute alles erledigt 💪 Morgen: ${short(tomorrow[0].optString("title"))}", "All done today 💪 Tomorrow: ${short(tomorrow[0].optString("title"))}")
-            todays.isNotEmpty() -> t("Heute alles erledigt 💪", "All done today 💪")
+            todays.isNotEmpty() && hour >= 12 && tomorrow.isNotEmpty() -> t("Heute alles erledigt. Morgen: ${short(tomorrow[0].optString("title"))}", "All done today. Tomorrow: ${short(tomorrow[0].optString("title"))}")
+            todays.isNotEmpty() -> t("Heute alles erledigt", "All done today")
             else -> t("Ruhetag – gönn dir Erholung", "Rest day – enjoy the recovery")
         }
         return listOfNotNull(day, weather(now)).joinToString(" · ")

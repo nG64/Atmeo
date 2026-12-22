@@ -73,26 +73,26 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
     val soll = season.targetAt(today)
     val phase = season.phaseAt(today)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
             .background(Brush.linearGradient(listOf(CardBg, if (ThemeState.light) Color(0xFFE9F6DD) else Color(0xFF1A2410))))
             .clickable(onClick = onClick).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("A-Rennen", "A race"), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Lime).padding(horizontal = 8.dp, vertical = 3.dp))
+            Text(t("A-Rennen", "A race"), color = Color.Black, fontSize = TextSize.Label, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(Lime).padding(horizontal = 8.dp, vertical = 3.dp))
             Spacer(Modifier.width(6.dp))
             Text(season.raceType?.let { if (it.contains("Triathlon", true)) "Triathlon" else it } ?: t("Wettkampf", "Race"),
-                color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
+                color = TextPrimary, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
             Spacer(Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
         }
         Spacer(Modifier.height(10.dp))
-        Text(season.raceName, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text(t("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", "${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · $days days to go"), color = TextSecondary, fontSize = 13.sp)
+        Text(season.raceName, color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Black)
+        Text(t("${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · noch $days Tage", "${prettyDate(season.raceDate.toString())} ${season.raceDate.year} · $days days to go"), color = TextSecondary, fontSize = TextSize.Footnote)
         season.otherRaces.minByOrNull { it.date }?.let { r ->
             Text(t("Vorher: ${r.name} · ${prettyDate(r.date.toString())} · noch ${ChronoUnit.DAYS.between(today, r.date)} Tage", "Before that: ${r.name} · ${prettyDate(r.date.toString())} · ${ChronoUnit.DAYS.between(today, r.date)} days to go"),
-                color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -112,7 +112,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text(t("${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % der Ziel-Fitness erreicht", "${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % of target fitness reached"), color = TextSecondary, fontSize = 11.sp)
+        Text(t("${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % der Ziel-Fitness erreicht", "${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % of target fitness reached"), color = TextSecondary, fontSize = TextSize.Label)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (phase != null) Pill(phase.phase.title, phaseColor(phase.phase))
@@ -125,7 +125,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
                         d <= -1 -> t("${(-d).fmt()} unter Soll", "${(-d).fmt()} below target")
                         else -> t("genau im Soll", "right on target")
                     },
-                    color = if (d >= -1) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (d >= -1) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
                 )
             }
         }
@@ -243,7 +243,7 @@ fun SeasonContent(
         if (daysLeft >= 0) {
             val sharingState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var sharing by sharingState
-            androidx.compose.material3.OutlinedButton(onClick = { sharing = true }, modifier = Modifier.fillMaxWidth()) {
+            AppOutlinedButton(onClick = { sharing = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Share, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(t("Countdown teilen", "Share countdown"), color = TextPrimary)
@@ -262,15 +262,15 @@ fun SeasonContent(
             s.phases.forEach { p ->
                 val active = !today.isBefore(p.start) && !today.isAfter(p.end)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(phaseColor(p.phase).copy(alpha = if (active) 1f else 0.5f)))
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(Corner.Bar)).background(phaseColor(p.phase).copy(alpha = if (active) 1f else 0.5f)))
                     Spacer(Modifier.width(10.dp))
-                    Text(p.phase.title, color = TextPrimary, fontSize = 15.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    Text("${prettyDate(p.start.toString())} – ${prettyDate(p.end.toString())}", color = TextSecondary, fontSize = 12.sp)
+                    Text(p.phase.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                    Text("${prettyDate(p.start.toString())} – ${prettyDate(p.end.toString())}", color = TextSecondary, fontSize = TextSize.Caption)
                 }
                 if (active) {
                     val total = ChronoUnit.DAYS.between(p.start, p.end) + 1
                     val done = ChronoUnit.DAYS.between(p.start, today) + 1
-                    Text(t("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", "Week ${(done + 6) / 7} of ${(total + 6) / 7}"), color = phaseColor(p.phase), fontSize = 12.sp, modifier = Modifier.padding(start = 22.dp))
+                    Text(t("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", "Week ${(done + 6) / 7} of ${(total + 6) / 7}"), color = phaseColor(p.phase), fontSize = TextSize.Caption, modifier = Modifier.padding(start = 22.dp))
                 }
             }
         }
@@ -298,7 +298,7 @@ fun SeasonContent(
                 t("Die Soll-Kurve steigt gleichmäßig von deiner Fitness am Saisonstart (${prettyDate(s.seasonStart.toString())}: ${s.startCtl.fmt()}) ", "The target curve rises evenly from your fitness at season start (${prettyDate(s.seasonStart.toString())}: ${s.startCtl.fmt()}) ") +
                     t("bis zum Ziel ${s.targetCtl.fmt()} am Ende der Spitze und fällt im Tapering leicht ab. Sie ist eine Orientierung, kein Muss – ", "to the goal of ${s.targetCtl.fmt()} at the end of the peak phase and drops slightly during the taper. It is a guide, not a must – ") +
                     t("Erholungswochen liegen bewusst darunter.", "recovery weeks are meant to sit below it."),
-                color = TextSecondary, fontSize = 12.sp,
+                color = TextSecondary, fontSize = TextSize.Caption,
             )
         }
         goal?.let { GoalCheckCard(it) }
@@ -319,7 +319,7 @@ private fun Legend() {
                     pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(6f, 5f)) else null, cap = StrokeCap.Round)
             }
             Spacer(Modifier.width(4.dp))
-            Text(label, color = TextSecondary, fontSize = 11.sp)
+            Text(label, color = TextSecondary, fontSize = TextSize.Label)
         }
     }
     androidx.compose.foundation.layout.FlowRow {

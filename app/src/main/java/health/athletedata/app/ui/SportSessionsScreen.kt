@@ -72,8 +72,8 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(st.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(t("Letzte ${days / 7} Wochen · ${list.size} Einheiten", "Last ${days / 7} weeks · ${list.size} sessions"), color = TextSecondary, fontSize = 13.sp)
+                    Text(st.name, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
+                    Text(t("Letzte ${days / 7} Wochen · ${list.size} Einheiten", "Last ${days / 7} weeks · ${list.size} sessions"), color = TextSecondary, fontSize = TextSize.Footnote)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -92,15 +92,15 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            Text(s.name, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             if (s == longest) { Spacer(Modifier.width(6.dp)); Pill(t("Längste", "Longest"), st.color) }
                         }
-                        Text(prettyDate(s.date), color = TextSecondary, fontSize = 12.sp)
+                        Text(prettyDate(s.date), color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        s.km?.let { Text(if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 2 else 1)} km", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                        Text(prettyDuration(s.minutes), color = TextSecondary, fontSize = 12.sp)
+                        s.km?.let { Text(if (swim) health.athletedata.app.Units.meters(it) else "${it.fmt(if (it < 10) 2 else 1)} km", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold) }
+                        Text(prettyDuration(s.minutes), color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }

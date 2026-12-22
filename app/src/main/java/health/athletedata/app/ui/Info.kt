@@ -145,7 +145,7 @@ enum class Info(val titleDe: String, val bodyDe: String) {
     PREP_RACE("Vorbereitungsrennen",
         "Weitere Rennen vor deinem Hauptrennen, so wie du sie bei athletedata eingetragen hast (B- oder C-Priorität). Sie erscheinen auch als gelbe Markierung im Trainingsbogen.\n\nEin Vorbereitungsrennen ist ideal, um Wechsel, Verpflegung und Pacing unter Rennbedingungen zu testen."),
     MILESTONES("Meilensteine",
-        "Kleine Erfolge, die die App automatisch erkennt:\n\n⏳ Countdown-Marken bis zu deinem Zielrennen (z. B. noch 100 Tage)\n⚡ Leistungswerte der letzten 90 Tage, die so gut sind wie die besten des ganzen Jahres\n🏅 Deine längste Radfahrt, dein längster Lauf oder dein längstes Schwimmen der letzten 4 Wochen – wenn es diese Woche war\n🎯 Wenn du in den letzten 4 Wochen mindestens 90 % deines Plans umgesetzt hast\n\nNeue Meilensteine bekommst du auch als Benachrichtigung."),
+        "Kleine Erfolge, die die App automatisch erkennt:\n\n• Countdown-Marken bis zu deinem Zielrennen (z. B. noch 100 Tage)\n• Leistungswerte der letzten 90 Tage, die so gut sind wie die besten des ganzen Jahres\n• Deine längste Radfahrt, dein längster Lauf oder dein längstes Schwimmen der letzten 4 Wochen – wenn es diese Woche war\n• Wenn du in den letzten 4 Wochen mindestens 90 % deines Plans umgesetzt hast\n\nNeue Meilensteine bekommst du auch als Benachrichtigung."),
     RATING("Wie war's?",
         "Deine eigene Einschätzung der Einheit. Anstrengung (RPE): 1–3 locker, 4–6 mittel, 7–8 hart, 9–10 maximal. Dazu, wie du dich danach gefühlt hast.\n\nDie Bewertung wird bei athletedata gespeichert. Dein athletedata-Coach liest sie mit, und sie fließt in die Einschätzung deiner Bereitschaft ein."),
     WARNING("Frühwarnung",
@@ -175,7 +175,7 @@ fun InfoDialog(info: Info, extra: String? = null, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardBg2,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(Corner.Card),
         title = { Text(info.title, color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { InfoContent(info, extra) } },
         confirmButton = { TextButton(onClick = onDismiss) { Text(t("Verstanden", "Got it"), color = TextPrimary) } },
@@ -199,14 +199,14 @@ fun InfoIcon(info: Info, extra: String? = null, color: Color = TextSecondary, si
 fun InfoContent(info: Info, extra: String?) {
     if (extra != null) {
         Column(
-            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile))
                 .background(CardBg2).padding(12.dp),
         ) {
-            Text(t("DEINE WERTE", "YOUR VALUES"), color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(t("DEINE WERTE", "YOUR VALUES"), color = TextSecondary, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             Spacer(Modifier.height(4.dp))
-            Text(extra, color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(extra, color = TextPrimary, fontSize = TextSize.Body, lineHeight = 20.sp)
         }
         Spacer(Modifier.height(14.dp))
     }
-    Text(info.body, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+    Text(info.body, color = TextSecondary, fontSize = TextSize.Body, lineHeight = 20.sp)
 }

@@ -43,7 +43,7 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
     AnimatedVisibility(show, modifier, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
         Column(
             Modifier.padding(horizontal = 10.dp, vertical = 10.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp)).background(CardBg2).border(1.dp, Track, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(Corner.Card)).background(CardBg2).border(1.dp, Track, RoundedCornerShape(Corner.Card))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             val (icon, title, text) = when (state) {
@@ -63,13 +63,13 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                 else -> Triple("↓", t("Update verfügbar", "Update available"), t("Neue Funktionen und Korrekturen", "New features and fixes"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Text(icon, color = RecGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(Corner.Tile)).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Text(icon, color = RecGreen, fontWeight = FontWeight.Bold, fontSize = TextSize.Headline)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(text, color = TextSecondary, fontSize = 12.sp)
+                    Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                    Text(text, color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
             // Kurzer Changelog (Version von GitHub)
@@ -77,11 +77,11 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                 Spacer(Modifier.height(8.dp))
                 state.notes.take(4).forEach { n ->
                     Row(Modifier.padding(vertical = 1.dp)) {
-                        Text("•", color = RecGreen, fontSize = 12.sp, modifier = Modifier.width(12.dp))
-                        Text(n, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text("•", color = RecGreen, fontSize = TextSize.Caption, modifier = Modifier.width(12.dp))
+                        Text(n, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp)
                     }
                 }
-                if (state.notes.size > 4) Text(t("+ ${state.notes.size - 4} weitere", "+ ${state.notes.size - 4} more"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
+                if (state.notes.size > 4) Text(t("+ ${state.notes.size - 4} weitere", "+ ${state.notes.size - 4} more"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
             }
             if (state is UpdateState.Downloading) {
                 Spacer(Modifier.height(10.dp))
@@ -94,8 +94,8 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                         TextButton(onClick = onLater) { Text(t("Später", "Later"), color = TextSecondary, fontWeight = FontWeight.SemiBold) }
                         Spacer(Modifier.width(6.dp))
                     }
-                    Button(onClick = when (state) { UpdateState.Ready, is UpdateState.Install -> onRestart; UpdateState.Failed -> onRetry; is UpdateState.Rejected -> onLater; else -> onUpdate },
-                        shape = RoundedCornerShape(10.dp),
+                    AppButton(onClick = when (state) { UpdateState.Ready, is UpdateState.Install -> onRestart; UpdateState.Failed -> onRetry; is UpdateState.Rejected -> onLater; else -> onUpdate },
+                        shape = RoundedCornerShape(Corner.Tile),
                         colors = ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = Color(0xFF06140C))) {
                         Text(when (state) {
                             UpdateState.Ready -> t("Neu starten", "Restart")
@@ -120,24 +120,24 @@ fun UpdateDialog(state: UpdateState.Available, onUpdate: () -> Unit, onLater: ()
 @Composable
 fun UpdateDialogContent(state: UpdateState.Available, onUpdate: () -> Unit, onLater: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg2).border(1.dp, Track, RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(CardBg2).border(1.dp, Track, RoundedCornerShape(Corner.Card))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Text("↓", color = RecGreen, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(Corner.Tile)).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Text("↓", color = RecGreen, fontWeight = FontWeight.Bold, fontSize = TextSize.Title)
         }
         Spacer(Modifier.height(12.dp))
         Text(state.versionName?.let { t("atmeo $it ist da", "atmeo $it is here") } ?: t("Neue Version verfügbar", "New version available"),
-            color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        state.title?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = 14.sp) }
+            color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
+        state.title?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = TextSize.Body) }
         if (state.notes.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Caps(t("Neu", "What's new"))
             Spacer(Modifier.height(6.dp))
             state.notes.take(6).forEach { n ->
                 Row(Modifier.padding(vertical = 2.dp)) {
-                    Text("•", color = RecGreen, fontSize = 13.sp, modifier = Modifier.width(14.dp))
-                    Text(n, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text("•", color = RecGreen, fontSize = TextSize.Footnote, modifier = Modifier.width(14.dp))
+                    Text(n, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
                 }
             }
         }
@@ -146,12 +146,12 @@ fun UpdateDialogContent(state: UpdateState.Available, onUpdate: () -> Unit, onLa
                 "The app downloads the update and Android then asks whether to install it. Your data stays.")
             else t("Das Update lädt im Hintergrund, danach startet die App kurz neu. Deine Daten bleiben erhalten.",
                 "The update downloads in the background, then the app restarts briefly. Your data stays."),
-            color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+            color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onLater) { Text(t("Später", "Later"), color = TextSecondary, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onUpdate, shape = RoundedCornerShape(12.dp),
+            AppButton(onClick = onUpdate, shape = RoundedCornerShape(Corner.Tile),
                 colors = ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = Color(0xFF06140C))) {
                 Text(t("Jetzt aktualisieren", "Update now"), fontWeight = FontWeight.Bold)
             }

@@ -43,6 +43,7 @@ import health.athletedata.app.ui.CardBg2
 import health.athletedata.app.ui.TextPrimary
 import health.athletedata.app.ui.TextSecondary
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -187,22 +188,43 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "progress") { tab = 4; onOpened() }
     }
 
+    // Großer Titel: klappt beim Scrollen in die Leiste, auf Detailseiten und Rückblicken gibt es nur die kleine Leiste
+    val detailOpen = androidx.compose.runtime.remember { mutableStateOf(false) }
+    val showLarge = !detailOpen.value && !showRecap && !showYear && !showTools
+    val showLargeNow = androidx.compose.runtime.rememberUpdatedState(showLarge)
+    val canCollapse = androidx.compose.runtime.remember { { showLargeNow.value } }
+    val header = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(canScroll = canCollapse)
+    // Neue Seite oder zurück zur Liste: Titel wieder groß
+    LaunchedEffect(tab, showLarge) { if (showLarge) header.state.heightOffset = 0f }
+    val todayLoad by vm.today.collectAsState()
+    val greetName by vm.name.collectAsState()
+    val greetNow by vm.weatherNow.collectAsState()
+
     androidx.compose.runtime.CompositionLocalProvider(
         health.athletedata.app.ui.LocalPool provides poolDays,
         health.athletedata.app.ui.LocalProducts provides products,
+        health.athletedata.app.ui.LocalDetailOpen provides detailOpen,
+        health.athletedata.app.ui.LocalHeaderScroll provides header.nestedScrollConnection,
     ) {
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     Scaffold(
+        modifier = Modifier.nestedScroll(header.nestedScrollConnection),
         containerColor = Bg,
         topBar = {
             androidx.compose.foundation.layout.Column {
             if (demo) health.athletedata.app.ui.DemoBar(onEnd = ::endDemo)
-            TopAppBar(
+            health.athletedata.app.ui.LargeTitleBar(
+                title = tabs[tab].title,
+                behavior = header,
+                showLarge = showLarge,
                 windowInsets = if (demo) androidx.compose.foundation.layout.WindowInsets(0) else TopAppBarDefaults.windowInsets,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextPrimary, actionIconContentColor = TextSecondary),
-                title = { Text(tabs[tab].title, fontWeight = FontWeight.Black, fontSize = 26.sp) },
                 actions = {
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, t("Einstellungen", "Settings")) }
+                },
+                large = if (tab == 0) {
+                    { health.athletedata.app.ui.GreetingHeader(greetName, greetNow, (todayLoad as? health.athletedata.app.Load.Ok)?.value?.plan) }
+                } else {
+                    { Text(tabs[tab].title, color = TextPrimary, fontSize = health.athletedata.app.ui.TextSize.Display, fontWeight = FontWeight.Black) }
                 },
             )
             }
@@ -268,7 +290,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             androidx.compose.foundation.layout.Column {
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     IconButton(onClick = { showTools = false }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
-                    Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = health.athletedata.app.ui.TextSize.Headline, fontWeight = FontWeight.Bold)
                 }
                 LaunchedEffect(Unit) { vm.loadTools() }
                 ToolsScreen(vm, Modifier)

@@ -61,7 +61,7 @@ private fun toneColor(t: Tone) = when (t) { Tone.GOOD -> RecGreen; Tone.OK -> Te
 private fun VerdictText(v: Analysis.Verdict?) {
     v ?: return
     Spacer(Modifier.height(10.dp))
-    Text(v.text, color = if (v.tone == Tone.OK) TextPrimary else toneColor(v.tone), fontSize = 13.sp)
+    Text(v.text, color = if (v.tone == Tone.OK) TextPrimary else toneColor(v.tone), fontSize = TextSize.Footnote)
 }
 
 /** Auswertungen in der Übersicht: Intensität, Belastungsbalance, Effizienz. */
@@ -90,9 +90,9 @@ private fun Legend3(easy: Int?, mod: Int?, hard: Int?) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(Triple(t("Locker", "Easy"), easy, EasyC), Triple(t("Mittel", "Moderate"), mod, ModC), Triple(t("Hart", "Hard"), hard, HardC)).forEach { (l, v, c) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(c))
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(c))
                 Spacer(Modifier.width(6.dp))
-                Text(l + (v?.let { " $it %" } ?: ""), color = TextPrimary, fontSize = 13.sp)
+                Text(l + (v?.let { " $it %" } ?: ""), color = TextPrimary, fontSize = TextSize.Footnote)
             }
         }
     }
@@ -102,12 +102,12 @@ private fun Legend3(easy: Int?, mod: Int?, hard: Int?) {
 fun IntensityCard(i: Analysis.Intensity) {
     DarkCard {
         Caps(t("Locker vs. hart", "Easy vs. hard"), info = Info.INTENSITY)
-        Text(t("Zeit in Pulszonen · Ziel etwa 80 % locker", "Time in HR zones · aim for about 80 % easy"), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Zeit in Pulszonen · Ziel etwa 80 % locker", "Time in HR zones · aim for about 80 % easy"), color = TextSecondary, fontSize = TextSize.Caption)
         if (i.easy != null && i.moderate != null && i.hard != null) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("${i.easy}", color = EasyC, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(" / ${i.moderate + i.hard}", color = TextPrimary, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
+                Text("${i.easy}", color = EasyC, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(" / ${i.moderate + i.hard}", color = TextPrimary, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
             }
             Spacer(Modifier.height(8.dp))
             StackBar(i.easy, i.moderate, i.hard)
@@ -118,9 +118,9 @@ fun IntensityCard(i: Analysis.Intensity) {
             Caps(t("Pro Woche", "Per week"))
             i.weeks.takeLast(8).forEach { w ->
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${w.start.dayOfMonth}.${w.start.monthValue}.", color = TextSecondary, fontSize = 12.sp, fontFamily = NumberFont, modifier = Modifier.width(52.dp))
+                    Text("${w.start.dayOfMonth}.${w.start.monthValue}.", color = TextSecondary, fontSize = TextSize.Caption, fontFamily = NumberFont, modifier = Modifier.width(52.dp))
                     Box(Modifier.weight(1f)) { StackBar(w.easy, w.moderate, w.hard, h = 10) }
-                    Text("${w.easy} %", color = TextPrimary, fontSize = 13.sp, fontFamily = NumberFont, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+                    Text("${w.easy} %", color = TextPrimary, fontSize = TextSize.Footnote, fontFamily = NumberFont, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
                 }
             }
             if (i.easy == null) Legend3(null, null, null)
@@ -129,7 +129,7 @@ fun IntensityCard(i: Analysis.Intensity) {
             Spacer(Modifier.height(10.dp))
             Text(t("Nur ${i.measured} von ${i.total} Ausdauereinheiten haben Pulszonen – zu wenig für eine Gesamtaussage. Fehlende Wochen sind nicht gemessen, nicht leer.",
                 "Only ${i.measured} of ${i.total} endurance sessions have HR zones – too few for an overall verdict. Missing weeks weren't measured, they aren't empty."),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
         }
         VerdictText(i.verdict)
     }
@@ -159,9 +159,9 @@ fun BalanceCard(b: Analysis.Balance) {
                 drawCircle(zoneCol, size.height / 2 + 2, Offset(x(a), size.height / 2))
             }
             Row(Modifier.fillMaxWidth()) {
-                Text("0,4", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                Text("0,8 – 1,3", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                Text("1,8", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text("0,4", color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
+                Text("0,8 – 1,3", color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("1,8", color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
         }
         if (b.daily.size >= 7) {
@@ -181,7 +181,7 @@ fun BalanceCard(b: Analysis.Balance) {
             Spacer(Modifier.height(12.dp))
             Caps(t("Belastung nach Sportart", "Load by sport"))
             Spacer(Modifier.height(6.dp))
-            Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) {
+            Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(Corner.Bar))) {
                 var x = 0f
                 b.split.forEach { (k, v) -> val w = size.width * v.toFloat(); drawRect(sportColors[k] ?: TextSecondary, Offset(x, 0f), Size(w, size.height)); x += w }
             }
@@ -189,14 +189,14 @@ fun BalanceCard(b: Analysis.Balance) {
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 b.split.forEach { (k, v) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(sportColors[k] ?: TextSecondary))
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(sportColors[k] ?: TextSecondary))
                         Spacer(Modifier.width(6.dp))
-                        Text("${Analysis.sportName(k)} ${(v * 100).roundToInt()} %", color = TextPrimary, fontSize = 13.sp)
+                        Text("${Analysis.sportName(k)} ${(v * 100).roundToInt()} %", color = TextPrimary, fontSize = TextSize.Footnote)
                     }
                 }
             }
             if (b.mixed) Text(t("Die Werte oben gelten für die Gesamtbelastung aller Sportarten zusammen.", "The values above are for the combined load of all sports."),
-                color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
         }
         VerdictText(b.verdict)
     }
@@ -206,17 +206,17 @@ fun BalanceCard(b: Analysis.Balance) {
 fun EfficiencyCard(list: List<Analysis.EfSport>) {
     DarkCard {
         Caps(t("Effizienz-Trend", "Efficiency trend"), info = Info.EF_TREND)
-        Text(t("Leistung pro Herzschlag · Wochenmittel", "Output per heartbeat · weekly median"), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Leistung pro Herzschlag · Wochenmittel", "Output per heartbeat · weekly median"), color = TextSecondary, fontSize = TextSize.Caption)
         list.forEach { e ->
             val v = Analysis.efVerdict(e)
             val col = when (e.label) { "improving" -> RecGreen; "declining" -> RecYellow; else -> LoadBlue }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(Analysis.sportName(e.sport), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(Analysis.sportName(e.sport), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(e.changePct?.let { (if (it > 0) "+" else "") + it.fmt(1) + " %" } ?: "–", color = if (e.changePct == null) TextSecondary else col,
-                    fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
-            Text("${e.weeks.last().second.fmt(2)} ${e.unit} · ${t("${e.sessions} Einheiten", "${e.sessions} sessions")}", color = TextSecondary, fontSize = 11.sp)
+            Text("${e.weeks.last().second.fmt(2)} ${e.unit} · ${t("${e.sessions} Einheiten", "${e.sessions} sessions")}", color = TextSecondary, fontSize = TextSize.Label)
             Spacer(Modifier.height(6.dp))
             val vals = e.weeks.map { it.second }
             val lo = vals.min(); val hi = vals.max().coerceAtLeast(lo + 0.01)
@@ -226,7 +226,7 @@ fun EfficiencyCard(list: List<Analysis.EfSport>) {
                 drawPath(path, col, style = Stroke(width = 2.5.dp.toPx()))
                 vals.indices.forEach { drawCircle(col, 2.5.dp.toPx(), p(it)) }
             }
-            Text(v.text, color = if (v.tone == Tone.WARN) RecYellow else TextPrimary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(v.text, color = if (v.tone == Tone.WARN) RecYellow else TextPrimary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -244,7 +244,7 @@ class GoalUi(
 
 @Composable
 private fun Field(v: String, set: (String) -> Unit, label: String, modifier: Modifier, number: Boolean = false) =
-    OutlinedTextField(v, set, label = { Text(label, fontSize = 11.sp) }, singleLine = true, modifier = modifier,
+    OutlinedTextField(v, set, label = { Text(label, fontSize = TextSize.Label) }, singleLine = true, modifier = modifier,
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
 
@@ -260,7 +260,7 @@ fun GoalCheckCard(g: GoalUi, initialTarget: String = "") {
     var weeks by rememberSaveable { mutableStateOf(g.weeksToRace?.coerceIn(1, 104)?.toString() ?: "12") }
     DarkCard {
         Caps(t("Ziel-Check", "Goal check"), info = Info.GOAL_CHECK)
-        Text(t("Ist dein Ziel in der Zeit realistisch?", "Is your goal realistic in the time you have?"), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Ist dein Ziel in der Zeit realistisch?", "Is your goal realistic in the time you have?"), color = TextSecondary, fontSize = TextSize.Caption)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Analysis.GoalMetric.entries.forEach { m ->
                 FilterChip(selected = metric == m, onClick = { metric = m; g.onReset() }, label = { Text(m.label) }, colors = chipColors(), border = null)
@@ -274,7 +274,7 @@ fun GoalCheckCard(g: GoalUi, initialTarget: String = "") {
         }
         val c = Analysis.parseGoalValue(metric, cur); val tg = Analysis.parseGoalValue(metric, target); val w = weeks.toIntOrNull()
         Spacer(Modifier.height(10.dp))
-        Button(onClick = { if (c != null && tg != null && w != null) g.onCheck(metric, c, tg, w) }, enabled = c != null && tg != null && (w ?: 0) > 0 && g.state !is Load.Loading,
+        AppButton(onClick = { if (c != null && tg != null && w != null) g.onCheck(metric, c, tg, w) }, enabled = c != null && tg != null && (w ?: 0) > 0 && g.state !is Load.Loading,
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
             if (g.state is Load.Loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = OnText) else Text(t("Prüfen", "Check"))
         }
@@ -284,8 +284,8 @@ fun GoalCheckCard(g: GoalUi, initialTarget: String = "") {
             Text(when (r.realism) {
                 Analysis.Realism.DONE -> t("Schon erreicht", "Already there"); Analysis.Realism.REALISTIC -> t("Realistisch", "Realistic")
                 Analysis.Realism.AMBITIOUS -> t("Ehrgeizig", "Ambitious"); Analysis.Realism.UNLIKELY -> t("Sehr unwahrscheinlich", "Very unlikely")
-            }, color = col, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(r.verdict.text, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            }, color = col, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
+            Text(r.verdict.text, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             MetricRow(
                 { m -> Metric(t("Pro Woche", "Per week"), (if (r.perWeekPct > 0) "+" else "") + r.perWeekPct.fmt(2) + " %", m, size = 18, color = col) },
@@ -294,7 +294,7 @@ fun GoalCheckCard(g: GoalUi, initialTarget: String = "") {
             )
             if (r.evidence.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                r.evidence.forEach { Text("• $it", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
+                r.evidence.forEach { Text("• $it", color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 2.dp)) }
             }
         }
     }
@@ -319,24 +319,24 @@ fun RaceResultCard(r: ResultsUi) {
     DarkCard {
         Caps(t("Offizielles Ergebnis", "Official result"), info = Info.RACE_RESULT)
         Text(t("Zeiten, Splits und Platzierung · IRONMAN, HYROX und die Marathons in Berlin, Boston, Chicago, London und New York",
-            "Times, splits and placing · IRONMAN, HYROX and the Berlin, Boston, Chicago, London and New York marathons"), color = TextSecondary, fontSize = 12.sp)
+            "Times, splits and placing · IRONMAN, HYROX and the Berlin, Boston, Chicago, London and New York marathons"), color = TextSecondary, fontSize = TextSize.Caption)
         Field(name, { name = it; r.onReset() }, t("Dein voller Name", "Your full name"), Modifier.fillMaxWidth().padding(top = 8.dp))
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(event, { event = it; r.onReset() }, t("Rennen", "Race"), Modifier.weight(1f))
             Field(year, { year = it.filter(Char::isDigit).take(4); r.onReset() }, t("Jahr", "Year"), Modifier.width(90.dp), number = true)
         }
         if (event.isNotBlank() && !Analysis.resultsCovered(event)) Text(t("Für dieses Rennen gibt es vermutlich keine Ergebnis-Datenbank.", "There's probably no results database for this race."),
-            color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(10.dp))
         val y = year.toIntOrNull()
-        Button(onClick = { if (y != null) r.onLookup(name, event, y) }, enabled = name.isNotBlank() && event.isNotBlank() && y != null && r.state !is Load.Loading,
+        AppButton(onClick = { if (y != null) r.onLookup(name, event, y) }, enabled = name.isNotBlank() && event.isNotBlank() && y != null && r.state !is Load.Loading,
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
             if (r.state is Load.Loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = OnText) else Text(t("Suchen", "Search"))
         }
         when (val s = r.state) {
-            is Load.Error -> Text(s.message, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            is Load.Error -> Text(s.message, color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
             is Load.Ok -> if (s.value.isEmpty()) Text(t("Kein Ergebnis gefunden – Schreibweise des Namens und das Jahr prüfen.", "No result found – check the spelling of the name and the year."),
-                color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
                 else s.value.forEach { ResultBlock(it, event.trim(), year.toIntOrNull() ?: java.time.LocalDate.now().year) }
             else -> {}
         }
@@ -349,24 +349,24 @@ private fun ResultBlock(e: Analysis.RaceResult, event: String, year: Int) {
     if (sharing) ShareStudioDialog(remember(e, event, year) { raceResultShareContent(e, event, year) }, onDismiss = { sharing = false })
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(e.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (e.otherAthlete) Text(t("andere Person?", "someone else?"), color = RecYellow, fontSize = 11.sp)
+        Text(e.name, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (e.otherAthlete) Text(t("andere Person?", "someone else?"), color = RecYellow, fontSize = TextSize.Label)
         androidx.compose.material3.IconButton(onClick = { sharing = true }) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, t("Ergebnis teilen", "Share result"), tint = TextPrimary)
         }
     }
-    e.finish?.let { Text(it, color = RecGreen, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold) }
+    e.finish?.let { Text(it, color = RecGreen, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold) }
     if (e.placement.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         e.placement.forEach { (k, v) ->
-            Text("${Analysis.placementLabel(k)} $v.", color = TextPrimary, fontSize = 12.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
+            Text("${Analysis.placementLabel(k)} $v.", color = TextPrimary, fontSize = TextSize.Caption,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
         }
     }
     e.splits.forEach { sp ->
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            Text(Analysis.splitLabel(sp.name), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(sp.time, color = TextPrimary, fontSize = 14.sp, fontFamily = NumberFont)
-            Text(sp.pos?.let { "#$it" } ?: "", color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
+            Text(Analysis.splitLabel(sp.name), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text(sp.time, color = TextPrimary, fontSize = TextSize.Body, fontFamily = NumberFont)
+            Text(sp.pos?.let { "#$it" } ?: "", color = TextSecondary, fontSize = TextSize.Caption, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
         }
     }
 }

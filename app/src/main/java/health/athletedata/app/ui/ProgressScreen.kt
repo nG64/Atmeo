@@ -76,7 +76,7 @@ fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) TextPrimary else Color.Transparent)
                     .clickable { if (!sel) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(pages.first().first) } }
                     .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(label, color = if (sel) OnText else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(label, color = if (sel) OnText else TextSecondary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -85,9 +85,9 @@ fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
             pages.forEach { (idx, label) ->
                 val sel = idx == section
                 Column(Modifier.clickable { onSelect(idx) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, color = if (sel) TextPrimary else TextSecondary, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    Text(label, color = if (sel) TextPrimary else TextSecondary, fontSize = TextSize.Body, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                     Spacer(Modifier.height(4.dp))
-                    Box(Modifier.height(2.dp).width(24.dp).clip(RoundedCornerShape(1.dp)).background(if (sel) RecGreen else Color.Transparent))
+                    Box(Modifier.height(2.dp).width(24.dp).clip(RoundedCornerShape(Corner.Bar)).background(if (sel) RecGreen else Color.Transparent))
                 }
             }
         }
@@ -185,12 +185,12 @@ fun StrengthContent(list: List<Progress.Exercise>) {
             sugg.forEach { sg ->
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(sg.exercise, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(sg.detail, color = TextSecondary, fontSize = 12.sp)
+                        Text(sg.exercise, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                        Text(sg.detail, color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(sg.badge, color = if (sg.up) RecGreen else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (sg.up) RecGreen.copy(alpha = 0.16f) else CardBg2).padding(horizontal = 9.dp, vertical = 5.dp))
+                    Text(sg.badge, color = if (sg.up) RecGreen else TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (sg.up) RecGreen.copy(alpha = 0.16f) else CardBg2).padding(horizontal = 9.dp, vertical = 5.dp))
                 }
             }
         }
@@ -206,14 +206,14 @@ fun StrengthContent(list: List<Progress.Exercise>) {
                 Row(Modifier.fillMaxWidth().clickable { open = e.name }.padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(e.name, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${e.points.size}× · zuletzt ${prettyDate(last.date.toString())} · " +
                             (last.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${last.bestReps}" } ?: t("${last.bestReps} Wdh.", "${last.bestReps} reps")),
-                            color = TextSecondary, fontSize = 12.sp)
+                            color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     if (trend != null && Math.abs(trend) >= 0.5) {
                         Text((if (trend > 0) "▲ " else "▼ ") + if (e.weighted) "${Math.abs(trend).fmt(1)} kg 1RM" else t("${Math.abs(trend).fmt()} Wdh.", "${Math.abs(trend).fmt()} reps"),
-                            color = if (trend > 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            color = if (trend > 0) RecGreen else RecRed, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
@@ -226,8 +226,8 @@ fun StrengthContent(list: List<Progress.Exercise>) {
 private fun ExerciseDetail(e: Progress.Exercise) = Scroll {
     val pts = e.points.takeLast(10)
     DarkCard {
-        Text(e.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(if (e.weighted) t("Geschätztes Maximalgewicht (1 Wdh.)", "Estimated one-rep max") else t("Meiste Wiederholungen pro Satz", "Most reps per set"), color = TextSecondary, fontSize = 13.sp)
+        Text(e.name, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
+        Text(if (e.weighted) t("Geschätztes Maximalgewicht (1 Wdh.)", "Estimated one-rep max") else t("Meiste Wiederholungen pro Satz", "Most reps per set"), color = TextSecondary, fontSize = TextSize.Footnote)
         Spacer(Modifier.height(14.dp))
         LineChart(pts.map { e.metric(it) }, pts.map { "${it.date.dayOfMonth}.${it.date.monthValue}." }, Color(0xFFB07CFF),
             format = { if (e.weighted) it.fmt(1) else it.fmt() })
@@ -237,10 +237,10 @@ private fun ExerciseDetail(e: Progress.Exercise) = Scroll {
         e.points.reversed().forEachIndexed { i, p ->
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Text(prettyDate(p.date.toString()), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(prettyDate(p.date.toString()), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
                 Text(p.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${p.bestReps}" } ?: t("${p.bestReps} Wdh.", "${p.bestReps} reps"),
-                    color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                if (p.volume > 0) Text("  ${p.volume.fmt()} kg", color = TextSecondary, fontSize = 12.sp)
+                    color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                if (p.volume > 0) Text("  ${p.volume.fmt()} kg", color = TextSecondary, fontSize = TextSize.Caption)
             }
         }
     }
@@ -268,7 +268,7 @@ fun BodyContent(s: Season, ftp: Double? = null, target: Pair<Double, Double>? = 
     )
     BodyCard(t("Ruhepuls", "Resting HR"), null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
     BodyCard("HRV", null, RecGreen, weeks.map { it.hrv }, labels, unit = "ms", decimals = 0, higherIsBetter = true)
-    Text(t("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", "Weekly averages of the last 13 weeks – this week on the right."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+    Text(t("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", "Weekly averages of the last 13 weeks – this week on the right."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 4.dp))
 }
 
 /** Gewicht und Watt pro kg (FTP ÷ Gewicht), optional mit Wunschgewicht-Bereich. */
@@ -283,16 +283,16 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Column {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(latest.fmt(1), color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(" kg", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(latest.fmt(1), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(" kg", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 first?.let { f -> val d = latest - f
-                    Text((if (d > 0) "+" else if (d < 0) "−" else "±") + kotlin.math.abs(d).fmt(1) + t(" kg in ${weekly.size} Wochen", " kg in ${weekly.size} weeks"), color = TextSecondary, fontSize = 12.sp) }
+                    Text((if (d > 0) "+" else if (d < 0) "−" else "±") + kotlin.math.abs(d).fmt(1) + t(" kg in ${weekly.size} Wochen", " kg in ${weekly.size} weeks"), color = TextSecondary, fontSize = TextSize.Caption) }
             }
             ftp?.let { f ->
                 Column {
-                    Text(String.format(health.athletedata.app.I18n.locale, "%.2f", f / latest), color = LoadBlue, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(t("W/kg (FTP ${f.fmt()} W)", "W/kg (FTP ${f.fmt()} W)"), color = TextSecondary, fontSize = 12.sp)
+                    Text(String.format(health.athletedata.app.I18n.locale, "%.2f", f / latest), color = LoadBlue, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(t("W/kg (FTP ${f.fmt()} W)", "W/kg (FTP ${f.fmt()} W)"), color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
         }
@@ -307,7 +307,7 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
                 for (k in 1 until pts.size) drawLine(TextPrimary, pts[k - 1], pts[k], 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
                 pts.lastOrNull()?.let { drawCircle(TextPrimary, 4.dp.toPx(), it) }
             }
-            target?.let { (a, b) -> Text(t("Wunschgewicht ${a.fmt(1)}–${b.fmt(1)} kg", "Target weight ${a.fmt(1)}–${b.fmt(1)} kg"), color = RecGreen, fontSize = 11.sp) }
+            target?.let { (a, b) -> Text(t("Wunschgewicht ${a.fmt(1)}–${b.fmt(1)} kg", "Target weight ${a.fmt(1)}–${b.fmt(1)} kg"), color = RecGreen, fontSize = TextSize.Label) }
         }
         if (edit) {
             var a by remember { mutableStateOf(target?.first?.fmt(1) ?: "") }; var b by remember { mutableStateOf(target?.second?.fmt(1) ?: "") }
@@ -316,7 +316,7 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
                     androidx.compose.material3.OutlinedTextField(v, { if (i == 0) a = it else b = it }, label = { Text(l) }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
                 }
-                Text("OK", color = RecGreen, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                Text("OK", color = RecGreen, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable {
                     val x = a.replace(',', '.').toDoubleOrNull(); val y = b.replace(',', '.').toDoubleOrNull()
                     onTarget(if (x != null && y != null && x in 30.0..200.0 && y >= x) x to y else null); edit = false
                 }.padding(8.dp))
@@ -324,10 +324,10 @@ private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Doubl
         }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(if (target == null) t("Wunschgewicht festlegen (optional)", "Set a target weight (optional)") else t("Wunschgewicht ändern", "Change target weight"),
-                color = LoadBlue, fontSize = 12.sp, modifier = Modifier.clickable { edit = !edit })
-            if (target != null) Text(t("entfernen", "remove"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.clickable { onTarget(null) })
+                color = LoadBlue, fontSize = TextSize.Caption, modifier = Modifier.clickable { edit = !edit })
+            if (target != null) Text(t("entfernen", "remove"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.clickable { onTarget(null) })
         }
-        Text(t("Eine Orientierung, kein Muss – die Leistung pro kg zählt mehr als die Waage.", "A guide, not a must – power per kg matters more than the scale."), color = TextSecondary, fontSize = 11.sp)
+        Text(t("Eine Orientierung, kein Muss – die Leistung pro kg zählt mehr als die Waage.", "A guide, not a must – power per kg matters more than the scale."), color = TextSecondary, fontSize = TextSize.Label)
     }
 }
 
@@ -341,7 +341,7 @@ fun InsightsContent(
         Caps(t("Was dir guttut", "What helps you"), info = Info.INSIGHTS)
         Spacer(Modifier.height(4.dp))
         Text(t("Wie dein Körper auf Training, Schlaf und Gewohnheiten reagiert – aus deinen eigenen Daten.",
-            "How your body responds to training, sleep and habits – from your own data."), color = TextSecondary, fontSize = 13.sp)
+            "How your body responds to training, sleep and habits – from your own data."), color = TextSecondary, fontSize = TextSize.Footnote)
         if (patternsLoading) { Spacer(Modifier.height(10.dp)); LoadingBar() }
         if (list.isEmpty() && (patterns == null || patterns.isEmpty) && !patternsLoading) {
             Spacer(Modifier.height(8.dp))
@@ -355,27 +355,27 @@ fun InsightsContent(
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(ins.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(t("${ins.metric} · ${ins.n} Mal", "${ins.metric} · ${ins.n} times"), color = TextSecondary, fontSize = 12.sp)
+                    Text(ins.title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
+                    Text(t("${ins.metric} · ${ins.n} Mal", "${ins.metric} · ${ins.n} times"), color = TextSecondary, fontSize = TextSize.Caption)
                 }
                 Text((if (ins.diff > 0) "+" else "−") + health.athletedata.app.Insights.fmt(kotlin.math.abs(ins.diff)) + " " + ins.unit,
-                    color = if (good) RecGreen else RecYellow, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    color = if (good) RecGreen else RecYellow, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
             val mx = maxOf(ins.a, ins.b).coerceAtLeast(1.0)
             listOf(Triple(ins.a, ins.aLabel, if (good) RecYellow else RecGreen), Triple(ins.b, ins.bLabel, if (good) RecGreen else RecYellow)).forEach { (v, l, c) ->
                 Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Track)) {
-                        Box(Modifier.fillMaxWidth((v / mx).toFloat().coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c))
+                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+                        Box(Modifier.fillMaxWidth((v / mx).toFloat().coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(c))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text("${health.athletedata.app.Insights.fmt(v)} ${ins.unit} $l", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(150.dp))
+                    Text("${health.athletedata.app.Insights.fmt(v)} ${ins.unit} $l", color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.width(150.dp))
                 }
             }
         }
     }
     Text(t("Beobachtungen aus deinen eigenen Daten, kein Beweis. Grundlage: die letzten 12 Monate.", "Observations from your own data, not proof. Based on the last 12 months."),
-        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+        color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 4.dp))
 }
 
 @Composable
@@ -388,13 +388,13 @@ private fun BodyCard(
     DarkCard {
         Caps(t("$title · Wochenschnitt", "$title · weekly average"), info = info)
         if (present.isEmpty()) {
-            Spacer(Modifier.height(8.dp)); Text(empty, color = TextSecondary, fontSize = 13.sp); return@DarkCard
+            Spacer(Modifier.height(8.dp)); Text(empty, color = TextSecondary, fontSize = TextSize.Footnote); return@DarkCard
         }
         val now = headline ?: values.lastOrNull { it != null }
         val first = values.firstOrNull { it != null }
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("${now.fmt(decimals)} $unit", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("${now.fmt(decimals)} $unit", color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Black)
             Spacer(Modifier.width(10.dp))
             val diff = if (now != null && first != null) now - first else null
             val sub = headlineSub ?: diff?.let { d ->
@@ -406,9 +406,9 @@ private fun BodyCard(
                 (diff > 0) == higherIsBetter -> RecGreen
                 else -> RecYellow
             }
-            if (sub != null) Text(sub, color = subColor, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+            if (sub != null) Text(sub, color = subColor, fontSize = TextSize.Caption, modifier = Modifier.padding(bottom = 6.dp))
         }
-        if (headline == null) Text(t("Schnitt dieser Woche", "This week's average"), color = TextSecondary, fontSize = 11.sp)
+        if (headline == null) Text(t("Schnitt dieser Woche", "This week's average"), color = TextSecondary, fontSize = TextSize.Label)
         Spacer(Modifier.height(10.dp))
         LineChart(values, labels, color, format = { it.fmt(decimals) })
     }
@@ -435,7 +435,7 @@ fun RoutesContent(routes: List<Progress.Route>) {
         DarkCard {
             Caps(t("Deine Strecken · 4 Monate", "Your routes · 4 months"), info = Info.ROUTES)
             Spacer(Modifier.height(6.dp))
-            Text(t("Einheiten mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen.", "Sessions with the same name and similar length, ridden or run at least 3 times."), color = TextSecondary, fontSize = 13.sp)
+            Text(t("Einheiten mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen.", "Sessions with the same name and similar length, ridden or run at least 3 times."), color = TextSecondary, fontSize = TextSize.Footnote)
         }
         if (routes.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Route, t("Noch keine Lieblingsstrecken", "No favourite routes yet"),
             t("Sobald du eine Runde mindestens 3-mal fährst oder läufst, vergleicht atmeo hier deine Zeiten.", "Once you ride or run a loop at least 3 times, atmeo compares your times here."))
@@ -446,13 +446,13 @@ fun RoutesContent(routes: List<Progress.Route>) {
                 val d = last.speedKmh - r.rides.map { it.speedKmh }.average()
                 Row(Modifier.fillMaxWidth().clickable { open = i }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(r.name.replace("/Offroad-Radfahren", "").replace("-Radfahren", " Rad"), color = TextPrimary, fontSize = 15.sp,
+                        Text(r.name.replace("/Offroad-Radfahren", "").replace("-Radfahren", " Rad"), color = TextPrimary, fontSize = TextSize.Body,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("~${kmText(r.km)} · ${r.rides.size}× · seit ${prettyDate(first.date.toString())}", color = TextSecondary, fontSize = 12.sp)
+                        Text("~${kmText(r.km)} · ${r.rides.size}× · seit ${prettyDate(first.date.toString())}", color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("${last.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text((if (d >= 0) "▲ " else "▼ ") + t("${Math.abs(d).fmt(1)} ggü. Ø", "${Math.abs(d).fmt(1)} vs. avg"), color = if (d >= 0) RecGreen else RecYellow, fontSize = 11.sp)
+                        Text("${last.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                        Text((if (d >= 0) "▲ " else "▼ ") + t("${Math.abs(d).fmt(1)} ggü. Ø", "${Math.abs(d).fmt(1)} vs. avg"), color = if (d >= 0) RecGreen else RecYellow, fontSize = TextSize.Label)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
@@ -466,8 +466,8 @@ private fun RouteDetail(r: Progress.Route) = Scroll {
     val pts = r.rides.takeLast(10)
     val labels = pts.map { "${it.date.dayOfMonth}.${it.date.monthValue}." }
     DarkCard {
-        Text(r.name, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(t("~${kmText(r.km)} · ${r.rides.size} Einheiten", "~${kmText(r.km)} · ${r.rides.size} sessions"), color = TextSecondary, fontSize = 13.sp)
+        Text(r.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+        Text(t("~${kmText(r.km)} · ${r.rides.size} Einheiten", "~${kmText(r.km)} · ${r.rides.size} sessions"), color = TextSecondary, fontSize = TextSize.Footnote)
         Spacer(Modifier.height(14.dp))
         Caps(t("Tempo (km/h)", "Speed (km/h)"))
         Spacer(Modifier.height(8.dp))
@@ -486,11 +486,11 @@ private fun RouteDetail(r: Progress.Route) = Scroll {
             if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(prettyDate(x.date.toString()), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(prettyDate(x.date.toString()), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
                     Text(listOfNotNull(prettyDuration(x.minutes), x.avgHr?.let { "${it.fmt()} bpm" }, x.avgWatts?.let { "${it.fmt()} W" })
-                        .joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+                        .joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
                 }
-                Text("${x.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("${x.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
             }
         }
     }

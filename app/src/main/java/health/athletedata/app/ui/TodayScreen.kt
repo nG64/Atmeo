@@ -153,6 +153,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             if (showSources) DataSourcesDialog(dc) { showSources = false }
             TodayContent(
                 data, refreshing,
+                greeting = false,
                 dataCheck = dc?.takeIf { vm.dataCheckKey(it) != dcHidden },
                 onDataCheck = { showSources = true },
                 onDismissDataCheck = { dc?.let(vm::dismissDataCheck) },
@@ -237,6 +238,8 @@ fun TodayContent(
     dataCheck: health.athletedata.app.DataCheck.Result? = null,
     onDataCheck: () -> Unit = {},
     onDismissDataCheck: () -> Unit = {},
+    /** false: Die Begrüßung steht schon im großen Titel der Kopfleiste. */
+    greeting: Boolean = true,
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString(), hour)
         val noNight = morning == health.athletedata.app.MorningData.State.NO_NIGHT
@@ -245,7 +248,7 @@ fun TodayContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GreetingHeader(name, now, data.plan, today, hour)
+            if (greeting) GreetingHeader(name, now, data.plan, today, hour)
             whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
             if (demo) DemoHintCard(onEndDemo)
             vacationUntil?.let { VacationBanner(it) }
@@ -285,7 +288,7 @@ fun TodayContent(
             if (!missing) KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
             data.pmc?.let { PmcCard(it) }
             if (!missing) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
-            data.errors.forEach { Text(it, color = RecRed, fontSize = 12.sp) }
+            data.errors.forEach { Text(it, color = RecRed, fontSize = TextSize.Caption) }
             Spacer(Modifier.height(16.dp))
         }
 }
@@ -324,7 +327,7 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
             Spacer(Modifier.height(10.dp))
             Text(t("Die Nacht ist noch nicht komplett übertragen. Die Werte können sich in der nächsten Stunde noch ändern.",
                 "Last night hasn't fully synced yet. The values may still change within the next hour."),
-                color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+                color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp)
         }
     }
 }
@@ -339,7 +342,7 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdv
         else {
             Caps(t("Empfehlung", "Recommendation"), color = verdictColor(verdict), info = Info.RECOMMENDATION)
             Spacer(Modifier.height(6.dp))
-            Text(verdictLabel(verdict), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(verdictLabel(verdict), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             val callText = when (call.str("call")) {
                 "train" -> t("Dein Training kann wie geplant stattfinden.", "Your training can go ahead as planned.")
@@ -347,11 +350,11 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdv
                 "rest" -> t("Heute lieber pausieren.", "Better rest today.")
                 else -> null
             }
-            callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
+            callText?.let { Text(it, color = TextSecondary, fontSize = TextSize.Body) }
         }
         noteAdvice?.let {
             Spacer(Modifier.height(10.dp))
-            Text(it, color = RecYellow, fontSize = 14.sp, lineHeight = 19.sp)
+            Text(it, color = RecYellow, fontSize = TextSize.Body, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -376,8 +379,8 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdv
                 val v = comp.num(k) ?: return@forEach
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(110.dp)) {
-                        Text(names[k] ?: k, color = TextPrimary, fontSize = 14.sp)
-                        measured[k]?.let { Text(it, color = TextSecondary, fontSize = 11.sp, maxLines = 1) }
+                        Text(names[k] ?: k, color = TextPrimary, fontSize = TextSize.Body)
+                        measured[k]?.let { Text(it, color = TextSecondary, fontSize = TextSize.Label, maxLines = 1) }
                     }
                     // Balken: Mitte = 0, links negativ, rechts positiv
                     val f = (Math.abs(v) / scale).toFloat().coerceIn(0.03f, 1f)
@@ -391,7 +394,7 @@ private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdv
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text((if (v > 0) "+" else "") + v.fmt(1) + t(" P.", " pts"), Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text((if (v > 0) "+" else "") + v.fmt(1) + t(" P.", " pts"), Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -437,7 +440,7 @@ internal fun DayAnswerPreview(a: health.athletedata.app.Greeting.Answer) = DayAn
 @Composable
 private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer) {
     val c = when (a.tone) { 0 -> RecGreen; 1 -> RecYellow; else -> RecRed }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.copy(alpha = 0.22f), CardBg)))
         .padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -446,9 +449,9 @@ private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer) {
             Caps(t("Kurz gesagt", "In short"), color = c)
         }
         Spacer(Modifier.height(8.dp))
-        Text(a.title, color = TextPrimary, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Text(a.title, color = TextPrimary, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
-        Text(a.text, color = TextPrimary.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
+        Text(a.text, color = TextPrimary.copy(alpha = 0.85f), fontSize = TextSize.Body, lineHeight = 21.sp)
     }
 }
 
@@ -474,17 +477,17 @@ private fun PmcCard(p: JSONObject) {
         if (tsb != null) {
             val zone = formZones.first { tsb < it.upTo }
             Spacer(Modifier.height(8.dp))
-            Text(zone.title, color = zone.color, fontSize = 24.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(zone.text, color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+            Text(zone.title, color = zone.color, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(zone.text, color = TextSecondary, fontSize = TextSize.Body, lineHeight = 19.sp)
             Spacer(Modifier.height(16.dp))
             FormScale(tsb)
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             @Composable fun small(label: String, value: String, sub: String, m: Modifier) = Column(m) {
-                Text(label, color = TextSecondary, fontSize = 12.sp)
-                Text(value, color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 11.sp, lineHeight = 14.sp)
+                Text(label, color = TextSecondary, fontSize = TextSize.Caption)
+                Text(value, color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Label, lineHeight = 14.sp)
             }
             small("Fitness", p.num("ctl").fmt(1), trendLabel(p.str("fitness_trend")), Modifier.weight(1f))
             small(t("Ermüdung", "Fatigue"), p.num("atl").fmt(1), "", Modifier.weight(1f))
@@ -492,7 +495,7 @@ private fun PmcCard(p: JSONObject) {
         }
         Text(t("Fitness = Training der letzten 6 Wochen · Ermüdung = letzte 7 Tage · Form = Fitness − Ermüdung",
             "Fitness = last 6 weeks of training · Fatigue = last 7 days · Form = fitness − fatigue"),
-            color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
+            color = TextSecondary, fontSize = TextSize.Label, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
         p.optJSONObject("ctl_frame")?.let { f ->
             val lo = f.optJSONObject("low").num("ctl")
             val hi = f.optJSONObject("high").num("ctl")
@@ -500,8 +503,8 @@ private fun PmcCard(p: JSONObject) {
             if (lo != null && hi != null && cur != null && hi > lo) {
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(t("Fitness im Jahresvergleich", "Fitness vs. the past year"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("${lo.fmt()} – ${hi.fmt()}", color = TextSecondary, fontSize = 12.sp)
+                    Text(t("Fitness im Jahresvergleich", "Fitness vs. the past year"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
+                    Text("${lo.fmt()} – ${hi.fmt()}", color = TextSecondary, fontSize = TextSize.Caption)
                 }
                 ProgressBar(((cur - lo) / (hi - lo)).toFloat(), LoadBlue, Modifier.padding(top = 6.dp))
             }
@@ -536,7 +539,7 @@ private fun FormScale(tsb: Double) {
             zones.forEachIndexed { i, z ->
                 val w = ((bounds[i + 1] - bounds[i]) / (FORM_MAX - FORM_MIN)).toFloat()
                 val on = tsb < z.upTo && (i == 0 || tsb >= zones[i - 1].upTo)
-                Text(z.short, Modifier.weight(w), color = if (on) z.color else TextSecondary, fontSize = 10.5.sp,
+                Text(z.short, Modifier.weight(w), color = if (on) z.color else TextSecondary, fontSize = TextSize.Label,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             }
         }
@@ -548,12 +551,12 @@ private fun ZonesCard(z: JSONObject) {
     DarkCard {
         Caps(t("Deine Zonen heute", "Your zones today"), info = Info.ZONES, area = Area.TRAINING)
         Spacer(Modifier.height(4.dp))
-        Text("FTP ${z.num("ftp").fmt()} W · " + t("Schwelle Rad", "Threshold bike") + " ${z.num("lthr").fmt()} · " + t("Lauf", "Run") + " ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = 12.sp)
+        Text("FTP ${z.num("ftp").fmt()} W · " + t("Schwelle Rad", "Threshold bike") + " ${z.num("lthr").fmt()} · " + t("Lauf", "Run") + " ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = TextSize.Caption)
         val zoneColors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
         listOf("hr" to t("Puls Rad", "HR cycling"), "hr_run" to t("Puls Laufen", "HR running"), "power" to t("Leistung (Watt)", "Power (watts)")).forEach { (key, label) ->
             val adj = z.optJSONObject(key)?.optJSONObject("adjusted") ?: return@forEach
             Spacer(Modifier.height(14.dp))
-            Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             val bounds = (1..6).mapNotNull { i -> adj.num("z${i}Max") }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -562,8 +565,8 @@ private fun ZonesCard(z: JSONObject) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         ProgressBar(1f, zoneColors[i % zoneColors.size], height = 5.dp)
                         Spacer(Modifier.height(4.dp))
-                        Text("Z${i + 1}", color = TextSecondary, fontSize = 10.sp)
-                        Text(if (max != null) max.fmt() else ">${prev.fmt()}", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Z${i + 1}", color = TextSecondary, fontSize = TextSize.Label)
+                        Text(if (max != null) max.fmt() else ">${prev.fmt()}", color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
                     }
                     if (max != null) prev = max
                 }
@@ -627,7 +630,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
     val st = sport(p.str("sport") ?: "")
     val (label, color) = planStatus(p)
     val clickable = onClick != null && p.str("sport") != "Rest"
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(Corner.Tile))
         .then(if (clickable) Modifier.clickable { onClick!!() } else Modifier).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(st.color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -635,9 +638,9 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, onClick: (() -> Un
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = 14.sp)
+            Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = TextSize.Body)
             val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { t("Ziel ${prettyDuration(it)}", "Target ${prettyDuration(it)}") }).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
+            if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
             if (dateLabel != null) SwimHint(p, java.time.LocalDate.now())
         }
         if (dateLabel == null) { Spacer(Modifier.width(8.dp)); Pill(label, color) }
@@ -667,7 +670,7 @@ private fun SessionsCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 if (activities == null && refreshing) t("Einheiten werden geladen …", "Loading sessions …") else t("Heute noch keine Einheit aufgezeichnet.", "No session recorded yet today."),
-                color = TextSecondary, fontSize = 14.sp,
+                color = TextSecondary, fontSize = TextSize.Body,
             )
         } else {
             Spacer(Modifier.height(12.dp))
@@ -703,7 +706,7 @@ private fun SessionsCard(
             }
         } else if (plan == null && refreshing) {
             Spacer(Modifier.height(12.dp))
-            Text("Plan wird geladen …", color = TextSecondary, fontSize = 12.sp)
+            Text("Plan wird geladen …", color = TextSecondary, fontSize = TextSize.Caption)
         }
     }
 }
@@ -712,19 +715,20 @@ private fun SessionsCard(
 private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
     val st = sport(s.sport)
     Row(Modifier.fillMaxWidth().clickable(enabled = s.id != null, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        // Das Symbol gleitet beim Öffnen in den Kopf der Detailseite
+        Box(Modifier.shared(s.id?.let { "act-$it" }).size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(sourceLabel(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
-            s.extra?.let { Text(it, color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(sourceLabel(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
+            s.extra?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            if (inPlan) Text("✓ Plan", color = RecGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+            if (inPlan) Text("✓ Plan", color = RecGreen, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
         }
         if (s.id != null) {
             Spacer(Modifier.width(4.dp))
@@ -752,16 +756,16 @@ internal fun formExtra(startOfDay: Double?, ctx: JSONObject?, trainedToday: Bool
 @Composable
 private fun WarningBanner(w: health.athletedata.app.Weather.Warning, onDismiss: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Card))
             .background(RecYellow.copy(alpha = 0.14f)).padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text("⚠️", fontSize = 20.sp)
+        IconBadge(Sym.Warning, RecYellow)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(w.title, color = RecYellow, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(w.title, color = RecYellow, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text(w.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(w.text, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
         }
         InfoIcon(Info.WARNING)
         androidx.compose.material3.IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
@@ -781,21 +785,21 @@ private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?,
         Caps(t("Erholung", "Recovery"))
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Text(if (noNight) "🌙" else "⌚", fontSize = 26.sp)
+            IconBadge(if (noNight) Sym.Night else Sym.Watch, SleepPurple, 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (noNight) {
-                    Text(t("Keine Schlafdaten von letzter Nacht", "No sleep data from last night"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(t("Keine Schlafdaten von letzter Nacht", "No sleep data from last night"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     Text(t("Die Uhr hat heute Daten geschickt, aber keinen Schlaf – vermutlich lag sie nachts nicht am Handgelenk. Ohne Nacht gibt es heute keine Bereitschaft; Fitness, Form und dein Training sind davon nicht betroffen.",
                         "Your watch sent data today, but no sleep – it probably wasn't on your wrist overnight. Without a night there's no readiness today; fitness, form and your training aren't affected."),
-                        color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                        color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
                 } else {
-                    Text(t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(t("Deine Nacht ist noch nicht da", "Last night isn't here yet"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     Text(t("Öffne die App deiner Uhr kurz, damit sie synchronisiert. atmeo lädt danach von selbst nach.",
                         "Briefly open your watch's app so it syncs. atmeo reloads by itself afterwards."),
-                        color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                        color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
                 }
             }
         }
@@ -808,29 +812,29 @@ private fun MissingNightCard(prev: health.athletedata.app.MorningData.Previous?,
             if (parts.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(if (pv.date == java.time.LocalDate.now().minusDays(1).toString()) t("Gestern", "Yesterday") else pv.date?.let { shortWeekday(it) } ?: t("Zuletzt", "Last"), color = TextSecondary, fontSize = 12.sp)
+                    Text(if (pv.date == java.time.LocalDate.now().minusDays(1).toString()) t("Gestern", "Yesterday") else pv.date?.let { shortWeekday(it) } ?: t("Zuletzt", "Last"), color = TextSecondary, fontSize = TextSize.Caption)
                     Spacer(Modifier.width(12.dp))
-                    Text(parts.joinToString(" · "), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                    Text(parts.joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
         if (noNight) androidx.compose.material3.TextButton(onClick = onReload) { Text(t("Doch synchronisiert? Neu laden", "Synced after all? Reload")) }
-        else androidx.compose.material3.OutlinedButton(onClick = onReload) { Text(t("Neu laden", "Reload")) }
+        else AppOutlinedButton(onClick = onReload) { Text(t("Neu laden", "Reload")) }
     }
 }
 
 /** Hinweis, solange der Urlaubsmodus läuft. */
 @Composable
 fun VacationBanner(until: java.time.LocalDate) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LoadBlue.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(LoadBlue.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("🏝️", fontSize = 18.sp)
+        IconBadge(Sym.Holiday, LoadBlue, 32.dp)
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(t("Urlaubsmodus bis ${prettyDate(until.toString())}", "Holiday mode until ${prettyDate(until.toString())}"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(t("Erinnerungen und Warnungen pausieren.", "Reminders and warnings are paused."), color = TextSecondary, fontSize = 12.sp)
+            Text(t("Urlaubsmodus bis ${prettyDate(until.toString())}", "Holiday mode until ${prettyDate(until.toString())}"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(t("Erinnerungen und Warnungen pausieren.", "Reminders and warnings are paused."), color = TextSecondary, fontSize = TextSize.Caption)
         }
     }
 }
@@ -862,19 +866,19 @@ internal fun ComebackCard(c: health.athletedata.app.Notes.Comeback) {
     DarkCard {
         Caps(t("Wiedereinstieg nach Krankheit", "Returning after illness"), color = RecGreen)
         Spacer(Modifier.height(6.dp))
-        Text(t("Tag ${c.day} von ${c.of}", "Day ${c.day} of ${c.of}"), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(t("Tag ${c.day} von ${c.of}", "Day ${c.day} of ${c.of}"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(c.of) { i ->
                 androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(6.dp)
-                    .background(if (i < c.day) RecGreen else TextSecondary.copy(alpha = 0.25f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+                    .background(if (i < c.day) RecGreen else TextSecondary.copy(alpha = 0.25f), androidx.compose.foundation.shape.RoundedCornerShape(Corner.Bar)))
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(health.athletedata.app.Notes.comebackText(c), color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+        Text(health.athletedata.app.Notes.comebackText(c), color = TextSecondary, fontSize = TextSize.Body, lineHeight = 19.sp)
         Spacer(Modifier.height(4.dp))
         Text(t("Faustregel: so viele lockere Tage wie Krankheitstage (${c.sickDays}).", "Rule of thumb: as many easy days as sick days (${c.sickDays})."),
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
     }
 }
 
@@ -892,13 +896,13 @@ internal fun staleLabel(savedAt: Long, today: java.time.LocalDate, zone: java.ti
 
 @Composable
 private fun StaleBanner(savedAt: Long, today: java.time.LocalDate, onReload: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(RecYellow.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().background(RecYellow.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile))
         .clickable(onClick = onReload).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(staleLabel(savedAt, today), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(t("Keine Verbindung zu athletedata – gespeicherte Werte", "No connection to athletedata – showing saved values"), color = TextSecondary, fontSize = 12.sp)
+            Text(staleLabel(savedAt, today), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(t("Keine Verbindung zu athletedata – gespeicherte Werte", "No connection to athletedata – showing saved values"), color = TextSecondary, fontSize = TextSize.Caption)
         }
-        Text(t("Neu laden", "Reload"), color = RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(t("Neu laden", "Reload"), color = RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -908,15 +912,15 @@ internal fun WhatsNewCard(e: health.athletedata.app.WhatsNew.Entry, onDismiss: (
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Neu in Version ${e.version}", "New in version ${e.version}"), Modifier.weight(1f), color = RecGreen)
-            Text("✕", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+            Text("✕", color = TextSecondary, fontSize = TextSize.Headline, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
                 .clickable(onClickLabel = t("Schließen", "Close")) { onDismiss() }.padding(6.dp))
         }
-        if (e.title.isNotBlank()) Text(e.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        if (e.title.isNotBlank()) Text(e.title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(6.dp))
         e.changes.forEach { c ->
             Row(Modifier.padding(vertical = 3.dp)) {
-                Text("•", color = RecGreen, fontSize = 14.sp, modifier = Modifier.width(16.dp))
-                Text(c, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("•", color = RecGreen, fontSize = TextSize.Body, modifier = Modifier.width(16.dp))
+                Text(c, color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -935,7 +939,7 @@ internal fun DemoHintCard(onEndDemo: () -> Unit) {
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("So bekommst du deine echten Daten", "How to get your real data"), Modifier.weight(1f), color = RecYellow)
-            Text("✕", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+            Text("✕", color = TextSecondary, fontSize = TextSize.Headline, modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
                 .clickable(onClickLabel = t("Ausblenden", "Hide")) { hidden = true }.padding(6.dp))
         }
         Spacer(Modifier.height(6.dp))
@@ -945,22 +949,22 @@ internal fun DemoHintCard(onEndDemo: () -> Unit) {
             t("API-Key erstellen und in atmeo eintragen – fertig", "Create an API key and enter it in atmeo – done"),
         ).forEachIndexed { i, s ->
             Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                Text("${i + 1}", color = OnText, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                Text("${i + 1}", color = OnText, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.padding(top = 1.dp).width(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(RecYellow))
                 Spacer(Modifier.width(10.dp))
-                Text(s, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(s, color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.OutlinedButton(onClick = {
+            AppOutlinedButton(onClick = {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.athletedata.health"))) }
-            }, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
-                Text("athletedata.health", color = TextPrimary, fontSize = 13.sp, maxLines = 1)
+            }, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile)) {
+                Text("athletedata.health", color = TextPrimary, fontSize = TextSize.Footnote, maxLines = 1)
             }
-            androidx.compose.material3.Button(onClick = onEndDemo, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            AppButton(onClick = onEndDemo, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C))) {
-                Text(t("Key eintragen", "Enter key"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                Text(t("Key eintragen", "Enter key"), fontWeight = FontWeight.Bold, fontSize = TextSize.Footnote, maxLines = 1)
             }
         }
     }

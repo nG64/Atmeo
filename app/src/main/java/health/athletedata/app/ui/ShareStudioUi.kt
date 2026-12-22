@@ -242,9 +242,9 @@ fun ShareStudio(
     Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
-            Text(content.dialogTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(content.dialogTitle, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
             // Teilen auch oben – immer sichtbar, egal wie das Fenster unten abschneidet
-            androidx.compose.material3.Button(onClick = { finish(false) }, enabled = !busy,
+            AppButton(onClick = { finish(false) }, enabled = !busy,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText),
                 contentPadding = PaddingValues(horizontal = 14.dp)) {
                 Icon(Icons.Filled.Share, null, modifier = Modifier.size(18.dp))
@@ -267,9 +267,9 @@ fun ShareStudio(
                 .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 slots.forEachIndexed { i, s ->
                     val on = i == pager.currentPage
-                    Text(s.title, color = if (on) OnText else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    Text(s.title, color = if (on) OnText else TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
-                        modifier = Modifier.then(if (few) Modifier.weight(1f) else Modifier).clip(RoundedCornerShape(10.dp)).background(if (on) RecGreen else CardBg2)
+                        modifier = Modifier.then(if (few) Modifier.weight(1f) else Modifier).clip(RoundedCornerShape(Corner.Tile)).background(if (on) RecGreen else CardBg2)
                             .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = if (few) 0.dp else 14.dp))
                 }
             }
@@ -280,7 +280,7 @@ fun ShareStudio(
                     style.transparent -> slot.sub + t(" · durchsichtig – Foto wählen oder später in Instagram & Co. darüberlegen.", " · transparent – pick a photo or place it over one later in Instagram & co.")
                     slot.sub.isNotBlank() && content.cards.isNotEmpty() -> slot.sub + t(" · zum Durchwischen der Stile links oder rechts wischen.", " · swipe left or right to switch styles.")
                     else -> t("Zum Durchwischen der Stile links oder rechts wischen.", "Swipe left or right to switch styles.")
-                }, color = TextSecondary, fontSize = 12.sp)
+                }, color = TextSecondary, fontSize = TextSize.Caption)
 
                 StudioCaps(t("Format", "Format"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,8 +296,8 @@ fun ShareStudio(
                 }
                 if (style.transparent && style != OverlayStyle.STICKER) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(t("Dunkle Schrift", "Dark text"), color = TextPrimary, fontSize = 14.sp)
-                        Text(t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), color = TextSecondary, fontSize = 11.5.sp)
+                        Text(t("Dunkle Schrift", "Dark text"), color = TextPrimary, fontSize = TextSize.Body)
+                        Text(t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), color = TextSecondary, fontSize = TextSize.Label)
                     }
                     androidx.compose.material3.Switch(dark, { dark = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
                 }
@@ -305,7 +305,7 @@ fun ShareStudio(
                 if (content.stats.size > 1) {
                     StudioCaps(t("Werte", "Values"))
                     Text(t("Antippen zum Auswählen – die Reihenfolge zählt. Overlays zeigen die ersten 3.", "Tap to choose – order matters. Overlays show the first 3."),
-                        color = TextSecondary, fontSize = 11.5.sp)
+                        color = TextSecondary, fontSize = TextSize.Label)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         content.stats.forEach { (l, v) ->
                             val idx = chosen.indexOf(l)
@@ -331,28 +331,28 @@ fun ShareStudio(
 
                 StudioCaps(t("Bildtext", "Caption"))
                 OutlinedTextField(caption, { captionEdited = it }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = TextSize.Body, color = TextPrimary),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t("Beim Teilen und Speichern kopieren", "Copy when sharing or saving"), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(t("Beim Teilen und Speichern kopieren", "Copy when sharing or saving"), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(copyCaption, { copyCaption = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
                 }
                 if (captionEdited != null) TextButton(onClick = { captionEdited = null }, contentPadding = PaddingValues(0.dp)) {
-                    Text(t("Vorschlag wiederherstellen", "Restore suggestion"), color = TextSecondary, fontSize = 13.sp)
+                    Text(t("Vorschlag wiederherstellen", "Restore suggestion"), color = TextSecondary, fontSize = TextSize.Footnote)
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
         Row(Modifier.fillMaxWidth().background(CardBg).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (Share.canSave) androidx.compose.material3.OutlinedButton(onClick = { finish(true) }, enabled = !busy, modifier = Modifier.weight(1f),
+            if (Share.canSave) AppOutlinedButton(onClick = { finish(true) }, enabled = !busy, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(t("Speichern", "Save"), color = TextPrimary, maxLines = 1)
             }
-            if (content.series != null) androidx.compose.material3.OutlinedButton(onClick = { shareSeries() }, enabled = !busy, modifier = Modifier.weight(1f),
+            if (content.series != null) AppOutlinedButton(onClick = { shareSeries() }, enabled = !busy, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(t("Als Serie", "As series"), color = TextPrimary, maxLines = 1)
             }
-            androidx.compose.material3.Button(onClick = { finish(false) }, enabled = !busy, modifier = Modifier.weight(1f),
+            AppButton(onClick = { finish(false) }, enabled = !busy, modifier = Modifier.weight(1f),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {
                 Text(if (busy) "…" else t("Teilen", "Share"), fontWeight = FontWeight.Bold)
             }
@@ -398,7 +398,7 @@ private fun StudioPreview(
     }
     val photoImg = remember(photo) { photo?.let { scaled(it, 900.coerceAtMost(it.width)) } }
     val current = rememberUpdatedPlace(place)
-    BoxWithConstraints(Modifier.fillMaxHeight().aspectRatio(format.ratio).clip(RoundedCornerShape(14.dp)).background(CardBg2)
+    BoxWithConstraints(Modifier.fillMaxHeight().aspectRatio(format.ratio).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)
         .then(if (style.transparent && photo == null) Modifier.checker() else Modifier)
         .then(if (layered && photo != null) Modifier.pointerInput(format) {
             detectTransformGestures { _, pan, zoom, _ ->

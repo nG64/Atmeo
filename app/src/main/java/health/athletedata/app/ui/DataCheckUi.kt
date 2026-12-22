@@ -42,17 +42,17 @@ fun DataCheckBanner(r: DataCheck.Result, onOpen: () -> Unit, onDismiss: () -> Un
     if (alerts.isEmpty()) return
     val c = levelColor(alerts.maxOf { it.level })
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.copy(alpha = 0.12f))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(c.copy(alpha = 0.12f))
             .clickable(onClickLabel = t("Datenquellen ansehen", "View data sources"), onClick = onOpen)
             .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(t("Daten-Check", "Data check"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Daten-Check", "Data check"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
             Text(alerts.first().text + if (alerts.size > 1) t(" (+${alerts.size - 1} weitere)", " (+${alerts.size - 1} more)") else "",
-                color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+                color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp)
         }
-        Text("✕", color = TextSecondary, fontSize = 16.sp, modifier = Modifier.clip(CircleShape)
+        Text("✕", color = TextSecondary, fontSize = TextSize.Headline, modifier = Modifier.clip(CircleShape)
             .clickable(onClickLabel = t("Ausblenden", "Hide"), onClick = onDismiss).padding(10.dp))
     }
 }
@@ -61,13 +61,13 @@ fun DataCheckBanner(r: DataCheck.Result, onOpen: () -> Unit, onDismiss: () -> Un
 @Composable
 fun DataSourcesList(r: DataCheck.Result?, loading: Boolean = false) {
     if (r == null) {
-        Text(if (loading) t("Wird geprüft …", "Checking …") else t("Noch nicht geprüft.", "Not checked yet."), color = TextSecondary, fontSize = 13.sp)
+        Text(if (loading) t("Wird geprüft …", "Checking …") else t("Noch nicht geprüft.", "Not checked yet."), color = TextSecondary, fontSize = TextSize.Footnote)
         return
     }
     r.issues.forEach { i ->
         Row(Modifier.padding(vertical = 4.dp)) {
-            Text("•", color = levelColor(i.level), fontSize = 14.sp, modifier = Modifier.width(14.dp))
-            Text(i.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+            Text("•", color = levelColor(i.level), fontSize = TextSize.Body, modifier = Modifier.width(14.dp))
+            Text(i.text, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
         }
     }
     if (r.issues.isNotEmpty()) Spacer(Modifier.height(6.dp))
@@ -77,14 +77,14 @@ fun DataSourcesList(r: DataCheck.Result?, loading: Boolean = false) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(levelColor(s.level)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.label, color = TextPrimary, fontSize = 14.sp)
-                s.detail?.let { Text(it, color = TextSecondary, fontSize = 11.sp) }
+                Text(s.label, color = TextPrimary, fontSize = TextSize.Body)
+                s.detail?.let { Text(it, color = TextSecondary, fontSize = TextSize.Label) }
             }
-            Text(s.status, color = if (s.level == DataCheck.Level.OK) TextSecondary else levelColor(s.level), fontSize = 12.sp)
+            Text(s.status, color = if (s.level == DataCheck.Level.OK) TextSecondary else levelColor(s.level), fontSize = TextSize.Caption)
         }
     }
     if (r.issues.isEmpty()) Text(t("Alles in Ordnung – alle Quellen liefern wie gewohnt.", "All good – every source delivers as usual."),
-        color = RecGreen, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        color = RecGreen, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable

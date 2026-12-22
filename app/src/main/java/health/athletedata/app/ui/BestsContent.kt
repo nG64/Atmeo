@@ -75,7 +75,7 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
     }
     Highlights(ride, run, swim, weightKg, perf)
     var sel by rememberSaveable { mutableIntStateOf(startSport ?: sports.firstOrNull() ?: 2) }
-    Segmented(listOf(t("🚴 Rad", "🚴 Bike"), t("🏃 Laufen", "🏃 Run"), t("🏊 Schwimmen", "🏊 Swim")), sel) { sel = it }
+    Segmented(listOf(t("Rad", "Bike"), t("Laufen", "Run"), t("Schwimmen", "Swim")), sel) { sel = it }
     when (sel) {
         0 -> if (ride.isEmpty()) Empty(t("Keine Einheiten mit Leistungsmesser.", "No sessions with a power meter.")) else {
             CurveCard(t("Leistungskurve", "Power curve"), ride, RideC, pace = false, info = Info.BEST_POWER)
@@ -90,13 +90,13 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
 }
 
 @Composable
-private fun Empty(text: String) = DarkCard { Text(text, color = TextSecondary, fontSize = 13.sp) }
+private fun Empty(text: String) = DarkCard { Text(text, color = TextSecondary, fontSize = TextSize.Footnote) }
 
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { i, o ->
-            Text(o, color = if (i == selected) TextPrimary else TextSecondary, fontSize = 13.sp, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal,
+            Text(o, color = if (i == selected) TextPrimary else TextSecondary, fontSize = TextSize.Footnote, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (i == selected) CardBg else Color.Transparent)
                     .clickable { onSelect(i) }.padding(vertical = 8.dp))
@@ -113,7 +113,7 @@ private fun Highlights(ride: List<BestPoint>, run: List<BestPoint>, swim: SwimBe
         val best = p.v365 != null && p.v90 != null && p.v90 >= p.v365 - 0.5
         val pct = if (p.v90 != null && p.v365 != null) ((p.v90 / p.v365 - 1) * 100).roundToInt() else null
         list += H(t("Rad 20 min", "Bike 20 min"), "${v.roundToInt()}", "W", weightKg?.let { String.format(I18n.locale, "%.1f W/kg", v / it) } ?: t("90 Tage", "90 days"),
-            if (best) t("🏆 Bestwert", "🏆 Best") else pct?.let { t("$it % zum Bestwert", "$it % to best") } ?: "", best, RideC)
+            if (best) t("★ Bestwert", "★ Best") else pct?.let { t("$it % zum Bestwert", "$it % to best") } ?: "", best, RideC)
     }
     // Laufen: 10 km aus den Renn-Äquivalenten, sonst die 20-min-Pace
     val eq10 = perf?.optJSONObject("running")?.optJSONObject("raceEquivalents")?.optString("10k")?.takeIf { it.isNotBlank() }
@@ -121,33 +121,33 @@ private fun Highlights(ride: List<BestPoint>, run: List<BestPoint>, swim: SwimBe
     val r20 = run.firstOrNull { it.sec == 1200 }
     if (eq10 != null) {
         val best = r20?.let { it.v90 != null && it.v365 != null && it.v90 <= it.v365 + 0.5 } == true
-        list += H(t("Lauf 10 km", "Run 10 km"), pace(eq10 / 10), "/km", "≈ ${mmss(eq10)} min", if (best) t("🏆 in Bestform", "🏆 at your best") else t("geschätzt", "estimated"), best, RunC)
+        list += H(t("Lauf 10 km", "Run 10 km"), pace(eq10 / 10), "/km", "≈ ${mmss(eq10)} min", if (best) t("★ in Bestform", "★ at your best") else t("geschätzt", "estimated"), best, RunC)
     } else r20?.let { p ->
         val v = p.v90 ?: p.v365 ?: return@let
         val best = p.v365 != null && p.v90 != null && p.v90 <= p.v365 + 0.5
         val diff = if (p.v90 != null && p.v365 != null) (p.v90 - p.v365).roundToInt() else null
         list += H(t("Lauf 20 min", "Run 20 min"), pace(v), "/km", t("90 Tage", "90 days"),
-            if (best) t("🏆 Bestwert", "🏆 Best") else diff?.let { t("$it s langsamer", "$it s slower") } ?: "", best, RunC)
+            if (best) t("★ Bestwert", "★ Best") else diff?.let { t("$it s langsamer", "$it s slower") } ?: "", best, RunC)
     }
     swim?.css?.let { css ->
         val b200 = swim.best90[200]; val b400 = swim.best90[400]
         val best = b200 != null && b400 != null && swim.best365[200]?.let { b200.sec <= it.sec + 0.5 } == true && swim.best365[400]?.let { b400.sec <= it.sec + 0.5 } == true
-        list += H(t("Swim CSS", "Swim CSS"), pace(css), "/100", t("aus 200 + 400 m", "from 200 + 400 m"), if (best) t("🏆 Bestwert", "🏆 Best") else "", best, SwimC)
+        list += H(t("Swim CSS", "Swim CSS"), pace(css), "/100", t("aus 200 + 400 m", "from 200 + 400 m"), if (best) t("★ Bestwert", "★ Best") else "", best, SwimC)
     }
     if (list.isEmpty()) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         list.forEach { h ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(CardBg).padding(top = 0.dp)
+            Column(Modifier.weight(1f).card().padding(top = 0.dp)
                 .semantics { contentDescription = "${h.label}: ${h.value} ${h.unit}, ${h.trend}" }) {
                 Box(Modifier.fillMaxWidth().height(3.dp).background(h.color))
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
                     Caps(h.label)
                     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                        FitText(h.value, androidx.compose.ui.text.TextStyle(fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold), TextPrimary)
-                        Text(h.unit, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+                        FitText(h.value, androidx.compose.ui.text.TextStyle(fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold), TextPrimary)
+                        Text(h.unit, color = TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
                     }
-                    Text(h.sub, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
-                    if (h.trend.isNotBlank()) Text(h.trend, color = if (h.good) RecGreen else RecYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(h.sub, color = TextSecondary, fontSize = TextSize.Label, maxLines = 1)
+                    if (h.trend.isNotBlank()) Text(h.trend, color = if (h.good) RecGreen else RecYellow, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -184,13 +184,13 @@ private fun CurveCard(title: String, pts: List<BestPoint>, color: Color, pace: B
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(dur(pts.first().sec), color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            Text(dur(pts.last().sec), color = TextSecondary, fontSize = 10.sp)
+            Text(dur(pts.first().sec), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
+            Text(dur(pts.last().sec), color = TextSecondary, fontSize = TextSize.Label)
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(14.dp).height(3.dp).background(color)); Text(t("  letzte 90 Tage   ", "  last 90 days   "), color = TextSecondary, fontSize = 11.sp)
-            Box(Modifier.width(14.dp).height(3.dp).background(TextSecondary)); Text(t("  12 Monate   ", "  12 months   "), color = TextSecondary, fontSize = 11.sp)
-            Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Gold)); Text(t("  Bestwert", "  best"), color = TextSecondary, fontSize = 11.sp)
+            Box(Modifier.width(14.dp).height(3.dp).background(color)); Text(t("  letzte 90 Tage   ", "  last 90 days   "), color = TextSecondary, fontSize = TextSize.Label)
+            Box(Modifier.width(14.dp).height(3.dp).background(TextSecondary)); Text(t("  12 Monate   ", "  12 months   "), color = TextSecondary, fontSize = TextSize.Label)
+            Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Gold)); Text(t("  Bestwert", "  best"), color = TextSecondary, fontSize = TextSize.Label)
         }
     }
 }
@@ -205,21 +205,21 @@ private fun RowsCard(title: String, pts: List<BestPoint>, color: Color, pace: Bo
             val ratio = if (cur != null && best != null) (if (pace) best / cur else cur / best) else null
             val isBest = ratio != null && ratio >= 0.999
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(dur(p.sec), color = TextPrimary, fontSize = 13.5.sp, modifier = Modifier.width(60.dp))
+                Text(dur(p.sec), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.width(60.dp))
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
                     ratio?.let { ProgressBar(it.toFloat(), color) }
                     Text(when {
-                        isBest -> t("🏆 Bestwert", "🏆 Best")
+                        isBest -> t("★ Bestwert", "★ Best")
                         ratio != null -> t("${(ratio * 100).roundToInt()} % vom Bestwert · ", "${(ratio * 100).roundToInt()} % of best · ") + (if (pace) "${pace(best!!)} /km" else "${best!!.roundToInt()} W")
                         cur == null -> t("in 90 Tagen keiner", "none in 90 days") + (best?.let { " · " + if (pace) "${pace(it)} /km" else "${it.roundToInt()} W" } ?: "")
                         else -> ""
-                    }, color = if (isBest) Gold else TextSecondary, fontSize = 11.sp, fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(top = 3.dp))
+                    }, color = if (isBest) Gold else TextSecondary, fontSize = TextSize.Label, fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(top = 3.dp))
                 }
-                Text(cur?.let { if (pace) "${pace(it)} /km" else "${it.roundToInt()} W" } ?: "–", color = TextPrimary, fontSize = 17.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(cur?.let { if (pace) "${pace(it)} /km" else "${it.roundToInt()} W" } ?: "–", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
         }
-        Text(t("Balken = wie nah am 12-Monats-Bestwert. 🏆 = aktueller Wert ist auch dein bester der letzten 12 Monate.",
-            "Bar = how close to your 12-month best. 🏆 = current value is also your best of the last 12 months."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(t("Balken = wie nah am 12-Monats-Bestwert. ★ = aktueller Wert ist auch dein bester der letzten 12 Monate.",
+            "Bar = how close to your 12-month best. ★ = current value is also your best of the last 12 months."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -228,10 +228,10 @@ private fun SwimTiles(sw: SwimBests.Summary?, storedCss: Double?) {
     if (sw == null || (sw.total == 0 && sw.swims == 0)) { Empty(t("Noch keine Schwimmeinheiten mit Bahnen.", "No swims with lengths yet.")); return }
     DarkCard {
         Caps(t("Schwimmen · beste Zeiten 90 Tage", "Swim · best times 90 days"), info = Info.BEST_SWIM)
-        if (sw.loaded < sw.total) Text(t("Lade Schwimmeinheiten ${sw.loaded}/${sw.total} …", "Loading swims ${sw.loaded}/${sw.total} …"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        if (sw.loaded < sw.total) Text(t("Lade Schwimmeinheiten ${sw.loaded}/${sw.total} …", "Loading swims ${sw.loaded}/${sw.total} …"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         if (sw.best365.isEmpty() && sw.loaded >= sw.total) {
             Text(t("Keine Bahnen mit Zeiten gefunden – Bestzeiten gibt es für Becken-Schwimmen mit Bahnerkennung der Uhr.",
-                "No timed lengths found – best times need pool swims with length detection on the watch."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                "No timed lengths found – best times need pool swims with length detection on the watch."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 8.dp))
             return@DarkCard
         }
         Spacer(Modifier.height(10.dp))
@@ -240,12 +240,12 @@ private fun SwimTiles(sw: SwimBests.Summary?, storedCss: Double?) {
             ds.forEach { d ->
                 val a = sw.best90[d]; val b = sw.best365[d]
                 val pr = a != null && b != null && a.sec <= b.sec + 0.5
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(CardBg2)
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)
                     .then(if (pr) Modifier.background(Gold.copy(alpha = 0.10f)) else Modifier).padding(vertical = 9.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (d >= 1000) "${d / 1000.0} km".replace(".0", "").replace('.', ',') else "$d m", color = TextSecondary, fontSize = 10.5.sp)
-                    Text((a ?: b)?.let { mmss(it.sec) } ?: "–", color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text((if (pr) "🏆 " else "") + ((a ?: b)?.let { pace(it.pacePer100) } ?: ""), color = if (pr) Gold else TextSecondary, fontSize = 10.sp, maxLines = 1)
+                    Text(if (d >= 1000) "${d / 1000.0} km".replace(".0", "").replace('.', ',') else "$d m", color = TextSecondary, fontSize = TextSize.Label)
+                    Text((a ?: b)?.let { mmss(it.sec) } ?: "–", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text((if (pr) "★ " else "") + ((a ?: b)?.let { pace(it.pacePer100) } ?: ""), color = if (pr) Gold else TextSecondary, fontSize = TextSize.Label, maxLines = 1)
                 }
             }
         }
@@ -253,16 +253,16 @@ private fun SwimTiles(sw: SwimBests.Summary?, storedCss: Double?) {
         val longest = sw.longest90 ?: sw.longest365
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             @Composable fun box(label: String, v: String, sub: String, info: Info? = null) =
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(CardBg2).padding(9.dp)) {
-                    Caps(label, info = info); Text(v, color = TextPrimary, fontSize = 19.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(sub, color = TextSecondary, fontSize = 10.5.sp, maxLines = 1)
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(9.dp)) {
+                    Caps(label, info = info); Text(v, color = TextPrimary, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(sub, color = TextSecondary, fontSize = TextSize.Label, maxLines = 1)
                 }
             box(t("Am Stück", "Non-stop"), longest?.let { if (it.distM >= 1000) String.format(I18n.locale, "%,d m", it.distM) else "${it.distM} m" } ?: "–",
                 longest?.let { pace(it.sec / it.distM * 100) + " /100" } ?: "")
             box("CSS", sw.css?.let { pace(it) } ?: "–", t("aus 200 + 400 m", "from 200 + 400 m"), Info.CSS)
             box(t("Schwelle", "Threshold"), storedCss?.let { pace(it) } ?: "–", "athletedata")
         }
-        Text(t("Nur Kraul-Bahnen am Stück ohne Pause, aus ${sw.swims} Einheiten. 🏆 = bester Wert der letzten 12 Monate.",
-            "Only freestyle lengths swum non-stop, from ${sw.swims} sessions. 🏆 = best of the last 12 months."), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+        Text(t("Nur Kraul-Bahnen am Stück ohne Pause, aus ${sw.swims} Einheiten. ★ = bester Wert der letzten 12 Monate.",
+            "Only freestyle lengths swum non-stop, from ${sw.swims} sessions. ★ = best of the last 12 months."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 10.dp))
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
@@ -186,8 +187,8 @@ fun OnboardingScreen(
             // Überspringen: überall außer beim Key (solange er fehlt) und im letzten Schritt
             Box(Modifier.fillMaxWidth().height(36.dp)) {
                 val canSkip = !(step == 1 && apps == null) && step < steps - 1
-                if (canSkip) Text(t("Überspringen", "Skip"), color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(8.dp))
+                if (canSkip) Text(t("Überspringen", "Skip"), color = TextSecondary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(Corner.Tile))
                         .clickable { if (step == 0 && apps == null) go(1) else finishing = true }.padding(8.dp))
             }
             Course(step, reduce)
@@ -209,15 +210,15 @@ fun OnboardingScreen(
             }
             // Ohne athletedata-Konto ausprobieren (Demo-Modus)
             AnimatedVisibility(step == 0, enter = fadeIn(), exit = fadeOut()) {
-                androidx.compose.material3.OutlinedButton(onClick = onDemo, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(16.dp),
+                AppOutlinedButton(onClick = onDemo, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(Corner.Card),
                     border = androidx.compose.foundation.BorderStroke(1.dp, RecGreen.copy(alpha = 0.45f))) {
-                    Text(t("Ohne Konto ausprobieren (Demo)", "Try without an account (demo)"), color = RecGreen, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(t("Ohne Konto ausprobieren (Demo)", "Try without an account (demo)"), color = RecGreen, fontWeight = FontWeight.SemiBold, fontSize = TextSize.Body)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (step > 0) TextButton(onClick = { go(step - 1) }) { Text(t("Zurück", "Back"), color = TextSecondary) }
                 Spacer(Modifier.weight(1f))
-                Button(
+                AppButton(
                     onClick = {
                         when {
                             step == 1 && apps == null -> connect()
@@ -225,11 +226,11 @@ fun OnboardingScreen(
                             else -> go(step + 1)
                         }
                     },
-                    enabled = !checking, shape = RoundedCornerShape(16.dp),
+                    enabled = !checking, shape = RoundedCornerShape(Corner.Card),
                     colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                 ) {
                     Text(when { step == 1 && apps == null -> t("Verbinden", "Connect"); step == steps - 1 -> t("Los geht's", "Let's go"); else -> t("Weiter", "Next") },
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        fontWeight = FontWeight.Bold, fontSize = TextSize.Headline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
             }
         }
@@ -237,10 +238,10 @@ fun OnboardingScreen(
         AnimatedVisibility(toast != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(10.dp),
             enter = slideInVertically { -it * 2 } + fadeIn(), exit = slideOutVertically { -it * 2 } + fadeOut()) {
             val tt = toast
-            if (tt != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xF7202429)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black), contentAlignment = Alignment.Center) { Text(tt.first, fontSize = 16.sp) }
+            if (tt != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(Color(0xF7202429)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(Corner.Tile)).background(Color.Black), contentAlignment = Alignment.Center) { Text(tt.first, fontSize = TextSize.Headline) }
                 Spacer(Modifier.width(10.dp))
-                Column { Text(tt.second, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold); Text(tt.third, color = Color(0xFFC7CCD3), fontSize = 12.sp) }
+                Column { Text(tt.second, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold); Text(tt.third, color = Color(0xFFC7CCD3), fontSize = TextSize.Caption) }
             }
         }
         LaunchedEffect(toast) { if (toast != null) { delay(2600); toast = null } }
@@ -274,7 +275,7 @@ private fun Course(step: Int, reduce: Boolean) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             labels.forEachIndexed { i, l ->
-                Text(l, color = if (i == step) TextPrimary else TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                Text(l, color = if (i == step) TextPrimary else TextSecondary, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold,
                     textAlign = when (i) { 0 -> TextAlign.Start; 4 -> TextAlign.End; else -> TextAlign.Center }, modifier = Modifier.weight(1f))
             }
         }
@@ -323,13 +324,13 @@ private fun WelcomeStep(reduce: Boolean) {
         @Composable fun fade(i: Int) = Modifier.graphicsLayer { alpha = fades[i].value; translationY = (1 - fades[i].value) * 14.dp.toPx() }
         Column(fade(0), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("atmeo", color = TextPrimary, fontSize = 56.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text("ATHLETE METRICS", color = TextSecondary, fontSize = 11.sp, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
+            Text("ATHLETE METRICS", color = TextSecondary, fontSize = TextSize.Label, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(14.dp))
         AnimatedContent(I18n.lang, fade(1), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "lang") { lang ->
             Text(if (lang == "en") "Training, recovery, sleep and your road to race day – from every app you connected in athletedata."
                 else "Training, Erholung, Schlaf und dein Weg zum Zielrennen – aus allen Apps, die du bei athletedata verbunden hast.",
-                color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.width(290.dp))
+                color = TextSecondary, fontSize = TextSize.Body, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.width(290.dp))
         }
         Spacer(Modifier.height(16.dp))
         Row(fade(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,8 +346,8 @@ private fun Chip(label: String, sel: Boolean, small: Boolean = false, onClick: (
         modifier = Modifier.clip(RoundedCornerShape(if (small) 9.dp else 12.dp)).background(if (sel) TextPrimary else CardBg2).clickable(onClick = onClick)
             .padding(horizontal = if (small) 9.dp else 14.dp, vertical = if (small) 5.dp else 9.dp))
 
-@Composable private fun StepTitle(s: String) = Text(s, color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
-@Composable private fun Body(s: String) = Text(s, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+@Composable private fun StepTitle(s: String) = Text(s, color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+@Composable private fun Body(s: String) = Text(s, color = TextSecondary, fontSize = TextSize.Body, lineHeight = 20.sp)
 
 // ---------- 2 Verbinden ----------
 
@@ -376,14 +377,14 @@ private fun ConnectStep(key: String, onKey: (String) -> Unit, checking: Boolean,
             StepTitle(t("Mit athletedata verbinden", "Connect to athletedata"))
             Body(t("Deinen persönlichen Key findest du im athletedata-Dashboard. Er bleibt nur auf diesem Handy.",
                 "Your personal key is in the athletedata dashboard. It stays on this phone only."))
-            Text(t("Key im Dashboard holen ↗", "Get your key in the dashboard ↗"), color = LoadBlue, fontSize = 14.sp,
+            Text(t("Key im Dashboard holen ↗", "Get your key in the dashboard ↗"), color = LoadBlue, fontSize = TextSize.Body,
                 modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.athletedata.health/dashboard/mcp"))) } })
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(key, onKey, label = { Text("API-Key") }, placeholder = { Text("sk_soma_…", color = TextSecondary) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
-                Text(t("Einfügen", "Paste"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(LoadBlue).clickable {
+                Text(t("Einfügen", "Paste"), color = Color.White, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(LoadBlue).clickable {
                         clip.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { onKey(it); onConnect() }
                     }.padding(horizontal = 14.dp, vertical = 14.dp))
             }
@@ -407,14 +408,14 @@ private fun ConnectStep(key: String, onKey: (String) -> Unit, checking: Boolean,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))))
                 }
             }
-            Row { Text(t("Handy", "Phone"), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f)); Text("athletedata", color = TextSecondary, fontSize = 11.sp) }
+            Row { Text(t("Handy", "Phone"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f)); Text("athletedata", color = TextSecondary, fontSize = TextSize.Label) }
             when {
-                checking -> Text(t("Puls wird gesucht …", "Looking for a pulse …"), color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                checking -> Text(t("Puls wird gesucht …", "Looking for a pulse …"), color = TextSecondary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
                 ok -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("✓", color = RecGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.scale(tick))
-                    Text(t(" Verbunden", " Connected"), color = RecGreen, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("✓", color = RecGreen, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, modifier = Modifier.scale(tick))
+                    Text(t(" Verbunden", " Connected"), color = RecGreen, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
                 }
-                error != null -> Text(error, color = RecRed, fontSize = 13.sp)
+                error != null -> Text(error, color = RecRed, fontSize = TextSize.Footnote)
             }
         }
     }
@@ -477,22 +478,22 @@ private fun AppsStep(apps: List<String>, reduce: Boolean) {
                 val ang = Math.toRadians(-90.0 + k * 360.0 / apps.size); val f = prog[k].value
                 val x = with(density) { (cos(ang) * r.toPx() * f).toFloat() }; val y = with(density) { (sin(ang) * r.toPx() * f).toFloat() }
                 val isSel = sel == a
-                Text("✓ " + Onboarding.appName(a), color = TextPrimary, fontSize = 12.5.sp, maxLines = 1,
+                Text("✓ " + Onboarding.appName(a), color = TextPrimary, fontSize = TextSize.Caption, maxLines = 1,
                     modifier = Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.graphicsLayer { alpha = f.coerceIn(0f, 1f); scaleX = 0.2f + 0.8f * f; scaleY = 0.2f + 0.8f * f }
-                        .clip(RoundedCornerShape(10.dp)).background(if (isSel) RecGreen.copy(alpha = .18f) else CardBg2)
-                        .border(1.dp, if (isSel) RecGreen else RecGreen.copy(alpha = .35f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(Corner.Tile)).background(if (isSel) RecGreen.copy(alpha = .18f) else CardBg2)
+                        .border(1.dp, if (isSel) RecGreen else RecGreen.copy(alpha = .35f), RoundedCornerShape(Corner.Tile))
                         .clickable { sel = a; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }.padding(horizontal = 10.dp, vertical = 7.dp))
             }
         }
         if (apps.isNotEmpty()) Row(verticalAlignment = Alignment.Bottom) {
-            Text("$shown", color = RecGreen, fontSize = 28.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(t(" Apps verbunden", " apps connected"), color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
+            Text("$shown", color = RecGreen, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(t(" Apps verbunden", " apps connected"), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
         }
         AnimatedContent(sel, label = "info") { s ->
             Text(if (s == null) t("Tippe eine App an – du siehst, was von dort kommt.", "Tap an app to see what comes from it.")
-                else "${Onboarding.appName(s)}: ${appInfo(s)}", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                else "${Onboarding.appName(s)}: ${appInfo(s)}", color = TextSecondary, fontSize = TextSize.Footnote, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
-        Onboarding.tips(apps).takeIf { apps.isNotEmpty() }?.firstOrNull()?.let { Text("💡 $it", color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center) }
+        Onboarding.tips(apps).takeIf { apps.isNotEmpty() }?.firstOrNull()?.let { IconLine(Sym.Idea, it, TextSecondary, fontSize = TextSize.Caption, iconColor = RecYellow) }
         if (apps.isEmpty()) TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.athletedata.health/dashboard"))) } }) {
             Text(t("Apps bei athletedata verbinden ↗", "Connect apps in athletedata ↗"), color = LoadBlue)
         }
@@ -518,7 +519,7 @@ private fun RaceStep(vm: AppViewModel, preview: Load<Season>?, reduce: Boolean) 
             season != null && !editing -> RaceCard(season, reduce) { editing = true }
             else -> {
                 if (season == null) Text(t("Bei athletedata ist noch kein Rennen eingetragen – trag es einfach hier ein:", "No race in athletedata yet – just add it here:"),
-                    color = RunC, fontSize = 13.sp)
+                    color = RunC, fontSize = TextSize.Footnote)
                 RaceForm(vm, season) { editing = false }
             }
         }
@@ -546,13 +547,13 @@ private fun RaceCard(s: Season, reduce: Boolean, onEdit: () -> Unit) {
         delay(300); legs[0].animateTo(1f, tween(800)); legs[1].animateTo(1f, tween(1100)); legs[2].animateTo(1f, tween(900))
         flag.animateTo(1f, spring(0.4f, 400f))
     }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(RecGreen.copy(alpha = .12f), CardBg, CardBg))).padding(14.dp)) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(Brush.linearGradient(listOf(RecGreen.copy(alpha = .12f), CardBg, CardBg))).padding(14.dp)) {
         Column {
-            Text(t("A-Rennen", "A race"), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFFB4F04A)).padding(horizontal = 8.dp, vertical = 4.dp))
+            Text(t("A-Rennen", "A race"), color = Color.Black, fontSize = TextSize.Label, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(Color(0xFFB4F04A)).padding(horizontal = 8.dp, vertical = 4.dp))
             Spacer(Modifier.height(8.dp))
-            Text(s.raceName, color = TextPrimary, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text("${prettyDate(s.raceDate.toString())} ${s.raceDate.year}", color = TextSecondary, fontSize = 12.5.sp)
+            Text(s.raceName, color = TextPrimary, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text("${prettyDate(s.raceDate.toString())} ${s.raceDate.year}", color = TextSecondary, fontSize = TextSize.Caption)
             Canvas(Modifier.fillMaxWidth().height(100.dp).padding(top = 8.dp)) {
                 val w = size.width; val h = size.height
                 val paths = listOf(
@@ -575,19 +576,19 @@ private fun RaceCard(s: Season, reduce: Boolean, onEdit: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("${(days * count.value).roundToInt()}", color = TextPrimary, fontSize = 50.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(t(" TAGE", " DAYS"), color = RunC, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Text(t(" TAGE", " DAYS"), color = RunC, fontSize = TextSize.Body, fontFamily = NumberFont, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Fitness", color = TextSecondary, fontSize = 12.sp)
+                Text("Fitness", color = TextSecondary, fontSize = TextSize.Caption)
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
-                    Box(Modifier.fillMaxWidth((ctl / s.targetCtl).toFloat().coerceIn(0f, 1f) * count.value).height(8.dp).clip(RoundedCornerShape(4.dp)).background(LoadBlue))
+                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+                    Box(Modifier.fillMaxWidth((ctl / s.targetCtl).toFloat().coerceIn(0f, 1f) * count.value).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(LoadBlue))
                 }
                 Spacer(Modifier.width(10.dp))
-                Text("${(ctl * count.value).roundToInt()}/${s.targetCtl.roundToInt()}", color = TextSecondary, fontSize = 12.sp)
+                Text("${(ctl * count.value).roundToInt()}/${s.targetCtl.roundToInt()}", color = TextSecondary, fontSize = TextSize.Caption)
             }
         }
-        Text(t("Ändern", "Change"), color = TextPrimary, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(9.dp))
+        Text(t("Ändern", "Change"), color = TextPrimary, fontSize = TextSize.Caption, modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(Corner.Tile))
             .background(CardBg2).clickable(onClick = onEdit).padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
@@ -601,7 +602,7 @@ private fun RaceForm(vm: AppViewModel, current: Season?, onSaved: () -> Unit) {
     var dist by rememberSaveable { mutableStateOf(3) }
     val presets = RaceDistances.presetsFor(sport)
     val colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().card().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(name, { name = it }, label = { Text(t("Name des Rennens", "Race name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = colors)
         OutlinedTextField(date, { date = it }, label = { Text(t("Datum (TT.MM.JJJJ)", "Date (DD.MM.YYYY)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = colors)
@@ -613,12 +614,12 @@ private fun RaceForm(vm: AppViewModel, current: Season?, onSaved: () -> Unit) {
         }
         val parsed = runCatching { val (d, m, y) = date.split('.').map { it.trim().toInt() }; LocalDate.of(if (y < 100) 2000 + y else y, m, d) }.getOrNull()
         val ok = name.isNotBlank() && parsed != null && parsed.isAfter(LocalDate.now())
-        Button(onClick = {
+        AppButton(onClick = {
             val p = presets[dist.coerceIn(0, presets.lastIndex)]
             vm.setDistances(Race(name.trim(), parsed!!, "A", null), p.d)
             vm.saveSeasonOverrides(AppViewModel.SeasonOverrides(name.trim(), date.trim(), if (current == null) p.targetCtl.toString() else ""))
             onSaved()
-        }, enabled = ok, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        }, enabled = ok, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corner.Tile),
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(t("Übernehmen", "Save"), fontWeight = FontWeight.Bold) }
     }
 }
@@ -637,7 +638,7 @@ private fun NotifyStep(vm: AppViewModel, reduce: Boolean, onToast: (Triple<Strin
     @Composable fun row(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit, preview: Triple<String, String, String>, times: (@Composable () -> Unit)? = null) {
         Column {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(title, color = TextPrimary, fontSize = 15.sp); Text(sub, color = TextSecondary, fontSize = 12.sp) }
+                Column(Modifier.weight(1f)) { Text(title, color = TextPrimary, fontSize = TextSize.Body); Text(sub, color = TextSecondary, fontSize = TextSize.Caption) }
                 Switch(on, { set(it); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (it) onToast(preview) }, colors = SwitchDefaults.colors(checkedTrackColor = RecGreen))
             }
             if (times != null) AnimatedVisibility(on, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { times() }
@@ -645,7 +646,7 @@ private fun NotifyStep(vm: AppViewModel, reduce: Boolean, onToast: (Triple<Strin
     }
     @Composable fun timeChips(label: String, opts: List<String>, sel: String, pick: (String) -> Unit) =
         FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            Text(label, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.align(Alignment.CenterVertically))
             opts.forEach { o -> Chip(o, o == sel, small = true) { pick(o); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
         }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -736,7 +737,7 @@ internal fun FinishOverlay(reduce: Boolean, onContinue: () -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Text(t("Im Ziel! 🏁", "Finished! 🏁"), color = TextPrimary, fontSize = 46.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+            Text(t("Im Ziel!", "Finished!"), color = TextPrimary, fontSize = 46.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
                 modifier = Modifier.graphicsLayer { val s = 0.6f + 0.4f * big.value; scaleX = s; scaleY = s; alpha = big.value.coerceIn(0f, 1f) })
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -749,12 +750,12 @@ internal fun FinishOverlay(reduce: Boolean, onContinue: () -> Unit) {
                 }
             }
             AnimatedVisibility(hint, enter = fadeIn() + slideInVertically { it / 3 }) {
-                Column(Modifier.padding(top = 18.dp).width(280.dp).clip(RoundedCornerShape(18.dp)).background(CardBg).padding(14.dp)) {
-                    Text(t("💡 Tipp: atmeo als Widget", "💡 Tip: atmeo as a widget"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(top = 18.dp).width(280.dp).card().padding(14.dp)) {
+                    IconLine(Sym.Idea, t("Tipp: atmeo als Widget", "Tip: atmeo as a widget"), TextPrimary, fontSize = TextSize.Body, iconColor = RecYellow, fontWeight = FontWeight.Bold)
                     Text(t("Schlaf, Bereitschaft und Form gibt's auch auf dem Startbildschirm: lange auf eine freie Stelle drücken → Widgets → atmeo.",
                         "Sleep, readiness and form are on your home screen too: long-press an empty spot → Widgets → atmeo."),
-                        color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-                    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                        color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                    AppButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corner.Tile),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) { Text(t("Weiter", "Next"), fontWeight = FontWeight.Bold) }
                 }
             }
@@ -766,13 +767,13 @@ internal fun FinishOverlay(reduce: Boolean, onContinue: () -> Unit) {
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Bg).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("🔒", fontSize = 48.sp)
+        Icon(Sym.Lock, null, tint = TextSecondary, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text("atmeo", color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-        Text(t("Gesperrt", "Locked"), color = TextSecondary, fontSize = 15.sp)
+        Text(t("Gesperrt", "Locked"), color = TextSecondary, fontSize = TextSize.Body)
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onUnlock, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
-            Text(t("Entsperren", "Unlock"), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        AppButton(onClick = onUnlock, shape = RoundedCornerShape(Corner.Card), colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText)) {
+            Text(t("Entsperren", "Unlock"), fontWeight = FontWeight.Bold, fontSize = TextSize.Headline, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
     }
 }

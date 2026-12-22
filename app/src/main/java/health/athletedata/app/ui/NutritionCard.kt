@@ -92,7 +92,7 @@ fun NutritionCard(ui: NutritionUi?, startExpanded: Boolean = false, today: java.
     LaunchedEffect(ui.openSheet) { if (ui.openSheet) { sheet = true; ui.onSheetOpened() } }
     val rot by animateFloatAsState(if (open) 180f else 0f, label = "chev")
     DarkCard {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { open = !open }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).clickable { open = !open }
             .semantics { contentDescription = if (open) t("Ernährung einklappen", "Collapse nutrition") else t("Ernährung aufklappen", "Expand nutrition") },
             verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Ernährung", "Nutrition"), Modifier.weight(1f), info = Info.NUTRITION)
@@ -101,20 +101,20 @@ fun NutritionCard(ui: NutritionUi?, startExpanded: Boolean = false, today: java.
         Spacer(Modifier.height(10.dp))
         val need = d.need
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(kcal(d.eatenKcal), color = TextPrimary, fontSize = 32.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(kcal(d.eatenKcal), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
-            Text(need?.let { t("von ${kcal(it)} kcal", "of ${kcal(it)} kcal") } ?: "kcal", color = TextSecondary, fontSize = 14.sp,
+            Text(need?.let { t("von ${kcal(it)} kcal", "of ${kcal(it)} kcal") } ?: "kcal", color = TextSecondary, fontSize = TextSize.Body,
                 modifier = Modifier.padding(bottom = 5.dp).weight(1f))
             d.open?.let { o ->
                 Text(if (o >= 0) t("noch ${kcal(o)}", "${kcal(o)} left") else t("${kcal(-o)} drüber", "${kcal(-o)} over"),
-                    color = if (o >= 0) TextSecondary else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
+                    color = if (o >= 0) TextSecondary else RecYellow, fontSize = TextSize.Footnote, modifier = Modifier.padding(bottom = 5.dp))
             }
         }
         if (need != null) { Spacer(Modifier.height(8.dp)); Bar((d.eatenKcal / need).toFloat(), RecGreen) }
         if (!d.hasMeals) {
             Spacer(Modifier.height(8.dp))
             Text(t("Noch keine Mahlzeiten eingetragen. Trag sie hier ein, über den WhatsApp-Coach oder eine verbundene Ernährungs-App.",
-                "No meals logged yet. Log them here, via the WhatsApp coach or a connected nutrition app."), color = TextSecondary, fontSize = 12.sp)
+                "No meals logged yet. Log them here, via the WhatsApp coach or a connected nutrition app."), color = TextSecondary, fontSize = TextSize.Caption)
         }
         Spacer(Modifier.height(10.dp))
         MacroChips(d)
@@ -130,7 +130,7 @@ fun NutritionCard(ui: NutritionUi?, startExpanded: Boolean = false, today: java.
                     t("Grundumsatz und Aktivität kommen von deiner Uhr, die Mahlzeiten aus deinem Ernährungsprotokoll.", "Resting energy and activity come from your watch, meals from your food log.") +
                         if (d.ownTargets) t(" Es gelten deine Ziele aus athletedata.", " Your targets from athletedata apply.")
                         else t(" Solange keine eigenen Ziele hinterlegt sind, rechnet atmeo mit Richtwerten aus Gewicht und Training.", " Until you set your own targets, atmeo uses guide values from weight and training."),
-                    color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp,
+                    color = TextSecondary, fontSize = TextSize.Label, lineHeight = 15.sp,
                 )
             }
         }
@@ -143,17 +143,17 @@ fun NutritionCard(ui: NutritionUi?, startExpanded: Boolean = false, today: java.
 @Composable
 fun NutritionSummaryRow(d: Nutrition.Day?, onOpen: () -> Unit) {
     d ?: return
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)
+    Row(Modifier.fillMaxWidth().card().clickable(onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)
         .semantics { contentDescription = t("Ernährung öffnen", "Open nutrition") }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Caps(t("Ernährung", "Nutrition"), area = Area.NUTRITION)
             Spacer(Modifier.height(4.dp))
             Text(listOfNotNull(d.need?.let { t("${kcal(d.eatenKcal)} von ${kcal(it)} kcal", "${kcal(d.eatenKcal)} of ${kcal(it)} kcal") } ?: "${kcal(d.eatenKcal)} kcal",
                 d.protein?.let { t("Eiweiß ${g(d.eatenProtein)}/${g(it.grams)} g", "Protein ${g(d.eatenProtein)}/${g(it.grams)} g") }).joinToString(" · "),
-                color = TextPrimary, fontSize = 14.sp)
+                color = TextPrimary, fontSize = TextSize.Body)
             d.need?.let { Spacer(Modifier.height(6.dp)); Bar((d.eatenKcal / it).toFloat(), RecGreen) }
         }
-        Text("›", color = TextSecondary, fontSize = 26.sp, modifier = Modifier.padding(start = 12.dp))
+        Text("›", color = TextSecondary, fontSize = TextSize.Title1, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -167,7 +167,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
     if (d == null) {
         DarkCard {
             Text(t("Noch keine Ernährungsdaten. Trag deine erste Mahlzeit ein oder verbinde eine Ernährungs-App bei athletedata.",
-                "No nutrition data yet. Log your first meal or connect a nutrition app at athletedata."), color = TextSecondary, fontSize = 13.sp)
+                "No nutrition data yet. Log your first meal or connect a nutrition app at athletedata."), color = TextSecondary, fontSize = TextSize.Footnote)
             Spacer(Modifier.height(10.dp)); AddButton { sheet = true }
         }
     } else {
@@ -178,8 +178,8 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             Spacer(Modifier.height(8.dp))
             val need = d.need
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(kcal(d.eatenKcal), color = TextPrimary, fontSize = 32.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(need?.let { t(" von ${kcal(it)} kcal", " of ${kcal(it)} kcal") } ?: " kcal", color = TextSecondary, fontSize = 14.sp,
+                Text(kcal(d.eatenKcal), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(need?.let { t(" von ${kcal(it)} kcal", " of ${kcal(it)} kcal") } ?: " kcal", color = TextSecondary, fontSize = TextSize.Body,
                     modifier = Modifier.padding(bottom = 5.dp).weight(1f))
                 need?.let { StatusChip(Nutrition.status(d.eatenKcal, it, hour, 1.15), d.eatenKcal - it, "kcal") }
             }
@@ -197,9 +197,9 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
                 val (eaten, target, color) = v
                 if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(Track)) else Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(label, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(g(eaten), color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(target?.let { " / ${g(it.grams)} g" } ?: " g", color = TextSecondary, fontSize = 13.sp)
+                    Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+                    Text(g(eaten), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(target?.let { " / ${g(it.grams)} g" } ?: " g", color = TextSecondary, fontSize = TextSize.Footnote)
                     target?.let {
                         // Fett: „zu wenig“ erst unter der Untergrenze, „viel“ gegen das Ziel
                         val st = Nutrition.status(eaten, it.grams, hour, if (kind == "fat") 1.4 else 1.3).let { st0 ->
@@ -208,7 +208,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
                 }
                 target?.let {
                     Spacer(Modifier.height(5.dp)); Bar((eaten / it.grams).toFloat(), color)
-                    Text(it.reason, color = TextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(it.reason, color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
                 }
                 Explain(kind, openExplain == kind, when (kind) {
                     "protein" -> t("Was bedeutet zu wenig oder zu viel Eiweiß?", "What does too little or too much protein mean?")
@@ -220,7 +220,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
         DarkCard {
             if (d.meals.isNotEmpty()) { Meals(d.meals) { mealSel = it }; Spacer(Modifier.height(12.dp)) }
             else Text(t("Noch keine Mahlzeiten eingetragen. Trag sie hier ein, über den WhatsApp-Coach oder eine verbundene Ernährungs-App.",
-                "No meals logged yet. Log them here, via the WhatsApp coach or a connected nutrition app."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
+                "No meals logged yet. Log them here, via the WhatsApp coach or a connected nutrition app."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(bottom = 10.dp))
             AddButton { sheet = true }
             d.tip?.let { Spacer(Modifier.height(12.dp)); Tip(it) }
         }
@@ -228,7 +228,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             (if (d.ownTargets) t(" Es gelten deine Ziele aus athletedata.", " Your targets from athletedata apply.")
             else t(" Solange keine eigenen Ziele hinterlegt sind, rechnet atmeo mit Richtwerten aus Gewicht und Training.", " Until you set your own targets, atmeo uses guide values from weight and training.")) +
             t(" Die Hinweise ersetzen keine ärztliche Beratung.", " The hints do not replace medical advice."),
-            color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            color = TextSecondary, fontSize = TextSize.Label, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
     if (sheet) FoodSheet(ui, today) { sheet = false }
     mealSel?.let { m -> MealSheet(m, ui) { mealSel = null } }
@@ -247,17 +247,17 @@ private fun OpenToday(d: Nutrition.Day, hour: Int, favorites: List<Nutrition.Fav
     DarkCard {
         Caps(if (items.isEmpty()) t("Heute", "Today") else t("Heute noch offen", "Still to go today"), area = Area.NUTRITION)
         Spacer(Modifier.height(10.dp))
-        if (items.isEmpty()) Text(t("Alles drin – dein Bedarf für heute ist gedeckt. 👍", "All in – today's needs are covered. 👍"), color = TextPrimary, fontSize = 15.sp)
+        if (items.isEmpty()) Text(t("Alles drin – dein Bedarf für heute ist gedeckt.", "All in – today's needs are covered."), color = TextPrimary, fontSize = TextSize.Body)
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { (v, l, c) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text(v, color = TextPrimary, fontSize = 17.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    Text(l, color = c, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(c.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
+                    Text(v, color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(l, color = c, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
         hints.take(2).forEach {
-            Text(it, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -270,7 +270,7 @@ private fun StatusChip(s: Nutrition.Status, diff: Double, unit: String) {
         Nutrition.Status.OK -> t("passt", "on track") to RecGreen
         Nutrition.Status.HIGH -> t("viel", "a lot") to FatColor
     }
-    Text(label, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+    Text(label, color = TextPrimary, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp)
             .semantics { contentDescription = "$label, " + (if (diff >= 0) "+" else "") + "${diff.roundToInt()} $unit" })
 }
@@ -281,30 +281,30 @@ private fun Explain(kind: String, startOpen: Boolean, question: String, hint: St
     var open by rememberSaveable(kind) { mutableStateOf(startOpen) }
     val (low, high) = Nutrition.effects(kind)
     Column(Modifier.padding(top = 8.dp)) {
-        Text("ⓘ $question", color = if (open) TextPrimary else TextSecondary, fontSize = 12.5.sp,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { open = !open }.padding(vertical = 4.dp))
+        Text("ⓘ $question", color = if (open) TextPrimary else TextSecondary, fontSize = TextSize.Caption,
+            modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).clickable { open = !open }.padding(vertical = 4.dp))
         AnimatedVisibility(open) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 listOf(Triple(t("ZU WENIG", "TOO LITTLE"), low, RecYellow), Triple(t("ZU VIEL", "TOO MUCH"), high, FatColor)).forEach { (h, txt, c) ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardBg2).padding(10.dp)) {
-                        Text(h, color = c, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(10.dp)) {
+                        Text(h, color = c, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(txt, color = TextPrimary, fontSize = 12.5.sp, lineHeight = 17.sp)
+                        Text(txt, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp)
                     }
                 }
             }
         }
         hint?.let {
-            Text(t("Dein Tag: ", "Your day: ") + it, color = TextPrimary, fontSize = 12.5.sp, lineHeight = 17.sp,
-                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(RecYellow.copy(alpha = 0.13f)).padding(10.dp))
+            Text(t("Dein Tag: ", "Your day: ") + it, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(RecYellow.copy(alpha = 0.13f)).padding(10.dp))
         }
     }
 }
 
 @Composable
 private fun Bar(f: Float, color: Color, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
-        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+    Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(color))
     }
 }
 
@@ -314,7 +314,7 @@ private fun MacroChips(d: Nutrition.Day) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Triple(t("Eiweiß", "Protein"), d.eatenProtein, d.protein), Triple(t("KH", "Carbs"), d.eatenCarbs, d.carbs), Triple(t("Fett", "Fat"), d.eatenFat, d.fat))
             .forEach { (l, v, tg) ->
-                Text("$l ${g(v)}" + (tg?.let { " / ${g(it.grams)} g" } ?: " g"), color = TextPrimary, fontSize = 12.sp,
+                Text("$l ${g(v)}" + (tg?.let { " / ${g(it.grams)} g" } ?: " g"), color = TextPrimary, fontSize = TextSize.Caption,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 10.dp, vertical = 5.dp))
             }
     }
@@ -322,15 +322,15 @@ private fun MacroChips(d: Nutrition.Day) {
 
 @Composable
 private fun AddButton(onClick: () -> Unit) {
-    Text(t("＋ Mahlzeit eintragen", "＋ Log a meal"), color = OnText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TextPrimary).clickable(onClick = onClick).padding(10.dp),
+    Text(t("＋ Mahlzeit eintragen", "＋ Log a meal"), color = OnText, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(TextPrimary).clickable(onClick = onClick).padding(10.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 }
 
 @Composable
 private fun Tip(text: String) {
-    Text(text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(RecYellow.copy(alpha = 0.14f)).padding(12.dp))
+    Text(text, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(RecYellow.copy(alpha = 0.14f)).padding(12.dp))
 }
 
 /** Energiebilanz als kleine Wasserfall-Balken: Grundumsatz + Training + Alltag = Verbrauch, darunter gegessen und offen. */
@@ -346,7 +346,7 @@ private fun Balance(d: Nutrition.Day) {
         Spacer(Modifier.height(8.dp))
         @Composable fun line(label: String, start: Double, len: Double, color: Color, value: String, bold: Boolean = false, valueColor: Color = TextPrimary) {
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.width(96.dp))
+                Text(label, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.width(96.dp))
                 Box(Modifier.weight(1f).height(14.dp)) {
                     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(14.dp)) {
                         val x = (start / scale).toFloat() * size.width
@@ -355,7 +355,7 @@ private fun Balance(d: Nutrition.Day) {
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
                     }
                 }
-                Text(value, color = valueColor, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+                Text(value, color = valueColor, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(min = 62.dp))
             }
         }
@@ -373,7 +373,7 @@ private fun Balance(d: Nutrition.Day) {
             d.trainingLabel?.let { t("Training: $it.", "Training: $it.") },
             d.plannedLabel?.let { t("Geplant: $it (geschätzt, wird nach der Einheit durch den echten Wert ersetzt).", "Planned: $it (estimated, replaced by the real value after the session).") },
             if (d.partial) t("Der Alltag zählt bis Mitternacht weiter.", "Everyday activity keeps counting until midnight.") else null,
-        ).joinToString(" "), color = TextSecondary, fontSize = 11.sp)
+        ).joinToString(" "), color = TextSecondary, fontSize = TextSize.Label)
     }
 }
 
@@ -388,13 +388,13 @@ private fun Macros(d: Nutrition.Day) {
             target ?: return@forEach
             Column {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(label, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(g(eaten), color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(" / ${g(target.grams)} g", color = TextSecondary, fontSize = 13.sp)
+                    Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+                    Text(g(eaten), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(" / ${g(target.grams)} g", color = TextSecondary, fontSize = TextSize.Footnote)
                 }
                 Spacer(Modifier.height(5.dp))
                 Bar((eaten / target.grams).toFloat(), color)
-                Text(target.reason, color = TextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(target.reason, color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -410,14 +410,14 @@ private fun Meals(meals: List<Nutrition.Meal>, onMeal: ((Nutrition.Meal) -> Unit
             var full by remember { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(m.time?.let { "%d:%02d".format(it.hour, it.minute) } ?: "–", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(48.dp))
+                    Text(m.time?.let { "%d:%02d".format(it.hour, it.minute) } ?: "–", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.width(48.dp))
                     Column(Modifier.weight(1f)) {
                         // Lange Beschreibungen auf zwei Zeilen kürzen, Tipp zeigt alles
-                        Text(m.description, color = TextPrimary, fontSize = 13.sp, maxLines = if (full) Int.MAX_VALUE else 2,
+                        Text(m.description, color = TextPrimary, fontSize = TextSize.Footnote, maxLines = if (full) Int.MAX_VALUE else 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.clickable { full = !full })
-                        Text(Nutrition.mealLabel(m.mealType), color = TextSecondary, fontSize = 11.5.sp)
+                        Text(Nutrition.mealLabel(m.mealType), color = TextSecondary, fontSize = TextSize.Label)
                     }
-                    Text(m.kcal?.let { "${kcal(it)} kcal" } ?: "", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    Text(m.kcal?.let { "${kcal(it)} kcal" } ?: "", color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 8.dp))
                     // Plus: nochmal essen oder die Menge anpassen
                     if (onMeal != null && m.kcal != null) Box(Modifier.padding(start = 10.dp).size(30.dp).clip(CircleShape).background(CardBg2)
@@ -441,8 +441,8 @@ private fun Meals(meals: List<Nutrition.Meal>, onMeal: ((Nutrition.Meal) -> Unit
 private fun MacroChip(label: String, grams: Double?, color: Color) {
     Row(Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-        Text(" ${grams?.let { g(it) } ?: "–"} g", color = TextPrimary, fontSize = 11.5.sp)
+        Text(label, color = color, fontSize = TextSize.Label, fontWeight = FontWeight.Bold)
+        Text(" ${grams?.let { g(it) } ?: "–"} g", color = TextPrimary, fontSize = TextSize.Label)
     }
 }
 
@@ -482,10 +482,10 @@ fun FoodSheetContent(ui: NutritionUi, today: java.time.LocalDate = java.time.Loc
         }
     }
     run {
-        Column(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).verticalScroll(rememberScrollState()).padding(18.dp),
+        Column(Modifier.padding(16.dp).fillMaxWidth().card().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Mahlzeit eintragen", "Log a meal"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("Mahlzeit eintragen", "Log a meal"), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
             }
             // Mahlzeit
@@ -503,17 +503,17 @@ fun FoodSheetContent(ui: NutritionUi, today: java.time.LocalDate = java.time.Loc
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ui.favorites.forEach { fv -> Chip("${fv.name} · ${kcal(fv.kcal)}", false, onLong = { ui.onRemoveFavorite(fv) }) { if (!busy) log(fv, false) } }
                 }
-                Text(t("Lange drücken zum Entfernen", "Long-press to remove"), color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(t("Lange drücken zum Entfernen", "Long-press to remove"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
             }
             if (ui.recent.isNotEmpty()) Column {
                 Caps(t("Zuletzt", "Recent"))
                 ui.recent.forEach { (date, r) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(when (date) { today.minusDays(1) -> t("gestern", "yesterday"); else -> "${date.dayOfMonth}.${date.monthValue}." },
-                            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(56.dp))
+                            color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.width(56.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(r.name, color = TextPrimary, fontSize = 13.sp, maxLines = 2)
-                            Text(t("${kcal(r.kcal)} kcal · ${g(r.protein)} g E · ${g(r.carbs)} g KH", "${kcal(r.kcal)} kcal · ${g(r.protein)} g P · ${g(r.carbs)} g C"), color = TextSecondary, fontSize = 11.5.sp)
+                            Text(r.name, color = TextPrimary, fontSize = TextSize.Footnote, maxLines = 2)
+                            Text(t("${kcal(r.kcal)} kcal · ${g(r.protein)} g E · ${g(r.carbs)} g KH", "${kcal(r.kcal)} kcal · ${g(r.protein)} g P · ${g(r.carbs)} g C"), color = TextSecondary, fontSize = TextSize.Label)
                         }
                         Chip("＋", false) { if (!busy) log(r, false) }
                     }
@@ -530,20 +530,20 @@ fun FoodSheetContent(ui: NutritionUi, today: java.time.LocalDate = java.time.Loc
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(fav, { fav = it }, colors = CheckboxDefaults.colors(checkedColor = RecGreen))
-                    Text(t("Als Favorit merken", "Save as favourite"), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.clickable { fav = !fav })
+                    Text(t("Als Favorit merken", "Save as favourite"), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.clickable { fav = !fav })
                 }
                 val ready = desc.isNotBlank() && k.isNotBlank() && !busy
-                Text(t("Eintragen", "Log"), color = if (ready) OnText else TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                Text(t("Eintragen", "Log"), color = if (ready) OnText else TextSecondary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ready) TextPrimary else Track)
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(if (ready) TextPrimary else Track)
                         .clickable(enabled = ready) {
                             log(Nutrition.Favorite(desc.trim(), k.toDouble(), p.toDoubleOrNull() ?: 0.0, c.toDoubleOrNull() ?: 0.0, f.toDoubleOrNull() ?: 0.0), fav)
                             desc = ""; k = ""; p = ""; c = ""; f = ""; fav = false
                         }.padding(12.dp))
             }
-            status?.let { Text(it, color = if (it.startsWith("✓")) RecGreen else TextSecondary, fontSize = 13.sp) }
+            status?.let { Text(it, color = if (it.startsWith("✓")) RecGreen else TextSecondary, fontSize = TextSize.Footnote) }
             Text(t("Die Nährwerte gibst du selbst ein. Gespeichert wird in deinem Ernährungsprotokoll bei athletedata.",
-                "You enter the nutrition values yourself. They are saved to your athletedata food log."), color = TextSecondary, fontSize = 11.sp)
+                "You enter the nutrition values yourself. They are saved to your athletedata food log."), color = TextSecondary, fontSize = TextSize.Label)
         }
     }
 }
@@ -577,13 +577,13 @@ fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {
         status = if (ok) okText else t("Nicht gespeichert. Bitte Verbindung prüfen.", "Not saved. Please check your connection.")
         if (ok) onClose()
     }
-    Column(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(Modifier.padding(12.dp).fillMaxWidth().card().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Caps(t("Wie viel?", "How much?"), area = Area.NUTRITION)
                 Spacer(Modifier.height(4.dp))
-                Text(m.description, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 3,
+                Text(m.description, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold, maxLines = 3,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
@@ -593,12 +593,12 @@ fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {
             @Composable fun step(label: String, desc: String, enabled: Boolean, onClick: () -> Unit) =
                 Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) CardBg2 else Track.copy(alpha = 0.4f))
                     .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
-                    Text(label, color = if (enabled) TextPrimary else TextSecondary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (enabled) TextPrimary else TextSecondary, fontSize = TextSize.Title1, fontWeight = FontWeight.Bold)
                 }
             step("−", t("Weniger", "Less"), factor > 0.25) { factor = (factor - 0.25).coerceAtLeast(0.25) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${Nutrition.factorLabel(factor)}×", color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(if (factor == 1.0) t("so wie eingetragen", "as logged") else t("der eingetragenen Menge", "of the logged amount"), color = TextSecondary, fontSize = 12.sp)
+                Text("${Nutrition.factorLabel(factor)}×", color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(if (factor == 1.0) t("so wie eingetragen", "as logged") else t("der eingetragenen Menge", "of the logged amount"), color = TextSecondary, fontSize = TextSize.Caption)
             }
             step("+", t("Mehr", "More"), factor < 10) { factor = (factor + 0.25).coerceAtMost(10.0) }
         }
@@ -606,8 +606,8 @@ fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {
             listOf(0.5, 1.0, 1.5, 2.0, 3.0).forEach { f -> Chip("${Nutrition.factorLabel(f)}×", factor == f) { factor = f } }
         }
         // Was das ergibt
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBg2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${kcal(p.kcal)} kcal", color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${kcal(p.kcal)} kcal", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MacroChip(t("E", "P"), p.protein, ProteinColor)
                 MacroChip(t("KH", "C"), p.carbs, RecYellow)
@@ -619,9 +619,9 @@ fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("breakfast", "lunch", "dinner", "snack").forEach { mt -> Chip(Nutrition.mealLabel(mt), mt == meal) { meal = mt } }
             }
-            Text(t("Nochmal eintragen", "Log again") + " · ${kcal(p.kcal)} kcal", color = if (!busy) OnText else TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            Text(t("Nochmal eintragen", "Log again") + " · ${kcal(p.kcal)} kcal", color = if (!busy) OnText else TextSecondary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (!busy) TextPrimary else Track)
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(if (!busy) TextPrimary else Track)
                     .clickable(enabled = !busy) {
                         busy = true; status = t("Wird eingetragen …", "Logging …")
                         ui.onLog(p, meal, false) { ok -> done(ok, t("✓ Eingetragen", "✓ Logged")) }
@@ -632,30 +632,30 @@ fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {
             val changed = factor != 1.0
             Text(if (changed) t("Diesen Eintrag auf ${Nutrition.factorLabel(factor)}× ändern", "Change this entry to ${Nutrition.factorLabel(factor)}×")
                 else t("Menge dieses Eintrags ändern: erst oben wählen", "Change this entry's amount: pick it above first"),
-                color = if (changed && !busy) TextPrimary else TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = if (changed && !busy) TextPrimary else TextSecondary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile))
                     .background(if (changed) CardBg2 else Color.Transparent)
                     .clickable(enabled = changed && !busy) {
                         busy = true; status = t("Wird geändert …", "Updating …")
                         ui.onUpdate(m.id, p) { ok -> done(ok, t("✓ Geändert", "✓ Updated")) }
                     }.padding(12.dp))
             Text(if (confirmDelete) t("Wirklich löschen? Nochmal tippen", "Really delete? Tap again") else t("Eintrag löschen", "Delete entry"),
-                color = RecRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) {
+                color = RecRed, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).clickable(enabled = !busy) {
                     if (!confirmDelete) confirmDelete = true
                     else { busy = true; status = t("Wird gelöscht …", "Deleting …"); ui.onDelete(m.id) { ok -> done(ok, t("✓ Gelöscht", "✓ Deleted")) } }
                 }.padding(8.dp))
         } else Text(t("Dieser Eintrag kommt aus einer verbundenen App – ändern kannst du ihn dort.", "This entry comes from a connected app – change it there."),
-            color = TextSecondary, fontSize = 11.5.sp)
-        status?.let { Text(it, color = if (it.startsWith("✓")) RecGreen else TextSecondary, fontSize = 13.sp) }
+            color = TextSecondary, fontSize = TextSize.Label)
+        status?.let { Text(it, color = if (it.startsWith("✓")) RecGreen else TextSecondary, fontSize = TextSize.Footnote) }
     }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Chip(label: String, selected: Boolean, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    Text(label, color = if (selected) OnText else TextPrimary, fontSize = 13.sp,
+    Text(label, color = if (selected) OnText else TextPrimary, fontSize = TextSize.Footnote,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) TextPrimary else CardBg2)
             .then(if (onLong != null) Modifier.combinedClickable(onLongClick = onLong, onClick = onClick) else Modifier.clickable(onClick = onClick))
             .padding(horizontal = 12.dp, vertical = 7.dp))
@@ -663,7 +663,7 @@ private fun Chip(label: String, selected: Boolean, onLong: (() -> Unit)? = null,
 
 @Composable
 private fun Field(v: String, on: (String) -> Unit, label: String, modifier: Modifier, number: Boolean = false) {
-    OutlinedTextField(v, on, modifier, label = { Text(label, fontSize = 12.sp, maxLines = 1) }, singleLine = true,
+    OutlinedTextField(v, on, modifier, label = { Text(label, fontSize = TextSize.Caption, maxLines = 1) }, singleLine = true,
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
             focusedBorderColor = RecGreen, unfocusedBorderColor = Track, focusedLabelColor = RecGreen, unfocusedLabelColor = TextSecondary, cursorColor = RecGreen))

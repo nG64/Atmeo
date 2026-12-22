@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,13 +72,13 @@ fun GreetingHeader(
         Text(
             (if (health.athletedata.app.I18n.en) "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth} ${months[today.monthValue - 1]}"
             else "${weekdays[today.dayOfWeek.value - 1]}, ${today.dayOfMonth}. ${months[today.monthValue - 1]}").uppercase(),
-            color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+            color = TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
         )
         Text(
             Greeting.salutation(hour) + (name?.let { ", $it" } ?: ""),
-            color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+            color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
         )
-        Text(Greeting.sentence(plan, today, now, hour), color = TextSecondary, fontSize = 14.sp)
+        Text(Greeting.sentence(plan, today, now, hour), color = TextSecondary, fontSize = TextSize.Body)
     }
 }
 
@@ -89,13 +90,12 @@ fun MilestonesCard(list: List<Milestone>) {
         Caps(t("Meilensteine", "Milestones"), info = Info.MILESTONES, area = Area.GOALS)
         list.take(3).forEach { m ->
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CardBg2), contentAlignment = Alignment.Center) {
-                    Text(m.emoji, fontSize = 20.sp)
-                }
+                val (icon, color) = Sym.milestone(m.emoji)
+                IconBadge(icon, color, 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(m.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(m.text, color = TextSecondary, fontSize = 12.sp)
+                    Text(m.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                    Text(m.text, color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
         }
@@ -108,19 +108,21 @@ fun RecapTeaser(
     title: String = t("Dein Wochenrückblick ist da", "Your weekly recap is here"),
     sub: String = t("Wischen, staunen, teilen", "Swipe, enjoy, share"),
     onOpen: () -> Unit,
-    emoji: String = "📊",
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Sym.Chart,
 ) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
             .background(Brush.horizontalGradient(if (ThemeState.light) listOf(Color(0xFFD5F2E3), Color(0xFFDCE7F6)) else listOf(Color(0xFF0F5132), Color(0xFF16324F))))
             .clickable(onClick = onOpen).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(emoji, fontSize = 26.sp)
+            Box(Modifier.size(40.dp).clip(CircleShape).background(TextPrimary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = TextPrimary, modifier = Modifier.size(22.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(sub, color = TextPrimary.copy(alpha = 0.7f), fontSize = 13.sp)
+                Text(title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+                Text(sub, color = TextPrimary.copy(alpha = 0.7f), fontSize = TextSize.Footnote)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextPrimary)
         }

@@ -25,19 +25,19 @@ import health.athletedata.app.t
 /** Gelber Hinweis oben im Demo-Modus: Beispieldaten, nichts wird gesendet. */
 @Composable
 fun DemoBar(onEnd: () -> Unit, modifier: Modifier = Modifier, statusBar: Boolean = true) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(Corner.Tile)
     Row(
         (if (statusBar) modifier.statusBarsPadding() else modifier).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp)
             .clip(shape).background(RecYellow.copy(alpha = 0.12f)).border(1.dp, RecYellow.copy(alpha = 0.35f), shape)
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("DEMO", color = Color(0xFF1A1300), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(RecYellow).padding(horizontal = 7.dp, vertical = 2.dp))
+        Text("DEMO", color = Color(0xFF1A1300), fontSize = TextSize.Label, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
+            modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(RecYellow).padding(horizontal = 7.dp, vertical = 2.dp))
         Spacer(Modifier.width(10.dp))
-        Text(t("Beispieldaten · nichts wird gesendet", "Sample data · nothing is sent"), color = TextPrimary, fontSize = 12.sp,
+        Text(t("Beispieldaten · nichts wird gesendet", "Sample data · nothing is sent"), color = TextPrimary, fontSize = TextSize.Caption,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(t("Beenden", "Exit"), color = RecYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onEnd).padding(horizontal = 8.dp, vertical = 4.dp))
+        Text(t("Beenden", "Exit"), color = RecYellow, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable(onClick = onEnd).padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }

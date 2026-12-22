@@ -183,7 +183,7 @@ fun RecapStory(
                     auto || previewProgress != null -> progress.value
                     else -> 1f
                 }
-                Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Track)) {
+                Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
                     Box(Modifier.fillMaxWidth(f).height(3.dp).background(TextPrimary))
                 }
             }
@@ -217,7 +217,7 @@ fun RecapStory(
                 pager.currentPage < pages.size - 1 -> t("Halten zum Pausieren · links tippen zurück", "Hold to pause · tap left to go back")
                 else -> t("Tippen zum Schließen", "Tap to close")
             },
-            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
+            color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
         )
     }
 }
@@ -227,20 +227,20 @@ private fun RecapPageView(p: RecapPage, visible: Boolean, modifier: Modifier = M
     p.hero?.let { RecapReveal(p, it, visible, modifier, revealAt, onShare); return }
     val accent = Color(p.color)
     Column(
-        modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+        modifier.fillMaxSize().clip(RoundedCornerShape(Corner.Sheet))
             .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), CardBg, CardBg)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(p.kicker.uppercase(), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text(p.kicker.uppercase(), color = accent, fontSize = TextSize.Body, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             CountUp(p.big, if (p.big.length > 5) 84.sp else 104.sp, visible)
             Spacer(Modifier.width(10.dp))
-            Text(p.unit, color = accent, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 18.dp).weight(1f, fill = false))
+            Text(p.unit, color = accent, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 18.dp).weight(1f, fill = false))
         }
-        Text(p.text, color = TextPrimary, fontSize = 18.sp)
+        Text(p.text, color = TextPrimary, fontSize = TextSize.Headline)
         p.delta?.let { DeltaChip(it, p.deltaGood, Modifier.padding(top = 12.dp)) }
         p.chart?.let { ch ->
             Spacer(Modifier.height(20.dp))
@@ -250,12 +250,12 @@ private fun RecapPageView(p: RecapPage, visible: Boolean, modifier: Modifier = M
             Spacer(Modifier.height(16.dp))
             p.lines.forEach { (l, v) ->
                 if (l == "★") Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("★", color = Color(0xFFFFC53D), fontSize = 20.sp)
+                    Text("★", color = Color(0xFFFFC53D), fontSize = TextSize.Title)
                     Spacer(Modifier.width(10.dp))
-                    Text(v, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(v, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
                 } else Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-                    Text(l, color = TextSecondary, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(v, color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(l, color = TextSecondary, fontSize = TextSize.Headline, modifier = Modifier.weight(1f))
+                    Text(v, color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -266,7 +266,7 @@ private fun RecapPageView(p: RecapPage, visible: Boolean, modifier: Modifier = M
 @Composable
 fun DeltaChip(text: String, good: Boolean?, modifier: Modifier = Modifier) {
     val c = when (good) { true -> RecGreen; false -> Color(0xFFFF8A3D); null -> TextSecondary }
-    Text(text, color = c, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+    Text(text, color = c, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
         modifier = modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp))
 }
 
@@ -299,7 +299,7 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
     val g = grow.value
     val dim = TextSecondary.copy(alpha = 0.25f)
     val sportColors = Share.sportColors.mapValues { Color(it.value) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg2.copy(alpha = 0.6f)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(CardBg2.copy(alpha = 0.6f)).padding(14.dp)) {
         when (ch) {
             is RecapChart.Bars -> {
                 val max = (ch.values.maxOrNull() ?: 0.0).coerceAtLeast(0.1)
@@ -307,8 +307,8 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
                     ch.values.forEachIndexed { i, v ->
                         val hi = i == ch.highlight
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                            if (hi) Text(WeekStory.hm(v), color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Box(Modifier.fillMaxWidth(0.7f).height((84 * (v / max) * g).coerceAtLeast(3.0).dp).clip(RoundedCornerShape(6.dp))
+                            if (hi) Text(WeekStory.hm(v), color = TextPrimary, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Box(Modifier.fillMaxWidth(0.7f).height((84 * (v / max) * g).coerceAtLeast(3.0).dp).clip(RoundedCornerShape(Corner.Bar))
                                 .background(if (hi) Color(ch.color) else dim))
                         }
                     }
@@ -320,10 +320,10 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
                 Row(Modifier.fillMaxWidth().height(110.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ch.days.forEach { (_, m) ->
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom)) {
-                            if (m.values.sum() <= 0) Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(dim))
+                            if (m.values.sum() <= 0) Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(Corner.Bar)).background(dim))
                             listOf("other", "strength", "swim", "run", "ride").forEach { k ->
                                 val v = m[k] ?: return@forEach
-                                Box(Modifier.fillMaxWidth(0.7f).height((100 * (v / maxMin) * g).coerceAtLeast(3.0).dp).clip(RoundedCornerShape(5.dp))
+                                Box(Modifier.fillMaxWidth(0.7f).height((100 * (v / maxMin) * g).coerceAtLeast(3.0).dp).clip(RoundedCornerShape(Corner.Bar))
                                     .background(sportColors[k] ?: dim))
                             }
                         }
@@ -334,16 +334,16 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
             is RecapChart.Split -> {
                 Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ch.parts.filter { it.second > 0 }.forEach { (_, f, c) ->
-                        Box(Modifier.weight(f.toFloat().coerceAtLeast(0.02f)).fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color(c).copy(alpha = 0.25f + 0.75f * g)))
+                        Box(Modifier.weight(f.toFloat().coerceAtLeast(0.02f)).fillMaxSize().clip(RoundedCornerShape(Corner.Tile)).background(Color(c).copy(alpha = 0.25f + 0.75f * g)))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth()) {
                     ch.parts.forEach { (name, f, c) ->
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(c)))
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Color(c)))
                             Spacer(Modifier.width(5.dp))
-                            Text("$name ${Math.round(f * 100)} %", color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                            Text("$name ${Math.round(f * 100)} %", color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                         }
                     }
                 }
@@ -367,7 +367,7 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
                     pts.take(shown).forEach { drawCircle(color, 8f, it) }
                 }
                 ChartLabels(ch.labels, -1)
-                ch.baseline?.let { Text(t("gestrichelt: dein 60-Tage-Schnitt", "dashed: your 60-day average"), color = TextSecondary, fontSize = 11.sp) }
+                ch.baseline?.let { Text(t("gestrichelt: dein 60-Tage-Schnitt", "dashed: your 60-day average"), color = TextSecondary, fontSize = TextSize.Label) }
             }
         }
     }
@@ -377,7 +377,7 @@ fun RecapChartView(ch: RecapChart, accent: Color, run: Boolean = true) {
 private fun ChartLabels(labels: List<String>, highlight: Int) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         labels.forEachIndexed { i, l ->
-            Text(l, color = if (i == highlight) TextPrimary else TextSecondary, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text(l, color = if (i == highlight) TextPrimary else TextSecondary, fontSize = TextSize.Label, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -391,7 +391,7 @@ fun RecapArchive(vm: AppViewModel, onWeek: (LocalDate) -> Unit, onMonth: (YearMo
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
-            Text(t("Rückblicke", "Recaps"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(t("Rückblicke", "Recaps"), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
         }
         LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecapArchive(force = true) }) { ctx ->
             RecapArchiveContent(WeekStory.weeks(ctx), today, onWeek, onMonth)
@@ -410,16 +410,16 @@ fun RecapArchiveContent(weeks: List<Pair<LocalDate, Double>>, today: LocalDate, 
         list.forEach { (d, h) ->
             val end = d.plusDays(6)
             val kw = d.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).clickable { onWeek(d) }.padding(horizontal = 14.dp, vertical = 12.dp),
+            Row(Modifier.fillMaxWidth().card().clickable { onWeek(d) }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(118.dp)) {
-                    Text(t("KW $kw", "Week $kw") + if (d == current) t(" · aktuell", " · latest") else "", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text("${d.dayOfMonth}.${d.monthValue}. – ${end.dayOfMonth}.${end.monthValue}.", color = TextSecondary, fontSize = 12.sp)
+                    Text(t("KW $kw", "Week $kw") + if (d == current) t(" · aktuell", " · latest") else "", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("${d.dayOfMonth}.${d.monthValue}. – ${end.dayOfMonth}.${end.monthValue}.", color = TextSecondary, fontSize = TextSize.Caption)
                 }
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Track)) {
-                    Box(Modifier.fillMaxWidth((h / max).toFloat().coerceIn(0.02f, 1f)).fillMaxSize().clip(RoundedCornerShape(5.dp)).background(if (d == current) RecGreen else RecGreen.copy(alpha = 0.55f)))
+                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track)) {
+                    Box(Modifier.fillMaxWidth((h / max).toFloat().coerceIn(0.02f, 1f)).fillMaxSize().clip(RoundedCornerShape(Corner.Bar)).background(if (d == current) RecGreen else RecGreen.copy(alpha = 0.55f)))
                 }
-                Text(WeekStory.hm(h) + " h", color = TextPrimary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
+                Text(WeekStory.hm(h) + " h", color = TextPrimary, fontSize = TextSize.Body, fontFamily = NumberFont, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.End, modifier = Modifier.width(64.dp))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
             }
@@ -427,11 +427,11 @@ fun RecapArchiveContent(weeks: List<Pair<LocalDate, Double>>, today: LocalDate, 
         Caps(t("Monate", "Months"), Modifier.padding(top = 10.dp))
         val m0 = YearMonth.from(today)
         (0 until 6).map { m0.minusMonths(it.toLong()) }.forEach { m ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).clickable { onMonth(m) }.padding(horizontal = 14.dp, vertical = 14.dp),
+            Row(Modifier.fillMaxWidth().card().clickable { onMonth(m) }.padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("🗓", fontSize = 18.sp)
+                IconBadge(Sym.Calendar, LoadBlue, 32.dp)
                 Spacer(Modifier.width(12.dp))
-                Text(WeekStory.monthName(m) + if (m == m0) t(" · bisher", " · so far") else "", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(WeekStory.monthName(m) + if (m == m0) t(" · bisher", " · so far") else "", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
             }
         }
@@ -505,7 +505,7 @@ fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Bool
     val r = anim.value
     val night = Color(0xFF14121F)
     Column(
-        modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+        modifier.fillMaxSize().clip(RoundedCornerShape(Corner.Sheet))
             .background(Brush.verticalGradient(listOf(Color(0xFF221D38), night, night)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 22.dp),
@@ -516,7 +516,7 @@ fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Bool
             CheerFigure(accent, phase(r, 0.08f, 0.4f), r, Modifier.size(84.dp, 104.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(h.line1.uppercase(), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp)
+                Text(h.line1.uppercase(), color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp)
                 Text(h.line2, color = TextPrimary, fontSize = if (h.line2.length <= 4) 52.sp else 26.sp, fontFamily = NumberFont,
                     fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
             }
@@ -548,17 +548,17 @@ fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Bool
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(h.label.uppercase(), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, modifier = Modifier.weight(1f))
+                    Text(h.label.uppercase(), color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, modifier = Modifier.weight(1f))
                     h.rank?.let {
-                        Text(it.uppercase(), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 4.dp))
+                        Text(it.uppercase(), color = accent, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(Corner.Bar)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(countShown(p.big, FastOutSlowInEasing.transform(phase(r, 0.15f, 0.5f))), color = accent, fontSize = 76.sp,
                         fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text(p.unit.uppercase(), color = accent, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
+                    Text(p.unit.uppercase(), color = accent, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
                         modifier = Modifier.padding(bottom = 12.dp))
                 }
             }
@@ -579,22 +579,22 @@ fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Bool
                     val a = phase(r, 0.66f + i * 0.07f, 0.78f + i * 0.07f)
                     Column(
                         Modifier.weight(1f).graphicsLayer { alpha = a; translationY = (1 - a) * 30f }
-                            .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 12.dp),
+                            .clip(RoundedCornerShape(Corner.Tile)).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(l, color = TextSecondary, fontSize = 12.sp, maxLines = 1)
+                        Text(l, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                         Spacer(Modifier.height(4.dp))
-                        Text(v, color = TextPrimary, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+                        Text(v, color = TextPrimary, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
                     }
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(p.text, color = TextSecondary, fontSize = 15.sp, modifier = Modifier.graphicsLayer { alpha = phase(r, 0.85f, 1f) })
+        Text(p.text, color = TextSecondary, fontSize = TextSize.Body, modifier = Modifier.graphicsLayer { alpha = phase(r, 0.85f, 1f) })
         onShare?.let { share ->
             Spacer(Modifier.height(18.dp))
             val a = phase(r, 0.88f, 1f)
-            androidx.compose.material3.Button(
+            AppButton(
                 onClick = share, enabled = a > 0.5f,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF14121F)),
                 modifier = Modifier.fillMaxWidth().height(50.dp).graphicsLayer { alpha = a; val sc = 0.92f + 0.08f * a; scaleX = sc; scaleY = sc },
@@ -692,8 +692,8 @@ private fun Stairs(st: health.athletedata.app.RecapStairs, accent: Color, g: Flo
     Column(Modifier.fillMaxWidth().graphicsLayer { alpha = phase(g, 0f, 0.3f) }) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(st.caption.uppercase(), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                st.sub?.let { Text(it.uppercase(), color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp) }
+                Text(st.caption.uppercase(), color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                st.sub?.let { Text(it.uppercase(), color = accent, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp) }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -736,7 +736,7 @@ private fun Stairs(st: health.athletedata.app.RecapStairs, accent: Color, g: Flo
                 st.steps.forEachIndexed { i, l ->
                     val you = i == st.you
                     Box(Modifier.weight(1f).fillMaxSize()) {
-                        Text(l.uppercase(), color = if (you) accent else TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                        Text(l.uppercase(), color = if (you) accent else TextSecondary, fontSize = TextSize.Label, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
                             textAlign = TextAlign.Center, maxLines = 1,
                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 4.dp)
                                 .graphicsLayer { alpha = phase(g, i * 0.15f + 0.3f, i * 0.15f + 0.5f) })

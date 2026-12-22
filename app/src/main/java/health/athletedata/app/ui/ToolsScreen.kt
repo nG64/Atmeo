@@ -177,7 +177,7 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = TextSecondary) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, t("Leeren", "Clear")) } },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(Corner.Card),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = CardBg, focusedContainerColor = CardBg,
                     unfocusedBorderColor = Color.Transparent, focusedBorderColor = Track,
@@ -219,7 +219,7 @@ private fun IconBubble(look: Look, size: Int = 38) {
 @Composable
 private fun GroupCard(g: ToolGroup, open: Boolean, connected: Set<String>, onToggle: () -> Unit, onSelect: (String) -> Unit) {
     val dim = g.connected == false
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg)) {
+    Column(Modifier.fillMaxWidth().card()) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -227,10 +227,10 @@ private fun GroupCard(g: ToolGroup, open: Boolean, connected: Set<String>, onTog
             IconBubble(g.look)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(g.title, color = if (dim) TextSecondary else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(g.title, color = if (dim) TextSecondary else TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (g.connected == true) t("Verbunden · ${g.tools.size} Funktionen", "Connected · ${g.tools.size} functions") else t("${g.tools.size} Funktionen", "${g.tools.size} functions"),
-                    color = if (g.connected == true) RecGreen else TextSecondary, fontSize = 12.sp,
+                    color = if (g.connected == true) RecGreen else TextSecondary, fontSize = TextSize.Caption,
                 )
             }
             Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = TextSecondary)
@@ -256,17 +256,17 @@ private fun ToolRow(t: ToolInfo, showApp: Boolean, dimmed: Boolean = false, onCl
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ToolCatalog.title(t.name), color = if (dimmed) TextSecondary else TextPrimary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(ToolCatalog.title(t.name), color = if (dimmed) TextSecondary else TextPrimary, fontSize = TextSize.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (ToolCatalog.isWrite(t.name)) {
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.Filled.Edit, t("ändert Daten", "changes data"), tint = RecYellow, modifier = Modifier.size(14.dp))
                 }
             }
-            if (desc.isNotEmpty()) Text(desc, color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (desc.isNotEmpty()) Text(desc, color = TextSecondary, fontSize = TextSize.Footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (app != null) {
             Spacer(Modifier.width(8.dp))
-            Text(app, color = if (dimmed) TextSecondary.copy(alpha = 0.6f) else TextPrimary, fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
+            Text(app, color = if (dimmed) TextSecondary.copy(alpha = 0.6f) else TextPrimary, fontSize = TextSize.Label, modifier = Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Track)
     }
@@ -305,26 +305,26 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
                 IconBubble(look(category), 46)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(ToolCatalog.title(tool.name), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(ToolCatalog.title(tool.name), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
                     if (provider != null) {
                         val conn = provider.id in connected
                         Text(
                             provider.name + if (conn) t(" · verbunden", " · connected") else if (connected.isNotEmpty()) t(" · nicht verbunden", " · not connected") else "",
-                            color = if (conn) RecGreen else TextSecondary, fontSize = 13.sp,
+                            color = if (conn) RecGreen else TextSecondary, fontSize = TextSize.Footnote,
                         )
                     }
                 }
             }
             ToolCatalog.description(tool.name, tool.description).takeIf { it.isNotEmpty() }?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = TextPrimary, fontSize = 15.sp)
+                Text(it, color = TextPrimary, fontSize = TextSize.Body)
             }
             if (writing) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Edit, null, tint = RecYellow, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(t("Ändert Daten oder löst eine Aktion aus", "Changes data or triggers an action"), color = RecYellow, fontSize = 13.sp)
+                    Text(t("Ändert Daten oder löst eine Aktion aus", "Changes data or triggers an action"), color = RecYellow, fontSize = TextSize.Footnote)
                 }
             }
         }
@@ -333,35 +333,35 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
             DarkCard {
                 Caps(t("Eingaben (optional)", "Inputs (optional)"))
                 Spacer(Modifier.height(4.dp))
-                Text(t("Leer lassen für Standardwerte. Beispiel: {\"days\": 14}", "Leave empty for defaults. Example: {\"days\": 14}"), color = TextSecondary, fontSize = 12.sp)
+                Text(t("Leer lassen für Standardwerte. Beispiel: {\"days\": 14}", "Leave empty for defaults. Example: {\"days\": 14}"), color = TextSecondary, fontSize = TextSize.Caption)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = args, onValueChange = { args = it },
-                    textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = TextPrimary),
-                    shape = RoundedCornerShape(12.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = TextSize.Footnote, color = TextPrimary),
+                    shape = RoundedCornerShape(Corner.Tile),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2, unfocusedBorderColor = Color.Transparent),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
                 )
             }
         }
 
-        Button(
+        AppButton(
             onClick = { vm.runTool(tool.name, args) },
             enabled = result !is Load.Loading,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(Corner.Card),
             colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (writing) t("Ausführen", "Run") else t("Abrufen", "Fetch"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+        ) { Text(if (writing) t("Ausführen", "Run") else t("Abrufen", "Fetch"), fontWeight = FontWeight.Bold, fontSize = TextSize.Headline) }
 
         when (val r = result) {
             Load.Loading -> LoadingBar(Modifier.padding(vertical = 12.dp))
-            is Load.Error -> DarkCard { Caps(t("Fehler", "Error"), color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = 13.sp) }
+            is Load.Error -> DarkCard { Caps(t("Fehler", "Error"), color = RecRed); Spacer(Modifier.height(6.dp)); Text(r.message, color = TextPrimary, fontSize = TextSize.Footnote) }
             is Load.Ok -> DarkCard {
                 Caps(t("Ergebnis", "Result"))
                 Spacer(Modifier.height(8.dp))
                 SelectionContainer {
                     Text(
-                        r.value, color = TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                        r.value, color = TextPrimary, fontFamily = FontFamily.Monospace, fontSize = TextSize.Label,
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     )
                 }
@@ -371,23 +371,23 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
 
         // Technische Infos nur auf Wunsch
         Row(Modifier.fillMaxWidth().clickable { showInfo = !showInfo }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Technische Details", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Technische Details", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
             Icon(if (showInfo) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = TextSecondary)
         }
         AnimatedVisibility(showInfo) {
             DarkCard {
                 Caps("Name")
-                Text(tool.name, color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                Text(tool.name, color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = TextSize.Caption)
                 if (hasParams) {
                     Spacer(Modifier.height(10.dp))
                     Caps("Parameter")
                     props!!.keys().forEach { k ->
-                        Text("$k (${props.optJSONObject(k)?.optString("type")})", color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        Text("$k (${props.optJSONObject(k)?.optString("type")})", color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = TextSize.Caption)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Caps(t("Beschreibung vom Server (Englisch)", "Description from the server (English)"))
-                Text(tool.description, color = TextSecondary, fontSize = 12.sp)
+                Text(tool.description, color = TextSecondary, fontSize = TextSize.Caption)
             }
         }
         Spacer(Modifier.height(16.dp))

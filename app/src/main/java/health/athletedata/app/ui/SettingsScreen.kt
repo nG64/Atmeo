@@ -47,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -139,18 +141,18 @@ fun SettingsContent(
             run {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t("Einstellungen", "Settings"), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text(t("Einstellungen", "Settings"), color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         if (current.isNotBlank() || demo) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
                     }
 
                     if (demo) DarkCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(t("Demo-Modus aktiv", "Demo mode active"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(t("Beispieldaten von Alex. Nichts wird gesendet.", "Sample data from Alex. Nothing is sent."), color = TextSecondary, fontSize = 12.sp)
+                                Text(t("Demo-Modus aktiv", "Demo mode active"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                                Text(t("Beispieldaten von Alex. Nichts wird gesendet.", "Sample data from Alex. Nothing is sent."), color = TextSecondary, fontSize = TextSize.Caption)
                             }
-                            androidx.compose.material3.OutlinedButton(onClick = onEndDemo, shape = RoundedCornerShape(10.dp)) {
-                                Text(t("Demo beenden", "Exit demo"), color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            AppOutlinedButton(onClick = onEndDemo, shape = RoundedCornerShape(Corner.Tile)) {
+                                Text(t("Demo beenden", "Exit demo"), color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = TextSize.Footnote)
                             }
                         }
                     }
@@ -203,14 +205,14 @@ fun SettingsContent(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(t("„Automatisch“ folgt dem Handy – tagsüber hell, abends dunkel.", "“Automatic” follows your phone – light by day, dark in the evening."),
-                            color = TextSecondary, fontSize = 12.sp)
+                            color = TextSecondary, fontSize = TextSize.Caption)
                         if (ThemeState.dynamicAvailable) {
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(t("Farben vom Hintergrundbild", "Colours from your wallpaper"), color = TextPrimary, fontSize = 14.sp)
+                                    Text(t("Farben vom Hintergrundbild", "Colours from your wallpaper"), color = TextPrimary, fontSize = TextSize.Body)
                                     Text(t("Material You: Flächen und Akzente passen sich deinem Hintergrund an. Ampelfarben bleiben.",
-                                        "Material You: surfaces and accents follow your wallpaper. Traffic-light colours stay."), color = TextSecondary, fontSize = 12.sp)
+                                        "Material You: surfaces and accents follow your wallpaper. Traffic-light colours stay."), color = TextSecondary, fontSize = TextSize.Caption)
                                 }
                                 androidx.compose.material3.Switch(checked = ThemeState.dynamic, onCheckedChange = {
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -230,14 +232,14 @@ fun SettingsContent(
                     DarkCard {
                         Caps(t("athletedata verbinden", "Connect athletedata"))
                         Spacer(Modifier.height(8.dp))
-                        Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = 13.sp)
-                        if (demo) Text(t("Eintragen und speichern beendet die Demo.", "Entering and saving it ends the demo."), color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = TextSize.Footnote)
+                        if (demo) Text(t("Eintragen und speichern beendet die Demo.", "Entering and saving it ends the demo."), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = key, onValueChange = { key = it }, label = { Text("API-Key") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(Corner.Tile),
                             colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -249,7 +251,7 @@ fun SettingsContent(
                     DarkCard {
                         Caps(t("Benachrichtigungen", "Notifications"))
                         Spacer(Modifier.height(4.dp))
-                        Text(t("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", "The app checks for new data about every 30 minutes (not at night)."), color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", "The app checks for new data about every 30 minutes (not at night)."), color = TextSecondary, fontSize = TextSize.Caption)
                         Spacer(Modifier.height(6.dp))
                         ToggleRow(t("Morgen-Briefing", "Morning briefing"), t("Bereitschaft, HRV und Plan, sobald deine Daten für heute da sind", "Readiness, HRV and plan as soon as today's data is in"), ns.morning) { ns = ns.copy(morning = it) }
                         if (ns.morning) HourChips(t("Frühestens ab", "Not before"), listOf(5, 6, 7, 8, 9), ns.morningHour) { ns = ns.copy(morningHour = it) }
@@ -283,7 +285,7 @@ fun SettingsContent(
                             ns = ns.copy(vacationUntil = if (it) java.time.LocalDate.now().plusDays(7).toString() else "")
                         }
                         if (vacEnd != null) Column(Modifier.padding(bottom = 10.dp)) {
-                            Text(t("Bis einschließlich ${prettyDate(vacEnd.toString())}", "Until ${prettyDate(vacEnd.toString())} inclusive"), color = TextSecondary, fontSize = 12.sp)
+                            Text(t("Bis einschließlich ${prettyDate(vacEnd.toString())}", "Until ${prettyDate(vacEnd.toString())} inclusive"), color = TextSecondary, fontSize = TextSize.Caption)
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(7L to t("1 Woche", "1 week"), 14L to t("2 Wochen", "2 weeks"), 21L to t("3 Wochen", "3 weeks")).forEach { (d, l) ->
@@ -296,7 +298,7 @@ fun SettingsContent(
                         }
                         Spacer(Modifier.height(8.dp))
                         NotifyStatus()
-                        OutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        AppOutlinedButton(onClick = onTest, enabled = key.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                             Text(t("Test-Benachrichtigung senden", "Send test notification"), color = TextPrimary)
                         }
                     }
@@ -304,7 +306,7 @@ fun SettingsContent(
                     DarkCard {
                         Caps(t("Saisonziel", "Season goal"))
                         Spacer(Modifier.height(4.dp))
-                        Text(t("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", "Leave empty to use the details from your athletedata profile."), color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", "Leave empty to use the details from your athletedata profile."), color = TextSecondary, fontSize = TextSize.Caption)
                         Spacer(Modifier.height(10.dp))
                         SeasonField(t("Zielrennen", "Goal race"), so.name, t("Name deines Hauptrennens", "Name of your main race")) { so = so.copy(name = it) }
                         SeasonField(t("Datum", "Date"), so.date, t("TT.MM.JJJJ", "DD.MM.YYYY"), KeyboardType.Number) { so = so.copy(date = it) }
@@ -316,7 +318,7 @@ fun SettingsContent(
                     DarkCard {
                         Caps(t("Meine Verpflegung", "My fueling"), info = Info.FUELING)
                         Spacer(Modifier.height(4.dp))
-                        Text(t("Optional: Damit rechnet die App bei langen Einheiten aus, wie viele Portionen du brauchst.", "Optional: the app uses this to work out how many servings you need on long sessions."), color = TextSecondary, fontSize = 12.sp)
+                        Text(t("Optional: Damit rechnet die App bei langen Einheiten aus, wie viele Portionen du brauchst.", "Optional: the app uses this to work out how many servings you need on long sessions."), color = TextSecondary, fontSize = TextSize.Caption)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(2f)) { SeasonField(t("Kohlenhydrat-Produkt", "Carb product"), fu.carbName, t("z. B. Maltodextrin", "e.g. maltodextrin")) { fu = fu.copy(carbName = it) } }
@@ -341,13 +343,13 @@ fun SettingsContent(
                     backup?.let { b -> BackupCard(b.export, b.restore, b.last, b.onExported) }
 
                     onTools?.let { open ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = open).padding(18.dp),
+                        Row(Modifier.fillMaxWidth().card().clickable(onClick = open).padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(t("Tools von athletedata ausprobieren", "Try athletedata's tools"), color = TextSecondary, fontSize = 12.sp)
+                                Text(t("Alle Server-Funktionen", "All server functions"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+                                Text(t("Tools von athletedata ausprobieren", "Try athletedata's tools"), color = TextSecondary, fontSize = TextSize.Caption)
                             }
-                            Text("›", color = TextSecondary, fontSize = 24.sp)
+                            Text("›", color = TextSecondary, fontSize = TextSize.Title1)
                         }
                     }
 
@@ -358,12 +360,12 @@ fun SettingsContent(
                     FeedbackCard()
                     AboutCard()
 
-                    Button(
+                    AppButton(
                         onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); if (fu != fuel) onSaveFuel(fu); onSave(key, ns) }, enabled = key.isNotBlank(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(Corner.Card),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold, fontSize = TextSize.Headline) }
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -375,8 +377,8 @@ fun SettingsContent(
 private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(sub, color = TextSecondary, fontSize = 12.sp)
+            Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
         }
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Switch(
@@ -389,7 +391,7 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
 @Composable
 private fun HourChips(label: String, hours: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.padding(bottom = 10.dp)) {
-        Text(label, color = TextSecondary, fontSize = 12.sp)
+        Text(label, color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(6.dp))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -421,7 +423,7 @@ private fun SeasonField(label: String, value: String, hint: String, type: Keyboa
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, placeholder = { Text(hint, color = TextSecondary) },
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = type),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(Corner.Tile),
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
     )
@@ -440,9 +442,9 @@ private fun AboutCard() {
     DarkCard {
         Caps(t("Über die App", "About the app"))
         Spacer(Modifier.height(8.dp))
-        Text("atmeo", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
-        Text("ATHLETE METRICS", color = TextSecondary, fontSize = 10.sp, letterSpacing = 2.sp)
-        Text("Version $version", color = TextSecondary, fontSize = 12.sp)
+        Text("atmeo", color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
+        Text("ATHLETE METRICS", color = TextSecondary, fontSize = TextSize.Label, letterSpacing = 2.sp)
+        Text("Version $version", color = TextSecondary, fontSize = TextSize.Caption)
         // Nach Updates suchen (GitHub)
         val updates = remember { health.athletedata.app.AppUpdates.get(ctx) }
         val us by updates.state.collectAsState()
@@ -467,7 +469,7 @@ private fun AboutCard() {
                 health.athletedata.app.UpdateState.Failed, is health.athletedata.app.UpdateState.Rejected -> RecRed
                 is health.athletedata.app.UpdateState.Available, health.athletedata.app.UpdateState.Ready, is health.athletedata.app.UpdateState.Install -> TextPrimary
                 else -> TextSecondary
-            }, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            }, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
             // Direkt die passende Aktion statt eines Verweises auf den Hinweis unten
             val (label, action) = when (us) {
                 is health.athletedata.app.UpdateState.Available -> t("Jetzt aktualisieren", "Update now") to { updates.start() }
@@ -478,12 +480,12 @@ private fun AboutCard() {
             }
             if (us !is health.athletedata.app.UpdateState.Downloading) {
                 if (us is health.athletedata.app.UpdateState.Available || us == health.athletedata.app.UpdateState.Ready || us is health.athletedata.app.UpdateState.Install) {
-                    androidx.compose.material3.Button(onClick = action, shape = RoundedCornerShape(10.dp),
+                    AppButton(onClick = action, shape = RoundedCornerShape(Corner.Tile),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C))) {
-                        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(label, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
                     }
                 } else androidx.compose.material3.TextButton(onClick = action, enabled = us != health.athletedata.app.UpdateState.Checking) {
-                    Text(label, color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(label, color = RecGreen, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -492,16 +494,16 @@ private fun AboutCard() {
                 color = RecGreen, trackColor = Track, strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {})
         }
         Spacer(Modifier.height(10.dp))
-        Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = 13.sp)
+        Text(health.athletedata.app.AppInfo.copyright, color = TextPrimary, fontSize = TextSize.Footnote)
         Spacer(Modifier.height(10.dp))
-        Text(health.athletedata.app.AppInfo.DATA_NOTICE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(health.athletedata.app.AppInfo.DATA_NOTICE, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp)
         Spacer(Modifier.height(6.dp))
-        Text(health.athletedata.app.AppInfo.DISCLAIMER, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(health.athletedata.app.AppInfo.DISCLAIMER, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp)
         var showPrivacy by remember { mutableStateOf(false) }
         TextButton(onClick = { showPrivacy = !showPrivacy }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Text(if (showPrivacy) t("Datenschutzerklärung ausblenden", "Hide privacy policy") else t("Datenschutzerklärung", "Privacy policy"), color = TextPrimary, fontSize = 13.sp)
+            Text(if (showPrivacy) t("Datenschutzerklärung ausblenden", "Hide privacy policy") else t("Datenschutzerklärung", "Privacy policy"), color = TextPrimary, fontSize = TextSize.Footnote)
         }
-        if (showPrivacy) Text(health.athletedata.app.AppInfo.PRIVACY, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        if (showPrivacy) Text(health.athletedata.app.AppInfo.PRIVACY, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp)
         var crash by remember { mutableStateOf(health.athletedata.app.CrashLog.enabled(ctx)) }
         var last by remember { mutableStateOf(health.athletedata.app.CrashLog.last(ctx)) }
         ToggleRow(t("Absturzberichte", "Crash reports"), t("Bei einem Absturz den Fehler auf dem Handy speichern. Verschickt wird nichts automatisch – du entscheidest, ob du ihn teilst.",
@@ -510,23 +512,23 @@ private fun AboutCard() {
         }
         last?.let { report ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Ein Absturzbericht liegt vor.", "A crash report is available."), color = RecYellow, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { health.athletedata.app.CrashLog.share(ctx, report) }) { Text(t("Teilen", "Share"), color = TextPrimary, fontSize = 13.sp) }
-                TextButton(onClick = { health.athletedata.app.CrashLog.clear(ctx); last = null }) { Text(t("Löschen", "Delete"), color = TextSecondary, fontSize = 13.sp) }
+                Text(t("Ein Absturzbericht liegt vor.", "A crash report is available."), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
+                TextButton(onClick = { health.athletedata.app.CrashLog.share(ctx, report) }) { Text(t("Teilen", "Share"), color = TextPrimary, fontSize = TextSize.Footnote) }
+                TextButton(onClick = { health.athletedata.app.CrashLog.clear(ctx); last = null }) { Text(t("Löschen", "Delete"), color = TextSecondary, fontSize = TextSize.Footnote) }
             }
         }
         TextButton(onClick = { showLicenses = !showLicenses }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Text(if (showLicenses) t("Open-Source-Lizenzen ausblenden", "Hide open-source licences") else t("Open-Source-Lizenzen", "Open-source licences"), color = TextPrimary, fontSize = 13.sp)
+            Text(if (showLicenses) t("Open-Source-Lizenzen ausblenden", "Hide open-source licences") else t("Open-Source-Lizenzen", "Open-source licences"), color = TextPrimary, fontSize = TextSize.Footnote)
         }
         if (showLicenses) {
             health.athletedata.app.AppInfo.licenses.forEach { (lib, lic) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                    Text(lib, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text(lic, color = TextSecondary, fontSize = 12.sp)
+                    Text(lib, color = TextPrimary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
+                    Text(lic, color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text(t("Lizenztext: apache.org/licenses/LICENSE-2.0", "Licence text: apache.org/licenses/LICENSE-2.0"), color = TextSecondary, fontSize = 11.sp)
+            Text(t("Lizenztext: apache.org/licenses/LICENSE-2.0", "Licence text: apache.org/licenses/LICENSE-2.0"), color = TextSecondary, fontSize = TextSize.Label)
         }
     }
 }
@@ -558,18 +560,18 @@ private fun CountdownWidgetCard() {
         Caps(t("Countdown-Widget", "Countdown widget"))
         Spacer(Modifier.height(6.dp))
         Text(t("Eigenes Foto als Hintergrund, z. B. von deinem Zielrennen. Es wird leicht abgedunkelt, damit die Schrift lesbar bleibt.", "Your own photo as background, e.g. from your goal race. It is dimmed slightly so the text stays readable."),
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
         if (preview != null) {
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.Image(
                 preview, contentDescription = t("Widget-Hintergrund", "Widget background"),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(Corner.Card)),
             )
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
+            AppOutlinedButton(onClick = {
                 picker.launch(androidx.activity.result.PickVisualMediaRequest(
                     androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
             }) { Text(if (preview != null) t("Anderes Bild", "Different image") else t("Bild wählen", "Choose image"), color = TextPrimary) }
@@ -579,7 +581,7 @@ private fun CountdownWidgetCard() {
                 scope.launch { health.athletedata.app.widget.CountdownWidget.refresh(ctx) }
             }) { Text("Entfernen", color = RecRed) }
         }
-        status?.let { Text(it, color = RecGreen, fontSize = 12.sp) }
+        status?.let { Text(it, color = RecGreen, fontSize = TextSize.Caption) }
     }
 }
 
@@ -596,12 +598,12 @@ fun NotifyStatus() {
     val exact = remember(tick) { health.athletedata.app.notify.Alarms.exactAllowed(ctx) }
     val last = remember(tick) { health.athletedata.app.appPrefs(ctx).getLong("n_last_run", 0L) }
     fun open(i: android.content.Intent) { runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg2).padding(14.dp),
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Caps(t("Status", "Status"))
         @Composable fun row(label: String, value: String, ok: Boolean) = Row(Modifier.fillMaxWidth()) {
-            Text(label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(value, color = if (ok) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text(value, color = if (ok) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
         }
         row(t("Berechtigung", "Permission"), if (allowed) t("✓ erlaubt", "✓ allowed") else t("nicht erlaubt", "not allowed"), allowed)
         val lastText = if (last == 0L) t("noch nie", "never") else {
@@ -618,11 +620,11 @@ fun NotifyStatus() {
         if (!battery) {
             Text(t("Android hält atmeo im Ruhezustand zurück, deshalb kommen Nachrichten manchmal erst beim Öffnen der App. Nimm atmeo von der Akku-Optimierung aus („Nicht optimieren“ bzw. „Nicht eingeschränkt“).",
                 "Android holds atmeo back while the phone is idle, so messages sometimes only arrive when you open the app. Exclude atmeo from battery optimisation (“Don't optimise” or “Unrestricted”)."),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
             StatusButton(t("Akku-Einstellung öffnen", "Open battery setting")) { open(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
         if (!exact && android.os.Build.VERSION.SDK_INT >= 31) {
-            Text(t("Mit pünktlichen Weckern kommen Briefing und Erinnerungen auf die Minute.", "With exact alarms, briefing and reminders arrive on the minute."), color = TextSecondary, fontSize = 12.sp)
+            Text(t("Mit pünktlichen Weckern kommen Briefing und Erinnerungen auf die Minute.", "With exact alarms, briefing and reminders arrive on the minute."), color = TextSecondary, fontSize = TextSize.Caption)
             StatusButton(t("Pünktliche Wecker erlauben", "Allow exact alarms")) {
                 open(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${ctx.packageName}")))
             }
@@ -632,8 +634,8 @@ fun NotifyStatus() {
 
 @Composable
 private fun StatusButton(label: String, onClick: () -> Unit) {
-    Text(label, color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
+    Text(label, color = OnText, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(TextPrimary).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
 }
 
 /** Sichern & übertragen: eigene Eingaben als Datei exportieren und auf einem neuen Handy importieren (ohne API-Key). */
@@ -665,15 +667,15 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
     DarkCard {
         Caps(t("Sichern & übertragen", "Back up & transfer"))
         Text(t("Deine eigenen Eingaben als Datei – für ein neues Handy oder als Sicherung. Der API-Key ist aus Sicherheitsgründen nicht enthalten.",
-            "Your own entries as a file – for a new phone or as a backup. The API key is not included for security."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            "Your own entries as a file – for a new phone or as a backup. The API key is not included for security."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Exportieren", "Export"), color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable { save.launch("atmeo-sicherung-${java.time.LocalDate.now()}.json") }.padding(horizontal = 14.dp, vertical = 8.dp))
-            Text(t("Importieren", "Import"), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.padding(horizontal = 14.dp, vertical = 8.dp))
+            Text(t("Exportieren", "Export"), color = OnText, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(TextPrimary).clickable { save.launch("atmeo-sicherung-${java.time.LocalDate.now()}.json") }.padding(horizontal = 14.dp, vertical = 8.dp))
+            Text(t("Importieren", "Import"), color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).clickable { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
         Text(msg ?: (if (lastExport > 0) t("Zuletzt gesichert: ", "Last backup: ") + java.time.Instant.ofEpochMilli(lastExport).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }
-            else t("Noch nie gesichert", "Never backed up")), color = if (msg?.startsWith("✓") == true) RecGreen else TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            else t("Noch nie gesichert", "Never backed up")), color = if (msg?.startsWith("✓") == true) RecGreen else TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
     }
     pending?.let { (json, sum) ->
         androidx.compose.material3.AlertDialog(
@@ -707,12 +709,12 @@ internal fun HiddenCard() {
         Caps(t("Ausgeblendete Einheiten", "Hidden sessions"))
         Spacer(Modifier.height(4.dp))
         Text(t("Nur in atmeo ausgeblendet. Bei athletedata zählen sie weiter.", "Only hidden in atmeo. They still count at athletedata."),
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
         hidden.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(e.name.ifBlank { t("Einheit", "Session") }, color = TextPrimary, fontSize = 14.sp)
-                    e.date?.let { Text(prettyDate(it), color = TextSecondary, fontSize = 12.sp) }
+                    Text(e.name.ifBlank { t("Einheit", "Session") }, color = TextPrimary, fontSize = TextSize.Body)
+                    e.date?.let { Text(prettyDate(it), color = TextSecondary, fontSize = TextSize.Caption) }
                 }
                 androidx.compose.material3.TextButton(onClick = { health.athletedata.app.Hidden.show(health.athletedata.app.appPrefs(ctx), e) }) {
                     Text(t("Wieder zeigen", "Show again"), color = RecGreen, fontWeight = FontWeight.SemiBold)
@@ -730,19 +732,19 @@ internal fun FeedbackCard() {
         Spacer(Modifier.height(8.dp))
         Text(t("Etwas klappt nicht oder du hast eine Idee? Schreib mir – App-Version und Gerät sind schon eingetragen, Gesundheitsdaten nicht.",
             "Something not working or got an idea? Write to me – app version and device are filled in, no health data."),
-            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(health.athletedata.app.Feedback.Kind.BUG to t("🐞 Problem melden", "🐞 Report a problem"),
-                health.athletedata.app.Feedback.Kind.IDEA to t("💡 Idee senden", "💡 Send an idea")).forEach { (k, label) ->
-                androidx.compose.material3.OutlinedButton(
+            listOf(Triple(health.athletedata.app.Feedback.Kind.BUG, t("Problem melden", "Report a problem"), Sym.Bug),
+                Triple(health.athletedata.app.Feedback.Kind.IDEA, t("Idee senden", "Send an idea"), Sym.Idea)).forEach { (k, label, icon) ->
+                AppOutlinedButton(
                     onClick = {
                         if (!health.athletedata.app.Feedback.send(ctx, k)) android.widget.Toast.makeText(ctx,
                             t("Keine Mail-App gefunden – schreib an ${health.athletedata.app.Feedback.EMAIL}", "No mail app found – write to ${health.athletedata.app.Feedback.EMAIL}"),
                             android.widget.Toast.LENGTH_LONG).show()
                     },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                ) { Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corner.Tile),
+                ) { Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(label, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -755,19 +757,19 @@ internal fun SupportCard(url: String) {
     DarkCard {
         Caps(t("Entwickler unterstützen", "Support the developer"), color = RecGreen)
         Spacer(Modifier.height(8.dp))
-        Text(t("☕ Gefällt dir atmeo?", "☕ Enjoying atmeo?"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        IconLine(Sym.Coffee, t("Gefällt dir atmeo?", "Enjoying atmeo?"), TextPrimary, fontSize = TextSize.Headline, iconColor = RecGreen, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(t("atmeo ist kostenlos – ohne Werbung, ohne Tracking, ohne Abo. Wenn dir die App hilft, kannst du die Weiterentwicklung mit einem Kaffee unterstützen. Freiwillig, einmalig, ohne Gegenleistung.",
             "atmeo is free – no ads, no tracking, no subscription. If the app helps you, you can support its development with a coffee. Voluntary, one-off, nothing in return."),
-            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
         Spacer(Modifier.height(12.dp))
-        androidx.compose.material3.Button(
+        AppButton(
             onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corner.Tile),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = androidx.compose.ui.graphics.Color(0xFF06140C)),
         ) { Text(t("Einen Kaffee spendieren", "Buy me a coffee"), fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(6.dp))
         Text(t("Öffnet ${android.net.Uri.parse(url).host ?: url} im Browser · PayPal oder Karte", "Opens ${android.net.Uri.parse(url).host ?: url} in your browser · PayPal or card"),
-            color = TextSecondary, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

@@ -33,27 +33,27 @@ import health.athletedata.app.t
 /** Infekt-Frühwarnung auf „Heute“ – erscheint nur, wenn mehrere Zeichen zusammenkommen. */
 @Composable
 fun InfectionCard(w: Infection.Warning, onNote: (() -> Unit)? = null, noted: Boolean = false) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
         .background(Brush.linearGradient(listOf(RecRed.copy(alpha = 0.22f), CardBg))).padding(18.dp)) {
         Caps(t("Anzeichen für einen Infekt", "Signs of an infection"), color = RecRed, info = Info.INFECTION)
         Spacer(Modifier.height(6.dp))
-        Text(t("Heute lieber locker oder Pause", "Better easy or rest today"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(t("Heute lieber locker oder Pause", "Better easy or rest today"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        if (w.byAthletedata) Text(t("athletedata meldet ein Krankheits-Signal.", "athletedata reports an illness signal."), color = TextPrimary, fontSize = 13.sp)
+        if (w.byAthletedata) Text(t("athletedata meldet ein Krankheits-Signal.", "athletedata reports an illness signal."), color = TextPrimary, fontSize = TextSize.Footnote)
         w.signals.forEach { s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text(s.label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text(s.value, color = if (s.strong) RecRed else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.label, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                Text(s.value, color = if (s.strong) RecRed else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
             }
         }
         Text(t("Oft zeigt sich ein Infekt so 1–2 Tage, bevor man ihn merkt. Viel trinken, früh ins Bett, keine harten Einheiten. Fühlst du dich gut und sind die Werte morgen normal, ist alles in Ordnung.",
             "An infection often shows like this 1–2 days before you notice it. Drink plenty, go to bed early, no hard sessions. If you feel fine and the values are normal tomorrow, all is well."),
-            color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
+            color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
         onNote?.let {
-            if (noted) Text(t("✓ Notiz für heute angelegt", "✓ Note added for today"), color = RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = it).padding(vertical = 8.dp))
-            else Text(t("Notiz anlegen", "Add a note"), color = OnText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).background(TextPrimary).clickable(onClick = it).padding(horizontal = 14.dp, vertical = 8.dp))
+            if (noted) Text(t("✓ Notiz für heute angelegt", "✓ Note added for today"), color = RecGreen, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(Corner.Tile)).clickable(onClick = it).padding(vertical = 8.dp))
+            else Text(t("Notiz anlegen", "Add a note"), color = OnText, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(Corner.Tile)).background(TextPrimary).clickable(onClick = it).padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }
 }
@@ -66,8 +66,8 @@ fun SleepRegularityCard(r: SleepRegularity.Result) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             @Composable fun num(v: Int, ok: Boolean, label: String) = Column(Modifier.padding(end = 18.dp)) {
-                Text("± $v min", color = if (ok) RecGreen else RecYellow, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(label, color = TextSecondary, fontSize = 11.sp)
+                Text("± $v min", color = if (ok) RecGreen else RecYellow, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(label, color = TextSecondary, fontSize = TextSize.Label)
             }
             num(r.bedDev, r.bedOk, t("Einschlafen", "Bedtime"))
             num(r.wakeDev, r.wakeOk, t("Aufstehen", "Wake-up"))
@@ -85,7 +85,7 @@ fun SleepRegularityCard(r: SleepRegularity.Result) {
         }
         val first = r.nights.minOf { it.bedMin }; val last = r.nights.maxOf { it.wakeMin }
         Text(t("Zwischen ${SleepRegularity.clock(first)} und ${SleepRegularity.clock(last)} · gelb = Wochenende", "Between ${SleepRegularity.clock(first)} and ${SleepRegularity.clock(last)} · yellow = weekend"),
-            color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-        SleepRegularity.hint(r)?.let { Text(it, color = TextPrimary, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)) }
+            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
+        SleepRegularity.hint(r)?.let { Text(it, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)) }
     }
 }

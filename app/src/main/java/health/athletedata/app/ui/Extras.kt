@@ -77,7 +77,7 @@ fun PoolSettingsCard(days: Map<Int, Pool.Day>, onChange: (Map<Int, Pool.Day>) ->
         Caps(t("Schwimmzeiten im Bad", "Pool opening hours"), info = Info.POOL)
         Spacer(Modifier.height(4.dp))
         Text(t("Haken an den Tagen, an denen du schwimmen kannst, und die Zeiten eintragen – mehrere mit Komma trennen, z. B. „6:00–7:00, 18:30–20:00“.", "Tick the days you can swim and enter the times – separate several with commas, e.g. “6:00–7:00, 18:30–20:00”."),
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
         (1..7).forEach { d ->
             val day = days[d] ?: Pool.Day(false, "")
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,15 +89,15 @@ fun PoolSettingsCard(days: Map<Int, Pool.Day>, onChange: (Map<Int, Pool.Day>) ->
                     },
                     colors = CheckboxDefaults.colors(checkedColor = RecGreen, checkmarkColor = androidx.compose.ui.graphics.Color.Black, uncheckedColor = TextSecondary),
                 )
-                Text(Pool.dayNames[d - 1], color = if (day.on) TextPrimary else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(92.dp))
+                Text(Pool.dayNames[d - 1], color = if (day.on) TextPrimary else TextSecondary, fontSize = TextSize.Body, modifier = Modifier.width(92.dp))
                 if (day.on) {
                     val bad = day.times.isNotBlank() && Pool.parse(day.times).isEmpty()
                     OutlinedTextField(
                         value = day.times, onValueChange = { onChange(days + (d to day.copy(times = it))) },
-                        placeholder = { Text("6:00–7:00", fontSize = 13.sp) }, singleLine = false, maxLines = 3, isError = bad,
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = TextPrimary),
+                        placeholder = { Text("6:00–7:00", fontSize = TextSize.Footnote) }, singleLine = false, maxLines = 3, isError = bad,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = TextSize.Footnote, color = TextPrimary),
                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Corner.Tile),
                         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2),
                         modifier = Modifier.weight(1f),
                     )
@@ -114,7 +114,7 @@ fun PoolSettingsCard(days: Map<Int, Pool.Day>, onChange: (Map<Int, Pool.Day>) ->
 fun PoolHint(text: String?, modifier: Modifier = Modifier) {
     if (text == null) return
     val closed = !text.startsWith(t("Bad offen", "Pool open"))
-    Text("🏊 $text", color = if (closed || text.contains(t("knapp", "tight"))) RecYellow else Teal, fontSize = 12.sp, modifier = modifier)
+    IconLine(Sym.Pool, text, if (closed || text.contains(t("knapp", "tight"))) RecYellow else Teal, modifier, fontSize = TextSize.Caption)
 }
 
 // ---------- Verpflegung ----------
@@ -125,9 +125,9 @@ fun FuelingCard(a: Fueling.Advice?) {
     DarkCard {
         Caps(t("Verpflegung", "Fueling"), info = Info.FUELING)
         Spacer(Modifier.height(6.dp))
-        Text(a.headline, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(a.headline, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        a.lines.forEach { Text("• $it", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+        a.lines.forEach { Text("• $it", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(vertical = 2.dp)) }
     }
 }
 
@@ -156,29 +156,29 @@ fun DayPlanCard(calendar: JSONObject?, plan: JSONObject?, pool: Map<Int, Pool.Da
             Spacer(Modifier.height(8.dp))
             own.forEach { e ->
                 Row(Modifier.padding(vertical = 2.dp)) {
-                    Text("${Pool.fmt(e.start)}–${Pool.fmt(e.end)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(96.dp))
-                    Text(e.title, color = TextPrimary, fontSize = 13.sp, maxLines = 1)
+                    Text("${Pool.fmt(e.start)}–${Pool.fmt(e.end)}", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.width(96.dp))
+                    Text(e.title, color = TextPrimary, fontSize = TextSize.Footnote, maxLines = 1)
                 }
             }
         }
         conflicts.forEach { (p, o) ->
-            Text(t("⚠️ „${p.title}“ (${Pool.fmt(p.start)}) kollidiert mit „${o.title}“", "⚠️ “${p.title}” (${Pool.fmt(p.start)}) clashes with “${o.title}”"), color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            IconLine(Sym.Warning, t("„${p.title}“ (${Pool.fmt(p.start)}) kollidiert mit „${o.title}“", "“${p.title}” (${Pool.fmt(p.start)}) clashes with “${o.title}”"), RecYellow, Modifier.padding(top = 6.dp), fontSize = TextSize.Caption)
         }
         Spacer(Modifier.height(8.dp))
         Text(if (free.isEmpty()) t("Heute ist kaum noch Zeit frei.", "Hardly any free time left today.") else t("Frei für Training: ", "Free for training: ") + free.joinToString(" · ") { it.text },
-            color = if (free.isEmpty()) RecYellow else RecGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            color = if (free.isEmpty()) RecYellow else RecGreen, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
         open.filter { it.optString("sport").equals("Swim", true) }.forEach { s ->
             val slots = Pool.slotsOn(pool, today)
             if (pool.values.none { it.on }) return@forEach
             val dur = s.optDouble("targetDurationMin").takeIf { !it.isNaN() } ?: 45.0
             val fit = DayCheck.intersect(DayCheck.free(events, 0, after = after), slots, dur.toLong() + 10)
-            Text(
+            IconLine(Sym.Pool,
                 when {
-                    slots.isEmpty() -> t("🏊 Heute ist laut deinen Zeiten kein Schwimmen möglich – Einheit verschieben?", "🏊 No swimming possible today according to your times – move the session?")
-                    fit.isEmpty() -> t("🏊 Kein Bad-Fenster passt heute mehr zu deinen Terminen.", "🏊 No pool slot fits your appointments today.")
-                    else -> t("🏊 Schwimmen passt: ", "🏊 Swim fits: ") + fit.joinToString(" · ") { it.text }
+                    slots.isEmpty() -> t("Heute ist laut deinen Zeiten kein Schwimmen möglich – Einheit verschieben?", "No swimming possible today according to your times – move the session?")
+                    fit.isEmpty() -> t("Kein Bad-Fenster passt heute mehr zu deinen Terminen.", "No pool slot fits your appointments today.")
+                    else -> t("Schwimmen passt: ", "Swim fits: ") + fit.joinToString(" · ") { it.text }
                 },
-                color = if (fit.isEmpty()) RecYellow else Teal, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                if (fit.isEmpty()) RecYellow else Teal, Modifier.padding(top = 4.dp),
             )
         }
     }
@@ -196,19 +196,19 @@ fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName:
     DarkCard {
         Caps(t("Lauf-Prognose · $label", "Run prediction · $label"), info = Info.PREDICTION)
         Spacer(Modifier.height(8.dp))
-        Text("${pretty(p.low)} – ${pretty(p.high)}", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Text("${pretty(p.low)} – ${pretty(p.high)}", color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         Text(t("So schnell könntest du $label heute frisch laufen", "How fast you could run $label today when fresh") + (raceName?.let { t(" – in $it nach Schwimmen und Rad deutlich langsamer.", " – much slower in $it after the swim and bike.") } ?: "."),
-            color = TextSecondary, fontSize = 12.sp)
-        p.note?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+            color = TextSecondary, fontSize = TextSize.Caption)
+        p.note?.let { Text(it, color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp)) }
         if (p.history.size < HISTORY_MIN_DAYS) {
             Spacer(Modifier.height(10.dp))
             Text(t("atmeo merkt sich jeden Tag die Prognose – der Verlauf erscheint nach einer Woche (${p.history.size}/$HISTORY_MIN_DAYS Tage).",
                 "atmeo saves the prediction every day – the history appears after one week (${p.history.size}/$HISTORY_MIN_DAYS days)."),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
         } else {
             Spacer(Modifier.height(12.dp))
             Text(t("Verlauf deiner Prognose – sinkt die Linie, wirst du schneller", "History of your prediction – a falling line means you're getting faster"),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
             Spacer(Modifier.height(6.dp))
             val pts = p.history.takeLast(30)
             LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
@@ -216,7 +216,7 @@ fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName:
             val first = pts.first().second; val last = pts.last().second
             val diff = (first - last) / 60
             if (Math.abs(diff) >= 1) Text(if (diff > 0) t("▼ ${diff.toInt()} min schneller seit ${prettyDate(pts.first().first)}", "▼ ${diff.toInt()} min faster since ${prettyDate(pts.first().first)}") else t("▲ ${(-diff).toInt()} min langsamer seit ${prettyDate(pts.first().first)}", "▲ ${(-diff).toInt()} min slower since ${prettyDate(pts.first().first)}"),
-                color = if (diff > 0) RecGreen else RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                color = if (diff > 0) RecGreen else RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -247,10 +247,10 @@ fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today:
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChipRow(listOf(3 to t("3 Monate", "3 months"), 6 to t("6 Monate", "6 months"), 12 to t("12 Monate", "12 months")), months, onMonths, Modifier.padding(start = 0.dp))
-        Text(t("Wochen-Durchschnitte – so siehst du, ob der Aufbau wirkt.", "Weekly averages – see whether your build-up is working."), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Wochen-Durchschnitte – so siehst du, ob der Aufbau wirkt.", "Weekly averages – see whether your build-up is working."), color = TextSecondary, fontSize = TextSize.Caption)
         val oldest = rows.firstOrNull()?.optString("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (loading && (oldest == null || oldest.isAfter(from.plusDays(7))))
-            Text(t("Ältere Wochen werden noch geladen …", "Loading older weeks …"), color = RecYellow, fontSize = 12.sp)
+            Text(t("Ältere Wochen werden noch geladen …", "Loading older weeks …"), color = RecYellow, fontSize = TextSize.Caption)
         series.forEach { s -> TrendCard(s) }
         Spacer(Modifier.height(16.dp))
     }
@@ -269,11 +269,11 @@ private fun TrendCard(s: TrendSeries) {
             Spacer(Modifier.width(8.dp))
             Caps(s.title, Modifier.weight(1f))
             Text((if (diff >= 0) "▲ " else "▼ ") + s.format(Math.abs(diff)) + (if (s.unit.isNotEmpty() && s.unit != "h") " ${s.unit}" else if (s.unit == "h") " h" else ""),
-                color = if (Math.abs(diff) < 0.01) TextSecondary else if (good) RecGreen else RecYellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                color = if (Math.abs(diff) < 0.01) TextSecondary else if (good) RecGreen else RecYellow, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(4.dp))
         Text(t("Jetzt", "Now") + " ${s.format(last)}${if (s.unit.isNotEmpty() && s.unit != "h") " ${s.unit}" else if (s.unit == "h") " h" else ""} · " + t("am Anfang", "at the start") + " ${s.format(first)}",
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(10.dp))
         val n = s.points.size
         LineChart(
@@ -306,30 +306,30 @@ fun PrepRacesCard(
             val (dist, est) = prep[r] ?: (null to null)
             var edit by remember(r) { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(RecYellow.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Text(r.priority, color = RecYellow, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(Corner.Tile)).background(RecYellow.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Text(r.priority, color = RecYellow, fontSize = TextSize.Headline, fontWeight = FontWeight.Black)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(r.name, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(t("${prettyDate(r.date.toString())} ${r.date.year} · noch $days Tage", "${prettyDate(r.date.toString())} ${r.date.year} · $days days to go"), color = TextSecondary, fontSize = 12.sp)
+                    Text(r.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
+                    Text(t("${prettyDate(r.date.toString())} ${r.date.year} · noch $days Tage", "${prettyDate(r.date.toString())} ${r.date.year} · $days days to go"), color = TextSecondary, fontSize = TextSize.Caption)
                     val phase = s.phaseAt(r.date)?.phase?.title
                     Text(listOfNotNull(t("${(before + 3) / 7} Wochen vor ${s.raceName}", "${(before + 3) / 7} weeks before ${s.raceName}"), phase?.let { t("in der Phase $it", "in the $it phase") }).joinToString(" · "),
-                        color = TextSecondary, fontSize = 12.sp)
+                        color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
             if (dist != null && !edit) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(dist.text, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(t("ändern", "change"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { edit = true }.padding(4.dp))
+                    Text(dist.text, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                    Text(t("ändern", "change"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable { edit = true }.padding(4.dp))
                 }
                 est?.let { e ->
                     Column(Modifier.padding(start = 52.dp, top = 4.dp)) {
                         Text(t("Geschätzt ${health.athletedata.app.TriEstimate.hm(e.total.low)}–${health.athletedata.app.TriEstimate.hm(e.total.high)} h", "Estimated ${health.athletedata.app.TriEstimate.hm(e.total.low)}–${health.athletedata.app.TriEstimate.hm(e.total.high)} h"),
-                            color = RecYellow, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                            color = RecYellow, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                         Text(e.legs.filter { !it.key.startsWith("t") }.joinToString(" · ") { l ->
                             l.label.substringBefore(" ") + " " + health.athletedata.app.TriEstimate.hm(l.time.low) + "–" + health.athletedata.app.TriEstimate.hm(l.time.high)
-                        }, color = TextSecondary, fontSize = 11.sp)
+                        }, color = TextSecondary, fontSize = TextSize.Label)
                         fuel?.prep?.get(r)?.let { p -> RaceFuelShort(r, p, fuel, Modifier.padding(top = 10.dp)) }
                     }
                 }
@@ -350,14 +350,14 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
     var bi by remember { mutableStateOf(f(current?.bikeKm)) }
     var ru by remember { mutableStateOf(f(current?.runKm)) }
     Column(modifier) {
-        Text(t("Welche Distanz startest du?", "Which distance are you racing?"), color = TextSecondary, fontSize = 12.sp)
+        Text(t("Welche Distanz startest du?", "Which distance are you racing?"), color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(6.dp))
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             health.athletedata.app.RaceDistances.sports.forEach { (key, label) ->
                 val sel = sport == key
-                Text(label, color = if (sel) OnText else TextPrimary, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) TextPrimary else CardBg2).clickable { sport = key; custom = false }
+                Text(label, color = if (sel) OnText else TextPrimary, fontSize = TextSize.Footnote, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (sel) TextPrimary else CardBg2).clickable { sport = key; custom = false }
                         .padding(horizontal = 10.dp, vertical = 6.dp))
             }
         }
@@ -365,8 +365,8 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (health.athletedata.app.RaceDistances.presetsFor(sport).map { it.label to it.d } + (t("Eigene", "Custom") to null)).forEach { (label, d) ->
-                Text(label, color = TextPrimary, fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2).clickable { if (d == null) custom = true else onPick(d) }
+                Text(label, color = TextPrimary, fontSize = TextSize.Footnote,
+                    modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).clickable { if (d == null) custom = true else onPick(d) }
                         .padding(horizontal = 10.dp, vertical = 6.dp))
             }
         }
@@ -379,12 +379,12 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 fields.forEach { (label, v, set) ->
-                    OutlinedTextField(v, set, label = { Text(label, fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f),
+                    OutlinedTextField(v, set, label = { Text(label, fontSize = TextSize.Label) }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextPrimary),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = TextSize.Body, color = TextPrimary),
                         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
                 }
-                Text("OK", color = RecGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                Text("OK", color = RecGreen, fontSize = TextSize.Body, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable {
                     fun n(s: String) = s.replace(',', '.').toDoubleOrNull()
                     val d = when (sport) {
                         "run" -> n(ru)?.takeIf { it > 0 }?.let { health.athletedata.app.Distances(0.0, 0.0, it) }
@@ -396,7 +396,7 @@ fun DistancePicker(current: health.athletedata.app.Distances?, modifier: Modifie
                     d?.let(onPick)
                 }.padding(8.dp))
             }
-            Text(if (sport == "tri") t("in km, z. B. 0,8 · 40 · 10", "in km, e.g. 0.8 · 40 · 10") else t("in km", "in km"), color = TextSecondary, fontSize = 11.sp)
+            Text(if (sport == "tri") t("in km, z. B. 0,8 · 40 · 10", "in km, e.g. 0.8 · 40 · 10") else t("in km", "in km"), color = TextSecondary, fontSize = TextSize.Label)
         }
     }
 }
@@ -412,19 +412,19 @@ fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Do
         Caps(t("Geschätzte Zielzeit", "Estimated finish time"), info = Info.TRI_ESTIMATE)
         Spacer(Modifier.height(8.dp))
         Text("${health.athletedata.app.TriEstimate.hm(e.total.low)} – ${health.athletedata.app.TriEstimate.hm(e.total.high)} h",
-            color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         goal?.let { (lo, hi) ->
             val mid = e.total.mid / 3600
             val (txt, c) = when {
                 mid <= hi -> t("Passt zu deinem Ziel von ${lo.fmt()}–${hi.fmt()} h", "Matches your goal of ${lo.fmt()}–${hi.fmt()} h") to RecGreen
                 else -> t("Noch über deinem Ziel von ${lo.fmt()}–${hi.fmt()} h – bis Juli ist viel Zeit", "Still above your goal of ${lo.fmt()}–${hi.fmt()} h – there's plenty of time") to RecYellow
             }
-            Text(txt, color = c, fontSize = 13.sp)
+            Text(txt, color = c, fontSize = TextSize.Footnote)
         }
-        Text(t("Eigene Schätzung von atmeo, keine Prognose von athletedata", "atmeo's own estimate, not a prediction by athletedata"), color = TextSecondary, fontSize = 11.sp)
+        Text(t("Eigene Schätzung von atmeo, keine Prognose von athletedata", "atmeo's own estimate, not a prediction by athletedata"), color = TextSecondary, fontSize = TextSize.Label)
         Spacer(Modifier.height(12.dp))
         // Anteile der Disziplinen
-        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(Corner.Bar)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             e.legs.forEach { l -> Box(Modifier.weight(l.time.mid.toFloat()).fillMaxSize().background(colors[l.key] ?: TextSecondary)) }
         }
         Spacer(Modifier.height(10.dp))
@@ -433,11 +433,11 @@ fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Do
                 Box(Modifier.size(10.dp).clip(CircleShape).background(colors[l.key] ?: TextSecondary))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(l.label, color = TextPrimary, fontSize = 14.sp)
-                    Text(l.detail, color = TextSecondary, fontSize = 11.sp)
+                    Text(l.label, color = TextPrimary, fontSize = TextSize.Body)
+                    Text(l.detail, color = TextSecondary, fontSize = TextSize.Label)
                 }
                 Text("${health.athletedata.app.TriEstimate.hm(l.time.low)}–${health.athletedata.app.TriEstimate.hm(l.time.high)}",
-                    color = TextPrimary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    color = TextPrimary, fontSize = TextSize.Body, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
             }
         }
         // Verlauf erst ab einer Woche – vorher wäre es nur ein flacher Strich zwischen zwei Punkten
@@ -445,19 +445,19 @@ fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Do
             Spacer(Modifier.height(10.dp))
             Text(t("atmeo merkt sich jeden Tag deine geschätzte Zielzeit – der Verlauf erscheint nach einer Woche (${history.size}/$HISTORY_MIN_DAYS Tage).",
                 "atmeo saves your estimated finish time every day – the history appears after one week (${history.size}/$HISTORY_MIN_DAYS days)."),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
         } else {
             Spacer(Modifier.height(10.dp))
             Text(t("Verlauf deiner geschätzten Zielzeit – sinkt die Linie, wirst du schneller", "History of your estimated finish time – a falling line means you're getting faster"),
-                color = TextSecondary, fontSize = 12.sp)
+                color = TextSecondary, fontSize = TextSize.Caption)
             Spacer(Modifier.height(6.dp))
             val pts = history.takeLast(30)
             LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
                 Color(0xFF3FC1E8), { v -> "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}" }, height = 120.dp)
         }
         TextButton(onClick = { showAssumptions = !showAssumptions }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Text(if (showAssumptions) t("Annahmen ausblenden", "Hide assumptions") else t("So wird geschätzt", "How this is estimated"), color = TextPrimary, fontSize = 13.sp)
+            Text(if (showAssumptions) t("Annahmen ausblenden", "Hide assumptions") else t("So wird geschätzt", "How this is estimated"), color = TextPrimary, fontSize = TextSize.Footnote)
         }
-        if (showAssumptions) e.assumptions.forEach { Text("• $it", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+        if (showAssumptions) e.assumptions.forEach { Text("• $it", color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(vertical = 2.dp)) }
     }
 }

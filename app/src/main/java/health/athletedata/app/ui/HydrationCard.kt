@@ -58,11 +58,11 @@ fun HydrationCard(ui: HydrationUi) {
         Caps(t("Trinken", "Drinks"), info = Info.HYDRATION)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Hydration.litres(drank), color = DrinkCyan, fontSize = 32.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(ui.goal?.let { t(" / ${Hydration.litres(it.ml)} l", " / ${Hydration.litres(it.ml)} l") } ?: " l", color = TextSecondary, fontSize = 14.sp,
+            Text(Hydration.litres(drank), color = DrinkCyan, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(ui.goal?.let { t(" / ${Hydration.litres(it.ml)} l", " / ${Hydration.litres(it.ml)} l") } ?: " l", color = TextSecondary, fontSize = TextSize.Body,
                 modifier = Modifier.padding(bottom = 5.dp).weight(1f))
             ui.goal?.takeIf { it.trainingMl > 0 }?.let {
-                Text(t("davon Training ${Hydration.litres(it.trainingMl)} l", "incl. training ${Hydration.litres(it.trainingMl)} l"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text(t("davon Training ${Hydration.litres(it.trainingMl)} l", "incl. training ${Hydration.litres(it.trainingMl)} l"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
         ui.goal?.let { g ->
@@ -72,12 +72,12 @@ fun HydrationCard(ui: HydrationUi) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(boxes) { i ->
-                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp))
+                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(Corner.Bar))
                         .background(if (i < full) DrinkCyan else Track))
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text(g.reason, color = TextSecondary, fontSize = 11.sp)
+            Text(g.reason, color = TextSecondary, fontSize = TextSize.Label)
         }
         Spacer(Modifier.height(12.dp))
         val all = Hydration.sizes + ui.custom
@@ -85,15 +85,15 @@ fun HydrationCard(ui: HydrationUi) {
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { s ->
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, Track, RoundedCornerShape(12.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).border(1.dp, Track, RoundedCornerShape(Corner.Tile))
                             .combinedClickable(onClick = { ui.onAdd(s) }, onLongClick = { if (s.key.startsWith("c_")) ui.onRemoveSize(s) },
                                 onClickLabel = t("${s.name} eintragen", "Log ${s.name}"))
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(s.emoji, fontSize = 20.sp)
-                        Text(s.name, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
-                        Text("${s.ml} ml", color = TextSecondary, fontSize = 11.sp)
+                        Text(s.emoji, fontSize = TextSize.Title)
+                        Text(s.name, color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
+                        Text("${s.ml} ml", color = TextSecondary, fontSize = TextSize.Label)
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -104,11 +104,11 @@ fun HydrationCard(ui: HydrationUi) {
             Text(last?.let {
                 val time = java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
                 t("Zuletzt: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}", "Last: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}")
-            } ?: t("Heute noch nichts eingetragen", "Nothing logged today"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            if (last != null) TextButton(onClick = ui.onUndo) { Text(t("Rückgängig", "Undo"), fontSize = 12.sp) }
+            } ?: t("Heute noch nichts eingetragen", "Nothing logged today"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
+            if (last != null) TextButton(onClick = ui.onUndo) { Text(t("Rückgängig", "Undo"), fontSize = TextSize.Caption) }
         }
         TextButton(onClick = { custom = true }) { Text(t("＋ Eigene Menge", "＋ Custom amount")) }
-        ui.tip?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp) }
+        ui.tip?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp) }
     }
     if (custom) CustomDrinkDialog({ custom = false }) { name, ml, save ->
         custom = false
@@ -133,7 +133,7 @@ private fun CustomDrinkDialog(onDismiss: () -> Unit, onOk: (String, Int, Boolean
                 OutlinedTextField(name, { name = it.take(24) }, label = { Text(t("Name (z. B. Lieblingsflasche)", "Name (e.g. favourite bottle)")) }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { save = !save }) {
                     Checkbox(save, { save = it })
-                    Text(t("Als eigene Größe speichern", "Save as own size"), fontSize = 14.sp)
+                    Text(t("Als eigene Größe speichern", "Save as own size"), fontSize = TextSize.Body)
                 }
             }
         },

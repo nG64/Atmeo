@@ -82,7 +82,7 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Aufgezeichnete Einheit zu einer erledigten geplanten (ID, Plan-Titel, gleich teilen?)
     var openActivity by androidx.compose.runtime.remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
-    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open to openActivity) { (nav, act) ->
+    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open to openActivity, open = open != null || openActivity != null) { (nav, act) ->
         val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
         if (act != null) {
             androidx.compose.runtime.LaunchedEffect(act) { if (act.third) vm.autoShare.value = health.athletedata.app.OverlayStyle.CARD }
@@ -138,14 +138,14 @@ private fun PastDays(sessions: List<JSONObject>, open: Boolean, onToggle: () -> 
     val training = sessions.filter { it.optString("sport") != "Rest" }
     val done = training.count { it.optString("status") == "completed" }
     val skipped = training.count { it.optString("status") == "skipped" }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = onToggle)
+    Row(Modifier.fillMaxWidth().card().clickable(onClick = onToggle)
         .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Caps(t("Bisher diese Woche", "Earlier this week"))
             Spacer(Modifier.height(4.dp))
             Text(t("$done von ${training.size} erledigt", "$done of ${training.size} done") +
                 (if (skipped > 0) t(" · $skipped ausgelassen", " · $skipped skipped") else ""),
-                color = TextPrimary, fontSize = 14.sp)
+                color = TextPrimary, fontSize = TextSize.Body)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             training.take(10).forEach { s ->
@@ -154,7 +154,7 @@ private fun PastDays(sessions: List<JSONObject>, open: Boolean, onToggle: () -> 
             }
         }
         Spacer(Modifier.width(10.dp))
-        Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -181,7 +181,7 @@ private fun PlanDay(d: LocalDate, start: LocalDate, today: LocalDate, byDay: Map
         }
         DarkCard(padding = 4.dp) {
             if (list.isEmpty()) {
-                Text(t("Kein Training geplant", "No training planned"), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+                Text(t("Kein Training geplant", "No training planned"), color = TextSecondary, fontSize = TextSize.Body, modifier = Modifier.padding(14.dp))
             } else list.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                 PlanRow(s, data.onWatch, today) { onOpen(s) }
@@ -213,7 +213,7 @@ private fun WeekSummary(data: PlanData, monday: LocalDate, today: LocalDate) {
                 val d = monday.plusDays(i.toLong())
                 val ss = week.filter { it.optString("date") == d.toString() }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(shortWeekday(d.toString()), color = if (d == today) RecGreen else TextSecondary, fontSize = 11.sp,
+                    Text(shortWeekday(d.toString()), color = if (d == today) RecGreen else TextSecondary, fontSize = TextSize.Label,
                         fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
                     Spacer(Modifier.height(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -245,14 +245,14 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.optString("title").ifBlank { st.name }, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            Text(s.optString("title").ifBlank { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) },
                 s.optDouble("targetLoad").takeIf { !it.isNaN() }?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
             ).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 12.sp)
+                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
                 if (watch && !rest) {
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Filled.Watch, t("Auf der Uhr", "On watch"), tint = TextSecondary, modifier = Modifier.size(13.dp))
@@ -323,15 +323,15 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(s.optString("title"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(s.optString("title"), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
                     val d = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()
-                    Text(listOfNotNull(st.name, d?.let { dayLabel(it, today) }).joinToString(" · "), color = TextSecondary, fontSize = 13.sp)
+                    Text(listOfNotNull(st.name, d?.let { dayLabel(it, today) }).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Footnote)
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 statusPill(s, today)?.let { Pill(it.first, it.second) }
-                if (watch) Pill(t("⌚ Auf der Uhr", "⌚ On watch"), LoadBlue)
+                if (watch) Pill(t("Auf der Uhr", "On watch"), LoadBlue, icon = Sym.Watch)
                 s.optString("execution").takeIf { it.isNotBlank() && it != "null" }?.let {
                     Pill(when (it) { "DONE" -> t("Wie geplant", "As planned"); "PARTIAL" -> t("Teilweise", "Partly"); "OVER" -> t("Mehr als geplant", "More than planned"); "HARDER" -> t("Härter", "Harder"); "EASIER" -> t("Lockerer", "Easier"); else -> it }, TextSecondary)
                 }
@@ -344,7 +344,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
             SwimHint(s, today, Modifier.padding(top = 10.dp))
             if (onActivity != null) {
                 Spacer(Modifier.height(12.dp))
-                androidx.compose.material3.OutlinedButton(onClick = onActivity, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = onActivity, shape = RoundedCornerShape(Corner.Tile), modifier = Modifier.fillMaxWidth()) {
                     Text(t("Aufgezeichnete Einheit ansehen & teilen", "View & share recorded session"))
                 }
             }
@@ -355,16 +355,16 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
             if (!watch && onPush != null && health.athletedata.app.WatchPush.args(s, today) != null) {
                 Spacer(Modifier.height(12.dp))
                 when (pushStatus) {
-                    "ok" -> Text(t("✓ Auf die Uhr geschickt – nach dem nächsten Sync dort zu finden", "✓ Sent to your watch – it appears after the next sync"), color = RecGreen, fontSize = 13.sp)
-                    "sending" -> Text(t("⌚ Wird gesendet …", "⌚ Sending …"), color = TextSecondary, fontSize = 13.sp)
+                    "ok" -> Text(t("✓ Auf die Uhr geschickt – nach dem nächsten Sync dort zu finden", "✓ Sent to your watch – it appears after the next sync"), color = RecGreen, fontSize = TextSize.Footnote)
+                    "sending" -> IconLine(Sym.Watch, t("Wird gesendet …", "Sending …"), TextSecondary)
                     else -> {
-                        androidx.compose.material3.OutlinedButton(onClick = { onPush(s) }, shape = RoundedCornerShape(12.dp),
+                        AppOutlinedButton(onClick = { onPush(s) }, shape = RoundedCornerShape(Corner.Tile),
                             border = androidx.compose.foundation.BorderStroke(1.dp, LoadBlue)) {
                             Icon(Icons.Filled.Watch, null, tint = LoadBlue, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(t("Auf die Uhr senden", "Send to watch"), color = LoadBlue)
                         }
-                        pushStatus?.let { Text(it, color = RecRed, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                        pushStatus?.let { Text(it, color = RecRed, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp)) }
                     }
                 }
             }
@@ -381,9 +381,9 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(1 to t("locker", "easy"), 2 to t("Grundlage", "Endurance"), 3 to t("Tempo", "Tempo"), 4 to t("Schwelle", "Threshold"), 5 to t("hart", "hard")).forEach { (z, l) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(ZoneColors[z]))
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(ZoneColors[z]))
                             Spacer(Modifier.width(3.dp))
-                            Text(l, color = TextSecondary, fontSize = 10.sp)
+                            Text(l, color = TextSecondary, fontSize = TextSize.Label)
                         }
                     }
                 }
@@ -396,11 +396,11 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 steps.forEach { step ->
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = if (step.indent) 18.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (step.intensity >= 0) {
-                            Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(ZoneColors[step.intensity]))
+                            Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(Corner.Bar)).background(ZoneColors[step.intensity]))
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(step.text, color = if (step.intensity < 0) TextPrimary else TextPrimary,
-                            fontWeight = if (step.intensity < 0) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp)
+                            fontWeight = if (step.intensity < 0) FontWeight.Bold else FontWeight.Normal, fontSize = TextSize.Body)
                     }
                 }
             }
@@ -412,10 +412,10 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 ex.forEachIndexed { i, e ->
                     if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(top = 10.dp))
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Text(e.name + if (e.warmup) t(" (inkl. Aufwärmsätze)", " (incl. warm-up sets)") else "", color = TextPrimary, fontSize = 14.sp,
+                        Text(e.name + if (e.warmup) t(" (inkl. Aufwärmsätze)", " (incl. warm-up sets)") else "", color = TextPrimary, fontSize = TextSize.Body,
                             fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     }
-                    Text(e.sets, color = TextSecondary, fontSize = 13.sp)
+                    Text(e.sets, color = TextSecondary, fontSize = TextSize.Footnote)
                 }
             }
         }
@@ -424,7 +424,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
             DarkCard {
                 Caps(t("Beschreibung", "Description"))
                 Spacer(Modifier.height(8.dp))
-                Text(it, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                Text(it, color = TextSecondary, fontSize = TextSize.Body, lineHeight = 20.sp)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -440,28 +440,28 @@ private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalD
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             w.windows.forEach { x ->
                 Column(Modifier.weight(1f)) {
-                    Text(x.label, color = TextSecondary, fontSize = 12.sp)
-                    Text("${x.tempMin.fmt()}…${x.tempMax.fmt()} °C", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(t("gefühlt ${x.feelsMin.fmt()} °C", "feels like ${x.feelsMin.fmt()} °C"), color = TextSecondary, fontSize = 12.sp)
+                    Text(x.label, color = TextSecondary, fontSize = TextSize.Caption)
+                    Text("${x.tempMin.fmt()}…${x.tempMax.fmt()} °C", color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
+                    Text(t("gefühlt ${x.feelsMin.fmt()} °C", "feels like ${x.feelsMin.fmt()} °C"), color = TextSecondary, fontSize = TextSize.Caption)
                     Spacer(Modifier.height(4.dp))
-                    Text("💧 ${x.rainProb} %" + (if (x.rainMm >= 0.1) " · ${x.rainMm.fmt(1)} mm" else ""),
-                        color = if (x.rainProb >= 50) LoadBlue else TextPrimary, fontSize = 13.sp)
-                    Text(t("💨 ${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", "💨 ${x.windMax.fmt()} km/h · gusts ${x.gustMax.fmt()}"), color = TextPrimary, fontSize = 13.sp)
+                    IconLine(Sym.Drop, "${x.rainProb} %" + (if (x.rainMm >= 0.1) " · ${x.rainMm.fmt(1)} mm" else ""),
+                        color = if (x.rainProb >= 50) LoadBlue else TextPrimary, iconColor = LoadBlue)
+                    IconLine(Sym.Wind, t("${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", "${x.windMax.fmt()} km/h · gusts ${x.gustMax.fmt()}"), TextPrimary, iconColor = TextSecondary)
                 }
             }
         }
         if (w.hints.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text(w.hints.joinToString(" · "), color = RecYellow, fontSize = 12.sp)
+            Text(w.hints.joinToString(" · "), color = RecYellow, fontSize = TextSize.Caption)
         }
         Spacer(Modifier.height(10.dp))
         HorizontalDivider(color = Track, thickness = 0.5.dp)
         Spacer(Modifier.height(8.dp))
-        Text(t("👕 Anziehen", "👕 What to wear"), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        IconLine(Sym.Clothes, t("Anziehen", "What to wear"), TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
         val cl = w.clothing
-        if (cl.map { it.second }.distinct().size == 1) Text(cl.first().second, color = TextPrimary, fontSize = 13.sp)
-        else cl.forEach { (l, c) -> Text("$l: $c", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
-        w.lightHint?.let { Text(it, color = RecYellow, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+        if (cl.map { it.second }.distinct().size == 1) Text(cl.first().second, color = TextPrimary, fontSize = TextSize.Footnote)
+        else cl.forEach { (l, c) -> Text("$l: $c", color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.padding(top = 2.dp)) }
+        w.lightHint?.let { Text(it.removePrefix("🔦 "), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp)) }
     }
 }
 

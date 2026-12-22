@@ -1,6 +1,8 @@
 package health.athletedata.app.ui
 
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import health.athletedata.app.objects
 
 import health.athletedata.app.t
@@ -95,14 +97,14 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
 /** Schlafenszeit für heute Abend – kompakt über der Liste. */
 @Composable
 fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(Corner.Card))
         .background(SleepPurple.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("🌙", fontSize = 22.sp)
+        IconBadge(Sym.Night, SleepPurple)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(t("Heute ins Bett bis ${health.athletedata.app.Pool.fmt(tip.bed)}", "Bed tonight by ${health.athletedata.app.Pool.fmt(tip.bed)}"),
-                color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(listOfNotNull(tip.text.substringBefore(" – "), tip.debtNote).joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+                color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+            Text(listOfNotNull(tip.text.substringBefore(" – "), tip.debtNote).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
         }
         InfoIcon(Info.BEDTIME, color = SleepPurple)
     }
@@ -141,7 +143,7 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
 @Composable
 private fun LastNight(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
-    DarkCard(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
+    DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), Modifier.weight(1f), area = Area.RECOVERY)
             Caps("Details", color = SleepPurple)
@@ -187,9 +189,9 @@ private fun Stages(n: JSONObject) {
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(color))
                 Spacer(Modifier.width(10.dp))
-                Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(52.dp).padding(start = 8.dp))
+                Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+                Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.width(52.dp).padding(start = 8.dp))
             }
         }
     }
@@ -198,11 +200,28 @@ private fun Stages(n: JSONObject) {
 @Composable
 private fun SleepChart(nights: List<JSONObject>) {
     val maxMin = nights.maxOf { (it.num("asleep_min") ?: 0.0) + (it.num("awake_min") ?: 0.0) }.coerceAtLeast(60.0)
+    var sel by remember(nights) { mutableStateOf<Int?>(null) }
     DarkCard {
         Caps(t("Schlafdauer", "Sleep duration"), area = Area.RECOVERY)
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(if (nights.size > 14) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
-            nights.forEach { n ->
+        Spacer(Modifier.height(6.dp))
+        // Angetippte Nacht im Klartext, sonst ein Hinweis
+        val picked = sel?.let { nights.getOrNull(it) }
+        Text(
+            if (picked == null) t("Tippe auf eine Nacht für Details", "Tap a night for details")
+            else listOfNotNull(
+                prettyDate(picked.str("date")),
+                picked.num("asleep_min")?.let { minutesToHm(it) + t(" h geschlafen", " h asleep") },
+                picked.num("deep_min")?.let { t("Tief ", "Deep ") + minutesToHm(it) },
+                picked.num("rem_min")?.let { "REM " + minutesToHm(it) },
+            ).joinToString(" · "),
+            color = if (picked == null) TextSecondary else TextPrimary, fontSize = TextSize.Caption,
+            fontWeight = if (picked == null) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(150.dp).chartTouch(nights.size, sel) { sel = it },
+            horizontalArrangement = Arrangement.spacedBy(if (nights.size > 14) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
+            nights.forEachIndexed { i, n ->
                 val parts = listOf(
                     (n.num("awake_min") ?: 0.0) to AwakeC,
                     (n.num("rem_min") ?: 0.0) to RemC,
@@ -211,8 +230,8 @@ private fun SleepChart(nights: List<JSONObject>) {
                 )
                 val sum = parts.sumOf { it.first }
                 val total = if (sum > 0) sum else (n.num("asleep_min") ?: 0.0)
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    Column(Modifier.fillMaxWidth().fillMaxHeight((total / maxMin).toFloat().coerceIn(0.01f, 1f)).clip(RoundedCornerShape(4.dp))) {
+                Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { alpha = if (sel == null || sel == i) 1f else 0.35f }, verticalArrangement = Arrangement.Bottom) {
+                    Column(Modifier.fillMaxWidth().fillMaxHeight((total / maxMin).toFloat().coerceIn(0.01f, 1f)).clip(RoundedCornerShape(Corner.Bar))) {
                         if (sum > 0) parts.filter { it.first > 0 }.forEach { (m, c) -> Box(Modifier.fillMaxWidth().weight(m.toFloat()).background(c)) }
                         else Box(Modifier.fillMaxSize().background(LightC))
                     }
@@ -222,7 +241,7 @@ private fun SleepChart(nights: List<JSONObject>) {
         if (nights.size <= 14) {
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                nights.forEach { Text(shortWeekday(it.str("date")), color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                nights.forEach { Text(shortWeekday(it.str("date")), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             }
         }
     }
@@ -257,12 +276,12 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
             val diff = debts.getOrNull(debts.size - 2)?.num("sleep_debt_min")?.let { now - it }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(minutesToHm(now) + " h", color = TextPrimary, fontSize = 30.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(minutesToHm(now) + " h", color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 if (diff != null && Math.abs(diff) >= 5) {
                     Text(
                         if (diff < 0) t("▼ ${minutesToHm(-diff)} h abgebaut", "▼ ${minutesToHm(-diff)} h paid back") else t("▲ ${minutesToHm(diff)} h dazu", "▲ ${minutesToHm(diff)} h added"),
-                        color = if (diff < 0) RecGreen else RecYellow, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
+                        color = if (diff < 0) RecGreen else RecYellow, fontSize = TextSize.Footnote, modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
             }
@@ -272,13 +291,13 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
                     now < 180 -> t("Etwas Nachholbedarf – eine frühere Nacht hilft.", "Some catching up needed – an earlier night helps.")
                     else -> t("Deutlicher Nachholbedarf – plane ein, zwei längere Nächte ein.", "Clear sleep deficit – plan one or two longer nights.")
                 },
-                color = TextSecondary, fontSize = 13.sp,
+                color = TextSecondary, fontSize = TextSize.Footnote,
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text("Bilanz pro Nacht", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Bilanz pro Nacht", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
         Text(t("Geschlafen im Vergleich zu deinem Bedarf von ${minutesToHm(need)} h", "Slept compared with your need of ${minutesToHm(need)} h") + if (needMin == null) t(" (Richtwert)", " (guide value)") else "",
-            color = TextSecondary, fontSize = 12.sp)
+            color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(10.dp))
         BalanceChart(
             pts.map { it.num("asleep_min")!! - need },
@@ -298,7 +317,7 @@ private fun LegendDot(c: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(c))
         Spacer(Modifier.width(5.dp))
-        Text(label, color = TextSecondary, fontSize = 11.sp)
+        Text(label, color = TextSecondary, fontSize = TextSize.Label)
     }
 }
 
@@ -314,15 +333,19 @@ private fun BalanceChart(values: List<Double>, labels: List<String>, height: and
         0f to DeepGreen, frac(60.0) to DeepGreen, frac(0.01) to LightGreen, frac(-0.01) to RecYellow,
         frac(CRITICAL_MIN + 1) to Orange, frac(CRITICAL_MIN - 1) to RecRed, 1f to RecRed,
     ).sortedBy { it.first }.toTypedArray()
+    var sel by remember(values) { mutableStateOf<Int?>(null) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val tipStyle = androidx.compose.ui.text.TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val tipBg = TextPrimary
     Column(Modifier.fillMaxWidth()) {
         if (showValues) Row(Modifier.fillMaxWidth()) {
             values.forEach {
-                Text(signedHm(it), color = balanceColor(it), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                Text(signedHm(it), color = balanceColor(it), fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             }
         }
         Spacer(Modifier.height(6.dp))
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(height)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(height).chartTouch(n, sel) { sel = it }) {
             val w = size.width; val h = size.height
             val step = w / n
             fun x(i: Int) = step * i + step / 2
@@ -349,11 +372,17 @@ private fun BalanceChart(values: List<Double>, labels: List<String>, height: and
             values.forEachIndexed { i, v ->
                 drawCircle(balanceColor(v), radius = if (n > 14) 5f else 9f, center = androidx.compose.ui.geometry.Offset(x(i), y(v)))
             }
+            sel?.let { i -> values.getOrNull(i)?.let { v ->
+                drawLine(TextSecondary.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(x(i), 0f), androidx.compose.ui.geometry.Offset(x(i), h), strokeWidth = 1.dp.toPx())
+                drawCircle(Bg, radius = 9.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x(i), y(v)))
+                drawCircle(balanceColor(v), radius = 6.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x(i), y(v)))
+                chartTip(measurer.measure(listOfNotNull(labels.getOrNull(i)?.takeIf { it.isNotBlank() }, signedHm(v)).joinToString(" · "), tipStyle), x(i), y(v), tipBg)
+            } }
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { i, l ->
-                Text(if (n <= 14 || i % 5 == 0 || i == n - 1) l else "", color = TextSecondary, fontSize = 10.sp,
+                Text(if (n <= 14 || i % 5 == 0 || i == n - 1) l else "", color = TextSecondary, fontSize = TextSize.Label,
                     modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
             }
         }
@@ -379,12 +408,12 @@ private fun NightRow(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(prettyDate(n.str("date")), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", color = TextSecondary, fontSize = 12.sp)
+            Text(prettyDate(n.str("date")), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text("${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", color = TextSecondary, fontSize = TextSize.Caption)
         }
-        Text(minutesToHm(n.num("asleep_min")) + " h", color = TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(end = 12.dp))
+        Text(minutesToHm(n.num("asleep_min")) + " h", color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.padding(end = 12.dp))
         Box(Modifier.size(42.dp).clip(CircleShape).background(scoreColor(score).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Text(score.fmt(), color = scoreColor(score), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(score.fmt(), color = scoreColor(score), fontWeight = FontWeight.Bold, fontSize = TextSize.Body)
         }
         Spacer(Modifier.width(4.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))

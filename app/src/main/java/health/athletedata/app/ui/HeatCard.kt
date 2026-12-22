@@ -41,42 +41,42 @@ fun HeatCard(h: AppViewModel.Heat?, today: LocalDate = LocalDate.now(), onAdd: (
         Caps(t("Hitze-Vorbereitung", "Heat preparation"), info = Info.HEAT)
         Spacer(Modifier.height(8.dp))
         if (today.isBefore(h.from)) {
-            Text(t("Startet am ${prettyDate(h.from.toString())}", "Starts on ${prettyDate(h.from.toString())}"), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(t("Startet am ${prettyDate(h.from.toString())}", "Starts on ${prettyDate(h.from.toString())}"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
             Text(t("In den 5 Wochen vor ${h.race.name}: ${HeatPrep.TARGET} Einheiten bei Wärme – draußen ab ${HeatPrep.HOT_C.toInt()} °C, warm drinnen oder Sauna nach dem Training.",
                 "In the 5 weeks before ${h.race.name}: ${HeatPrep.TARGET} sessions in the heat – outdoors from ${HeatPrep.HOT_C.toInt()} °C, warm indoors or a sauna after training."),
-                color = TextSecondary, fontSize = 13.sp)
+                color = TextSecondary, fontSize = TextSize.Footnote)
         } else {
             val n = h.sessions.size
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$n", color = TextPrimary, fontSize = 40.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(" / ${HeatPrep.TARGET}", color = Heat, fontSize = 20.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                Text(" / ${HeatPrep.TARGET}", color = Heat, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 Spacer(Modifier.weight(1f))
-                if (h.loading) Text(t("lädt …", "loading …"), color = TextSecondary, fontSize = 11.sp)
+                if (h.loading) Text(t("lädt …", "loading …"), color = TextSecondary, fontSize = TextSize.Label)
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(HeatPrep.TARGET) { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (i < n) Heat else Track)) }
+                repeat(HeatPrep.TARGET) { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(if (i < n) Heat else Track)) }
             }
             val left = (HeatPrep.TARGET - n).coerceAtLeast(0)
             Text(if (left == 0) t("Geschafft – du bist an die Wärme gewöhnt. Bis zum Rennen hält das etwa 2–3 Wochen.", "Done – you're acclimatised. It lasts about 2–3 weeks until the race.")
                 else t("Noch $left Hitze-Einheiten bis ${prettyDate(h.to.toString())}", "$left more heat sessions by ${prettyDate(h.to.toString())}"),
-                color = if (left == 0) RecGreen else TextSecondary, fontSize = 13.sp)
+                color = if (left == 0) RecGreen else TextSecondary, fontSize = TextSize.Footnote)
             h.sessions.take(5).forEach { s ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Heat)); Spacer(Modifier.width(8.dp))
-                    Text("${prettyDate(s.date)} · ${s.label}", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(s.reason, color = TextSecondary, fontSize = 12.sp)
+                    Text("${prettyDate(s.date)} · ${s.label}", color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(s.reason, color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(t("+ Sauna", "+ Sauna"), t("+ Warm trainiert", "+ Trained warm")).forEach { l ->
-                    Text(l, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CardBg2)
+                    Text(l, color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)
                         .clickable { onAdd(l.removePrefix("+ ")) }.padding(horizontal = 10.dp, vertical = 6.dp))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Indoor-Einheiten zählen (warm, wenig Ventilator)", "Count indoor sessions (warm, little fan)"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(t("Indoor-Einheiten zählen (warm, wenig Ventilator)", "Count indoor sessions (warm, little fan)"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
             Switch(h.indoor, onIndoor, colors = SwitchDefaults.colors(checkedTrackColor = Heat))
         }
     }

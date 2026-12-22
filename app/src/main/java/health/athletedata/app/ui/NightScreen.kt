@@ -97,7 +97,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(t("Gemessen mit ${sourceLabel(n.str("source")) ?: "–"}", "Measured with ${sourceLabel(n.str("source")) ?: "–"}"), color = TextSecondary, fontSize = 12.sp)
+            Text(t("Gemessen mit ${sourceLabel(n.str("source")) ?: "–"}", "Measured with ${sourceLabel(n.str("source")) ?: "–"}"), color = TextSecondary, fontSize = TextSize.Caption)
         }
 
         // Schlafverlauf
@@ -107,7 +107,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                 Spacer(Modifier.height(12.dp))
                 when (timeline) {
                     is Load.Ok -> Hypnogram(timeline.value)
-                    is Load.Error -> Text(t("Verlauf nicht verfügbar.", "History not available."), color = TextSecondary, fontSize = 13.sp)
+                    is Load.Error -> Text(t("Verlauf nicht verfügbar.", "History not available."), color = TextSecondary, fontSize = TextSize.Footnote)
                     else -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         LoadingBar(Modifier.fillMaxWidth(0.5f))
                     }
@@ -133,9 +133,9 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
                         Spacer(Modifier.width(10.dp))
-                        Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
+                        Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+                        Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                        Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = TextSize.Footnote, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
                     }
                 }
             }
@@ -151,7 +151,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                     items.forEachIndexed { i, (label, r) ->
                         if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp)
                         Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
                             Pill(r.first, r.second)
                         }
                     }
@@ -193,7 +193,7 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
 @Composable
 private fun Hypnogram(rec: JSONObject) {
     val map = rec.optJSONObject("sleepLevelsMap") ?: run {
-        Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = 13.sp); return
+        Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = TextSize.Footnote); return
     }
     data class Seg(val level: Int, val start: Long, val end: Long)
     val levels = listOf("awake" to 0, "rem" to 1, "light" to 2, "deep" to 3)
@@ -205,7 +205,7 @@ private fun Hypnogram(rec: JSONObject) {
             Seg(lvl, o.optLong("startTimeInSeconds"), o.optLong("endTimeInSeconds"))
         }
     }.sortedBy { it.start }
-    if (segs.isEmpty()) { Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = 13.sp); return }
+    if (segs.isEmpty()) { Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = TextSize.Footnote); return }
     val t0 = segs.minOf { it.start }; val t1 = segs.maxOf { it.end }
     val span = (t1 - t0).coerceAtLeast(1).toFloat()
     val zone = java.time.ZoneId.systemDefault()
@@ -213,7 +213,7 @@ private fun Hypnogram(rec: JSONObject) {
 
     Row {
         Column(Modifier.width(62.dp).height(160.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-            listOf(t("Wach", "Awake"), "REM", t("Leicht", "Light"), t("Tief", "Deep")).forEachIndexed { i, l -> Text(l, color = colors[i], fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+            listOf(t("Wach", "Awake"), "REM", t("Leicht", "Light"), t("Tief", "Deep")).forEachIndexed { i, l -> Text(l, color = colors[i], fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold) }
         }
         Canvas(Modifier.weight(1f).height(160.dp)) {
             val rowH = size.height / 4
@@ -235,8 +235,8 @@ private fun Hypnogram(rec: JSONObject) {
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth().padding(start = 62.dp)) {
         val mid = t0 + (t1 - t0) / 2
-        Text(clock(t0), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(clock(mid), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        Text(clock(t1), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+        Text(clock(t0), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
+        Text(clock(mid), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        Text(clock(t1), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
     }
 }

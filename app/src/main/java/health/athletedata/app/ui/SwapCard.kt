@@ -38,33 +38,33 @@ fun SwapCard(old: JSONObject, ui: SwapUi, onCancel: (() -> Unit)? = null) {
     DarkCard {
         Caps(t("Einheit tauschen", "Swap session"), info = Info.SWAP)
         Spacer(Modifier.height(6.dp))
-        Text(t("Geplant: ", "Planned: ") + old.optString("title"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        ui.reason?.let { Text(it, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
+        Text(t("Geplant: ", "Planned: ") + old.optString("title"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+        ui.reason?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 2.dp)) }
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             alts.forEachIndexed { i, a ->
                 val on = i == sel
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, if (on) RecGreen else Track, RoundedCornerShape(12.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Tile))
+                    .border(1.dp, if (on) RecGreen else Track, RoundedCornerShape(Corner.Tile))
                     .clickable { sel = i }.padding(10.dp)) {
-                    Text(a.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("${a.detail} · ≈ ${a.kcal} kcal", color = TextSecondary, fontSize = 12.sp)
+                    Text(a.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                    Text("${a.detail} · ≈ ${a.kcal} kcal", color = TextSecondary, fontSize = TextSize.Caption)
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
         when (ui.status) {
-            "ok" -> Text(t("✓ Getauscht – die neue Einheit ist nach dem nächsten Sync auf der Uhr", "✓ Swapped – the new session is on your watch after the next sync"), color = RecGreen, fontSize = 13.sp)
-            "sending" -> Text(t("⌚ Wird gesendet …", "⌚ Sending …"), color = TextSecondary, fontSize = 13.sp)
+            "ok" -> Text(t("✓ Getauscht – die neue Einheit ist nach dem nächsten Sync auf der Uhr", "✓ Swapped – the new session is on your watch after the next sync"), color = RecGreen, fontSize = TextSize.Footnote)
+            "sending" -> IconLine(Sym.Watch, t("Wird gesendet …", "Sending …"), TextSecondary)
             else -> {
                 Row {
-                    Button(onClick = { alts.getOrNull(sel)?.let { ui.onSwap(old, it.session) } }) { Text(t("Auf die Uhr senden", "Send to watch")) }
-                    onCancel?.let { Spacer(Modifier.width(8.dp)); OutlinedButton(onClick = it) { Text(t("Abbrechen", "Cancel")) } }
+                    AppButton(onClick = { alts.getOrNull(sel)?.let { ui.onSwap(old, it.session) } }) { Text(t("Auf die Uhr senden", "Send to watch")) }
+                    onCancel?.let { Spacer(Modifier.width(8.dp)); AppOutlinedButton(onClick = it) { Text(t("Abbrechen", "Cancel")) } }
                 }
-                ui.status?.let { Text(it, color = RecRed, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                ui.status?.let { Text(it, color = RecRed, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
         Text(t("Dein Plan bei athletedata bleibt unverändert, nur die Uhr bekommt die neue Einheit.", "Your athletedata plan stays as it is, only your watch gets the new session."),
-            color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
 }

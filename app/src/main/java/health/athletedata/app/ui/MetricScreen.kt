@@ -136,8 +136,8 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Caps(metric.title, color = metric.color)
-                    Text(metric.formatWithUnit(latest), color = TextPrimary, fontSize = 32.sp, fontWeight = FontWeight.Black)
-                    latestRow?.str("date")?.let { Text(prettyDate(it), color = TextSecondary, fontSize = 12.sp) }
+                    Text(metric.formatWithUnit(latest), color = TextPrimary, fontSize = TextSize.Display, fontWeight = FontWeight.Black)
+                    latestRow?.str("date")?.let { Text(prettyDate(it), color = TextSecondary, fontSize = TextSize.Caption) }
                 }
             }
             if (metric.higherIsBetter != null && ref != null && latest != null) {
@@ -147,11 +147,11 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (diff >= 0) t("${minutesToHm(diff)} h über deinem Bedarf", "${minutesToHm(diff)} h above your need") else t("${minutesToHm(-diff)} h unter deinem Bedarf", "${minutesToHm(-diff)} h below your need"),
-                        color = if (diff >= 0) RecGreen else RecYellow, fontSize = 13.sp,
+                        color = if (diff >= 0) RecGreen else RecYellow, fontSize = TextSize.Footnote,
                     )
                 } else if (txt != null) {
                     Spacer(Modifier.height(8.dp))
-                    Text(txt, color = col, fontSize = 13.sp)
+                    Text(txt, color = col, fontSize = TextSize.Footnote)
                 }
             }
         }
@@ -187,7 +187,7 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
         DarkCard {
             Caps(t("Was bedeutet das?", "What does this mean?"))
             Spacer(Modifier.height(8.dp))
-            Text(metric.info, color = TextSecondary, fontSize = 14.sp)
+            Text(metric.info, color = TextSecondary, fontSize = TextSize.Body)
         }
         Spacer(Modifier.height(16.dp))
     }

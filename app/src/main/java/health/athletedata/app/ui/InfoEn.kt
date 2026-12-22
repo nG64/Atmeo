@@ -116,7 +116,7 @@ object InfoEn {
         Info.PREP_RACE to ("Preparation races" to
             "Other races before your main race, as you entered them in athletedata (B or C priority). They also appear as a yellow marker in the training arc.\n\nA preparation race is ideal for testing transitions, fueling and pacing under race conditions."),
         Info.MILESTONES to ("Milestones" to
-            "Small achievements the app detects automatically:\n\n⏳ Countdown marks to your goal race (e.g. 100 days to go)\n⚡ Power values from the last 90 days that are as good as the best of the whole year\n🏅 Your longest ride, run or swim of the last 4 weeks – if it was this week\n🎯 When you completed at least 90 % of your plan over the last 4 weeks\n\nYou also get new milestones as a notification."),
+            "Small achievements the app detects automatically:\n\n• Countdown marks to your goal race (e.g. 100 days to go)\n• Power values from the last 90 days that are as good as the best of the whole year\n• Your longest ride, run or swim of the last 4 weeks – if it was this week\n• When you completed at least 90 % of your plan over the last 4 weeks\n\nYou also get new milestones as a notification."),
         Info.RATING to ("How was it?" to
             "Your own assessment of the session. Effort (RPE): 1–3 easy, 4–6 medium, 7–8 hard, 9–10 maximal. Plus how you felt afterwards.\n\nThe rating is saved to athletedata. Your athletedata coach reads it, and it feeds into the assessment of your readiness."),
         Info.WARNING to ("Early warning" to
