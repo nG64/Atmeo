@@ -1126,11 +1126,13 @@ fun LineChart(
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         // Werte über den Punkten
         Row(Modifier.fillMaxWidth()) {
+            // Hervorgehoben: angetippter Punkt, sonst der letzte; ohne Wertezeile übernimmt beim Antippen die Blase
+            val hi = sel ?: (n - 1)
             values.forEachIndexed { i, v ->
                 Text(
-                    if (showValues || i == n - 1) v?.let(format) ?: "" else "",
-                    color = if (i == n - 1) TextPrimary else TextSecondary,
-                    fontSize = TextSize.Label, fontWeight = if (i == n - 1) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
+                    if (showValues || (sel == null && i == n - 1)) v?.let(format) ?: "" else "",
+                    color = if (i == hi) TextPrimary else TextSecondary,
+                    fontSize = TextSize.Label, fontWeight = if (i == hi) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                 )
