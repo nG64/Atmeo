@@ -555,7 +555,10 @@ fun MealSheet(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.6f)).padding(bars).clickable(onClick = onClose),
             contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.clickable(enabled = false) {}) { MealSheetContent(m, ui, onClose) }
+            // Tipps ins Blatt selbst schlucken – sonst schließt ein Tipp auf eine leere Stelle das Fenster
+            Box(Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}) {
+                MealSheetContent(m, ui, onClose)
+            }
         }
     }
 }
