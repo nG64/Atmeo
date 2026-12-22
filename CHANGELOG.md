@@ -2,6 +2,16 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.40.0 – Übersichtlicher
+
+- Heute: Neue Karte „Kurz gesagt“ ganz oben – ein Satz aus Erholung und Plan, z. B. „Gut erholt – Radtempo (1:15 h) kann wie geplant laufen“, in Grün, Gelb oder Rot
+- Trainingszustand in Klartext: Skala von „Zu viel“ über „Aufbau“ und „Neutral“ bis „Frisch“ und „Pause“ mit Zeiger, dazu ein Satz, was das heißt; Fitness, Ermüdung und Form klein darunter mit Erklärung
+- Plan beginnt bei heute: Die vergangenen Tage der Woche stehen aufklappbar in einer Zeile, „Ausgelassen“ ist grau statt rot, das Pendel-Wetter steht beim passenden Tag
+- Ernährung: „Heute noch offen“ ganz oben mit kcal, Eiweiß, Kohlenhydraten und Fett und den Tipps zu deinem Tag
+- Fortschritt: vier feste Bereiche (Übersicht, Bestwerte, Körper, Trends) statt sieben Chips, zusammengehörige Seiten darunter
+- Bereichsfarben: Kartenköpfe mit Symbol und Farbe – Erholung und Schlaf violett, Training blau, Ernährung orange, Meilensteine gold
+- Ruhigere Karten: etwas mehr Abstand und weniger ⓘ-Symbole
+
 ## 3.39.0 – Schwimmen als Welle
 
 - Einheit teilen: Schwimmeinheiten im Becken zeigen die Pace jeder Bahn als Welle in Wasserblau – je höher, desto schneller
