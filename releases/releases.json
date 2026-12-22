@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.41.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Mahlzeiten mit Plus",
+   "changes": [
+    "Ernährung: ＋ an jeder Mahlzeit – nochmal eintragen in der Menge, die du wirklich hattest (½× bis 3×), Werte rechnen sofort mit",
+    "Eigene Einträge nachträglich auf die richtige Menge ändern oder löschen",
+    "Makro-Ziele und Trinkmenge nutzen das letzte bekannte Gewicht, wenn du dich länger nicht gewogen hast"
+   ],
+   "title_en": "Meals with plus",
+   "changes_en": [
+    "Nutrition: ＋ on every meal – log it again in the amount you actually had (½× to 3×), values update instantly",
+    "Change your own entries to the right amount afterwards, or delete them",
+    "Macro targets and fluid goal use your last known weight if you haven't weighed yourself for a while"
+   ]
+  },
+  {
    "version": "3.40.0",
    "name": "atmeo",
    "commit": null,
