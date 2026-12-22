@@ -2,6 +2,31 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.42.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Neuer Look",
+   "changes": [
+    "Großer Titel, der beim Scrollen zu einer schmalen Leiste schrumpft",
+    "Symbole statt Emojis in Karten und Hinweisen",
+    "Einstellungen als übersichtliche Liste mit Unterseiten und aktuellem Wert rechts",
+    "Krafteinheiten: Sätze als Tabelle mit Wiederholungen und Gewicht",
+    "Diagramme antippen zeigt den genauen Wert; bei der Schlafdauer die Details der Nacht",
+    "Beim Laden Platzhalter in Kartenform statt „wird geladen …“",
+    "Einheitliche Schriften, Rundungen und Knöpfe, Karten mit leichter Tiefe"
+   ],
+   "title_en": "New look",
+   "changes_en": [
+    "Large title that shrinks into a slim bar as you scroll",
+    "Icons instead of emojis in cards and hints",
+    "Settings as a clear list with sub-pages and the current value on the right",
+    "Strength sessions: sets as a table with reps and weight",
+    "Tap charts to see the exact value; sleep duration shows that night's details",
+    "Card-shaped placeholders while loading instead of “loading …”",
+    "Consistent type, corners and buttons, cards with subtle depth"
+   ]
+  },
+  {
    "version": "3.41.0",
    "name": "atmeo",
    "commit": null,
