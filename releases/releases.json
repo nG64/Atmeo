@@ -2,6 +2,29 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.40.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Übersichtlicher",
+   "changes": [
+    "Heute: neue Karte „Kurz gesagt“ ganz oben – ein Satz aus Erholung und Plan, in Grün, Gelb oder Rot",
+    "Trainingszustand in Klartext: Skala von „Zu viel“ bis „Pause“ mit Zeiger und einem Satz, was das heißt; die Zahlen klein darunter mit Erklärung",
+    "Plan beginnt bei heute: vergangene Tage aufklappbar in einer Zeile, „Ausgelassen“ grau statt rot, Pendel-Wetter beim passenden Tag",
+    "Ernährung: „Heute noch offen“ ganz oben mit kcal, Eiweiß, Kohlenhydraten, Fett und Tipps",
+    "Fortschritt: vier feste Bereiche statt sieben Chips, zusammengehörige Seiten darunter",
+    "Bereichsfarben in den Kartenköpfen (Erholung violett, Training blau, Ernährung orange, Meilensteine gold) und ruhigere Karten mit weniger ⓘ"
+   ],
+   "title_en": "Clearer",
+   "changes_en": [
+    "Today: new “In short” card at the top – one sentence from recovery and plan, in green, yellow or red",
+    "Training status in plain words: a scale from “Too much” to “Break” with a marker and a sentence on what it means; the numbers small below with an explanation",
+    "Plan starts at today: past days collapsible in one row, “Skipped” grey instead of red, commute weather next to its day",
+    "Nutrition: “Still to go today” at the top with kcal, protein, carbs, fat and tips",
+    "Progress: four fixed sections instead of seven chips, related pages below",
+    "Area colours in card headers (recovery purple, training blue, nutrition orange, milestones gold) and calmer cards with fewer ⓘ"
+   ]
+  },
+  {
    "version": "3.39.0",
    "name": "atmeo",
    "commit": null,
