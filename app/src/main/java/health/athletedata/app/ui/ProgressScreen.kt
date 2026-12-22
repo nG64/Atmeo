@@ -8,7 +8,6 @@ import health.athletedata.app.objects
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,28 +54,52 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val sections get() = listOf(t("Übersicht", "Overview"), t("Bestwerte", "Bests"), t("Kraft", "Strength"), t("Körper", "Body"), t("Strecken", "Routes"), "Trends", t("Was dir guttut", "What helps you"))
+/**
+ * Vier Bereiche oben statt sieben Chips; zusammengehörige Seiten liegen als zweite Ebene darunter.
+ * Die Seiten-Nummern (0–6) bleiben, weil das Laden daran hängt.
+ */
+private val groups get() = listOf(
+    t("Übersicht", "Overview") to listOf(0 to ""),
+    t("Bestwerte", "Bests") to listOf(1 to t("Leistung", "Performance"), 4 to t("Strecken", "Routes")),
+    t("Körper", "Body") to listOf(3 to t("Körper", "Body"), 2 to t("Kraft", "Strength")),
+    "Trends" to listOf(5 to t("Verlauf", "History"), 6 to t("Was dir guttut", "What helps you")),
+)
+
+@Composable
+fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val gi = groups.indexOfFirst { g -> g.second.any { it.first == section } }.coerceAtLeast(0)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg).padding(4.dp)) {
+            groups.forEachIndexed { i, (label, pages) ->
+                val sel = i == gi
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) TextPrimary else Color.Transparent)
+                    .clickable { if (!sel) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(pages.first().first) } }
+                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(label, color = if (sel) OnText else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+        val pages = groups[gi].second
+        if (pages.size > 1) Row(Modifier.padding(top = 10.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            pages.forEach { (idx, label) ->
+                val sel = idx == section
+                Column(Modifier.clickable { onSelect(idx) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, color = if (sel) TextPrimary else TextSecondary, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.height(2.dp).width(24.dp).clip(RoundedCornerShape(1.dp)).background(if (sel) RecGreen else Color.Transparent))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
     val section by vm.progressSection.collectAsState()
     LaunchedEffect(section) { vm.onShow(AppViewModel.TAB_PROGRESS) }
     Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            sections.forEachIndexed { i, t ->
-                FilterChip(
-                    selected = section == i, onClick = { vm.progressSection.value = i }, label = { Text(t) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = CardBg, labelColor = TextSecondary,
-                        selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
-                    ),
-                    border = null,
-                )
-            }
-        }
+        ProgressTabs(section) { vm.progressSection.value = it }
         Box(Modifier.weight(1f)) {
             when (section) {
                 0 -> TrainingScreen(vm, Modifier)

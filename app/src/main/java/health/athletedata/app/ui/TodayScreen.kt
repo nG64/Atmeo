@@ -242,7 +242,7 @@ fun TodayContent(
         val missing = morning == health.athletedata.app.MorningData.State.MISSING || noNight
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             GreetingHeader(name, now, data.plan, today, hour)
             whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
@@ -253,6 +253,8 @@ fun TodayContent(
             // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
             warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
             infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
+            val answer = if (missing) null else health.athletedata.app.Greeting.answer(data.readiness, data.plan, today)
+            answer?.let { DayAnswerCard(it) }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
@@ -264,7 +266,7 @@ fun TodayContent(
                 else Dials(data.readiness, data.pmc, health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString()), sessionsOf(data.activities).isNotEmpty(),
                     provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
             }
-            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }) } }
+            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }, brief = answer != null) } }
             if (!missing && swap != null) health.athletedata.app.SessionSwap.suggest(data.readiness, data.plan, today.toString())?.let { s ->
                 var hidden by rememberSaveable { mutableStateOf(false) }
                 val ctx = data.readiness?.optJSONObject("context")
@@ -327,33 +329,37 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
 }
 
 @Composable
-private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdvice: String? = null) {
+private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdvice: String? = null, brief: Boolean = false) {
     val verdict = r.str("verdict")
     val call = r.optJSONObject("readiness_call")
     DarkCard {
-        Caps(t("Empfehlung", "Recommendation"), color = verdictColor(verdict), info = Info.RECOMMENDATION)
-        Spacer(Modifier.height(6.dp))
-        Text(verdictLabel(verdict), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        val callText = when (call.str("call")) {
-            "train" -> t("Dein Training kann wie geplant stattfinden.", "Your training can go ahead as planned.")
-            "reduce" -> t("Reduziere heute Umfang oder Intensität.", "Reduce volume or intensity today.")
-            "rest" -> t("Heute lieber pausieren.", "Better rest today.")
-            else -> null
+        // Mit Tagesantwort oben steht hier nur noch das Warum
+        if (brief) Caps(t("Deine Erholung im Detail", "Your recovery in detail"), info = Info.RECOMMENDATION, area = Area.RECOVERY)
+        else {
+            Caps(t("Empfehlung", "Recommendation"), color = verdictColor(verdict), info = Info.RECOMMENDATION)
+            Spacer(Modifier.height(6.dp))
+            Text(verdictLabel(verdict), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            val callText = when (call.str("call")) {
+                "train" -> t("Dein Training kann wie geplant stattfinden.", "Your training can go ahead as planned.")
+                "reduce" -> t("Reduziere heute Umfang oder Intensität.", "Reduce volume or intensity today.")
+                "rest" -> t("Heute lieber pausieren.", "Better rest today.")
+                else -> null
+            }
+            callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
         }
-        callText?.let { Text(it, color = TextSecondary, fontSize = 14.sp) }
         noteAdvice?.let {
             Spacer(Modifier.height(10.dp))
             Text(it, color = RecYellow, fontSize = 14.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric(t("Erholung", "Recovery"), "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = Info.RECOVERY)
-            Metric(t("Bereitschaft", "Readiness"), "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict), info = Info.READINESS)
+            Metric(t("Erholung", "Recovery"), "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = if (brief) null else Info.RECOVERY)
+            Metric(t("Bereitschaft", "Readiness"), "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict), info = if (brief) null else Info.READINESS)
         }
         r.optJSONObject("recovery_components")?.let { comp ->
             Spacer(Modifier.height(14.dp))
-            Caps(t("Was deine Erholung beeinflusst · Punkte", "What affects your recovery · points"), info = Info.INFLUENCES)
+            Caps(t("Was deine Erholung beeinflusst · Punkte", "What affects your recovery · points"), info = if (brief) null else Info.INFLUENCES)
             Spacer(Modifier.height(6.dp))
             val names = mapOf("hrv" to "HRV", "rhr" to t("Ruhepuls", "Resting HR"), "sleepContribution" to t("Schlaf", "Sleep"), "sleepDebt" to t("Schlafschuld", "Sleep debt"))
             val scale = comp.keys().asSequence().mapNotNull { comp.num(it)?.let(Math::abs) }.maxOrNull()?.coerceAtLeast(1.0) ?: 10.0
@@ -396,7 +402,7 @@ private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -
     if (c == null && sleep == null) return
     DarkCard(padding = 14.dp) {
         Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Caps(t("Wichtige Werte", "Key metrics"), Modifier.weight(1f))
+            Caps(t("Wichtige Werte", "Key metrics"), Modifier.weight(1f), area = Area.RECOVERY)
             Caps(t("Antippen für Verlauf", "Tap for history"), color = TextSecondary.copy(alpha = 0.6f))
         }
         val (hrvCmp, hrvCol) = compareText(c.num("hrv"), c.num("hrv_baseline_60d"), higherIsBetter = true)
@@ -424,24 +430,68 @@ private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -
 private fun Divider() = HorizontalDivider(color = Track, thickness = 0.5.dp)
 
 @Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+internal fun DayAnswerPreview(a: health.athletedata.app.Greeting.Answer) = DayAnswerCard(a)
+
+/** Ganz oben: ein Satz, was heute dran ist – Erholung und Plan zusammen. */
+@Composable
+private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer) {
+    val c = when (a.tone) { 0 -> RecGreen; 1 -> RecYellow; else -> RecRed }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.copy(alpha = 0.22f), CardBg)))
+        .padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+            Spacer(Modifier.width(8.dp))
+            Caps(t("Kurz gesagt", "In short"), color = c)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(a.title, color = TextPrimary, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(2.dp))
+        Text(a.text, color = TextPrimary.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
+    }
+}
+
+/** Form-Bereiche (TSB) für die Skala: Grenze nach oben, Name, Satz, Farbe. */
+private data class FormZone(val upTo: Double, val short: String, val title: String, val text: String, val color: Color)
+
+private val formZones: List<FormZone> get() = listOf(
+    FormZone(-30.0, t("Zu viel", "Too much"), t("Überlastet", "Overreached"), t("Sehr viel Belastung in kurzer Zeit – plane bald Erholung ein.", "A lot of load in a short time – plan some recovery soon."), RecRed),
+    FormZone(-10.0, t("Aufbau", "Building"), t("Im Aufbau", "Building"), t("Du trainierst produktiv. Müde Beine gehören gerade dazu.", "You're training productively. Tired legs are part of it right now."), RecGreen),
+    FormZone(5.0, "Neutral", t("Ausgeglichen", "Balanced"), t("Belastung und Erholung halten sich die Waage.", "Load and recovery are in balance."), Color(0xFF8B929C)),
+    FormZone(25.0, t("Frisch", "Fresh"), t("Frisch", "Fresh"), t("Gut erholt – ideal für harte Einheiten oder ein Rennen.", "Well rested – ideal for hard sessions or a race."), LoadBlue),
+    FormZone(Double.MAX_VALUE, t("Pause", "Break"), t("Lange Pause", "Long break"), t("Sehr ausgeruht – ohne Training sinkt die Fitness langsam.", "Very rested – without training, fitness slowly drops."), RecYellow),
+)
+
+private const val FORM_MIN = -40.0
+private const val FORM_MAX = 35.0
+
+@Composable
 private fun PmcCard(p: JSONObject) {
     val tsb = p.num("tsb")
     DarkCard {
-        Caps(t("Trainingszustand", "Training status"), info = Info.PMC)
-        Spacer(Modifier.height(12.dp))
-        MetricRow(
-            { m -> Metric("Fitness", p.num("ctl").fmt(1), m, color = LoadBlue, info = Info.FITNESS) },
-            { m -> Metric(t("Ermüdung", "Fatigue"), p.num("atl").fmt(1), m, color = RecYellow, info = Info.FATIGUE) },
-            { m -> Metric("Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(1), m, color = if ((tsb ?: 0.0) >= 0) RecGreen else RecRed, info = Info.FORM) },
-        )
-        Spacer(Modifier.height(12.dp))
-        // bricht bei großer Schrift in eine zweite Zeile um statt die Pillen zu quetschen
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill(formLabel(p.str("form_status")), Teal)
-            Pill(t("Trend ", "Trend ") + trendLabel(p.str("fitness_trend")), LoadBlue)
-            Pill(t("Rampe", "Ramp") + " ${p.num("ramp_rate").fmt(1)}/" + t("Wo", "wk"), TextSecondary)
+        Caps(t("Trainingszustand", "Training status"), info = Info.PMC, area = Area.TRAINING)
+        if (tsb != null) {
+            val zone = formZones.first { tsb < it.upTo }
+            Spacer(Modifier.height(8.dp))
+            Text(zone.title, color = zone.color, fontSize = 24.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(zone.text, color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(16.dp))
+            FormScale(tsb)
         }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            @Composable fun small(label: String, value: String, sub: String, m: Modifier) = Column(m) {
+                Text(label, color = TextSecondary, fontSize = 12.sp)
+                Text(value, color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = 11.sp, lineHeight = 14.sp)
+            }
+            small("Fitness", p.num("ctl").fmt(1), trendLabel(p.str("fitness_trend")), Modifier.weight(1f))
+            small(t("Ermüdung", "Fatigue"), p.num("atl").fmt(1), "", Modifier.weight(1f))
+            small("Form", (if ((tsb ?: 0.0) > 0) "+" else "") + tsb.fmt(1), "", Modifier.weight(1f))
+        }
+        Text(t("Fitness = Training der letzten 6 Wochen · Ermüdung = letzte 7 Tage · Form = Fitness − Ermüdung",
+            "Fitness = last 6 weeks of training · Fatigue = last 7 days · Form = fitness − fatigue"),
+            color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
         p.optJSONObject("ctl_frame")?.let { f ->
             val lo = f.optJSONObject("low").num("ctl")
             val hi = f.optJSONObject("high").num("ctl")
@@ -449,7 +499,7 @@ private fun PmcCard(p: JSONObject) {
             if (lo != null && hi != null && cur != null && hi > lo) {
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text("Fitness im Jahresvergleich", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(t("Fitness im Jahresvergleich", "Fitness vs. the past year"), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("${lo.fmt()} – ${hi.fmt()}", color = TextSecondary, fontSize = 12.sp)
                 }
                 ProgressBar(((cur - lo) / (hi - lo)).toFloat(), LoadBlue, Modifier.padding(top = 6.dp))
@@ -458,10 +508,44 @@ private fun PmcCard(p: JSONObject) {
     }
 }
 
+/** Skala von „zu viel“ bis „Pause“ mit Zeiger auf der heutigen Form. */
+@Composable
+private fun FormScale(tsb: Double) {
+    val zones = formZones
+    val bounds = listOf(FORM_MIN) + zones.dropLast(1).map { it.upTo } + listOf(FORM_MAX)
+    val pos = ((tsb.coerceIn(FORM_MIN, FORM_MAX) - FORM_MIN) / (FORM_MAX - FORM_MIN)).toFloat()
+    val ring = CardBg
+    Column(Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+            val h = 8.dp.toPx(); val y = (size.height - h) / 2; val gap = 3.dp.toPx()
+            zones.forEachIndexed { i, z ->
+                val x0 = ((bounds[i] - FORM_MIN) / (FORM_MAX - FORM_MIN)).toFloat() * size.width
+                val x1 = ((bounds[i + 1] - FORM_MIN) / (FORM_MAX - FORM_MIN)).toFloat() * size.width
+                drawRoundRect(z.color.copy(alpha = if (tsb < z.upTo && (i == 0 || tsb >= zones[i - 1].upTo)) 1f else 0.35f),
+                    androidx.compose.ui.geometry.Offset(x0 + if (i > 0) gap / 2 else 0f, y),
+                    androidx.compose.ui.geometry.Size(x1 - x0 - (if (i > 0) gap / 2 else 0f) - (if (i < zones.lastIndex) gap / 2 else 0f), h),
+                    androidx.compose.ui.geometry.CornerRadius(h / 2))
+            }
+            val cx = pos * size.width
+            drawCircle(ring, 10.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, size.height / 2))
+            drawCircle(Color.White, 7.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, size.height / 2))
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth()) {
+            zones.forEachIndexed { i, z ->
+                val w = ((bounds[i + 1] - bounds[i]) / (FORM_MAX - FORM_MIN)).toFloat()
+                val on = tsb < z.upTo && (i == 0 || tsb >= zones[i - 1].upTo)
+                Text(z.short, Modifier.weight(w), color = if (on) z.color else TextSecondary, fontSize = 10.5.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ZonesCard(z: JSONObject) {
     DarkCard {
-        Caps(t("Deine Zonen heute", "Your zones today"), info = Info.ZONES)
+        Caps(t("Deine Zonen heute", "Your zones today"), info = Info.ZONES, area = Area.TRAINING)
         Spacer(Modifier.height(4.dp))
         Text("FTP ${z.num("ftp").fmt()} W · " + t("Schwelle Rad", "Threshold bike") + " ${z.num("lthr").fmt()} · " + t("Lauf", "Run") + " ${z.num("lthr_run").fmt()} bpm", color = TextSecondary, fontSize = 12.sp)
         val zoneColors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
@@ -575,7 +659,7 @@ private fun SessionsCard(
 
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(t("Einheiten heute", "Sessions today"), Modifier.weight(1f), info = Info.SESSIONS)
+            Caps(t("Einheiten heute", "Sessions today"), Modifier.weight(1f), info = Info.SESSIONS, area = Area.TRAINING)
             if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) t("Einheit", "session") else t("Einheiten", "sessions")}", color = TextPrimary)
         }
         if (sessions.isEmpty()) {
@@ -608,12 +692,12 @@ private fun SessionsCard(
             HorizontalDivider(color = Track, thickness = 0.5.dp)
             Spacer(Modifier.height(14.dp))
             if (todayPlan.isNotEmpty()) {
-                Caps(t("Plan für heute", "Today's plan"))
+                Caps(t("Plan für heute", "Today's plan"), area = Area.TRAINING)
                 todayPlan.forEach { p -> PlanRow(p) { onPlan(p) } }
             }
             if (next != null) {
                 if (todayPlan.isNotEmpty()) Spacer(Modifier.height(14.dp))
-                Caps(t("Als Nächstes", "Up next"))
+                Caps(t("Als Nächstes", "Up next"), area = Area.TRAINING)
                 PlanRow(next, dateLabel = prettyDate(next.str("date"))) { onPlan(next) }
             }
         } else if (plan == null && refreshing) {

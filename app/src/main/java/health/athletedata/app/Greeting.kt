@@ -68,4 +68,43 @@ object Greeting {
         }
         return listOfNotNull(day, weather(now)).joinToString(" · ")
     }
+
+    /** Die eine Antwort für heute aus Erholung und Plan. [tone]: 0 = los, 1 = ruhiger, 2 = Pause. */
+    data class Answer(val title: String, val text: String, val tone: Int)
+
+    fun answer(r: JSONObject?, plan: JSONObject?, today: LocalDate): Answer? {
+        val verdict = r?.optString("verdict")?.takeIf { it.isNotBlank() && it != "null" } ?: return null
+        val call = r.optJSONObject("readiness_call")?.optString("call")
+        val tone = when {
+            verdict == "rest" || call == "rest" -> 2
+            verdict == "easy" || call == "reduce" -> 1
+            else -> 0
+        }
+        val todays = plan?.optJSONArray("sessions").objects().filter { it.optString("date") == today.toString() && !isRest(it) }
+        val next = todays.firstOrNull { !done(it) }
+        val title = when (tone) {
+            0 -> if (verdict == "go_hard") t("Volle Energie heute", "Full energy today") else t("Gut erholt", "Well recovered")
+            1 -> t("Heute etwas ruhiger", "Ease off a little today")
+            else -> t("Heute ist Erholung dran", "Recovery comes first today")
+        }
+        val text = when {
+            next != null -> {
+                val name = short(next.optString("title")) + (minutes(next)?.let { " ($it)" } ?: "")
+                when (tone) {
+                    0 -> t("$name kann wie geplant laufen.", "$name can go ahead as planned.")
+                    1 -> t("$name lieber kürzer oder lockerer angehen.", "Take $name shorter or easier.")
+                    else -> t("$name heute besser verschieben.", "Better move $name to another day.")
+                }
+            }
+            todays.isNotEmpty() -> t("Training erledigt – jetzt zählt die Erholung: essen, trinken, früh ins Bett.",
+                "Training done – now recovery counts: eat, drink, early night.")
+            tone == 0 -> t("Kein Training geplant – ein guter Tag zum Auftanken.", "No training planned – a good day to recharge.")
+            else -> t("Kein Training geplant – genau richtig heute.", "No training planned – just right today.")
+        }
+        return Answer(title, text, tone)
+    }
+
+    private fun minutes(s: JSONObject) = s.optDouble("targetDurationMin").takeIf { !it.isNaN() && it > 0 }?.let { m ->
+        if (m >= 60) "${(m / 60).toInt()}:${"%02d".format((m % 60).toInt())} h" else "${m.toInt()} min"
+    }
 }

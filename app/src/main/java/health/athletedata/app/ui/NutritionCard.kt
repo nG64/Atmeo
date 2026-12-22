@@ -139,7 +139,7 @@ fun NutritionSummaryRow(d: Nutrition.Day?, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)
         .semantics { contentDescription = t("Ernährung öffnen", "Open nutrition") }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Caps(t("Ernährung", "Nutrition"))
+            Caps(t("Ernährung", "Nutrition"), area = Area.NUTRITION)
             Spacer(Modifier.height(4.dp))
             Text(listOfNotNull(d.need?.let { t("${kcal(d.eatenKcal)} von ${kcal(it)} kcal", "${kcal(d.eatenKcal)} of ${kcal(it)} kcal") } ?: "${kcal(d.eatenKcal)} kcal",
                 d.protein?.let { t("Eiweiß ${g(d.eatenProtein)}/${g(it.grams)} g", "Protein ${g(d.eatenProtein)}/${g(it.grams)} g") }).joinToString(" · "),
@@ -163,9 +163,10 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             Spacer(Modifier.height(10.dp)); AddButton { sheet = true }
         }
     } else {
+        OpenToday(d, hour, ui.favorites)
         // Energie
         DarkCard {
-            Caps(t("Energie heute", "Energy today"), info = Info.NUTRITION)
+            Caps(t("Energie heute", "Energy today"), info = Info.NUTRITION, area = Area.NUTRITION)
             Spacer(Modifier.height(8.dp))
             val need = d.need
             Row(verticalAlignment = Alignment.Bottom) {
@@ -175,13 +176,13 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
                 need?.let { StatusChip(Nutrition.status(d.eatenKcal, it, hour, 1.15), d.eatenKcal - it, "kcal") }
             }
             need?.let { Spacer(Modifier.height(8.dp)); Bar((d.eatenKcal / it).toFloat(), RecGreen) }
-            Explain("energy", openExplain == "energy", t("Was bedeutet zu wenig oder zu viel Energie?", "What does too little or too much energy mean?"), Nutrition.dayHint("energy", d, hour, ui.favorites))
+            Explain("energy", openExplain == "energy", t("Was bedeutet zu wenig oder zu viel Energie?", "What does too little or too much energy mean?"), null)
             Spacer(Modifier.height(14.dp))
             Balance(d)
         }
         // Makros
         DarkCard {
-            Caps(t("Makros: Bedarf und Aufnahme", "Macros: need and intake"))
+            Caps(t("Makros: Bedarf und Aufnahme", "Macros: need and intake"), area = Area.NUTRITION)
             listOf(Triple("protein", t("Eiweiß", "Protein"), Triple(d.eatenProtein, d.protein, ProteinColor)),
                 Triple("carbs", t("Kohlenhydrate", "Carbohydrates"), Triple(d.eatenCarbs, d.carbs, RecYellow)),
                 Triple("fat", t("Fett", "Fat"), Triple(d.eatenFat, d.fat, FatColor))).forEachIndexed { i, (kind, label, v) ->
@@ -205,7 +206,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
                     "protein" -> t("Was bedeutet zu wenig oder zu viel Eiweiß?", "What does too little or too much protein mean?")
                     "carbs" -> t("Was bedeutet zu wenig oder zu viel Kohlenhydrate?", "What does too little or too much carbs mean?")
                     else -> t("Was bedeutet zu wenig oder zu viel Fett?", "What does too little or too much fat mean?")
-                }, Nutrition.dayHint(kind, d, hour, ui.favorites))
+                }, null)
             }
         }
         DarkCard {
@@ -222,6 +223,34 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
     if (sheet) FoodSheet(ui, today) { sheet = false }
+}
+
+/** Oben im Tab: was heute noch fehlt, in einer Zeile, darunter die Tipps zu deinem Tag. */
+@Composable
+private fun OpenToday(d: Nutrition.Day, hour: Int, favorites: List<Nutrition.Favorite>) {
+    val items = listOfNotNull(
+        d.need?.let { n -> (n - d.eatenKcal).takeIf { it >= 100 }?.let { Triple(kcal(it), "kcal", RecGreen) } },
+        d.protein?.let { tg -> (tg.grams - d.eatenProtein).takeIf { it >= 10 }?.let { Triple("${g(it)} g", t("Eiweiß", "Protein"), ProteinColor) } },
+        d.carbs?.let { tg -> (tg.grams - d.eatenCarbs).takeIf { it >= 20 }?.let { Triple("${g(it)} g", t("KH", "Carbs"), RecYellow) } },
+        d.fat?.let { tg -> (tg.grams - d.eatenFat).takeIf { it >= 10 }?.let { Triple("${g(it)} g", t("Fett", "Fat"), FatColor) } },
+    )
+    val hints = listOf("carbs", "protein", "energy", "fat").mapNotNull { Nutrition.dayHint(it, d, hour, favorites) }.distinct()
+    DarkCard {
+        Caps(if (items.isEmpty()) t("Heute", "Today") else t("Heute noch offen", "Still to go today"), area = Area.NUTRITION)
+        Spacer(Modifier.height(10.dp))
+        if (items.isEmpty()) Text(t("Alles drin – dein Bedarf für heute ist gedeckt. 👍", "All in – today's needs are covered. 👍"), color = TextPrimary, fontSize = 15.sp)
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEach { (v, l, c) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
+                    Text(v, color = TextPrimary, fontSize = 17.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(l, color = c, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        }
+        hints.take(2).forEach {
+            Text(it, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
 }
 
 @Composable

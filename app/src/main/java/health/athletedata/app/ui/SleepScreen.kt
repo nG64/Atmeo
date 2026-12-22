@@ -143,7 +143,7 @@ private fun LastNight(n: JSONObject, onClick: () -> Unit) {
     val score = n.num("score")
     DarkCard(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), Modifier.weight(1f))
+            Caps(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), Modifier.weight(1f), area = Area.RECOVERY)
             Caps("Details", color = SleepPurple)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SleepPurple, modifier = Modifier.size(16.dp))
         }
@@ -179,7 +179,7 @@ private fun Stages(n: JSONObject) {
     val total = stages.sumOf { it.second }
     if (total <= 0) return
     DarkCard {
-        Caps(t("Schlafphasen", "Sleep stages"), info = Info.STAGES)
+        Caps(t("Schlafphasen", "Sleep stages"), info = Info.STAGES, area = Area.RECOVERY)
         Spacer(Modifier.height(12.dp))
         StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
         Spacer(Modifier.height(12.dp))
@@ -199,7 +199,7 @@ private fun Stages(n: JSONObject) {
 private fun SleepChart(nights: List<JSONObject>) {
     val maxMin = nights.maxOf { (it.num("asleep_min") ?: 0.0) + (it.num("awake_min") ?: 0.0) }.coerceAtLeast(60.0)
     DarkCard {
-        Caps(t("Schlafdauer", "Sleep duration"))
+        Caps(t("Schlafdauer", "Sleep duration"), area = Area.RECOVERY)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(if (nights.size > 14) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
             nights.forEach { n ->
@@ -251,7 +251,7 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
     val pts = nights.filter { it.num("asleep_min") != null }
     if (pts.size < 2) return
     DarkCard {
-        Caps(t("Schlafschuld", "Sleep debt"), info = Info.SLEEP_DEBT)
+        Caps(t("Schlafschuld", "Sleep debt"), info = Info.SLEEP_DEBT, area = Area.RECOVERY)
         if (debts.isNotEmpty()) {
             val now = debts.last().num("sleep_debt_min")!!
             val diff = debts.getOrNull(debts.size - 2)?.num("sleep_debt_min")?.let { now - it }
@@ -364,7 +364,7 @@ private fun BalanceChart(values: List<Double>, labels: List<String>, height: and
 private fun Averages(list: List<JSONObject>) {
     fun avg(k: String) = list.mapNotNull { it.num(k) }.takeIf { it.isNotEmpty() }?.average()
     DarkCard {
-        Caps(t("Durchschnitt · ${list.size} Nächte", "Average · ${list.size} nights"))
+        Caps(t("Durchschnitt · ${list.size} Nächte", "Average · ${list.size} nights"), area = Area.RECOVERY)
         Spacer(Modifier.height(12.dp))
         MetricRow(
             { m -> Metric(t("Schlaf", "Sleep"), minutesToHm(avg("asleep_min")) + " h", m) },

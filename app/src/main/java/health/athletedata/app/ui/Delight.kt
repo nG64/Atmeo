@@ -86,7 +86,7 @@ fun GreetingHeader(
 fun MilestonesCard(list: List<Milestone>) {
     if (list.isEmpty()) return
     DarkCard(padding = 14.dp) {
-        Caps(t("Meilensteine", "Milestones"), info = Info.MILESTONES)
+        Caps(t("Meilensteine", "Milestones"), info = Info.MILESTONES, area = Area.GOALS)
         list.take(3).forEach { m ->
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CardBg2), contentAlignment = Alignment.Center) {

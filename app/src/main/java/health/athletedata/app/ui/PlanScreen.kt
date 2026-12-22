@@ -61,7 +61,8 @@ private fun statusPill(s: JSONObject, today: LocalDate): Pair<String, Color>? {
     val date = runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()
     return when (s.optString("status")) {
         "completed" -> (if (s.optString("sport") == "Rest") t("Ruhetag ✓", "Rest day ✓") else t("Erledigt", "Done")) to RecGreen
-        "skipped" -> t("Ausgelassen", "Skipped") to RecRed
+        // Grau statt rot: ausgelassen ist eine Info, kein Vorwurf
+        "skipped" -> t("Ausgelassen", "Skipped") to TextSecondary
         "moved" -> t("Verschoben", "Moved") to RecYellow
         else -> if (date != null && date.isBefore(today)) t("Offen geblieben", "Left open") to TextSecondary else null
     }
@@ -109,43 +110,81 @@ fun PlanContent(
     val start = Season.monday(today)
     val days = (0 until 21).map { start.plusDays(it.toLong()) }.filter { !it.isAfter(today.plusDays(13)) }
     val byDay = data.sessions.groupBy { it.optString("date") }
+    val past = days.filter { it.isBefore(today) }
+    val upcoming = days.filter { !it.isBefore(today) }
+    // Vergangene Tage der Woche eingeklappt: der Plan beginnt bei heute
+    var showPast by rememberSaveable { mutableStateOf(false) }
+    val weatherDay = weather?.let { w -> runCatching { LocalDate.parse(w.date) }.getOrNull() }?.takeIf { it in upcoming } ?: today
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        weather?.let { w -> item { WeatherCard(w, today) } }
         item { WeekSummary(data, start, today) }
-        days.forEach { d ->
-            val list = byDay[d.toString()].orEmpty()
-            val past = d.isBefore(today)
-            item(key = d.toString()) {
-                Column(Modifier.alpha(if (past) 0.6f else 1f)) {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        if (d.dayOfWeek.value == 1 && d != start) {
-                            Caps(t("Nächste Woche", "Next week"), color = TextPrimary); Spacer(Modifier.width(8.dp))
-                        }
-                        Caps(dayLabel(d, today), color = if (d == today) RecGreen else TextSecondary)
-                        if (!past) {
-                            fun mins(x: LocalDate) = byDay[x.toString()].orEmpty().filter { it.optString("sport") != "Rest" }
-                                .sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
-                            val next = byDay[d.plusDays(1).toString()].orEmpty()
-                            // Hart: mindestens 10 Minuten im Schwellen- oder VO2max-Bereich
-                            val hard = next.any { s -> health.athletedata.app.Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
-                            val (lv, g, why) = health.athletedata.app.Nutrition.carbLevel(mins(d), mins(d.plusDays(1)), hard)
-                            Spacer(Modifier.weight(1f)); CarbPill(lv, g, why)
-                        }
-                    }
-                    DarkCard(padding = 4.dp) {
-                        if (list.isEmpty()) {
-                            Text(t("Kein Training geplant", "No training planned"), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
-                        } else list.forEachIndexed { i, s ->
-                            if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                            PlanRow(s, data.onWatch, today) { onOpen(s) }
-                        }
-                    }
-                }
+        if (past.isNotEmpty()) {
+            item(key = "past") { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
+            if (showPast) past.forEach { d -> item(key = d.toString()) { PlanDay(d, start, today, byDay, data, onOpen) } }
+        }
+        upcoming.forEach { d ->
+            item(key = d.toString()) { PlanDay(d, start, today, byDay, data, onOpen) }
+            if (weather != null && d == weatherDay) item(key = "weather") { WeatherCard(weather, today) }
+        }
+    }
+}
+
+/** Eine Zeile für die schon vergangenen Tage der Woche, aufklappbar. */
+@Composable
+private fun PastDays(sessions: List<JSONObject>, open: Boolean, onToggle: () -> Unit) {
+    val training = sessions.filter { it.optString("sport") != "Rest" }
+    val done = training.count { it.optString("status") == "completed" }
+    val skipped = training.count { it.optString("status") == "skipped" }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable(onClick = onToggle)
+        .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Caps(t("Bisher diese Woche", "Earlier this week"))
+            Spacer(Modifier.height(4.dp))
+            Text(t("$done von ${training.size} erledigt", "$done of ${training.size} done") +
+                (if (skipped > 0) t(" · $skipped ausgelassen", " · $skipped skipped") else ""),
+                color = TextPrimary, fontSize = 14.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            training.take(10).forEach { s ->
+                val c = sport(s.optString("sport")).color
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.optString("status") == "completed") c else Track))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun PlanDay(d: LocalDate, start: LocalDate, today: LocalDate, byDay: Map<String, List<JSONObject>>, data: PlanData, onOpen: (JSONObject) -> Unit) {
+    val list = byDay[d.toString()].orEmpty()
+    val past = d.isBefore(today)
+    Column(Modifier.alpha(if (past) 0.6f else 1f)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (d.dayOfWeek.value == 1 && d != start) 14.dp else 4.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (d.dayOfWeek.value == 1 && d != start) {
+                Caps(t("Nächste Woche", "Next week"), color = TextPrimary); Spacer(Modifier.width(8.dp))
+            }
+            Caps(dayLabel(d, today), color = if (d == today) RecGreen else TextSecondary)
+            if (!past) {
+                fun mins(x: LocalDate) = byDay[x.toString()].orEmpty().filter { it.optString("sport") != "Rest" }
+                    .sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
+                val next = byDay[d.plusDays(1).toString()].orEmpty()
+                // Hart: mindestens 10 Minuten im Schwellen- oder VO2max-Bereich
+                val hard = next.any { s -> health.athletedata.app.Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
+                val (lv, g, why) = health.athletedata.app.Nutrition.carbLevel(mins(d), mins(d.plusDays(1)), hard)
+                Spacer(Modifier.weight(1f)); CarbPill(lv, g, why)
+            }
+        }
+        DarkCard(padding = 4.dp) {
+            if (list.isEmpty()) {
+                Text(t("Kein Training geplant", "No training planned"), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+            } else list.forEachIndexed { i, s ->
+                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                PlanRow(s, data.onWatch, today) { onOpen(s) }
             }
         }
     }

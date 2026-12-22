@@ -1,6 +1,10 @@
 package health.athletedata.app.ui
 
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Key
@@ -181,6 +185,21 @@ fun AthleteTheme(content: @Composable () -> Unit) {
 
 // ---------- Bausteine ----------
 
+/** Bereiche der App mit fester Farbe und Symbol – damit man auf einen Blick sieht, wo man ist. */
+enum class Area(val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    RECOVERY(androidx.compose.material.icons.Icons.Filled.Bedtime),
+    TRAINING(androidx.compose.material.icons.Icons.Filled.Bolt),
+    NUTRITION(androidx.compose.material.icons.Icons.Filled.Restaurant),
+    GOALS(androidx.compose.material.icons.Icons.Filled.EmojiEvents),
+    ;
+    val color: Color get() = when (this) {
+        RECOVERY -> SleepPurple
+        TRAINING -> LoadBlue
+        NUTRITION -> pick(0xFFFF9F43, 0xFFE07B00)
+        GOALS -> RecYellow
+    }
+}
+
 /** Kleine Überschrift in Großbuchstaben mit Sperrung. */
 @Composable
 fun Caps(
@@ -189,9 +208,17 @@ fun Caps(
     color: Color = CapsColor,
     info: Info? = null,
     infoExtra: String? = null,
+    area: Area? = null,
 ) {
     val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-    if (info == null) {
+    if (area != null) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Icon(area.icon, null, tint = area.color, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            FitText(text.uppercase(), style, area.color, Modifier.weight(1f, fill = false))
+            if (info != null) InfoIcon(info, infoExtra, size = 12)
+        }
+    } else if (info == null) {
         // einzeilig, bei großer Systemschrift lieber kleiner als mitten im Wort umbrochen
         FitText(text.uppercase(), style, color, modifier)
     } else {
