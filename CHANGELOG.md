@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.41.0 – Mahlzeiten mit Plus
+
+- Ernährung: An jeder Mahlzeit steht ein ＋ – damit trägst du sie nochmal ein, in der Menge, die du wirklich hattest (½× bis 3× oder in Viertel-Schritten); kcal, Eiweiß, Kohlenhydrate und Fett rechnen sofort mit, im Protokoll steht dann z. B. „1½× Donauwelle“
+- Eigene Einträge lassen sich nachträglich auf die richtige Menge ändern oder löschen (Löschen mit zweitem Tipp); Einträge aus verbundenen Apps änderst du dort
+- Makro-Ziele: Wenn du dich länger nicht gewogen hast, nimmt die App das letzte bekannte Gewicht aus den letzten 13 Wochen – vorher fehlten dann die Ziele für Eiweiß, Kohlenhydrate und Fett
+- Auch die Trinkmenge rechnet mit diesem Gewicht
+
 ## 3.40.0 – Übersichtlicher
 
 - Heute: Neue Karte „Kurz gesagt“ ganz oben – ein Satz aus Erholung und Plan, z. B. „Gut erholt – Radtempo (1:15 h) kann wie geplant laufen“, in Grün, Gelb oder Rot
