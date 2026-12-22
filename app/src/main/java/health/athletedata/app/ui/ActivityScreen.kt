@@ -71,10 +71,11 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
         LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) {
             val act = it.optJSONObject("activity")
             val plan = remember(it) { vm.planFor(act) }
+            val isRide = health.athletedata.app.WeekShareBuilder.sportKey(act?.str("sportType")) == "ride"
             LaunchedEffect(it) {
                 act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
                 vm.loadSameRoute(id, act)
-                if (plan != null) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec")) }
+                if (plan != null || isRide) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec")) }
             }
             val food by vm.sessionFood.collectAsState()
             val streams by vm.intervalStreams.collectAsState()
@@ -82,7 +83,11 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
             val same by vm.sameRoute.collectAsState()
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id") { rpe, feel ->
+            val ride = remember(it, streams[id], streams.containsKey(id), perf) {
+                if (!isRide) null else RideUi(health.athletedata.app.RideStream.parse(streams[id]), !streams.containsKey(id),
+                    it.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp())
+            }
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", ride = ride) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -330,11 +335,16 @@ fun ActivityContent(
     plan: JSONObject? = null,
     /** Schlüssel des Symbols aus der Liste, damit es in den Kopf gleitet. */
     sharedKey: String? = null,
+    /** Radeinheit: Verlauf und FTP für Zonen-Balken und Diagramme. */
+    ride: RideUi? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
     val st = sport(a.str("sportType") ?: "")
     val dm = json.optJSONObject("derived_metrics")
+    val isRide = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")) == "ride"
+    val curve = remember(json) { if (isRide) health.athletedata.app.RideStream.curve(json) else emptyList() }
+    val stream = ride?.stream
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -360,6 +370,23 @@ fun ActivityContent(
                 Spacer(Modifier.height(12.dp))
                 Pill(t("✓ Geplant: $planTitle", "✓ Planned: $planTitle"), RecGreen)
             }
+            if (isRide) {
+                // Zonen-Balken: Leistung über die Zeit in Zonenfarben, darunter die wichtigsten Werte
+                val ftp = ride?.ftp
+                val blocks = remember(stream, ftp) { if (stream != null && ftp != null) health.athletedata.app.RideStream.blocks(stream, ftp) else emptyList() }
+                if (blocks.isNotEmpty() && stream != null && ftp != null) {
+                    Spacer(Modifier.height(14.dp))
+                    ZoneBars(blocks, stream.duration, ftp)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Metric(t("Dauer", "Duration"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)), Modifier.weight(1f), size = 16)
+                    Metric(t("Distanz", "Distance"), health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType")) ?: "–", Modifier.weight(1f), size = 16)
+                    a.num("avgPower")?.let { Metric(t("Ø Leistung", "Avg power"), "${it.fmt()} W", Modifier.weight(1f), size = 16) }
+                        ?: Metric(t("Ø Puls", "Avg HR"), a.num("avgHr")?.let { "${it.fmt()} bpm" } ?: "–", Modifier.weight(1f), size = 16)
+                    Metric(t("Belastung", "Load"), a.num("trainingLoad")?.fmt() ?: "–", Modifier.weight(1f), size = 16)
+                }
+            }
         }
 
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
@@ -367,24 +394,37 @@ fun ActivityContent(
         sameRoute?.let { SameRouteCard(it) }
         fuel?.let { TrainingFuelCard(it) }
 
-        // Kennzahlen
-        val stats = buildList {
-            add(t("Dauer", "Duration") to prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)))
-            health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType"))?.let { add(t("Distanz", "Distance") to it) }
-            a.num("trainingLoad")?.let { add(t("Belastung", "Load") to it.fmt()) }
-            a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to "${it.fmt()} bpm") }
-            a.num("maxHr")?.let { add(t("Max. Puls", "Max HR") to "${it.fmt()} bpm") }
-            a.num("avgPower")?.let { add(t("Ø Leistung", "Avg power") to "${it.fmt()} W") }
-            a.num("normalizedPower")?.let { add("NP" to "${it.fmt()} W") }
-            a.num("maxPower")?.let { add(t("Max. Leistung", "Max power") to "${it.fmt()} W") }
-            dm.num("intensity_factor")?.let { add(t("Intensität (IF)", "Intensity (IF)") to it.fmt(2)) }
-            a.num("elevationGainM")?.let { add(t("Höhenmeter", "Elevation") to "${it.fmt()} m") }
-            a.num("avgCadence")?.let { add(t("Ø Kadenz", "Avg cadence") to it.fmt()) }
-            json.num("energy_kcal")?.let { add(t("Kalorien", "Calories") to "${it.fmt()} kcal") }
-            a.str("total_volume_display")?.let { add(t("Volumen", "Volume") to it.replace(",", ".")) }
-            a.num("totalSets")?.let { add(t("Sätze", "Sets") to it.fmt()) }
+        // Rad: Verläufe (Leistung, Leistungskurve, Puls, Trittfrequenz, Tempo)
+        if (isRide) RideCharts(a, json, ride ?: RideUi(null, false, null), curve)
+
+        // Kennzahlen; beim Rad nur, was Kopf und Diagramme nicht schon zeigen
+        val shown = buildSet {
+            if (isRide) addAll(listOf("dur", "dist", "load", if (a.num("avgPower") != null) "avgP" else "avgHr"))
+            // Während der Verlauf lädt, schon so tun, als käme er – sonst springen die Werte beim Laden weg
+            if (isRide && stream == null && ride?.loading == true) addAll(listOf("avgP", "np", "maxP", "avgHr", "maxHr", "cad"))
+            if (isRide && stream != null) {
+                if (stream.has(stream.watts)) addAll(listOf("avgP", "np", "maxP"))
+                if (stream.has(stream.hr)) addAll(listOf("avgHr", "maxHr"))
+                if (stream.has(stream.cad)) add("cad")
+            }
         }
-        DarkCard {
+        val stats = buildList {
+            add(Triple("dur", t("Dauer", "Duration"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60))))
+            health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType"))?.let { add(Triple("dist", t("Distanz", "Distance"), it)) }
+            a.num("trainingLoad")?.let { add(Triple("load", t("Belastung", "Load"), it.fmt())) }
+            a.num("avgHr")?.let { add(Triple("avgHr", t("Ø Puls", "Avg HR"), "${it.fmt()} bpm")) }
+            a.num("maxHr")?.let { add(Triple("maxHr", t("Max. Puls", "Max HR"), "${it.fmt()} bpm")) }
+            a.num("avgPower")?.let { add(Triple("avgP", t("Ø Leistung", "Avg power"), "${it.fmt()} W")) }
+            a.num("normalizedPower")?.let { add(Triple("np", "NP", "${it.fmt()} W")) }
+            a.num("maxPower")?.let { add(Triple("maxP", t("Max. Leistung", "Max power"), "${it.fmt()} W")) }
+            dm.num("intensity_factor")?.let { add(Triple("if", t("Intensität (IF)", "Intensity (IF)"), it.fmt(2))) }
+            a.num("elevationGainM")?.let { add(Triple("elev", t("Höhenmeter", "Elevation"), "${it.fmt()} m")) }
+            a.num("avgCadence")?.let { add(Triple("cad", t("Ø Kadenz", "Avg cadence"), it.fmt())) }
+            json.num("energy_kcal")?.let { add(Triple("kcal", t("Kalorien", "Calories"), "${it.fmt()} kcal")) }
+            a.str("total_volume_display")?.let { add(Triple("vol", t("Volumen", "Volume"), it.replace(",", "."))) }
+            a.num("totalSets")?.let { add(Triple("sets", t("Sätze", "Sets"), it.fmt())) }
+        }.filter { it.first !in shown }.map { it.second to it.third }
+        if (stats.isNotEmpty()) DarkCard {
             Caps(t("Kennzahlen", "Key figures"), info = Info.ACTIVITY_METRICS)
             Spacer(Modifier.height(6.dp))
             stats.chunked(3).forEach { row ->
@@ -427,8 +467,8 @@ fun ActivityContent(
             }
         }
 
-        // Bestwerte
-        json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
+        // Bestwerte (beim Rad steckt das in der Leistungskurve)
+        if (!isRide || curve.size < 2) json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
             DarkCard {
                 Caps(t("Beste Leistung", "Best power"), info = Info.BEST_POWER)
                 Spacer(Modifier.height(10.dp))

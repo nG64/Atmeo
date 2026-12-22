@@ -1815,10 +1815,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadIntervalStream(id: String, source: String?, durationSec: Double?) {
         if (_intervalStreams.value.containsKey(id)) return
         viewModelScope.launch {
-            val args = JSONObject().put("source_activity_id", id).put("channels", "watts,hr,velocity")
+            // Alle Kanäle für Intervall-Vergleich, Teilen-Graph und die Rad-Diagramme (Leistung, Puls, Trittfrequenz, Tempo, Höhe, Strecke)
+            val args = JSONObject().put("source_activity_id", id).put("channels", "watts,hr,cadence,velocity,altitude,distance")
                 .put("sample_seconds", ((durationSec ?: 3600.0) / 900).toInt().coerceIn(2, 10))
             if (source != null) args.put("source", source)
-            runCatching { client.callTool("get_activity_stream", args) }.getOrNull()?.let { _intervalStreams.value = _intervalStreams.value + (id to it) }
+            // Auch ohne Ergebnis eintragen (leer), damit die Seite nicht ewig „lädt“
+            val res = runCatching { client.callTool("get_activity_stream", args) }.getOrNull() ?: JSONObject()
+            _intervalStreams.value = _intervalStreams.value + (id to res)
         }
     }
 
