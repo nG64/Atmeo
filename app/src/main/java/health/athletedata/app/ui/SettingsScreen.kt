@@ -204,8 +204,6 @@ fun SettingsContent(
                         null -> SettingsOverview()
                         "lang" -> {
                             DarkCard {
-                                Caps(health.athletedata.app.t("Sprache", "Language"))
-                                Spacer(Modifier.height(8.dp))
                                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("de" to "Deutsch", "en" to "English").forEach { (code, label) ->
@@ -230,8 +228,6 @@ fun SettingsContent(
                         }
                         "design" -> {
                             DarkCard {
-                                Caps(t("Design", "Design"))
-                                Spacer(Modifier.height(8.dp))
                                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("auto" to t("Automatisch", "Automatic"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")).forEach { (code, label) ->
@@ -272,15 +268,11 @@ fun SettingsContent(
                         "sources" -> {
                             DarkCard {
                                 androidx.compose.runtime.LaunchedEffect(Unit) { onCheckData?.invoke() }
-                                Caps(t("Datenquellen", "Data sources"))
-                                Spacer(Modifier.height(4.dp))
                                 DataSourcesList(dataCheck, loading = true)
                             }
                         }
                         "connect" -> {
                             DarkCard {
-                                Caps(t("athletedata verbinden", "Connect athletedata"))
-                                Spacer(Modifier.height(8.dp))
                                 Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = TextSize.Footnote)
                                 if (demo) Text(t("Eintragen und speichern beendet die Demo.", "Entering and saving it ends the demo."), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
                                 Spacer(Modifier.height(10.dp))
@@ -299,8 +291,6 @@ fun SettingsContent(
                         }
                         "notify" -> {
                             DarkCard {
-                                Caps(t("Benachrichtigungen", "Notifications"))
-                                Spacer(Modifier.height(4.dp))
                                 Text(t("Die App schaut etwa alle 30 Minuten nach neuen Daten (nachts nicht).", "The app checks for new data about every 30 minutes (not at night)."), color = TextSecondary, fontSize = TextSize.Caption)
                                 Spacer(Modifier.height(6.dp))
                                 ToggleRow(t("Morgen-Briefing", "Morning briefing"), t("Bereitschaft, HRV und Plan, sobald deine Daten für heute da sind", "Readiness, HRV and plan as soon as today's data is in"), ns.morning) { ns = ns.copy(morning = it) }
@@ -355,8 +345,6 @@ fun SettingsContent(
                         }
                         "season" -> {
                             DarkCard {
-                                Caps(t("Saisonziel", "Season goal"))
-                                Spacer(Modifier.height(4.dp))
                                 Text(t("Leer lassen, um die Angaben aus deinem athletedata-Profil zu übernehmen.", "Leave empty to use the details from your athletedata profile."), color = TextSecondary, fontSize = TextSize.Caption)
                                 Spacer(Modifier.height(10.dp))
                                 SeasonField(t("Zielrennen", "Goal race"), so.name, t("Name deines Hauptrennens", "Name of your main race")) { so = so.copy(name = it) }
@@ -387,7 +375,6 @@ fun SettingsContent(
                         "privacy" -> {
                             run {
                                 DarkCard {
-                                    Caps(t("Datenschutz", "Privacy"))
                                     ToggleRow(t("App-Sperre", "App lock"), t("Beim Öffnen mit Fingerabdruck, Gesicht oder Geräte-PIN entsperren. Inhalte erscheinen dann auch nicht in der App-Übersicht.",
                                         "Unlock with fingerprint, face or device PIN when opening. Content is then also hidden in the recent-apps view."), lk) { lk = it; onLock(it) }
                                 }
@@ -517,8 +504,6 @@ private fun AboutCard() {
     }
     var showLicenses by remember { mutableStateOf(false) }
     DarkCard {
-        Caps(t("Über die App", "About the app"))
-        Spacer(Modifier.height(8.dp))
         Text("atmeo", color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
         Text("ATHLETE METRICS", color = TextSecondary, fontSize = TextSize.Label, letterSpacing = 2.sp)
         Text("Version $version", color = TextSecondary, fontSize = TextSize.Caption)
@@ -634,8 +619,6 @@ private fun CountdownWidgetCard() {
         }
     }
     DarkCard {
-        Caps(t("Countdown-Widget", "Countdown widget"))
-        Spacer(Modifier.height(6.dp))
         Text(t("Eigenes Foto als Hintergrund, z. B. von deinem Zielrennen. Es wird leicht abgedunkelt, damit die Schrift lesbar bleibt.", "Your own photo as background, e.g. from your goal race. It is dimmed slightly so the text stays readable."),
             color = TextSecondary, fontSize = TextSize.Caption)
         if (preview != null) {
@@ -742,7 +725,6 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
         }.onFailure { msg = t("Datei konnte nicht gelesen werden.", "Could not read the file.") }
     }
     DarkCard {
-        Caps(t("Sichern & übertragen", "Back up & transfer"))
         Text(t("Deine eigenen Eingaben als Datei – für ein neues Handy oder als Sicherung. Der API-Key ist aus Sicherheitsgründen nicht enthalten.",
             "Your own entries as a file – for a new phone or as a backup. The API key is not included for security."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -783,8 +765,6 @@ internal fun HiddenCard() {
     val hidden by health.athletedata.app.Hidden.entries.collectAsState()
     if (hidden.isEmpty()) return
     DarkCard {
-        Caps(t("Ausgeblendete Einheiten", "Hidden sessions"))
-        Spacer(Modifier.height(4.dp))
         Text(t("Nur in atmeo ausgeblendet. Bei athletedata zählen sie weiter.", "Only hidden in atmeo. They still count at athletedata."),
             color = TextSecondary, fontSize = TextSize.Caption)
         hidden.forEach { e ->
@@ -805,8 +785,6 @@ internal fun HiddenCard() {
 internal fun FeedbackCard() {
     val ctx = LocalContext.current
     DarkCard {
-        Caps(t("Feedback", "Feedback"))
-        Spacer(Modifier.height(8.dp))
         Text(t("Etwas klappt nicht oder du hast eine Idee? Schreib mir – App-Version und Gerät sind schon eingetragen, Gesundheitsdaten nicht.",
             "Something not working or got an idea? Write to me – app version and device are filled in, no health data."),
             color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 18.sp)
@@ -832,8 +810,6 @@ internal fun FeedbackCard() {
 internal fun SupportCard(url: String) {
     val ctx = LocalContext.current
     DarkCard {
-        Caps(t("Entwickler unterstützen", "Support the developer"), color = RecGreen)
-        Spacer(Modifier.height(8.dp))
         IconLine(Sym.Coffee, t("Gefällt dir atmeo?", "Enjoying atmeo?"), TextPrimary, fontSize = TextSize.Headline, iconColor = RecGreen, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(t("atmeo ist kostenlos – ohne Werbung, ohne Tracking, ohne Abo. Wenn dir die App hilft, kannst du die Weiterentwicklung mit einem Kaffee unterstützen. Freiwillig, einmalig, ohne Gegenleistung.",
