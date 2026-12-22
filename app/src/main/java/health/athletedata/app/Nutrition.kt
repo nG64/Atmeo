@@ -17,7 +17,9 @@ import kotlin.math.roundToInt
  */
 object Nutrition {
     data class Meal(val time: LocalTime?, val mealType: String, val description: String,
-                    val kcal: Double?, val protein: Double?, val carbs: Double?, val fat: Double?)
+                    val kcal: Double?, val protein: Double?, val carbs: Double?, val fat: Double?,
+                    /** Nur bei eigenen Einträgen gesetzt – die lassen sich ändern und löschen (synchronisierte nicht). */
+                    val id: String? = null)
 
     data class Favorite(val name: String, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double) {
         fun json(): JSONObject = JSONObject().put("n", name).put("k", kcal).put("p", protein).put("c", carbs).put("f", fat)
@@ -63,7 +65,8 @@ object Nutrition {
         rows(log, "entries").filter { it.optString("date") == date.toString() && !it.optBoolean("whole_day_total") }.map { e ->
             val time = runCatching { Instant.parse(e.optString("loggedAt")).atZone(zone).toLocalTime() }.getOrNull()
             Meal(time, e.optString("mealType"), e.optString("description").ifBlank { t("Mahlzeit", "Meal") },
-                e.d("calories"), e.d("proteinGrams"), e.d("carbsGrams"), e.d("fatGrams"))
+                e.d("calories"), e.d("proteinGrams"), e.d("carbsGrams"), e.d("fatGrams"),
+                e.optString("id").takeIf { it.isNotBlank() && it != "null" })
         }.sortedBy { it.time ?: LocalTime.MIDNIGHT }
 
     /** Zuletzt gegessene Mahlzeiten (ohne heute), je Beschreibung einmal, neueste zuerst. */
@@ -319,6 +322,43 @@ object Nutrition {
         .put("meal_type", mealType).put("description", f.name)
         .put("calories", f.kcal).put("protein_grams", f.protein).put("carbs_grams", f.carbs).put("fat_grams", f.fat)
         .apply { at?.let { put("logged_at", it.toOffsetDateTime().toString()) } }
+
+    /** Argumente für food_log_update: neue Menge eines eigenen Eintrags. */
+    fun updateArgs(id: String, f: Favorite): JSONObject = JSONObject()
+        .put("id", id).put("description", f.name)
+        .put("calories", f.kcal).put("protein_grams", f.protein).put("carbs_grams", f.carbs).put("fat_grams", f.fat)
+
+    // ---------- Portionen ----------
+    private val portionPrefix = Regex("""^(\d+(?:[.,]\d+)?|\d*[¼½¾])×\s*""")
+    private val fractions = mapOf('¼' to 0.25, '½' to 0.5, '¾' to 0.75)
+
+    /** „1½× Donauwelle“ → (1.5, „Donauwelle“); ohne Präfix (1.0, Beschreibung). */
+    fun portionOf(desc: String): Pair<Double, String> {
+        val m = portionPrefix.find(desc) ?: return 1.0 to desc
+        val raw = m.groupValues[1]
+        val f = raw.lastOrNull()?.let { fractions[it] }?.let { (raw.dropLast(1).toIntOrNull() ?: 0) + it }
+            ?: raw.replace(',', '.').toDoubleOrNull() ?: return 1.0 to desc
+        return f to desc.substring(m.range.last + 1)
+    }
+
+    /** 1.5 → „1½“, 0.25 → „¼“, 2.0 → „2“, sonst mit Komma. */
+    fun factorLabel(f: Double): String {
+        val whole = f.toInt()
+        val rest = f - whole
+        val frac = fractions.entries.firstOrNull { kotlin.math.abs(rest - it.value) < 0.01 }?.key?.toString()
+            ?: if (rest < 0.01) "" else null
+        return if (frac == null) String.format(I18n.locale, "%.2f", f).trimEnd('0').trimEnd(',', '.')
+        else (if (whole == 0 && frac.isNotEmpty()) "" else whole.toString()) + frac
+    }
+
+    /** Mahlzeit mal [factor]: Werte hochgerechnet, Name „1½× …“ (ein vorhandenes Präfix wird verrechnet). */
+    fun portion(m: Meal, factor: Double): Favorite {
+        val (old, base) = portionOf(m.description)
+        val total = old * factor
+        val name = if (kotlin.math.abs(total - 1) < 0.01) base else "${factorLabel(total)}× $base"
+        fun r1(v: Double?) = Math.round((v ?: 0.0) * factor * 10) / 10.0
+        return Favorite(name, Math.round((m.kcal ?: 0.0) * factor).toDouble(), r1(m.protein), r1(m.carbs), r1(m.fat))
+    }
 
     // ---------- Favoriten ----------
     fun loadFavorites(p: SharedPreferences): List<Favorite> = runCatching {

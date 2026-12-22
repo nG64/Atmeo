@@ -1617,12 +1617,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val td = (_today.value as? Load.Ok)?.value
                 val sessions = runCatching { Nutrition.sessions(td?.activities, day, kcal) }.getOrDefault(emptyList())
                 _nutrition.value = runCatching {
-                    Nutrition.build(log, targets, daily, sessions, td?.plan, day, zone = zone)
+                    Nutrition.build(log, targets, daily, sessions, td?.plan, day, weightKg = knownWeight(daily), zone = zone)
                 }.getOrNull()
                 updateHydrationGoal(daily, sessions, td?.plan, day)
                 refreshNutritionWidget()
                 _recentFood.value = Nutrition.recent(log, day)
             }
+            if (weightHistory == null) weightHistory = cached("history")?.first
             // Zuerst den Zwischenspeicher zeigen
             build(cached("food")?.first, cached("food_targets")?.first, cached("daily30")?.first, emptyMap())
             val log = async { runCatching { fetch("food", "food_log_get", JSONObject().put("start_date", day.minusDays(14).toString())
@@ -1666,7 +1667,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.sumOf { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 }
         val temp = _weather.value?.windows?.maxOfOrNull { it.tempMax }
         val factor = RaceFuel.personalFactor(RaceFuel.loadTests(prefs))
-        _hydrationGoal.value = Hydration.goal(Nutrition.weight(daily), done + open, temp, factor)
+        _hydrationGoal.value = Hydration.goal(knownWeight(daily), done + open, temp, factor)
         _hydrationTip.value = Hydration.sessionTip(open, temp, factor)
     }
 
@@ -1711,6 +1712,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onDone(ok)
             if (ok) { nutritionJob?.cancel(); loadNutrition() }
         }
+    }
+
+    /** Ändert die Menge eines eigenen Eintrags in athletedata. */
+    fun updateFood(id: String, f: Nutrition.Favorite, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = runCatching { client.callTool("food_log_update", Nutrition.updateArgs(id, f)) }.isSuccess
+            onDone(ok)
+            if (ok) { nutritionJob?.cancel(); loadNutrition() }
+        }
+    }
+
+    /** Löscht einen eigenen Eintrag in athletedata. */
+    fun deleteFood(id: String, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = runCatching { client.callTool("food_log_delete", JSONObject().put("id", id)) }.isSuccess
+            onDone(ok)
+            if (ok) { nutritionJob?.cancel(); loadNutrition() }
+        }
+    }
+
+    /**
+     * Letztes bekanntes Gewicht: aus den Tageswerten, sonst aus dem Saison-Verlauf (13 Wochen), sonst gemerkt.
+     * Ohne Wiegen in den letzten Tagen fehlten sonst die Eiweiß-, KH- und Fett-Ziele.
+     */
+    private var weightHistory: JSONObject? = null
+    private fun knownWeight(daily: JSONObject?): Double? {
+        val w = Nutrition.weight(daily)
+            ?: (_season.value as? Load.Ok)?.value?.history?.lastOrNull { it.weight != null }?.weight
+            ?: rowsOf(weightHistory).sortedByDescending { it.optString("date") }
+                .firstNotNullOfOrNull { r -> r.optDouble("weight").takeIf { !it.isNaN() && it > 0 && r.optString("weightSource") != "whoop_profile" } }
+        if (w != null) { prefs.edit().putFloat("last_weight_kg", w.toFloat()).apply(); return w }
+        return prefs.getFloat("last_weight_kg", 0f).takeIf { it > 0f }?.toDouble()
     }
 
     private var daily30: JSONObject? = null

@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
@@ -67,6 +70,10 @@ class NutritionUi(
     val favorites: List<Nutrition.Favorite> = emptyList(),
     val onLog: (Nutrition.Favorite, String, Boolean, (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
     val onRemoveFavorite: (Nutrition.Favorite) -> Unit = {},
+    /** Menge eines eigenen Eintrags ändern (ID, neue Werte). */
+    val onUpdate: (String, Nutrition.Favorite, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
+    /** Eigenen Eintrag löschen. */
+    val onDelete: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     /** Blatt sofort öffnen (z. B. aus der Eiweiß-Erinnerung). */
     val openSheet: Boolean = false,
     val onSheetOpened: () -> Unit = {},
@@ -155,6 +162,7 @@ fun NutritionSummaryRow(d: Nutrition.Day?, onOpen: () -> Unit) {
 fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), hour: Int = java.time.LocalTime.now().hour, openExplain: String? = null) {
     val d = ui.day
     var sheet by remember { mutableStateOf(false) }
+    var mealSel by remember { mutableStateOf<Nutrition.Meal?>(null) }
     LaunchedEffect(ui.openSheet) { if (ui.openSheet) { sheet = true; ui.onSheetOpened() } }
     if (d == null) {
         DarkCard {
@@ -210,7 +218,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             }
         }
         DarkCard {
-            if (d.meals.isNotEmpty()) { Meals(d.meals); Spacer(Modifier.height(12.dp)) }
+            if (d.meals.isNotEmpty()) { Meals(d.meals) { mealSel = it }; Spacer(Modifier.height(12.dp)) }
             else Text(t("Noch keine Mahlzeiten eingetragen. Trag sie hier ein, über den WhatsApp-Coach oder eine verbundene Ernährungs-App.",
                 "No meals logged yet. Log them here, via the WhatsApp coach or a connected nutrition app."), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
             AddButton { sheet = true }
@@ -223,6 +231,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
     if (sheet) FoodSheet(ui, today) { sheet = false }
+    mealSel?.let { m -> MealSheet(m, ui) { mealSel = null } }
 }
 
 /** Oben im Tab: was heute noch fehlt, in einer Zeile, darunter die Tipps zu deinem Tag. */
@@ -392,9 +401,9 @@ private fun Macros(d: Nutrition.Day) {
 }
 
 @Composable
-private fun Meals(meals: List<Nutrition.Meal>) {
+private fun Meals(meals: List<Nutrition.Meal>, onMeal: ((Nutrition.Meal) -> Unit)? = null) {
     Column {
-        Caps(t("Mahlzeiten", "Meals"))
+        Caps(t("Mahlzeiten", "Meals"), area = Area.NUTRITION)
         Spacer(Modifier.height(4.dp))
         meals.forEachIndexed { i, m ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Track))
@@ -410,6 +419,12 @@ private fun Meals(meals: List<Nutrition.Meal>) {
                     }
                     Text(m.kcal?.let { "${kcal(it)} kcal" } ?: "", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 8.dp))
+                    // Plus: nochmal essen oder die Menge anpassen
+                    if (onMeal != null && m.kcal != null) Box(Modifier.padding(start = 10.dp).size(30.dp).clip(CircleShape).background(CardBg2)
+                        .clickable { onMeal(m) }.semantics { contentDescription = t("Menge oder nochmal: ${m.description}", "Amount or again: ${m.description}") },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Add, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                    }
                 }
                 if (m.protein != null || m.carbs != null || m.fat != null) Row(Modifier.padding(start = 48.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MacroChip(t("E", "P"), m.protein, ProteinColor)
@@ -530,6 +545,107 @@ fun FoodSheetContent(ui: NutritionUi, today: java.time.LocalDate = java.time.Loc
             Text(t("Die Nährwerte gibst du selbst ein. Gespeichert wird in deinem Ernährungsprotokoll bei athletedata.",
                 "You enter the nutrition values yourself. They are saved to your athletedata food log."), color = TextSecondary, fontSize = 11.sp)
         }
+    }
+}
+
+/** Mahlzeit nochmal eintragen oder die Menge des Eintrags ändern – in Portionen. */
+@Composable
+fun MealSheet(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit) {
+    val bars = androidx.compose.foundation.layout.WindowInsets.systemBars.asPaddingValues()
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.6f)).padding(bars).clickable(onClick = onClose),
+            contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.clickable(enabled = false) {}) { MealSheetContent(m, ui, onClose) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MealSheetContent(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit = {}, startFactor: Double = 1.0) {
+    var factor by remember { mutableStateOf(startFactor) }
+    var meal by remember { mutableStateOf(Nutrition.mealFor(java.time.LocalTime.now())) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val p = Nutrition.portion(m, factor)
+    fun done(ok: Boolean, okText: String) {
+        busy = false
+        status = if (ok) okText else t("Nicht gespeichert. Bitte Verbindung prüfen.", "Not saved. Please check your connection.")
+        if (ok) onClose()
+    }
+    Column(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Caps(t("Wie viel?", "How much?"), area = Area.NUTRITION)
+                Spacer(Modifier.height(4.dp))
+                Text(m.description, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
+        }
+        // Portionen: Stepper in Viertelschritten, darunter Schnellwahl
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            @Composable fun step(label: String, desc: String, enabled: Boolean, onClick: () -> Unit) =
+                Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) CardBg2 else Track.copy(alpha = 0.4f))
+                    .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+                    Text(label, color = if (enabled) TextPrimary else TextSecondary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            step("−", t("Weniger", "Less"), factor > 0.25) { factor = (factor - 0.25).coerceAtLeast(0.25) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${Nutrition.factorLabel(factor)}×", color = TextPrimary, fontSize = 34.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(if (factor == 1.0) t("so wie eingetragen", "as logged") else t("der eingetragenen Menge", "of the logged amount"), color = TextSecondary, fontSize = 12.sp)
+            }
+            step("+", t("Mehr", "More"), factor < 10) { factor = (factor + 0.25).coerceAtMost(10.0) }
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0.5, 1.0, 1.5, 2.0, 3.0).forEach { f -> Chip("${Nutrition.factorLabel(f)}×", factor == f) { factor = f } }
+        }
+        // Was das ergibt
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBg2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${kcal(p.kcal)} kcal", color = TextPrimary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MacroChip(t("E", "P"), p.protein, ProteinColor)
+                MacroChip(t("KH", "C"), p.carbs, RecYellow)
+                MacroChip(t("F", "F"), p.fat, FatColor)
+            }
+        }
+        // Nochmal essen
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("breakfast", "lunch", "dinner", "snack").forEach { mt -> Chip(Nutrition.mealLabel(mt), mt == meal) { meal = mt } }
+            }
+            Text(t("Nochmal eintragen", "Log again") + " · ${kcal(p.kcal)} kcal", color = if (!busy) OnText else TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (!busy) TextPrimary else Track)
+                    .clickable(enabled = !busy) {
+                        busy = true; status = t("Wird eingetragen …", "Logging …")
+                        ui.onLog(p, meal, false) { ok -> done(ok, t("✓ Eingetragen", "✓ Logged")) }
+                    }.padding(12.dp))
+        }
+        // Eigene Einträge: Menge korrigieren oder löschen
+        if (m.id != null) {
+            val changed = factor != 1.0
+            Text(if (changed) t("Diesen Eintrag auf ${Nutrition.factorLabel(factor)}× ändern", "Change this entry to ${Nutrition.factorLabel(factor)}×")
+                else t("Menge dieses Eintrags ändern: erst oben wählen", "Change this entry's amount: pick it above first"),
+                color = if (changed && !busy) TextPrimary else TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(if (changed) CardBg2 else Color.Transparent)
+                    .clickable(enabled = changed && !busy) {
+                        busy = true; status = t("Wird geändert …", "Updating …")
+                        ui.onUpdate(m.id, p) { ok -> done(ok, t("✓ Geändert", "✓ Updated")) }
+                    }.padding(12.dp))
+            Text(if (confirmDelete) t("Wirklich löschen? Nochmal tippen", "Really delete? Tap again") else t("Eintrag löschen", "Delete entry"),
+                color = RecRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) {
+                    if (!confirmDelete) confirmDelete = true
+                    else { busy = true; status = t("Wird gelöscht …", "Deleting …"); ui.onDelete(m.id) { ok -> done(ok, t("✓ Gelöscht", "✓ Deleted")) } }
+                }.padding(8.dp))
+        } else Text(t("Dieser Eintrag kommt aus einer verbundenen App – ändern kannst du ihn dort.", "This entry comes from a connected app – change it there."),
+            color = TextSecondary, fontSize = 11.5.sp)
+        status?.let { Text(it, color = if (it.startsWith("✓")) RecGreen else TextSecondary, fontSize = 13.sp) }
     }
 }
 

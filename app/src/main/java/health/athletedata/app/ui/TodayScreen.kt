@@ -173,6 +173,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 onPlan = { open = "plan:${it.optString("session_id")}" },
                 nutrition = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
                     onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
+        onUpdate = { id, f, cb -> vm.updateFood(id, f, cb) }, onDelete = { id, cb -> vm.deleteFood(id, cb) },
                     openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false }),
                 onNutrition = onNutrition,
                 infection = vm.infection.collectAsState().value,
