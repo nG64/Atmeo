@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.42.0 – Neuer Look
+
+- Großer Titel: Oben steht groß die Begrüßung bzw. der Tab-Name; beim Scrollen schrumpft er zu einer schmalen Leiste mit feiner Trennlinie, ganz oben nach unten ziehen klappt ihn wieder auf
+- Symbole statt Emojis in Karten, Hinweisen und Zeilen (Warnung, Uhr, Rückblicke, Monatsbericht, Wetter, Notizen, Meilensteine); Teilen-Bilder und Benachrichtigungen behalten ihre Emojis
+- Einstellungen als Liste in vier Gruppen (Allgemein, Daten, Training, Mehr) mit Symbol und aktuellem Wert rechts; ein Tipp öffnet die Unterseite, Zurück per Pfeil oder Geste
+- Krafteinheiten: Sätze als Tabelle mit Satz, Wiederholungen und Gewicht, Aufwärmsätze mit „A“ markiert
+- Diagramme antippen: Tippen oder Wischen zeigt Wert und Woche in einer Blase; bei der Schlafdauer stehen Datum, Schlafzeit, Tief- und REM-Schlaf der gewählten Nacht darüber
+- Beim Laden graue Platzhalter in der Form der echten Karten statt „wird geladen …“
+- Einheitliche Schriftgrößen, Rundungen und Knöpfe; Karten mit leichter Tiefe; Zahlen mit gleich breiten Ziffern
+- Beim Öffnen einer Einheit gleitet das Sport-Symbol in die Detailseite
+
 ## 3.41.0 – Mahlzeiten mit Plus
 
 - Ernährung: An jeder Mahlzeit steht ein ＋ – damit trägst du sie nochmal ein, in der Menge, die du wirklich hattest (½× bis 3× oder in Viertel-Schritten); kcal, Eiweiß, Kohlenhydrate und Fett rechnen sofort mit, im Protokoll steht dann z. B. „1½× Donauwelle“
