@@ -102,6 +102,21 @@ object SwimWave {
         return Session(rows, reps, pool, yards)
     }
 
+    /** Gleiche Serien hintereinander zusammengefasst: „8 × 100 m“ Kraul, Ø Pace und Ø Pause. */
+    data class SetRow(val count: Int, val meters: Int, val stroke: String, val per100: Double?, val rest: Double?)
+
+    fun sets(s: Session?): List<SetRow> {
+        val out = mutableListOf<MutableList<Rep>>()
+        s?.reps?.forEach { r ->
+            val last = out.lastOrNull()?.last()
+            if (last != null && last.meters == r.meters && last.stroke == r.stroke) out.last() += r else out += mutableListOf(r)
+        }
+        return out.map { g ->
+            SetRow(g.size, g[0].meters, g[0].stroke, g.mapNotNull { it.per100 }.takeIf { it.isNotEmpty() }?.average(),
+                (if (g.size > 1) g.dropLast(1) else g).mapNotNull { it.restAfter }.takeIf { it.isNotEmpty() }?.average())
+        }
+    }
+
     fun name(stroke: String) = when (stroke) {
         "freestyle" -> t("Kraul", "Free"); "breaststroke" -> t("Brust", "Breast"); "backstroke" -> t("Rücken", "Back")
         "butterfly" -> t("Delfin", "Fly"); "im", "mixed" -> t("Lagen", "IM"); "drill" -> t("Technik", "Drill")

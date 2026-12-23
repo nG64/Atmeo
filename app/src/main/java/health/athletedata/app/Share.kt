@@ -48,6 +48,17 @@ data class ActivityShare(
     val hrBounds: List<Double>? = null,
     /** Schwimmen im Becken: Bahnen für die Wellen-Grafik. */
     val swim: SwimWave.Trace? = null,
+    /** Name der Sportart und Datum für den Kopf der Bericht-Karte („Laufen“, „Sa, 28. Nov“). */
+    val sportName: String = "",
+    val dateLine: String = "",
+    /** Meter, die am Anfang der Strecke abgeschnitten sind (für die Kilometer-Marken). */
+    val routeFromM: Double = 0.0,
+    /** Verlauf der Einheit für die Diagramme der Bericht-Karte. */
+    val trace: RideStream.Data? = null,
+    /** Wiederholungen aus den Runden der Uhr. */
+    val reps: LapReps.Result? = null,
+    /** Serien beim Schwimmen: „8 × 100 m Kraul“, Pace je 100, Pause danach (Sekunden). */
+    val sets: List<SwimWave.SetRow> = emptyList(),
 )
 
 /** Stil der Wochen-Zusammenfassung. */
@@ -571,7 +582,7 @@ object Share {
     // ---------- Jahr ----------
 
     /** Highlight-Distanz: Schwimmen in Metern. */
-    private fun hlDist(w: WeekShare) = w.highlightKm?.let { if (w.highlightSport == "swim") Units.meters(it) else "${f1(it)} km" } ?: ""
+    internal fun hlDist(w: WeekShare) = w.highlightKm?.let { if (w.highlightSport == "swim") Units.meters(it) else "${f1(it)} km" } ?: ""
 
     private fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
 

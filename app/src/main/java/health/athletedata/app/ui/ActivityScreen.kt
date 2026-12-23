@@ -284,6 +284,8 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
     return health.athletedata.app.ActivityShare(
         sport = key,
         kicker = listOf(st.name, prettyDate(a.str("date"))).joinToString(" · ").uppercase(),
+        sportName = st.name, dateLine = prettyDate(a.str("date")),
+        sets = if (key == "swim") health.athletedata.app.SwimWave.sets(health.athletedata.app.SwimWave.session(a)) else emptyList(),
         title = a.str("name") ?: st.name, big = big, unit = unit, stats = stats.take(6),
         hrZones = hr, powerZones = pw, feel = feel,
         swim = if (key == "swim") health.athletedata.app.SwimWave.parse(a) else null,
