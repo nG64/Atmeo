@@ -137,10 +137,25 @@ object RideStream {
 
     /** Strecke bzw. Zeit an einer Stelle (Anteil 0..1), für die Wert-Blase. */
     fun where(d: Data, frac: Float): String {
-        val target = d.start + frac * d.duration
-        val i = d.t.indices.minByOrNull { abs(d.t[it] - target) } ?: return ""
+        val i = index(d, frac)
+        val time = hm(d.t[i] - d.start)
         val km = (i downTo 0).firstNotNullOfOrNull { d.km[it] }
-        return if (km != null && (d.km.lastOrNull { it != null } ?: 0.0) >= 1) "${km.fmt1()} km" else hm((d.t[i] - d.start))
+        return if (km != null && (d.km.lastOrNull { it != null } ?: 0.0) >= 1) "${km.fmt1()} km · $time" else time
+    }
+
+    /** Messpunkt, der am nächsten an der Stelle (Anteil der Dauer, 0..1) liegt. */
+    fun index(d: Data, frac: Float): Int {
+        val target = d.start + frac.coerceIn(0f, 1f) * d.duration
+        var lo = 0; var hi = d.t.size - 1
+        while (lo < hi) { val mid = (lo + hi) / 2; if (d.t[mid] < target) lo = mid + 1 else hi = mid }
+        return if (lo > 0 && abs(d.t[lo - 1] - target) <= abs(d.t[lo] - target)) lo - 1 else lo
+    }
+
+    /** Echter Messwert an der Stelle (nicht gemittelt); fehlt er dort, der nächste innerhalb von 3 Punkten. */
+    fun at(d: Data, ch: List<Double?>, frac: Float): Double? {
+        val i = index(d, frac)
+        for (k in 0..3) { ch.getOrNull(i - k)?.let { return it }; ch.getOrNull(i + k)?.let { return it } }
+        return null
     }
 
     /** Höchster Messwert eines Kanals. */

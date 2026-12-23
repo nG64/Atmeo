@@ -2,8 +2,8 @@ package health.athletedata.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import health.athletedata.app.RideStream
 import health.athletedata.app.t
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -59,18 +62,55 @@ val PowerColor: Color get() = Color(0xFFA78BFA)
 val CadenceColor: Color get() = Color(0xFF38BDF8)
 
 /**
- * Antippen oder seitlich darüberfahren: meldet die Stelle als Anteil der Breite (0..1).
- * Antippen, während etwas gewählt ist, hebt die Auswahl auf. Senkrechtes Wischen bleibt Scrollen.
+ * Mit dem Finger durch ein Diagramm fahren: meldet die Stelle als Anteil der Breite rechts von [leftInset] (0..1).
+ * - Seitlich wischen fährt sofort los; senkrecht wischen bleibt Scrollen.
+ * - Finger kurz halten fährt auch los, dann darf der Finger in jede Richtung wandern, ohne dass die Seite scrollt.
+ * - Antippen wählt die Stelle; Antippen, während etwas gewählt ist, hebt die Auswahl auf.
+ * Nach dem Loslassen bleibt die Stelle stehen, damit man die Werte in Ruhe lesen kann.
  */
-fun Modifier.scrub(selected: Boolean, onSelect: (Float?) -> Unit): Modifier = this
-    .pointerInput(selected) {
-        detectTapGestures { o -> onSelect(if (selected) null else (o.x / size.width).coerceIn(0f, 1f)) }
-    }
-    .pointerInput(Unit) {
-        detectHorizontalDragGestures(onDragStart = { onSelect((it.x / size.width).coerceIn(0f, 1f)) }) { c, _ ->
-            c.consume(); onSelect((c.position.x / size.width).coerceIn(0f, 1f))
+fun Modifier.scrub(selected: Boolean, leftInset: Dp = 0.dp, onSelect: (Float?) -> Unit): Modifier = composed {
+    val isSel by rememberUpdatedState(selected)
+    val cb by rememberUpdatedState(onSelect)
+    val haptic = LocalHapticFeedback.current
+    pointerInput(leftInset) {
+        val inset = leftInset.toPx()
+        fun frac(x: Float) = ((x - inset) / (size.width - inset).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var mode = 0 // 0 offen, 1 Tippen, 2 Fahren, 3 Scrollen/abgebrochen
+            var last = down.position
+            val waited = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (mode == 0) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                    if (c == null) { mode = 3; continue }
+                    last = c.position
+                    val dx = c.position.x - down.position.x; val dy = c.position.y - down.position.y
+                    when {
+                        !c.pressed -> mode = 1
+                        c.isConsumed -> mode = 3
+                        abs(dx) > slop && abs(dx) > abs(dy) -> { mode = 2; c.consume() }
+                        abs(dy) > slop -> mode = 3
+                    }
+                }
+            }
+            if (waited == null && mode == 0) { mode = 2; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+            else if (mode == 2 || mode == 1 && !isSel) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            when (mode) {
+                1 -> cb(if (isSel) null else frac(down.position.x))
+                2 -> {
+                    cb(frac(last.x))
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        c.consume()
+                        if (!c.pressed) break
+                        cb(frac(c.position.x))
+                    }
+                }
+            }
         }
     }
+}
 
 private fun niceFloor(v: Double, step: Double) = floor(v / step) * step
 private fun niceCeil(v: Double, step: Double) = ceil(v / step) * step
@@ -80,17 +120,13 @@ private fun niceCeil(v: Double, step: Double) = ceil(v / step) * step
 fun ZoneBars(blocks: List<RideStream.Block>, durationSec: Int, ftp: Double, height: Dp = 92.dp) {
     if (blocks.isEmpty()) return
     var sel by remember(blocks) { mutableStateOf<Float?>(null) }
-    val haptic = LocalHapticFeedback.current
     val measurer = rememberTextMeasurer()
     val tip = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     val tipBg = TextPrimary
     val colors = PowerZoneColors
     val maxW = blocks.maxOf { it.watts }.coerceAtLeast(1.0)
     val desc = t("Leistung nach Zonen über die Einheit, FTP ${ftp.toInt()} W", "Power by zone over the session, FTP ${ftp.toInt()} W")
-    Canvas(Modifier.fillMaxWidth().height(height).semantics { contentDescription = desc }.scrub(sel != null) { f ->
-        if (f != null && sel == null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        sel = f
-    }) {
+    Canvas(Modifier.fillMaxWidth().height(height).semantics { contentDescription = desc }.scrub(sel != null) { sel = it }) {
         val w = size.width; val h = size.height
         val top = 26.dp.toPx()
         val gap = 2.dp.toPx()
@@ -129,11 +165,17 @@ fun StreamChart(
     format: (Double) -> String = { it.toInt().toString() },
     height: Dp = 170.dp,
     desc: String = "",
+    /** Gemeinsame Stelle (Anteil der Dauer) für mehrere Diagramme; ohne [onSelect] merkt sich das Diagramm sie selbst. */
+    selected: Float? = null,
+    onSelect: ((Float?) -> Unit)? = null,
+    /** Echter Messwert an einer Stelle; ohne: der gezeichnete Wert. */
+    exact: ((Float) -> Double?)? = null,
 ) {
     val vals = values.filterNotNull()
     if (vals.size < 2) return
-    var sel by remember(values) { mutableStateOf<Float?>(null) }
-    val haptic = LocalHapticFeedback.current
+    var local by remember(values) { mutableStateOf<Float?>(null) }
+    val sel = if (onSelect != null) selected else local
+    val setSel: (Float?) -> Unit = onSelect ?: { local = it }
     val measurer = rememberTextMeasurer()
     val axis = TextStyle(color = TextSecondary, fontSize = TextSize.Label, fontFeatureSettings = "tnum")
     val tip = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
@@ -144,10 +186,8 @@ fun StreamChart(
     val lo = if (fromZero) 0.0 else niceFloor(loRaw - step * 0.2, step)
     val hi = niceCeil(hiRaw + step * 0.1, step).coerceAtLeast(lo + step)
     val altVals = alt?.filterNotNull()?.takeIf { it.size >= 2 }
-    Canvas(Modifier.fillMaxWidth().height(height).semantics { if (desc.isNotBlank()) contentDescription = desc }.scrub(sel != null) { f ->
-        if (f != null && sel == null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        sel = f
-    }) {
+    Canvas(Modifier.fillMaxWidth().height(height).semantics { if (desc.isNotBlank()) contentDescription = desc }
+        .scrub(sel != null, leftInset = 34.dp, onSelect = setSel)) {
         val w = size.width; val h = size.height
         val left = 34.dp.toPx(); val top = 26.dp.toPx(); val bottom = 20.dp.toPx()
         val pw = w - left; val ph = h - top - bottom
@@ -207,14 +247,15 @@ fun StreamChart(
         }
         // Auswahl
         sel?.let { f ->
-            val pf = ((f * w - left) / pw).coerceIn(0f, 0.9999f)
+            val pf = f.coerceIn(0f, 0.9999f)
             val i = (pf * n).toInt()
-            val v = values.getOrNull(i) ?: values.indices.filter { values[it] != null }.minByOrNull { kotlin.math.abs(it - i) }?.let { values[it] } ?: return@let
+            val v = exact?.invoke(pf) ?: values.getOrNull(i)
+                ?: values.indices.filter { values[it] != null }.minByOrNull { kotlin.math.abs(it - i) }?.let { values[it] } ?: return@let
             val px = left + pw * pf
             drawLine(TextSecondary.copy(alpha = 0.6f), Offset(px, top), Offset(px, top + ph), strokeWidth = 1.dp.toPx())
             drawCircle(bg, 6.dp.toPx(), Offset(px, y(v)))
             drawCircle(color, 4.dp.toPx(), Offset(px, y(v)))
-            chartTip(measurer.measure("${format(v)} $unit · ${where(pf)}", tip), px, y(v), tipBg)
+            chartTip(measurer.measure("${format(v)} $unit · ${where(pf)}", tip), px, y(v), tipBg, minLeft = left)
         }
     }
 }
@@ -252,7 +293,6 @@ fun StreamCard(title: String, area: Area? = Area.TRAINING, footer: List<Pair<Str
 fun PowerCurveCard(curve: List<Pair<Int, Double>>, ftp: Double?) {
     if (curve.size < 2) return
     var sel by remember(curve) { mutableStateOf<Float?>(null) }
-    val haptic = LocalHapticFeedback.current
     val measurer = rememberTextMeasurer()
     val axis = TextStyle(color = TextSecondary, fontSize = TextSize.Label, fontFeatureSettings = "tnum")
     val tip = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
@@ -265,10 +305,7 @@ fun PowerCurveCard(curve: List<Pair<Int, Double>>, ftp: Double?) {
     DarkCard {
         Caps(t("Leistungskurve", "Power curve"), area = Area.TRAINING, info = Info.BEST_POWER)
         Spacer(Modifier.height(10.dp))
-        Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = desc }.scrub(sel != null) { f ->
-            if (f != null && sel == null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            sel = f
-        }) {
+        Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = desc }.scrub(sel != null) { sel = it }) {
             val w = size.width; val h = size.height
             val left = 34.dp.toPx(); val top = 26.dp.toPx(); val bottom = 20.dp.toPx(); val right = 8.dp.toPx()
             val pw = w - left - right; val ph = h - top - bottom
@@ -346,7 +383,11 @@ fun StreamPlaceholder() {
 @Composable
 fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, curve: List<Pair<Int, Double>>) {
     val d = ride.stream
+    // Linie ruhig (240 Abschnitte), beim Durchfahren zeigen Punkt und Blase den echten Messwert an der Stelle
     val n = 240
+    // Eine Stelle für alle Verläufe: fährst du in Leistung durch, zeigen Puls, Trittfrequenz und Tempo denselben Moment
+    var sel by remember(d) { mutableStateOf<Float?>(null) }
+    val pick: (Float?) -> Unit = { sel = it }
     val marks = remember(d) { d?.let { RideStream.marks(it) }.orEmpty() }
     val alt = remember(d) { d?.takeIf { it.has(it.alt) }?.let { RideStream.buckets(it, it.alt, n) } }
     val where: (Float) -> String = { f -> d?.let { RideStream.where(it, f) } ?: "" }
@@ -358,7 +399,8 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
         val footer = listOfNotNull(w(a.num("avgPower"))?.let { t("Durchschn.", "Average") to it },
             w(a.num("maxPower") ?: RideStream.peak(d.watts))?.let { t("Max.", "Max") to it }, w(a.num("normalizedPower"))?.let { "NP" to it })
         StreamCard(t("Leistung", "Power"), footer = footer) {
-            StreamChart(watts, PowerColor, "W", marks, where, avg = a.num("avgPower"), alt = alt,
+            StreamChart(watts, PowerColor, "W", marks, where, avg = a.num("avgPower"), alt = alt, selected = sel, onSelect = pick,
+                exact = { RideStream.at(d, d.watts, it) },
                 desc = t("Leistungsverlauf", "Power over time") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }
@@ -368,7 +410,8 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
         val footer = listOfNotNull(a.num("avgHr")?.let { t("Durchschn.", "Average") to "${it.fmt()} bpm" },
             (a.num("maxHr") ?: RideStream.peak(d.hr))?.let { t("Max.", "Max") to "${it.fmt()} bpm" })
         StreamCard(t("Puls", "Heart rate"), footer = footer) {
-            StreamChart(hr, RecRed, "bpm", marks, where, avg = a.num("avgHr"), alt = alt, fromZero = false,
+            StreamChart(hr, RecRed, "bpm", marks, where, avg = a.num("avgHr"), alt = alt, fromZero = false, selected = sel, onSelect = pick,
+                exact = { RideStream.at(d, d.hr, it) },
                 desc = t("Pulsverlauf", "Heart rate over time") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }
@@ -377,7 +420,8 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
         val avgCad = a.num("avgCadence") ?: d.cad.filterNotNull().filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()
         val footer = listOfNotNull(avgCad?.let { t("Durchschn.", "Average") to "${it.fmt()} rpm" })
         StreamCard(t("Trittfrequenz", "Cadence"), footer = footer) {
-            StreamChart(cad, CadenceColor, "rpm", marks, where, avg = avgCad, alt = alt,
+            StreamChart(cad, CadenceColor, "rpm", marks, where, avg = avgCad, alt = alt, selected = sel, onSelect = pick,
+                exact = { RideStream.at(d, d.cad, it) },
                 desc = t("Trittfrequenz", "Cadence") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }
@@ -387,7 +431,8 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
         val footer = listOfNotNull(avgV?.let { t("Durchschn.", "Average") to "${it.fmt(1)} km/h" },
             RideStream.peak(d.speed)?.let { t("Max.", "Max") to "${it.fmt(1)} km/h" })
         StreamCard(t("Geschwindigkeit", "Speed"), footer = footer) {
-            StreamChart(speed, LoadBlue, "km/h", marks, where, avg = avgV, alt = alt, format = { it.fmt(1) },
+            StreamChart(speed, LoadBlue, "km/h", marks, where, avg = avgV, alt = alt, format = { it.fmt(1) }, selected = sel, onSelect = pick,
+                exact = { RideStream.at(d, d.speed, it) },
                 desc = t("Geschwindigkeit", "Speed") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }

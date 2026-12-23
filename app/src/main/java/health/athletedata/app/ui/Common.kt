@@ -1079,10 +1079,12 @@ fun Modifier.chartTouch(n: Int, selected: Int?, onSelect: (Int?) -> Unit): Modif
 /** Wert-Blase über einem Punkt: dunkle Pille mit Text, bleibt innerhalb des Diagramms. */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.chartTip(
     layout: androidx.compose.ui.text.TextLayoutResult, x: Float, y: Float, bg: Color,
+    /** Linker Rand, den die Blase nicht überdecken soll (z. B. die Achsenbeschriftung). */
+    minLeft: Float = 0f,
 ) {
     val padX = 8.dp.toPx(); val padY = 4.dp.toPx()
     val w = layout.size.width + 2 * padX; val h = layout.size.height + 2 * padY
-    val left = (x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
+    val left = (x - w / 2).coerceIn(minLeft.coerceAtMost((size.width - w).coerceAtLeast(0f)), (size.width - w).coerceAtLeast(0f))
     val top = (y - h - 10.dp.toPx()).let { if (it < 0f) y + 10.dp.toPx() else it }
     drawRoundRect(bg, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
     drawText(layout, topLeft = androidx.compose.ui.geometry.Offset(left + padX, top + padY))
