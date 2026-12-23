@@ -68,6 +68,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
         navSport == "year" -> YearRecapScreen(vm) { openSport = null }
         navSport == "month" -> { DetailBack { openSport = null }; MonthRecapScreen(vm, health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())) { openSport = null } }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
+        navSport == "all" -> AllSessionsScreen(vm, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) })
@@ -78,7 +79,8 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
-                    yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value) { openSport = it }
+                    yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value,
+                    onAll = { openSport = "all" }) { openSport = it }
             }
         }
     }
@@ -92,12 +94,15 @@ fun TrainingContent(
     onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
     yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
     onMonthStory: (() -> Unit)? = null,
+    onAll: (() -> Unit)? = null,
     onSport: (String) -> Unit = {},
 ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Eingang zur Liste aller Einheiten ganz oben, damit man alte Trainings schnell findet
+                onAll?.let { AllSessionsRow(it) }
                 onYear?.let {
                     val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, icon = Sym.Sparkle)

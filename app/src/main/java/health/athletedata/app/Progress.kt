@@ -71,14 +71,19 @@ object Progress {
     }
 
     /** Einheiten aus analyze_pattern(view = sessions). */
-    data class Session(val date: String, val name: String, val km: Double?, val minutes: Double?)
+    data class Session(val date: String, val name: String, val km: Double?, val minutes: Double?,
+        /** run, ride, swim, strength, walk … (fehlt bei gefilterten Abfragen nicht, aber bei alten Daten im Speicher). */
+        val sport: String? = null,
+        /** Teil eines Mehrkampfs, z. B. „Duathlon leg 1 of 2“. */
+        val leg: String? = null)
 
     fun sessions(json: JSONObject?): List<Session> {
         val arr = json?.optJSONArray("sessions") ?: return emptyList()
         return arr.objects().map { o ->
             val dur = o.optString("duration").split(":").mapNotNull { it.toIntOrNull() }
             val min = when (dur.size) { 3 -> dur[0] * 60 + dur[1] + dur[2] / 60.0; 2 -> dur[0] + dur[1] / 60.0; else -> null }
-            Session(o.optString("date"), o.optString("name"), km(o.optString("distance")), min)
+            Session(o.optString("date"), o.optString("name"), km(o.optString("distance")), min,
+                o.optString("sport").takeIf { it.isNotBlank() }, o.optString("multisport_leg").takeIf { it.isNotBlank() })
         }.sortedByDescending { it.date }
     }
 

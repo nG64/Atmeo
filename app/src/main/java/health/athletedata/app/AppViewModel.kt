@@ -161,6 +161,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _sleep.value = Load.Idle
         _training.value = Load.Idle
         _tools.value = Load.Idle
+        _allSessions.value = AllSessions.State()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -552,6 +553,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             })
         }
     }
+    // ---------- Alle Einheiten ----------
+
+    private val _allSessions = MutableStateFlow(AllSessions.State())
+    val allSessions: StateFlow<AllSessions.State> = _allSessions
+
+    /**
+     * Ohne [more]: die letzten 3 Monate (neu, wenn älter als 2 Minuten); ältere Abschnitte bleiben stehen.
+     * Mit [more]: die 3 Monate vor dem ältesten geladenen Abschnitt dazu.
+     */
+    fun loadAllSessions(more: Boolean = false) {
+        val cur = _allSessions.value
+        if (cur.loading || more && (cur.oldest == null || cur.done)) return
+        if (!more && cur.error == null && cur.oldest != null && System.currentTimeMillis() - cur.loadedAt < 120_000) return
+        val (start, end) = AllSessions.chunk(if (more) cur.oldest!!.minusDays(1) else java.time.LocalDate.now())
+        _allSessions.value = cur.copy(loading = true, error = null)
+        viewModelScope.launch {
+            val recentKey = "all_sessions_recent"
+            if (!more && cur.list.isEmpty()) cached(recentKey)?.let { (c, _) ->
+                _allSessions.value = _allSessions.value.copy(list = Progress.sessions(c), oldest = start)
+            }
+            val args = JSONObject().put("view", "sessions").put("start", start.toString()).put("end", end.toString())
+            runCatching { if (more) client.callTool("analyze_pattern", args) else fetch(recentKey, "analyze_pattern", args) }.fold({ res ->
+                val got = Progress.sessions(res)
+                val now = _allSessions.value
+                _allSessions.value = now.copy(
+                    list = AllSessions.merge(if (more) now.list else cur.list, got, start, end),
+                    oldest = minOf(now.oldest ?: start, start),
+                    loading = false,
+                    emptyRuns = if (!more) now.emptyRuns else if (got.isEmpty()) now.emptyRuns + 1 else 0,
+                    loadedAt = if (more) now.loadedAt else System.currentTimeMillis(),
+                )
+            }, { e -> _allSessions.value = _allSessions.value.copy(loading = false, error = errMsg(e)) })
+        }
+    }
+
     private val _curves = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val curves: StateFlow<Load<JSONObject>> = _curves
     private val _strength = MutableStateFlow<Load<JSONObject>>(Load.Idle)
