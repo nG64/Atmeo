@@ -76,10 +76,11 @@ object MapTiles {
 
     // ---------- Laden ----------
 
-    private const val URL = "https://tile.openstreetmap.org"
+    /** Adresse der Kachel-Server; nur Tests setzen hier etwas anderes. */
+    internal var base = "https://tile.openstreetmap.org"
     /** Name der App und Projektseite, damit die Betreiber uns erreichen; nichts über die Person oder das Gerät. */
     internal fun userAgent(version: String) = "atmeo/$version (Android app; +https://github.com/nG64/Atmeo)"
-    internal fun url(t: Tile): String { val n = 1 shl t.z; return "$URL/${t.z}/${((t.x % n) + n) % n}/${t.y}.png" }
+    internal fun url(t: Tile): String { val n = 1 shl t.z; return "$base/${t.z}/${((t.x % n) + n) % n}/${t.y}.png" }
 
     @Volatile private var client: OkHttpClient? = null
     private val memory = object : LinkedHashMap<Tile, Bitmap>(64, 0.75f, true) {
