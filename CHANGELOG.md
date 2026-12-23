@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.44.0 – Alle Einheiten
+
+- Neue Seite „Alle Einheiten“ (ganz oben in Fortschritt → Übersicht): jedes Training aller Sportarten in einer Liste, nach Monaten gruppiert, mit Anzahl und Gesamtzeit je Monat
+- Filter nach Sportart (Rad, Laufen, Schwimmen, Kraft, Sonstige) und Suche im Namen, z. B. „Schwelle“ oder „Laufen“
+- „Ältere laden“ holt jeweils drei weitere Monate, so weit zurück, wie Daten da sind
+- Teile eines Duathlons oder Triathlons sind markiert (z. B. „Duathlon 1/2“); ausgeblendete Einheiten bleiben ausgeblendet
+- Antippen öffnet die Einheit; Radfahrten zeigen auch dort Zonen-Balken und alle Diagramme (vorher nur bei Einheiten von heute)
+
 ## 3.43.0 – Rad-Einheiten neu
 
 - Zonen-Balken im Kopf: Die Fahrt über die Zeit, jeder Abschnitt in der Farbe seiner Leistungszone (nach deiner FTP); antippen zeigt Zone, Leistung und Dauer. Darunter Dauer, Distanz, Ø Leistung und Belastung
