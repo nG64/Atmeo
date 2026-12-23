@@ -2,6 +2,29 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.46.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Neue Teilen-Karten",
+   "changes": [
+    "Teilen-Karten neu gestaltet: ruhig und übersichtlich wie ein Trainingsbericht, in „Hell“ und „Dunkel“, mit einer gedeckten Farbe je Sportart. Sie ersetzen die bunten Karten für Einheit, Woche, Jahr, Rennergebnis und Countdown",
+    "Einheiten zeigen Strecke mit Kilometer-Marken, Zonen und die Verläufe von Leistung, Pace, Puls und Höhe übereinander; dazu je nach Sport Kilometer-Zeiten, Intervalle (z. B. 6 × 400 m), Schwimm-Serien oder Kraftübungen",
+    "Karte hinter der Strecke: Im Teilen-Studio „Karte im Hintergrund“ einschalten. Das Kartenbild kommt von OpenStreetMap; der Schalter ist standardmäßig aus, Start und Ziel bleiben gekürzt",
+    "Feed und Quadrat werden ganz ausgefüllt, statt die Story-Karte mit Rand zu verkleinern",
+    "Das Teilen-Studio merkt sich „Hell“ oder „Dunkel“, und ein eigener Titel bleibt stehen, wenn du die Strecke umstellst",
+    "Englisch: Weitere deutsche Texte bei der Bewertung einer Einheit, im Schlaf-Tab und in den Einstellungen übersetzt"
+   ],
+   "title_en": "New share cards",
+   "changes_en": [
+    "Redesigned share cards: calm and clear like a training report, in “Light” and “Dark”, with one muted colour per sport. They replace the colourful cards for session, week, year, race result and countdown",
+    "Sessions show the route with kilometre markers, zones and stacked charts for power, pace, heart rate and elevation, plus kilometre splits, intervals (e.g. 6 × 400 m), swim sets or strength exercises depending on the sport",
+    "Map behind the route: switch on “Map in the background” in the share studio. The map image comes from OpenStreetMap; the switch is off by default, start and finish stay trimmed",
+    "Feed and square formats are filled completely instead of shrinking the story card with a border",
+    "The share studio remembers “Light” or “Dark”, and your own title stays when you change the route settings",
+    "English: translated more German texts in session rating, the Sleep tab and Settings"
+   ]
+  },
+  {
    "version": "3.45.0",
    "name": "atmeo",
    "commit": null,
