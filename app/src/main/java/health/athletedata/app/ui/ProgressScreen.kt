@@ -196,7 +196,7 @@ fun StrengthContent(list: List<Progress.Exercise>) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${e.points.size}× · zuletzt ${prettyDate(last.date.toString())} · " +
+                        Text("${e.points.size}× · ${t("zuletzt", "last")} ${prettyDate(last.date.toString())} · " +
                             (last.bestWeight?.takeIf { it > 0 }?.let { "${it.fmt(if (it % 1 == 0.0) 0 else 1)} kg × ${last.bestReps}" } ?: t("${last.bestReps} Wdh.", "${last.bestReps} reps")),
                             color = TextSecondary, fontSize = TextSize.Caption)
                     }
@@ -437,7 +437,7 @@ fun RoutesContent(routes: List<Progress.Route>) {
                     Column(Modifier.weight(1f)) {
                         Text(r.name.replace("/Offroad-Radfahren", "").replace("-Radfahren", " Rad"), color = TextPrimary, fontSize = TextSize.Body,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("~${kmText(r.km)} · ${r.rides.size}× · seit ${prettyDate(first.date.toString())}", color = TextSecondary, fontSize = TextSize.Caption)
+                        Text("~${kmText(r.km)} · ${r.rides.size}× · ${t("seit", "since")} ${prettyDate(first.date.toString())}", color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("${last.speedKmh.fmt(1)} km/h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
