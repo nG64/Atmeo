@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,9 +127,20 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
         LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
             val act = it.optJSONObject("activity")
             val aid = act?.str("sourceActivityId")
-            LaunchedEffect(it) { if (aid != null) vm.loadSameRoute(aid, act) }
+            val isRide = health.athletedata.app.WeekShareBuilder.sportKey(act?.str("sportType")) == "ride"
+            LaunchedEffect(it) {
+                if (aid != null) vm.loadSameRoute(aid, act)
+                // Rad: Verlauf für Zonen-Balken und Diagramme wie bei Einheiten von heute
+                if (isRide && aid != null) { vm.loadPerf(); vm.loadIntervalStream(aid, act.str("source"), act.num("elapsedSec")) }
+            }
             val same by vm.sameRoute.collectAsState()
-            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }) { rpe, feel ->
+            val streams by vm.intervalStreams.collectAsState()
+            val perf by vm.perf.collectAsState()
+            val ride = remember(it, aid?.let { k -> streams[k] }, aid?.let { k -> streams.containsKey(k) }, perf) {
+                if (!isRide) null else RideUi(aid?.let { k -> health.athletedata.app.RideStream.parse(streams[k]) }, aid != null && !streams.containsKey(aid),
+                    it.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp())
+            }
+            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, ride = ride) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }
