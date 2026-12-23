@@ -2,6 +2,31 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.45.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Aus einem Guss",
+   "changes": [
+    "Lauf- und Schwimmeinheiten sind jetzt so ausführlich wie die Radseite: Balken über die ganze Einheit, Diagramme zum Durchfahren mit dem Finger, Kilometer-Zeiten beim Laufen, Serien mit Zeit, Pace und Pause beim Schwimmen",
+    "Zwei Einheiten vergleichen: In einer Einheit auf „Vergleichen“ tippen, eine zweite aussuchen und Werte, Zeitabstand und Diagramme übereinander sehen, mit einem Satz dazu, was sich verändert hat",
+    "„Heute“ anpassen: Karten am Griff verschieben oder ausschalten, über den Knopf unten auf „Heute“ oder in den Einstellungen",
+    "Tablet und Querformat: Karten in zwei Spalten, Navigation am linken Rand",
+    "„Heute“ ist kürzer: Die Erholungswerte stehen in einer Karte statt doppelt, Umschalter sehen auf allen Seiten gleich aus",
+    "Helles Design: Die Zahlen in den Kugeln sind weiß und damit auch über dem leeren Teil gut lesbar",
+    "Englisch: Distanzen mit Punkt statt Komma, der Demo-Modus zeigt englische Namen für Einheiten, Übungen und Mahlzeiten"
+   ],
+   "title_en": "All of a piece",
+   "changes_en": [
+    "Runs and swims are now as detailed as the ride page: bars across the whole session, charts you can scrub with a finger, kilometre splits for runs, sets with time, pace and rest for swims",
+    "Compare two sessions: tap “Compare” in a session, pick a second one and see values, time gap and charts overlaid, with a sentence on what has changed",
+    "Customise Today: move cards by the handle or switch them off, via the button at the bottom of Today or in Settings",
+    "Tablet and landscape: cards in two columns, navigation on the left",
+    "Today is shorter: recovery values sit in one card instead of twice, and switches look the same on every page",
+    "Light design: the numbers in the orbs are white and stay readable above the empty part",
+    "English: distances use a point instead of a comma, and demo mode shows English names for sessions, exercises and meals"
+   ]
+  },
+  {
    "version": "3.44.0",
    "name": "atmeo",
    "commit": null,
