@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.43.0 – Rad-Einheiten neu
+
+- Zonen-Balken im Kopf: Die Fahrt über die Zeit, jeder Abschnitt in der Farbe seiner Leistungszone (nach deiner FTP); antippen zeigt Zone, Leistung und Dauer. Darunter Dauer, Distanz, Ø Leistung und Belastung
+- Eigene Diagramme für Leistung, Puls, Trittfrequenz und Geschwindigkeit mit gestricheltem Durchschnitt, blassem Höhenprofil im Hintergrund und Kilometern auf der Achse (indoor: Zeit); darunter Durchschnitt, Max. und NP
+- Leistungskurve der Einheit: beste Leistung je Dauer von 5 s bis 1 h mit FTP-Linie und Kacheln für 5 s, 1, 5, 10, 20 min und 1 h (ersetzt „Beste Leistung“)
+- Mit dem Finger durchfahren: seitlich wischen oder kurz halten und frei bewegen, ohne dass die Seite scrollt; die Blase zeigt den echten Messwert mit Kilometer und Fahrzeit, alle Diagramme zeigen dieselbe Stelle
+- Kennzahlen zeigen beim Rad nur noch, was oben nicht schon steht (z. B. IF, Höhenmeter, Kalorien)
+- Während die Messreihen laden, stehen Platzhalter da; Läufe und Schwimmen bleiben wie bisher
+
 ## 3.42.0 – Neuer Look
 
 - Großer Titel: Oben steht groß die Begrüßung bzw. der Tab-Name; beim Scrollen schrumpft er zu einer schmalen Leiste mit feiner Trennlinie, ganz oben nach unten ziehen klappt ihn wieder auf
