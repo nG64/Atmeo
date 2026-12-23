@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.44.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Alle Einheiten",
+   "changes": [
+    "Neue Seite „Alle Einheiten“ in Fortschritt → Übersicht: jedes Training nach Monaten",
+    "Filter nach Sportart und Suche im Namen",
+    "Ältere Monate nachladen, so weit Daten da sind",
+    "Duathlon- und Triathlon-Teile markiert",
+    "Radfahrten aus der Liste zeigen jetzt auch Zonen-Balken und Diagramme"
+   ],
+   "title_en": "All sessions",
+   "changes_en": [
+    "New “All sessions” page in Progress → Overview: every workout by month",
+    "Filter by sport and search by name",
+    "Load older months as far back as your data goes",
+    "Duathlon and triathlon legs marked",
+    "Rides opened from the list now show zone bars and charts too"
+   ]
+  },
+  {
    "version": "3.43.0",
    "name": "atmeo",
    "commit": null,
