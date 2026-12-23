@@ -378,7 +378,7 @@ fun raceResultShareContent(e: Analysis.RaceResult, event: String, year: Int): Sh
         e.placement.map { (k, v) -> Analysis.placementLabel(k) to "$v." }
     return ShareContent(
         key = "result", dialogTitle = t("Ergebnis teilen", "Share result"), title = null, stats = stats, cardStats = 3,
-        card = { c, _ -> health.athletedata.app.Share.raceResult(c, e, event, year) },
+        cards = reportCards { c, _, dark, h -> health.athletedata.app.ShareReport.result(c, e, event, year, dark, h) },
         overlay = { sel -> health.athletedata.app.Share.raceResultOverlay(e, event, year, sel.stats) },
         caption = { health.athletedata.app.ShareStudio.captionResult(e, event) },
     )

@@ -85,8 +85,14 @@ import kotlinx.coroutines.withContext
 /** Was im Teilen-Studio gerade gewählt ist. */
 data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, val badges: List<String>)
 
-/** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Poster“). */
-class StudioCard(val title: String, val sub: String = "", val render: (Context, ShareSel) -> Bitmap)
+/** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Hell“). Mit [key] merkt sich das Studio die Wahl fürs nächste Mal. */
+class StudioCard(val title: String, val sub: String = "", val key: String? = null, val render: (Context, ShareSel, ShareFormat) -> Bitmap)
+
+/** Dieselbe Karte hell und dunkel; [draw] bekommt „dunkel?“ und die Bildhöhe, damit sie jedes Format selbst füllt. */
+fun reportCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
+    StudioCard(prefix + t("Hell", "Light"), t("Heller Hintergrund", "Light background"), "light") { c, sel, f -> draw(c, sel, false, f.h) },
+    StudioCard(prefix + t("Dunkel", "Dark"), t("Dunkler Hintergrund", "Dark background"), "dark") { c, sel, f -> draw(c, sel, true, f.h) },
+)
 
 /** Inhalt für das Teilen-Studio (Einheit, Woche, Rennergebnis, Countdown). */
 class ShareContent(
@@ -100,18 +106,14 @@ class ShareContent(
     val badges: List<String> = emptyList(),
     /** Wie viele Werte die Karte zeigt (Overlays zeigen immer höchstens 3). */
     val cardStats: Int = 6,
-    /** Deckende Karte; null = nur durchsichtige Stile (oder [cards]). */
-    val card: ((Context, ShareSel) -> Bitmap)?,
+    /** Deckende Karten zum Durchwischen. */
+    val cards: List<StudioCard>,
     /** Durchsichtige Stile; null = keine. */
     val overlay: ((ShareSel) -> OverlayData)?,
     val caption: (ShareSel) -> String,
-    /** Mehrere deckende Karten zum Durchwischen (ersetzt [card]). */
-    val cards: List<StudioCard> = emptyList(),
     /** Alle Seiten auf einmal (Karussell); null = kein „Als Serie teilen“. */
     val series: ((Context, ShareSel) -> List<Bitmap>)? = null,
-) {
-    val allCards: List<StudioCard> get() = cards.ifEmpty { card?.let { listOf(StudioCard(OverlayStyle.CARD.title, OverlayStyle.CARD.sub, it)) }.orEmpty() }
-}
+)
 
 /** Ein Platz zum Durchwischen im Studio: eine Karte oder ein durchsichtiger Stil. */
 private data class Slot(val title: String, val sub: String, val card: StudioCard?, val style: OverlayStyle)
@@ -160,10 +162,15 @@ fun ShareStudio(
     val prefs = remember { appPrefs(ctx) }
     val scope = rememberCoroutineScope()
     val slots = remember(content) {
-        content.allCards.map { Slot(it.title, it.sub, it, OverlayStyle.CARD) } +
+        content.cards.map { Slot(it.title, it.sub, it, OverlayStyle.CARD) } +
             (if (content.overlay != null) OverlayStyle.entries.filter { it.transparent }.map { Slot(it.title, it.sub, null, it) } else emptyList())
     }
-    val start = (initialStyle ?: (if (content.cards.isEmpty()) ShareStudio.lastStyle(prefs) else null))?.let { st -> slots.indexOfFirst { it.style == st } }?.takeIf { it >= 0 } ?: 0
+    // Zuletzt geteilter Stil zuerst; eine Karte ohne Schlüssel („Diese Seite“) bleibt immer vorn
+    val start = when (val want = initialStyle ?: if (slots.first().card.let { it == null || it.key != null }) ShareStudio.lastStyle(prefs) else null) {
+        null -> 0
+        OverlayStyle.CARD -> ShareStudio.lastCard(prefs)?.let { k -> slots.indexOfFirst { it.card?.key == k } } ?: 0
+        else -> slots.indexOfFirst { it.style == want }
+    }.coerceAtLeast(0)
     val pager = rememberPagerState(start) { slots.size }
     val slot = slots[pager.currentPage.coerceIn(0, slots.lastIndex)]
     val style = slot.style
@@ -171,20 +178,21 @@ fun ShareStudio(
     var photo by remember { mutableStateOf(previewPhoto) }
     val places = remember { mutableStateMapOf<OverlayStyle, Placement>() }
     var dark by remember { mutableStateOf(false) }
-    var title by remember(content) { mutableStateOf(content.title.orEmpty()) }
-    val chosen = remember(content) {
+    // Eigene Eingaben bleiben, auch wenn die Karte neu entsteht (Verlauf geladen, Strecke oder Karte umgeschaltet)
+    var title by remember(content.key, content.title) { mutableStateOf(content.title.orEmpty()) }
+    val chosen = remember(content.key, content.stats) {
         mutableStateListOf<String>().apply { addAll(ShareStudio.pick(content.stats, ShareStudio.savedStats(prefs, content.key), content.cardStats)) }
     }
-    val badgeOn = remember(content) { mutableStateListOf<String>().apply { addAll(content.badges) } }
+    val badgeOn = remember(content.key, content.badges) { mutableStateListOf<String>().apply { addAll(content.badges) } }
     val sel = ShareSel(content.title?.let { title.ifBlank { it } }, chosen.mapNotNull { l -> content.stats.firstOrNull { it.first == l } }, content.badges.filter { it in badgeOn })
-    var captionEdited by remember(content) { mutableStateOf<String?>(null) }
+    var captionEdited by remember(content.key, content.title) { mutableStateOf<String?>(null) }
     val caption = captionEdited ?: content.caption(sel.copy(stats = sel.stats.take(3)))
     var copyCaption by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
     fun base(c: Context, sl: Slot): Bitmap =
-        sl.card?.render?.invoke(c, sel.copy(stats = sel.stats.take(content.cardStats)))
+        sl.card?.render?.invoke(c, sel.copy(stats = sel.stats.take(content.cardStats)), format)
             ?: Share.overlay(c, content.overlay!!(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull()), sl.style, dark)
     fun render(c: Context, sl: Slot): Bitmap = ShareStudio.compose(base(c, sl), sl.style.transparent, format, if (sl.style.transparent) photo else null, place(sl.style))
 
@@ -218,6 +226,7 @@ fun ShareStudio(
             busy = false
             if (bmp == null) { android.widget.Toast.makeText(ctx, t("Bild konnte nicht erstellt werden", "Couldn't create the image"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
             ShareStudio.saveLastStyle(prefs, style)
+            slot.card?.key?.let { ShareStudio.saveLastCard(prefs, it) }
             if (copyCaption && caption.isNotBlank()) {
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
             }
@@ -262,7 +271,8 @@ fun ShareStudio(
                         { c -> base(c, sl) }, { c -> render(c, sl) }) { places[s] = it }
                 }
             }
-            val few = slots.size <= 4
+            // Bis fünf kurze Namen passen nebeneinander, bei großer Schrift nur vier
+            val few = slots.size <= 4 || slots.size == 5 && slots.all { it.title.length <= 7 } && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
             Row(Modifier.fillMaxWidth().then(if (few) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 slots.forEachIndexed { i, s ->

@@ -74,7 +74,6 @@ import health.athletedata.app.RecapPage
 import health.athletedata.app.Share
 import health.athletedata.app.WeekShare
 import health.athletedata.app.WeekStory
-import health.athletedata.app.WeekStyle
 import health.athletedata.app.YearShare
 import health.athletedata.app.t
 import kotlinx.coroutines.launch
@@ -443,25 +442,18 @@ fun RecapArchiveContent(weeks: List<Pair<LocalDate, Double>>, today: LocalDate, 
 fun recapShareContent(pages: List<RecapPage>, page: RecapPage, week: WeekShare?, year: YearShare?, footer: String?): ShareContent {
     val weekContent = week?.let { weekShareContent(it) }
     val cards = buildList {
-        add(StudioCard(t("Diese Seite", "This page"), page.kicker) { c, _ -> Share.page(c, page, week, footer) })
-        if (week != null) WeekStyle.entries.forEach { st ->
-            add(StudioCard(st.title, when (st) {
-                WeekStyle.DASHBOARD -> t("Tage, Sportarten, Plan", "Days, sports, plan")
-                WeekStyle.POSTER -> t("Groß und plakativ", "Big and bold")
-                WeekStyle.COMPACT -> t("Sechs Kennzahlen", "Six key figures")
-            }) { c, sel -> Share.week(c, week.copy(badges = sel.badges), st) })
-        }
-        if (year != null) WeekStyle.entries.forEach { st -> add(StudioCard(t("Jahr · ${st.title}", "Year · ${st.title}")) { c, _ -> Share.year(c, year, st) }) }
+        add(StudioCard(t("Diese Seite", "This page"), page.kicker) { c, _, _ -> Share.page(c, page, week, footer) })
+        weekContent?.let { addAll(it.cards) }
+        if (year != null) addAll(reportCards(if (week != null) t("Jahr ", "Year ") else "") { c, _, dark, h -> health.athletedata.app.ShareReport.year(c, year, dark, h) })
     }
     val first = pages.firstOrNull()
     return ShareContent(
         key = weekContent?.key ?: "story", dialogTitle = t("Rückblick teilen", "Share recap"), title = null,
         stats = weekContent?.stats.orEmpty(), badges = week?.badges.orEmpty(), cardStats = 3,
-        card = null, overlay = weekContent?.overlay,
+        cards = cards, overlay = weekContent?.overlay,
         caption = { sel ->
             weekContent?.caption?.invoke(sel) ?: ((first?.let { "${it.kicker}: ${it.big} ${it.unit} · ${it.text}" } ?: "") + "\n\n#atmeo #Ausdauersport")
         },
-        cards = cards,
         series = { c, sel -> pages.map { Share.page(c, it, week?.copy(badges = sel.badges), footer) } },
     )
 }
@@ -480,9 +472,9 @@ fun weekShareContent(w: WeekShare): ShareContent {
     }.distinctBy { it.first }
     return ShareContent(
         key = "week", dialogTitle = t("Woche teilen", "Share week"), title = null, stats = stats, badges = w.badges, cardStats = 3,
-        card = null, overlay = { sel -> base.copy(stats = sel.stats) },
+        cards = reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.week(c, w.copy(badges = sel.badges), dark, h) },
+        overlay = { sel -> base.copy(stats = sel.stats) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionWeek(w, sel.badges) },
-        cards = WeekStyle.entries.map { st -> StudioCard(st.title) { c, sel -> Share.week(c, w.copy(badges = sel.badges), st) } },
     )
 }
 

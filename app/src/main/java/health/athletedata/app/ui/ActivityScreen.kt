@@ -95,65 +95,46 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     }
 }
 
-/** Teilen-Studio für eine Einheit; Strecke zeigen und Start/Ziel kürzen (Schutz der Wohnadresse). */
+/** Teilen-Studio für eine Einheit; Strecke zeigen, Start/Ziel kürzen (Schutz der Wohnadresse) und Karte dahinter. */
 @Composable
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
     initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false,
-    power: PowerTrace? = null, pace: PaceTrace? = null, onDismiss: () -> Unit) {
+    trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { health.athletedata.app.appPrefs(ctx) }
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var trimM by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(500) }
-    val content = androidx.compose.runtime.remember(json, route, show, trimM, badges, power, pace) { activityShareContent(json, route, show, trimM, badges, triathlete, power, pace) }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size), onDismiss = onDismiss) {
-        RouteOptions(route, show, trimM, { show = it }) { trimM = it }
+    var map by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.MapTiles.enabled(prefs)) }
+    val mapFailed by health.athletedata.app.MapTiles.failed.collectAsState()
+    val content = remember(json, route, show, trimM, badges, trace, ftp, map) {
+        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null)
+    }
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map), onDismiss = onDismiss) {
+        RouteOptions(route, show, trimM, map, map && mapFailed, { show = it }, { trimM = it }) { map = it; health.athletedata.app.MapTiles.setEnabled(prefs, it) }
     }
 }
 
-/** Leistungsverlauf für die Teilen-Karte: Watt gleichmäßig über [sec] Sekunden, dazu die FTP. */
-data class PowerTrace(val watts: List<Double>, val sec: Int, val ftp: Double)
-
-/** Leistungsverlauf aus get_activity_stream (Kanal watts); null ohne FTP oder mit zu wenig Werten. */
-fun powerTrace(stream: JSONObject?, ftp: Double?): PowerTrace? {
-    if (ftp == null || ftp <= 0) return null
-    val s = health.athletedata.app.Intervals.samples(stream).filter { it.second != null }
-    if (s.size < 20 || s.none { it.second!! > 0 }) return null
-    return PowerTrace(s.map { it.second!! }, s.last().first - s.first().first, ftp)
-}
-
-/** Laufen: Tempo (km/h, null = kein Wert) und Puls je Wert gleichmäßig über [sec] Sekunden; [bounds] = Laufpuls-Zonen Z1–Z4. */
-data class PaceTrace(val speed: List<Double?>, val hr: List<Double?>, val sec: Int, val bounds: List<Double>?)
-
-/** Pace-Verlauf aus get_activity_stream (Kanäle velocity und hr); null mit zu wenig Bewegung. */
-fun paceTrace(stream: JSONObject?, bounds: List<Double>?): PaceTrace? {
-    val arr = stream?.optJSONObject("stream")?.optJSONArray("samples") ?: return null
-    val tRe = Regex("t=(\\d+)"); val vRe = Regex("(\\d+(?:\\.\\d+)?)km/h"); val hRe = Regex("(?:^|\\s)hr(\\d+)")
-    val rows = (0 until arr.length()).mapNotNull { i ->
-        val s = arr.optString(i)
-        val t = tRe.find(s)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
-        Triple(t, vRe.find(s)?.groupValues?.get(1)?.toDoubleOrNull(), hRe.find(s)?.groupValues?.get(1)?.toDoubleOrNull())
-    }
-    if (rows.count { (it.second ?: 0.0) >= 3.0 } < 20) return null
-    return PaceTrace(rows.map { it.second }, rows.map { it.third }, rows.last().first - rows.first().first, bounds)
-}
-
-/** Inhalt des Teilen-Studios für eine Einheit. */
+/** Inhalt des Teilen-Studios für eine Einheit; [tiles] = Karte hinter der Strecke. */
 fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
-    badges: List<String> = emptyList(), triathlete: Boolean = false, power: PowerTrace? = null, pace: PaceTrace? = null): ShareContent {
+    badges: List<String> = emptyList(), triathlete: Boolean = false, trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null,
+    tiles: health.athletedata.app.MapTiles.Source? = null): ShareContent {
     val pts = route?.let { if (trimM > 0) health.athletedata.app.RouteShape.trim(it, trimM.toDouble()) else it }?.takeIf { show && it.size >= 2 }
-    val card = activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, badges = badges,
-        power = power?.watts, powerSec = power?.sec ?: 0, ftp = power?.ftp,
-        speed = pace?.speed, speedHr = pace?.hr, paceSec = pace?.sec ?: 0, hrBounds = pace?.bounds)
-    fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges)
+    val card = activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, routeFromM = trimM.toDouble(), badges = badges,
+        ftp = ftp, trace = trace, reps = health.athletedata.app.LapReps.find(json, trace))
+    fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges,
+        ownOrder = sel.stats != card.stats.filter { it in sel.stats })
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
         stats = card.stats, badges = badges,
-        card = { c, sel -> health.athletedata.app.Share.activity(c, with(sel)) },
+        cards = reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
         overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
     )
 }
 
 @Composable
-private fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, onShow: (Boolean) -> Unit, onTrim: (Int) -> Unit) {
+internal fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, map: Boolean, mapFailed: Boolean,
+    onShow: (Boolean) -> Unit, onTrim: (Int) -> Unit, onMap: (Boolean) -> Unit) {
     when {
         route == null -> SkeletonLines(1, Modifier.padding(vertical = 6.dp))
         route.isEmpty() -> {}
@@ -169,6 +150,13 @@ private fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?, 
                                 selectedContainerColor = TextPrimary, selectedLabelColor = OnText))
                     }
                 }
+                ShareSwitch(t("Karte im Hintergrund", "Map in the background"),
+                    t("Für „Hell“ und „Dunkel“. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
+                        "For “Light” and “Dark”. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
+                if (map && trimM == 0) Text(t("Ohne Kürzen zeigt die Karte genau, wo du gestartet bist.", "Without trimming, the map shows exactly where you started."),
+                    color = RecYellow, fontSize = TextSize.Footnote)
+                if (mapFailed) Text(t("Die Karte ist gerade nicht erreichbar. Die Strecke erscheint ohne Karte.", "The map can't be reached right now. The route is shown without it."),
+                    color = RecYellow, fontSize = TextSize.Footnote)
             }
         }
     }
@@ -233,9 +221,9 @@ fun ShareActions(render: (android.content.Context) -> android.graphics.Bitmap, o
 @Composable
 private fun ShareSwitch(label: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, color = TextPrimary, fontSize = TextSize.Body)
-            sub?.let { Text(it, color = TextSecondary, fontSize = TextSize.Label) }
+            sub?.let { Text(it, color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp) }
         }
         androidx.compose.material3.Switch(checked, onChange, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
     }
@@ -693,7 +681,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
     DarkCard {
         Caps(t("Wie war's?", "How was it?"), info = Info.RATING)
         Spacer(Modifier.height(10.dp))
-        Text("Anstrengung", color = TextSecondary, fontSize = TextSize.Caption)
+        Text(t("Anstrengung", "Effort"), color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (1..10).forEach { v ->
@@ -708,8 +696,8 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text("sehr leicht", color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
-            Text("maximal", color = TextSecondary, fontSize = TextSize.Label)
+            Text(t("sehr leicht", "very easy"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
+            Text(t("maximal", "all out"), color = TextSecondary, fontSize = TextSize.Label)
         }
         Spacer(Modifier.height(12.dp))
         Text(t("Gefühl danach", "How it felt"), color = TextSecondary, fontSize = TextSize.Caption)
@@ -732,9 +720,9 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (state) {
-                    is health.athletedata.app.Load.Ok -> if (!changed) Text("✓ Bei athletedata gespeichert", color = RecGreen, fontSize = TextSize.Footnote)
+                    is health.athletedata.app.Load.Ok -> if (!changed) Text(t("✓ Bei athletedata gespeichert", "✓ Saved to athletedata"), color = RecGreen, fontSize = TextSize.Footnote)
                     is health.athletedata.app.Load.Error -> Text(state.message.take(120), color = RecRed, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
-                    health.athletedata.app.Load.Loading -> Text("Speichere …", color = TextSecondary, fontSize = TextSize.Footnote)
+                    health.athletedata.app.Load.Loading -> Text(t("Speichere …", "Saving …"), color = TextSecondary, fontSize = TextSize.Footnote)
                     else -> {}
                 }
                 Spacer(Modifier.weight(1f, fill = state !is health.athletedata.app.Load.Error))
@@ -742,7 +730,7 @@ private fun RatingCard(rpe0: Int?, feel0: Int?, state: health.athletedata.app.Lo
                     AppButton(
                         onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onSave(rpe, feel) },
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
-                    ) { Text("Speichern", fontWeight = FontWeight.Bold) }
+                    ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -829,16 +817,15 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 val id = idArg ?: json.optJSONObject("activity")?.str("sourceActivityId") ?: return@let
                 val a = json.optJSONObject("activity")
                 val gps = a?.num("startLat") != null
-                // Leistungsgraph nur fürs Rad (FTP gilt nur dort)
-                val hasPower = a?.num("avgPower") != null && health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")) == "ride"
-                // Pace-Graph fürs Laufen (Tempo und Puls aus demselben Stream)
-                val isRun = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType")) == "run"
-                IconButton(onClick = {
+                val sportKey = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType"))
+                // Strecke und Verlauf (Leistung, Pace, Puls, Höhe) für die Karte holen; die FTP gilt nur fürs Rad
+                fun open() {
                     if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                    if (hasPower) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec")) }
-                    if (isRun) vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                    if (sportKey == "ride") vm.loadPerf()
+                    if (sportKey != "strength") vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
                     sharing = true
-                }) {
+                }
+                IconButton(onClick = { open() }) {
                     Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
                 val auto by vm.autoShare.collectAsState()
@@ -846,10 +833,7 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 LaunchedEffect(auto) {
                     auto?.let { style ->
                         vm.autoShare.value = null
-                        if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                        if (hasPower) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec")) }
-                        if (isRun) vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
-                        initial = style; sharing = true
+                        initial = style; open()
                     }
                 }
                 if (sharing) {
@@ -858,7 +842,6 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     val season = (vm.season.collectAsState().value as? health.athletedata.app.Load.Ok)?.value
                     val same by vm.sameRoute.collectAsState()
                     val date = a?.str("date")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
-                    val sportKey = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType"))
                     val races = season?.let { s -> listOf(s.raceName to s.raceDate) + (s.recentRaces + s.upcomingRaces).map { it.name to it.date } }.orEmpty()
                     val badges = androidx.compose.runtime.remember(milestones, season, same, id) {
                         health.athletedata.app.ShareStudio.badges(sportKey, date, milestones, races.firstOrNull { it.second == date }, same[id])
@@ -866,13 +849,9 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     val tri = season?.let { s -> health.athletedata.app.RaceDistances.detect(s.raceName, null)?.let { it.swimKm > 0 && it.bikeKm > 0 } } == true
                     val streams by vm.intervalStreams.collectAsState()
                     val perf by vm.perf.collectAsState()
-                    val power = androidx.compose.runtime.remember(streams[id], perf) { if (hasPower) powerTrace(streams[id], vm.ftp()) else null }
-                    val todayState by vm.today.collectAsState()
-                    val readiness = (todayState as? health.athletedata.app.Load.Ok)?.value?.readiness
-                    val pace = androidx.compose.runtime.remember(streams[id], readiness) {
-                        if (isRun) paceTrace(streams[id], health.athletedata.app.RunZones.bounds(readiness, health.athletedata.app.appPrefs(ctx))) else null
-                    }
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri, power, pace) { sharing = false; initial = null }
+                    val trace = remember(streams[id]) { health.athletedata.app.RideStream.parse(streams[id]) }
+                    val ftp = remember(json, perf) { if (sportKey == "ride") json.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp() else null }
+                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri, trace, ftp) { sharing = false; initial = null }
                 }
                 var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 IconButton(onClick = { hiding = true }) {

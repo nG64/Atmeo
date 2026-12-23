@@ -452,7 +452,7 @@ fun countdownShareContent(s: Season, today: LocalDate): ShareContent {
     val ctl = s.history.mapNotNull { it.ctl }.takeLast(120)
     return ShareContent(
         key = "countdown", dialogTitle = t("Countdown teilen", "Share countdown"), title = null, stats = stats, cardStats = 3,
-        card = { c, sel -> health.athletedata.app.Share.countdownCard(c, s.raceName, s.raceDate, days, sel.stats, ctl) },
+        cards = reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.countdown(c, s.raceName, s.raceDate, days, sel.stats, ctl, s.targetCtl, dark, h) },
         overlay = { sel -> health.athletedata.app.Share.countdownOverlay(s.raceName, s.raceDate, days, sel.stats) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionCountdown(s.raceName, days, sel.stats) },
     )

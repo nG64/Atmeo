@@ -292,7 +292,7 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text("Bilanz pro Nacht", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+        Text(t("Bilanz pro Nacht", "Balance per night"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
         Text(t("Geschlafen im Vergleich zu deinem Bedarf von ${minutesToHm(need)} h", "Slept compared with your need of ${minutesToHm(need)} h") + if (needMin == null) t(" (Richtwert)", " (guide value)") else "",
             color = TextSecondary, fontSize = TextSize.Caption)
         Spacer(Modifier.height(10.dp))

@@ -61,7 +61,8 @@ object ShareStudio {
     }
 
     fun compose(base: Bitmap, transparent: Boolean, format: ShareFormat, photo: Bitmap?, place: Placement): Bitmap {
-        if (format == ShareFormat.STORY && photo == null) return base
+        // Karten, die ihr Format selbst füllen, bleiben unverändert
+        if (photo == null && (format == ShareFormat.STORY || !transparent && base.width == format.w && base.height == format.h)) return base
         val out = Bitmap.createBitmap(format.w, format.h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val full = RectF(0f, 0f, format.w.toFloat(), format.h.toFloat())
@@ -129,6 +130,9 @@ object ShareStudio {
 
     fun lastStyle(p: android.content.SharedPreferences) = runCatching { OverlayStyle.valueOf(p.getString("share_last_style", "") ?: "") }.getOrNull()
     fun saveLastStyle(p: android.content.SharedPreferences, s: OverlayStyle) { p.edit().putString("share_last_style", s.name).apply() }
+    /** Zuletzt geteilte Karte: „light“ oder „dark“. */
+    fun lastCard(p: android.content.SharedPreferences): String? = p.getString("share_last_card", null)
+    fun saveLastCard(p: android.content.SharedPreferences, key: String) { p.edit().putString("share_last_card", key).apply() }
 
     // ---------- Abzeichen ----------
 

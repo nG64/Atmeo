@@ -643,7 +643,7 @@ private fun CountdownWidgetCard() {
                 health.athletedata.app.widget.CountdownWidget.removeBackground(ctx)
                 version++; status = t("Standard-Hintergrund", "Default background")
                 scope.launch { health.athletedata.app.widget.CountdownWidget.refresh(ctx) }
-            }) { Text("Entfernen", color = RecRed) }
+            }) { Text(t("Entfernen", "Remove"), color = RecRed) }
         }
         status?.let { Text(it, color = RecGreen, fontSize = TextSize.Caption) }
     }

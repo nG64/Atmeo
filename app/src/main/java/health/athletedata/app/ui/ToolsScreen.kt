@@ -203,7 +203,7 @@ fun ToolsList(data: health.athletedata.app.ToolsData, onSelect: (String) -> Unit
                         }, onSelect = onSelect)
                     }
                 }
-                if (groups.isEmpty()) item { Text("Nichts gefunden.", color = TextSecondary, modifier = Modifier.padding(16.dp)) }
+                if (groups.isEmpty()) item { Text(t("Nichts gefunden.", "Nothing found."), color = TextSecondary, modifier = Modifier.padding(16.dp)) }
             }
         }
     }
@@ -371,7 +371,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
 
         // Technische Infos nur auf Wunsch
         Row(Modifier.fillMaxWidth().clickable { showInfo = !showInfo }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Technische Details", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text(t("Technische Details", "Technical details"), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
             Icon(if (showInfo) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = TextSecondary)
         }
         AnimatedVisibility(showInfo) {
@@ -380,7 +380,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
                 Text(tool.name, color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = TextSize.Caption)
                 if (hasParams) {
                     Spacer(Modifier.height(10.dp))
-                    Caps("Parameter")
+                    Caps(t("Parameter", "Parameters"))
                     props!!.keys().forEach { k ->
                         Text("$k (${props.optJSONObject(k)?.optString("type")})", color = TextSecondary, fontFamily = FontFamily.Monospace, fontSize = TextSize.Caption)
                     }

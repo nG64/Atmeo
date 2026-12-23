@@ -3,6 +3,8 @@ package health.athletedata.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -163,7 +165,8 @@ object ShareReport {
             "swim" -> listOf(t("Zeit", "Time"), "Pace /100 m")
             else -> listOf(t("Sätze", "Sets"), t("Volumen", "Volume"), t("Zeit", "Time"))
         }
-        val first = a.stats.filter { it.first in lead }.sortedBy { lead.indexOf(it.first) }
+        // Selbst sortierte Werte bleiben in der gewählten Reihenfolge
+        val first = if (a.ownOrder) emptyList() else a.stats.filter { it.first in lead }.sortedBy { lead.indexOf(it.first) }
         val order = (first + a.stats.filter { it !in first })
         val big = Stat(when (a.unit) { "km", "m" -> t("Distanz", "Distance"); "h", "min" -> t("Zeit", "Time"); else -> "" }, a.big, a.unit)
         val stats = order.map { stat(it.first, it.second) }
@@ -172,11 +175,21 @@ object ShareReport {
 
     // ---------- Einheit ----------
 
-    fun activity(ctx: Context, a: ActivityShare, dark: Boolean = false, height: Int = Share.H): Bitmap {
+    /** Leere Karte in den Farben von [sport]; [fill] trägt die Bereiche ein und gibt Quelle und Zeile für den Fuß zurück. */
+    private fun card(ctx: Context, sport: String, dark: Boolean, height: Int, fill: (Kit, MutableList<Block>) -> Pair<String, String?>): Bitmap {
         val bmp = Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
-        val k = Look(dark, a.sport); val g = Kit(ctx, c, k)
-        c.drawColor(k.bg)
+        val g = Kit(ctx, c, Look(dark, sport))
+        c.drawColor(g.k.bg)
         val blocks = mutableListOf<Block>()
+        val (source, note) = fill(g, blocks)
+        layout(blocks, 92f, height - 128f)
+        footer(g, source, height, note)
+        return bmp
+    }
+
+    /** [tiles] = Karte hinter der Strecke; null = ruhiges Punktraster. */
+    fun activity(ctx: Context, a: ActivityShare, dark: Boolean = false, height: Int = Share.H, tiles: MapTiles.Source? = null): Bitmap = card(ctx, a.sport, dark, height) { g, blocks ->
+        val k = g.k
         blocks += header(g, a.sportName.ifBlank { Share.sportNames[a.sport] ?: "" }, a.dateLine, a.title, a.badges)
         val (heroes, rest) = split(a)
         blocks += heroes(g, heroes)
@@ -186,12 +199,18 @@ object ShareReport {
         val zones = zones(a, k)
         val strokes = a.swim?.strokes?.takeIf { it.size >= 2 }
         val route = a.route?.takeIf { it.size >= 2 }
+        // Kein Verlauf und keine Tabelle: Strecke groß über die ganze Breite, Zonen darunter
+        val airy = trace == null && a.swim == null && a.extras.isEmpty() && a.reps == null && height >= 1350
         when {
+            airy && (route != null || zones != null) -> {
+                if (route != null) blocks += Block(60, 300f, 620f, 860f) { y, h -> route(g, route, a, tiles, L, y, R, y + h) }
+                if (zones != null) blocks += Block(55, 260f, 340f, 420f, 28f) { y, h -> zonePanel(g, zones, L, y, R, y + h) }
+            }
             route != null && zones != null -> blocks += Block(60, 250f, 330f, 470f) { y, h ->
                 val mid = L + (R - L) * 0.58f
-                route(g, route, a, L, y, mid - 12f, y + h); zonePanel(g, zones, mid + 12f, y, R, y + h)
+                route(g, route, a, tiles, L, y, mid - 12f, y + h); zonePanel(g, zones, mid + 12f, y, R, y + h)
             }
-            route != null -> blocks += Block(60, 260f, 360f, 560f) { y, h -> route(g, route, a, L, y, R, y + h) }
+            route != null -> blocks += Block(60, 260f, 360f, 560f) { y, h -> route(g, route, a, tiles, L, y, R, y + h) }
             strokes != null && zones != null -> blocks += Block(45 + 15, 250f, 300f, 380f) { y, h ->
                 val mid = (L + R) / 2
                 strokePanel(g, a.swim, strokes, L, y, mid - 12f, y + h); zonePanel(g, zones, mid + 12f, y, R, y + h)
@@ -208,9 +227,7 @@ object ShareReport {
         }
 
         table(a, trace, k, g)?.let { blocks += it }
-        layout(blocks, 92f, height - 128f)
-        footer(g, a.footer.substringAfter(" · ", ""), height)
-        return bmp
+        a.footer.substringAfter(" · ", "") to null
     }
 
     private fun footer(g: Kit, source: String, height: Int, note: String? = null) {
@@ -287,11 +304,7 @@ object ShareReport {
 
     // ---------- Woche ----------
 
-    fun week(ctx: Context, w: WeekShare, dark: Boolean = false, height: Int = Share.H): Bitmap {
-        val bmp = Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
-        val k = Look(dark, "ride"); val g = Kit(ctx, c, k)
-        c.drawColor(k.bg)
-        val blocks = mutableListOf<Block>()
+    fun week(ctx: Context, w: WeekShare, dark: Boolean = false, height: Int = Share.H): Bitmap = card(ctx, "ride", dark, height) { g, blocks ->
         blocks += header(g, t("Woche ${w.weekNo}", "Week ${w.weekNo}"), w.range, t("Meine Trainingswoche", "My training week"), w.badges)
         blocks += heroes(g, buildList {
             add(Stat(t("Trainingszeit", "Training time"), Share.hm(w.hours * 60), "h"))
@@ -302,51 +315,63 @@ object ShareReport {
         val facts = buildList {
             if (w.planPct != null) w.sleepAvgMin?.let { add(Stat(t("Ø Schlaf", "Avg sleep"), Share.hm(it), "h")) }
             w.ctl?.let { add(Stat("Fitness", f0(it), "")) }
-            w.ramp?.let { add(Stat(t("Veränderung", "Change"), (if (it >= 0) "+" else "–") + String.format(I18n.locale, "%.1f", abs(it)), "")) }
+            w.ramp?.let { add(Stat(t("Veränderung", "Change"), (if (it >= 0) "+" else "–") + f1(abs(it)), "")) }
         }
         if (facts.isNotEmpty()) blocks += facts(g, facts, 65)
-        blocks += Block(70, 260f, 430f, 640f) { y, h -> days(g, w, y, h, legend = height < 1600) }
-        val sports = w.sports.filter { it.second > 0 }.take(5)
-        if (sports.isNotEmpty()) {
-            val n = sports.size
-            blocks += Block(60, 60f + n * 50f, 60f + n * 64f, 60f + n * 78f) { y, h ->
-                g.text(t("Sportarten", "Sports"), L, y + 28f, 30f, k.ink, g.med)
-                val row = (h - 60f) / n; val sum = w.sports.sumOf { it.second }; val x0 = L + 190f; val x1 = R - 250f
-                sports.forEachIndexed { i, (key, hours) ->
-                    val cy = y + 60f + row * i + row / 2; val f = (hours / sum).toFloat()
-                    g.text(Share.sportNames[key] ?: "", L, cy + 10f, 29f, k.sub, g.sans, maxW = 180f)
-                    g.round(x0, cy - 9f, x1, cy + 9f, k.line, 9f)
-                    g.round(x0, cy - 9f, x0 + ((x1 - x0) * f).coerceAtLeast(18f), cy + 9f, k.sport(key), 9f)
-                    g.value(Share.hm(hours * 60), "h", R - 100f, cy + 13f, 38f, 27f, right = true)
-                    g.text("${Math.round(f * 100)} %", R, cy + 12f, 30f, k.sub, g.numSemi, Paint.Align.RIGHT)
-                }
-            }
+        if (w.days.isNotEmpty()) blocks += Block(70, 260f, 430f, 640f) { y, h ->
+            stack(g, t("Tag für Tag", "Day by day"), w.days, if (height < 1600) w.sports.filter { it.second > 0 }.map { it.first } else emptyList(), y, h, 30.0) { Share.hm(it) }
         }
+        val sum = w.sports.sumOf { it.second }
+        sports(g, w.sports, 100f) { _, h -> "${Math.round(h / sum * 100)}" to "%" }?.let { blocks += it }
         if (w.highlightLabel != null && w.highlightKm != null) blocks += Block(50, 128f, 136f, 150f) { y, h ->
-            g.round(L, y, R, y + h, k.panel)
-            g.text(t("Highlight der Woche", "Highlight of the week"), L + 32f, y + h / 2 - 14f, 26f, k.sub, g.sans)
-            g.text(w.highlightLabel, L + 32f, y + h / 2 + 32f, 36f, k.ink, g.med, maxW = R - L - 380f)
-            val (v, u) = Share.hlDist(w).let { d -> d.lastIndexOf(' ').let { i -> if (i > 0) d.take(i) to d.drop(i + 1) else d to "" } }
+            g.round(L, y, R, y + h, g.k.panel)
+            g.text(t("Highlight der Woche", "Highlight of the week"), L + 32f, y + h / 2 - 14f, 26f, g.k.sub, g.sans)
+            g.text(w.highlightLabel, L + 32f, y + h / 2 + 32f, 36f, g.k.ink, g.med, maxW = R - L - 380f)
+            val (v, u) = unit(Share.hlDist(w))
             g.value(v, u, R - 32f, y + h / 2 + 24f, 72f, 36f, right = true)
         }
-        layout(blocks, 92f, height - 128f)
-        footer(g, "", height, if (w.raceName != null && w.daysToRace != null && w.daysToRace > 0) t("Noch ${w.daysToRace} Tage bis ${w.raceName}", "${w.daysToRace} days to ${w.raceName}") else null)
-        return bmp
+        "" to if (w.raceName != null && w.daysToRace != null && w.daysToRace > 0) t("Noch ${w.daysToRace} Tage bis ${w.raceName}", "${w.daysToRace} days to ${w.raceName}") else null
     }
 
-    /** Trainingszeit je Tag, nach Sportart gestapelt, mit der Summe über jeder Säule. */
-    private fun days(g: Kit, w: WeekShare, y: Float, h: Float, legend: Boolean) {
+    /** „182 km“ → „182“ und „km“. */
+    private fun unit(s: String) = s.lastIndexOf(' ').let { i -> if (i > 0) s.take(i) to s.drop(i + 1) else s to "" }
+    private fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
+    private fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
+
+    /** Zeit je Sportart als Balken; [last] = Wert ganz rechts (Anteil, Kilometer) in einer Spalte der Breite [lastW]. */
+    private fun sports(g: Kit, all: List<Pair<String, Double>>, lastW: Float, hours: (Double) -> String = { Share.hm(it * 60) }, last: (String, Double) -> Pair<String, String>?): Block? {
+        val k = g.k; val list = all.filter { it.second > 0 }.take(5); val n = list.size
+        if (n == 0) return null
+        val sum = all.sumOf { it.second }
+        return Block(60, 60f + n * 50f, 60f + n * 64f, 60f + n * 78f) { y, h ->
+            g.text(t("Sportarten", "Sports"), L, y + 28f, 30f, k.ink, g.med)
+            val row = (h - 60f) / n; val x0 = L + 190f; val x1 = R - lastW - 150f
+            list.forEachIndexed { i, (key, v) ->
+                val cy = y + 60f + row * i + row / 2
+                g.text(Share.sportNames[key] ?: "", L, cy + 10f, 29f, k.sub, g.sans, maxW = 180f)
+                g.round(x0, cy - 9f, x1, cy + 9f, k.line, 9f)
+                g.round(x0, cy - 9f, x0 + ((x1 - x0) * (v / sum).toFloat()).coerceAtLeast(18f), cy + 9f, k.sport(key), 9f)
+                g.value(hours(v), "h", R - lastW, cy + 13f, 38f, 27f, right = true)
+                last(key, v)?.let { (a, u) -> g.value(a, u, R, cy + 13f, 34f, 27f, right = true, color = k.sub) }
+            }
+        }
+    }
+
+    /** Gestapelte Säulen je Tag oder Monat (Sportart → Menge) mit der Summe darüber; [legend] = Sportarten für die Farberklärung. */
+    private fun stack(g: Kit, title: String, cols: List<Pair<String, Map<String, Double>>>, legend: List<String>, y: Float, h: Float, atLeast: Double, label: (Double) -> String) {
         val k = g.k
         // Im kleinen Format fehlt die Liste der Sportarten: Farben dann hier erklären
-        if (legend) { var x = R; w.sports.filter { it.second > 0 }.reversed().forEach { (key, _) ->
-            val n = Share.sportNames[key] ?: ""; x -= g.width(n, 25f, g.sans); g.text(n, x, y + 27f, 25f, k.sub, g.sans)
-            g.fill(k.sport(key)); g.c.drawCircle(x - 16f, y + 18f, 7f, g.p); x -= 46f } }
-        g.text(t("Tag für Tag", "Day by day"), L, y + 28f, 30f, k.ink, g.med)
+        var lx = R
+        legend.reversed().forEach { key ->
+            val n = Share.sportNames[key] ?: ""; lx -= g.width(n, 25f, g.sans); g.text(n, lx, y + 27f, 25f, k.sub, g.sans)
+            g.fill(k.sport(key)); g.c.drawCircle(lx - 16f, y + 18f, 7f, g.p); lx -= 46f
+        }
+        g.text(title, L, y + 28f, 30f, k.ink, g.med)
         val top = y + 92f; val b = y + h - 44f
-        val max = w.days.maxOf { it.second.values.sum() }.coerceAtLeast(30.0)
-        val col = (R - L) / w.days.size; val bw = col * 0.56f
+        val max = cols.maxOf { it.second.values.sum() }.coerceAtLeast(atLeast)
+        val col = (R - L) / cols.size; val bw = col * 0.56f
         g.fill(k.line); g.c.drawRect(L, b, R, b + 2f, g.p)
-        w.days.forEachIndexed { i, (name, m) ->
+        cols.forEachIndexed { i, (name, m) ->
             val cx = L + col * i + col / 2; val sum = m.values.sum()
             g.text(name, cx, y + h - 6f, 27f, if (sum > 0) k.ink else k.sub, g.sans, Paint.Align.CENTER)
             if (sum <= 0) return@forEachIndexed
@@ -359,21 +384,155 @@ object ShareReport {
                 g.fill(k.sport(key)); g.c.drawRect(cx - bw / 2, by - sh, cx + bw / 2, by - (if (by < b) 3f else 0f), g.p); by -= sh
             }
             g.c.restore()
-            g.text(Share.hm(sum), cx, b - full - 14f, 31f, k.ink, g.num, Paint.Align.CENTER)
+            g.text(label(sum), cx, b - full - 14f, 31f, k.ink, g.num, Paint.Align.CENTER)
         }
+    }
+
+    // ---------- Jahr ----------
+
+    fun year(ctx: Context, d: YearShare, dark: Boolean = false, height: Int = Share.H): Bitmap = card(ctx, "ride", dark, height) { g, blocks ->
+        val k = g.k
+        fun dist(sport: String, km: Double) = if (sport == "swim") unit(Units.meters(km)) else (if (km >= 100) int(km) else f1(km)) to "km"
+        blocks += header(g, t("Jahresrückblick", "Year in review"), "${d.year}", t("Mein Sportjahr ${d.year}", "My ${d.year} in sport"), emptyList())
+        blocks += heroes(g, buildList {
+            add(Stat(t("Trainingszeit", "Training time"), int(d.hours), "h"))
+            add(Stat(t("Einheiten", "Sessions"), int(d.sessions.toDouble()), ""))
+            if (d.totalKm > 0) add(Stat(t("Distanz", "Distance"), int(d.totalKm), "km"))
+        })
+        val facts = buildList {
+            d.hoursPerWeek?.let { add(Stat(t("Pro Woche", "Per week"), f1(it), "h")) }
+            d.sleepAvgMin?.let { add(Stat(t("Ø Schlaf", "Avg sleep"), Share.hm(it), "h")) }
+            d.hrvAvg?.let { add(Stat("HRV", f0(it), "ms")) }
+            d.best20W?.let { add(Stat(t("Beste 20 min", "Best 20 min"), f0(it), "W")) }
+        }
+        if (facts.isNotEmpty()) blocks += facts(g, facts, 65)
+        if (d.months.isNotEmpty()) blocks += Block(70, 260f, 400f, 560f) { y, h ->
+            stack(g, t("Monat für Monat", "Month by month"), d.months.mapIndexed { i, m -> "JFMAMJJASOND".getOrElse(i) { ' ' }.toString() to m },
+                if (height < 1600) d.sports.filter { it.second > 0 }.map { it.first } else emptyList(), y, h, 1.0) { f0(it) + " h" }
+        }
+        val km = d.km.toMap()
+        sports(g, d.sports, 210f, { int(it) }) { key, _ -> km[key]?.takeIf { it > 0 }?.let { dist(key, it) } }?.let { blocks += it }
+        val tiles = buildList {
+            if (d.longestKm != null) add(Triple(t("Längster Tag", "Longest day") + (d.longestSport?.let { s -> Share.sportNames[s] }?.let { " · $it" } ?: ""), dist(d.longestSport ?: "", d.longestKm).first, dist(d.longestSport ?: "", d.longestKm).second))
+            d.bestWeekHours?.let { add(Triple(t("Stärkste Woche", "Biggest week"), f1(it), "h")) }
+            if (d.ctlStart != null && d.ctlEnd != null) add(Triple("Fitness", "${f0(d.ctlStart)} → ${f0(d.ctlEnd)}", ""))
+        }
+        if (tiles.isNotEmpty()) blocks += Block(50, 138f, 146f, 160f) { y, h ->
+            val gap = 24f; val w = (R - L - gap * (tiles.size - 1)) / tiles.size
+            tiles.forEachIndexed { i, (label, v, u) ->
+                val x = L + i * (w + gap)
+                g.round(x, y, x + w, y + h, k.panel)
+                g.text(label, x + 28f, y + h / 2 - 20f, 25f, k.sub, g.sans, maxW = w - 40f)
+                g.value(v, u, x + 28f, y + h / 2 + 44f, 60f, 32f)
+            }
+        }
+        "" to t("Jahresrückblick ${d.year}", "Year in review ${d.year}")
+    }
+
+    // ---------- Rennergebnis und Countdown ----------
+
+    /** Eine einzige sehr große Zahl mit Beschriftung darunter. */
+    private fun giant(g: Kit, value: String, unit: String, label: String): Block {
+        // Ziffern sind 0,72-mal so hoch wie die Schriftgröße; darunter 82 für die Beschriftung
+        val fit = 100f * (R - L) / (g.width(value, 100f, g.num) + (if (unit.isEmpty()) 0f else g.width(unit, 30f, g.numSemi) + 7f))
+        fun high(size: Float) = 82f + 0.72f * minOf(size, fit)
+        return Block(99, high(290f), high(410f), high(500f), 40f) { y, h ->
+            val size = (h - 82f) / 0.72f
+            g.value(value, unit, L - size * 0.02f, y + h - 72f, size, size * 0.3f)
+            g.text(label, L, y + h - 12f, 34f, g.k.sub, g.sans, maxW = R - L)
+        }
+    }
+
+    /** „9:42:13“ bzw. „3:45“ in Sekunden. */
+    private fun seconds(s: String): Int? = s.trim().split(":").map { it.toIntOrNull() ?: return null }.takeIf { it.size in 2..3 }?.fold(0) { a, v -> a * 60 + v }
+
+    /** Offizielles Ergebnis: Endzeit, Platzierungen, Aufteilung der Zeit und Abschnitte. */
+    fun result(ctx: Context, r: Analysis.RaceResult, event: String, year: Int, dark: Boolean = false, height: Int = Share.H): Bitmap = card(ctx, "ride", dark, height) { g, blocks ->
+        val k = g.k
+        blocks += header(g, t("Offizielles Ergebnis", "Official result"), "$year", event, emptyList())
+        blocks += giant(g, r.finish ?: "–", "", listOf(t("Endzeit", "Finish time"), r.name).filter { it.isNotBlank() }.joinToString(" · "))
+        val places = r.placement.take(3).map { (key, v) -> Stat(t("Platz ", "Place ") + Analysis.placementLabel(key), "$v.", "") }
+        if (places.isNotEmpty()) blocks += facts(g, places)
+        val sportOf = mapOf("swim" to "swim", "bike" to "ride", "run" to "run")
+        val parts = r.splits.mapNotNull { s -> seconds(s.time)?.takeIf { it > 0 }?.let { s to it } }
+        val total = parts.sumOf { it.second }.toFloat()
+        if (parts.count { it.first.name.lowercase() in sportOf } >= 2) blocks += Block(60, 150f, 160f, 190f) { y, h ->
+            g.text(t("So verteilt sich die Zeit", "Where the time went"), L, y + 28f, 30f, k.ink, g.med)
+            val top = y + 54f; val bh = (h - 104f).coerceIn(36f, 72f)
+            g.c.save(); g.c.clipPath(Path().apply { addRoundRect(RectF(L, top, R, top + bh), 14f, 14f, Path.Direction.CW) })
+            var x = L
+            parts.forEach { (s, sec) ->
+                val w = sec / total * (R - L); val key = sportOf[s.name.lowercase()]
+                g.fill(key?.let { k.sport(it) } ?: k.alt); g.c.drawRect(x, top, x + w - 3f, top + bh, g.p)
+                x += w
+            }
+            g.c.restore()
+            x = L
+            parts.forEach { (s, sec) -> val w = sec / total * (R - L)
+                if (s.name.lowercase() in sportOf && w > 90f) g.text("${Math.round(sec / total * 100)} %", x + w / 2, top + bh + 38f, 28f, k.sub, g.numSemi, Paint.Align.CENTER)
+                x += w }
+        }
+        // Im kleinen Format zählen die Disziplinen, nicht die Wechsel
+        val legs = r.splits.filter { it.name.lowercase() in sportOf }.takeIf { height < 1600 && it.size >= 2 } ?: r.splits
+        if (legs.isNotEmpty()) {
+            val pos = legs.any { it.pos != null }
+            val cols = listOf(Col(t("Abschnitt", "Leg"), 3f, true), Col(t("Zeit", "Time"), 2f)) + if (pos) listOf(Col(t("Platz", "Place"), 1.4f)) else emptyList()
+            blocks += rows(g, t("Abschnitte", "Legs"), "${legs.size}", cols, legs.map { s -> listOf(Analysis.splitLabel(s.name), s.time) + if (pos) listOf(s.pos?.let { "$it." } ?: "–") else emptyList() }, null, 70, 92f, full = legs.size <= 3)
+        }
+        "" to t("Offizielle Zeitnahme", "Official timing")
+    }
+
+    /** Countdown bis zum Zielrennen mit dem Verlauf der Fitness; [target] = Ziel-Fitness als gestrichelte Linie. */
+    fun countdown(ctx: Context, race: String, date: java.time.LocalDate, days: Long, stats: List<Pair<String, String>>, ctl: List<Double>, target: Double? = null,
+        dark: Boolean = false, height: Int = Share.H): Bitmap = card(ctx, "ride", dark, height) { g, blocks ->
+        val k = g.k
+        blocks += header(g, "Countdown", date.format(java.time.format.DateTimeFormatter.ofPattern(if (I18n.en) "EEEE, d MMMM yyyy" else "EEEE, d. MMMM yyyy", I18n.locale)), race, emptyList())
+        blocks += giant(g, "$days", if (days == 1L) t("Tag", "day") else t("Tage", "days"), t("bis zum Rennen", "to race day"))
+        if (stats.isNotEmpty()) blocks += facts(g, stats.take(4).map { Stat(it.first, it.second, "") })
+        if (ctl.size >= 2) {
+            val lo = ctl.min(); val hi = maxOf(ctl.max(), target ?: 0.0).coerceAtLeast(lo + 1)
+            val ch = Chart(t("Mein Weg dorthin: Fitness", "My road there: fitness"), k.accent, f0(ctl.last()), "", ctl, lo - (hi - lo) * 0.12, hi + (hi - lo) * 0.06, f0(lo), f0(hi),
+                target, target?.let { t("Ziel ${f0(it)}", "Target ${f0(it)}") } ?: "", t("heute", "today"))
+            blocks += Block(48, 260f, 460f, 700f) { y, h -> chart(g, ch, y, h) }
+            blocks += Block(90, 30f, 30f, 30f, 12f, axis = true) { y, _ ->
+                g.text(t("vor ${ctl.size} Tagen", "${ctl.size} days ago"), L + AXIS, y + 24f, 25f, k.sub, g.sans)
+                g.text(t("heute", "today"), R, y + 24f, 25f, k.sub, g.sans, Paint.Align.RIGHT)
+            }
+        }
+        "" to t("Mein Weg zum Rennen", "My road to race day")
     }
 
     // ---------- Strecke ----------
 
-    private fun route(g: Kit, pts: List<RouteShape.Point>, a: ActivityShare, l: Float, t: Float, r: Float, b: Float) {
+    /** Karte blasser und ruhiger, damit die Strecke im Vordergrund steht; im dunklen Stil umgekehrt. */
+    private fun mapFilter(dark: Boolean): ColorMatrixColorFilter {
+        val m = ColorMatrix().apply { setSaturation(if (dark) 0f else 0.35f) }
+        m.postConcat(ColorMatrix(if (dark) floatArrayOf(-0.62f, 0f, 0f, 0f, 176f, 0f, -0.62f, 0f, 0f, 183f, 0f, 0f, -0.62f, 0f, 193f, 0f, 0f, 0f, 1f, 0f)
+            else floatArrayOf(0.72f, 0f, 0f, 0f, 70f, 0f, 0.72f, 0f, 0f, 71f, 0f, 0f, 0.72f, 0f, 73f, 0f, 0f, 0f, 1f, 0f)))
+        return ColorMatrixColorFilter(m)
+    }
+
+    private fun route(g: Kit, pts: List<RouteShape.Point>, a: ActivityShare, tiles: MapTiles.Source?, l: Float, t: Float, r: Float, b: Float) {
         val k = g.k
         g.round(l, t, r, b, k.panel)
+        val view = if (tiles != null) MapTiles.view(pts, r - l, b - t, 54f) else null
+        // Nur mit vollständiger Karte; fehlt eine Kachel (kein Netz), bleibt es beim Punktraster
+        val images = view?.let { v -> tiles?.load(v.tiles)?.takeIf { it.isNotEmpty() && it.size == v.tiles.size } }
         g.c.save(); g.c.clipPath(Path().apply { addRoundRect(RectF(l, t, r, b), 28f, 28f, Path.Direction.CW) })
+        if (images != null) {
+            g.p.reset(); g.p.isFilterBitmap = true; g.p.colorFilter = mapFilter(k.dark)
+            images.forEach { (tile, img) ->
+                // Ganze Bildpunkte, damit zwischen den Kacheln keine Fugen bleiben
+                fun px(v: Float, o: Float) = Math.round(o + v)
+                g.c.drawBitmap(img, null, android.graphics.Rect(px(view.edgeX(tile.x), l), px(view.edgeY(tile.y), t), px(view.edgeX(tile.x + 1), l), px(view.edgeY(tile.y + 1), t)), g.p)
+            }
+        } else {
         // feines Punktraster wie auf Kartenpapier
         g.fill(if (k.dark) 0xFF222A35.toInt() else 0xFFDDE4ED.toInt())
         var gy = t + 22f; while (gy < b) { var gx = l + 22f; while (gx < r) { g.c.drawCircle(gx, gy, 2f, g.p); gx += 30f }; gy += 30f }
+        }
         g.c.restore()
-        val xy = RouteShape.project(pts, r - l, b - t, 46f).map { (x, y) -> l + x to t + y }
+        val xy = (if (images != null) pts.map { view.at(it) } else RouteShape.project(pts, r - l, b - t, 46f)).map { (x, y) -> l + x to t + y }
         if (xy.size < 2) return
         val path = Path().apply { moveTo(xy[0].first, xy[0].second); xy.drop(1).forEach { (x, y) -> lineTo(x, y) } }
         g.stroke(k.panel, 24f); g.c.drawPath(path, g.p)
@@ -414,7 +573,13 @@ object ShareReport {
             g.fill(0xFFFFFFFF.toInt()); g.c.drawCircle(p.first, p.second, 15f, g.p); g.fill(color); g.c.drawCircle(p.first, p.second, 10f, g.p)
         }
         if (a.routeMarkers) { dot(xy.last(), if (k.dark) k.bg else k.ink); dot(xy.first(), k.accent) }
-        g.text("km", r - 24f, b - 22f, 22f, k.sub, g.med, Paint.Align.RIGHT)
+        if (images == null) g.text("km", r - 24f, b - 22f, 22f, k.sub, g.med, Paint.Align.RIGHT)
+        else {
+            // Pflicht-Hinweis der Kartendaten, immer sichtbar in der Ecke
+            val w = g.width(MapTiles.credit, 20f, g.sans) + 24f
+            g.round(r - w - 10f, b - 42f, r - 10f, b - 10f, alpha(k.bg, 0xD8), 10f)
+            g.text(MapTiles.credit, r - 22f, b - 19f, 20f, k.ink, g.sans, Paint.Align.RIGHT)
+        }
     }
 
     // ---------- Zonen ----------
@@ -470,7 +635,7 @@ object ShareReport {
     // ---------- Verläufe ----------
 
     private class Chart(val title: String, val color: Int, val value: String, val unit: String, val series: List<Double?>,
-        val lo: Double, val hi: Double, val loLabel: String, val hiLabel: String, val avg: Double?, val avgLabel: String = "")
+        val lo: Double, val hi: Double, val loLabel: String, val hiLabel: String, val avg: Double?, val avgLabel: String = "", val prefix: String = "Ø")
 
     private const val N = 180
     /** Platz für die Achsen-Beschriftung links; bei allen Diagrammen gleich, damit die Zeit übereinander passt. */
@@ -527,7 +692,7 @@ object ShareReport {
 
     private fun chart(g: Kit, ch: Chart, y: Float, h: Float) {
         val k = g.k
-        titleRow(g, ch.title, ch.color, y, ch.value, ch.unit)
+        titleRow(g, ch.title, ch.color, y, ch.value, ch.unit, ch.prefix)
         val l = L + AXIS; val t = y + 48f; val b = y + h
         fun yOf(v: Double) = (b - ((v - ch.lo) / (ch.hi - ch.lo)).coerceIn(0.0, 1.0) * (b - t)).toFloat()
         val sorted = ch.series.filterNotNull()
