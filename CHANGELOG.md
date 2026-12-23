@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.46.0 – Neue Teilen-Karten
+
+- Teilen-Karten neu gestaltet: ruhig und übersichtlich wie ein Trainingsbericht, in „Hell“ und „Dunkel“, mit einer gedeckten Farbe je Sportart. Sie ersetzen die bunten Karten für Einheit, Woche, Jahr, Rennergebnis und Countdown
+- Einheiten zeigen Strecke mit Kilometer-Marken, Zonen und die Verläufe von Leistung, Pace, Puls und Höhe übereinander; dazu je nach Sport Kilometer-Zeiten, Intervalle (z. B. 6 × 400 m), Schwimm-Serien oder Kraftübungen
+- Karte hinter der Strecke: Im Teilen-Studio „Karte im Hintergrund“ einschalten. Das Kartenbild kommt von OpenStreetMap; der Schalter ist standardmäßig aus, Start und Ziel bleiben gekürzt
+- Feed und Quadrat werden ganz ausgefüllt, statt die Story-Karte mit Rand zu verkleinern
+- Das Teilen-Studio merkt sich „Hell“ oder „Dunkel“, und ein eigener Titel bleibt stehen, wenn du die Strecke umstellst
+- Englisch: Weitere deutsche Texte bei der Bewertung einer Einheit, im Schlaf-Tab und in den Einstellungen übersetzt
+
 ## 3.45.0 – Aus einem Guss
 
 - Lauf- und Schwimmeinheiten sind jetzt so ausführlich wie die Radseite: Balken über die ganze Einheit, Diagramme zum Durchfahren mit dem Finger, Kilometer-Zeiten beim Laufen, Serien mit Zeit, Pace und Pause beim Schwimmen
