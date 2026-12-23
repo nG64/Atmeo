@@ -2,6 +2,16 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.45.0 – Aus einem Guss
+
+- Lauf- und Schwimmeinheiten sind jetzt so ausführlich wie die Radseite: Balken über die ganze Einheit, Diagramme zum Durchfahren mit dem Finger, Kilometer-Zeiten beim Laufen, Serien mit Zeit, Pace und Pause beim Schwimmen
+- Zwei Einheiten vergleichen: In einer Einheit auf „Vergleichen“ tippen, eine zweite aussuchen und Werte, Zeitabstand und Diagramme übereinander sehen, mit einem Satz dazu, was sich verändert hat
+- „Heute“ anpassen: Karten am Griff verschieben oder ausschalten, über den Knopf unten auf „Heute“ oder in den Einstellungen
+- Tablet und Querformat: Karten in zwei Spalten, Navigation am linken Rand
+- „Heute“ ist kürzer: Die Erholungswerte stehen in einer Karte statt doppelt, Umschalter sehen auf allen Seiten gleich aus
+- Helles Design: Die Zahlen in den Kugeln sind weiß und damit auch über dem leeren Teil gut lesbar
+- Englisch: Distanzen mit Punkt statt Komma, der Demo-Modus zeigt englische Namen für Einheiten, Übungen und Mahlzeiten
+
 ## 3.44.0 – Alle Einheiten
 
 - Neue Seite „Alle Einheiten“ (ganz oben in Fortschritt → Übersicht): jedes Training aller Sportarten in einer Liste, nach Monaten gruppiert, mit Anzahl und Gesamtzeit je Monat
