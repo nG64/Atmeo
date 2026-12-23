@@ -153,7 +153,7 @@ fun NutritionSummaryRow(d: Nutrition.Day?, onOpen: () -> Unit) {
                 color = TextPrimary, fontSize = TextSize.Body)
             d.need?.let { Spacer(Modifier.height(6.dp)); Bar((d.eatenKcal / it).toFloat(), RecGreen) }
         }
-        Text("›", color = TextSecondary, fontSize = TextSize.Title1, modifier = Modifier.padding(start = 12.dp))
+        Chevron(Modifier.padding(start = 8.dp))
     }
 }
 

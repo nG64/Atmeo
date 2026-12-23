@@ -114,21 +114,17 @@ fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
 fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: health.athletedata.app.SleepRegularity.Result? = null, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
             val list = nights.objects()
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (list.isEmpty()) item { EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, t("Keine Nächte im Zeitraum", "No nights in this period"), t("Trag deine Uhr nachts und synchronisiere sie – oder wähle oben einen längeren Zeitraum.", "Wear your watch at night and sync it – or pick a longer period above.")) }
+            CardScroll {
+                if (list.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, t("Keine Nächte im Zeitraum", "No nights in this period"), t("Trag deine Uhr nachts und synchronisiere sie – oder wähle oben einen längeren Zeitraum.", "Wear your watch at night and sync it – or pick a longer period above."))
                 else {
-                    item { LastNight(list.first()) { list.first().str("date")?.let(onOpen) } }
-                    item { Stages(list.first()) }
-                    item { SleepChart(list.reversed()) }
-                    item { SleepDebtCard(list.reversed(), sleepNeedMin) }
-                    regularity?.let { r -> item { SleepRegularityCard(r) } }
-                    item { Averages(list) }
-                    item { Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp)) }
-                    item {
+                    LastNight(list.first()) { list.first().str("date")?.let(onOpen) }
+                    Stages(list.first())
+                    SleepChart(list.reversed())
+                    SleepDebtCard(list.reversed(), sleepNeedMin)
+                    regularity?.let { r -> SleepRegularityCard(r) }
+                    Averages(list)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp))
                         DarkCard(padding = 6.dp) {
                             list.forEachIndexed { i, n ->
                                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
@@ -137,6 +133,7 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
                         }
                     }
                 }
+                Spacer(Modifier.fullSpan().height(12.dp))
             }
 }
 

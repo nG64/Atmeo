@@ -183,7 +183,7 @@ fun OnboardingScreen(
     }
 
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readable().padding(horizontal = 20.dp, vertical = 12.dp)) {
             // Überspringen: überall außer beim Key (solange er fehlt) und im letzten Schritt
             Box(Modifier.fillMaxWidth().height(36.dp)) {
                 val canSkip = !(step == 1 && apps == null) && step < steps - 1

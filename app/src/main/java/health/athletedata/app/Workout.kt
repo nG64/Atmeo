@@ -90,7 +90,7 @@ object Workout {
     }
 
     private fun extent(b: JSONObject): String? =
-        b.d("distanceMeters")?.let { m -> if (m >= 1000) "${(m / 1000).toString().removeSuffix(".0").replace('.', ',')} km" else "${m.toInt()} m" }
+        b.d("distanceMeters")?.let { m -> if (m >= 1000) "${I18n.decimal((m / 1000).toString().removeSuffix(".0"))} km" else "${m.toInt()} m" }
             ?: b.d("durationSec")?.let { dur(it) }
 
     private fun pace(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(sec.toInt() % 60)}"
@@ -155,7 +155,7 @@ object Workout {
             // Wiederholungsbereich („8–12“) statt nur der Untergrenze, wenn der Plan einen vorgibt
             val what = b.optJSONArray("repRange").range()?.takeIf { it.first != it.second }?.let { "${it.first.toInt()}–${it.second.toInt()}" }
                 ?: b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
-            val w = b.d("weightKg")?.let { " × ${it.toString().removeSuffix(".0").replace('.', ',')} kg" } ?: ""
+            val w = b.d("weightKg")?.let { " × ${I18n.decimal(it.toString().removeSuffix(".0"))} kg" } ?: ""
             val txt = (if (sets > 1) "$sets×" else "") + what + w
             if (out.lastOrNull()?.first == name) out.last().second += txt else out += name to mutableListOf(txt)
             if (b.optBoolean("isWarmup")) warm += name
@@ -182,7 +182,7 @@ object Workout {
             val sets = b.optInt("sets", 1)
             val what = b.optJSONArray("repRange").range()?.takeIf { it.first != it.second }?.let { "${it.first.toInt()}–${it.second.toInt()}" }
                 ?: b.d("reps")?.let { "${it.toInt()}" } ?: b.d("durationSec")?.let { dur(it) } ?: "max"
-            val w = b.d("weightKg")?.let { " × ${it.toString().removeSuffix(".0").replace('.', ',')} kg" } ?: ""
+            val w = b.d("weightKg")?.let { " × ${I18n.decimal(it.toString().removeSuffix(".0"))} kg" } ?: ""
             val txt = "$sets×$what$w"
             val last = planned.lastOrNull()
             if (last?.first == name) { planned[planned.lastIndex] = Triple(name, last.second + sets, last.third.apply { add(txt) }) }

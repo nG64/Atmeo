@@ -4,6 +4,7 @@ import health.athletedata.app.objects
 import health.athletedata.app.strings
 import health.athletedata.app.range
 
+import health.athletedata.app.TodayLayout
 import health.athletedata.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -137,6 +138,10 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             androidx.compose.runtime.LaunchedEffect(planId) { open = null }
         } else if (nav == "recap") {
             RecapScreen(vm) { open = null }
+        } else if (nav == "layout") {
+            val ctxL = androidx.compose.ui.platform.LocalContext.current
+            val items by TodayLayout.items.collectAsState()
+            TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
         } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
@@ -153,6 +158,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             if (showSources) DataSourcesDialog(dc) { showSources = false }
             TodayContent(
                 data, refreshing,
+                layout = TodayLayout.items.collectAsState().value,
+                onCustomize = { open = "layout" },
                 greeting = false,
                 dataCheck = dc?.takeIf { vm.dataCheckKey(it) != dcHidden },
                 onDataCheck = { showSources = true },
@@ -240,56 +247,74 @@ fun TodayContent(
     onDismissDataCheck: () -> Unit = {},
     /** false: Die Begrüßung steht schon im großen Titel der Kopfleiste. */
     greeting: Boolean = true,
+    layout: List<TodayLayout.Item> = TodayLayout.DEFAULT,
+    onCustomize: (() -> Unit)? = null,
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString(), hour)
         val noNight = morning == health.athletedata.app.MorningData.State.NO_NIGHT
         val missing = morning == health.athletedata.app.MorningData.State.MISSING || noNight
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (greeting) GreetingHeader(name, now, data.plan, today, hour)
-            whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
-            if (demo) DemoHintCard(onEndDemo)
-            vacationUntil?.let { VacationBanner(it) }
-            if (savedAt != null && !refreshing) StaleBanner(savedAt, today, onReload)
-            dataCheck?.let { DataCheckBanner(it, onDataCheck, onDismissDataCheck) }
-            // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
-            warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
-            infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
+        CardScroll(spacing = 14.dp) {
+            // Oben, über beide Spalten: Hinweise und was heute zählt. Sie erscheinen nur bei Bedarf und lassen sich nicht verschieben.
+            CardColumn(Modifier.fullSpan(), spacing = 14.dp, columns = 1) {
+                if (greeting) GreetingHeader(name, now, data.plan, today, hour)
+                whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
+                if (demo) DemoHintCard(onEndDemo)
+                vacationUntil?.let { VacationBanner(it) }
+                if (savedAt != null && !refreshing) StaleBanner(savedAt, today, onReload)
+                dataCheck?.let { DataCheckBanner(it, onDataCheck, onDismissDataCheck) }
+                // Die erste „Karte bei Bedarf“ markiert die Tour (Seite „Karten nur bei Bedarf“)
+                warning?.let { Box(Modifier.tourTarget("extra")) { WarningBanner(it, onDismissWarning) } }
+                infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
+            }
             val answer = if (missing) null else health.athletedata.app.Greeting.answer(data.readiness, data.plan, today)
-            answer?.let { DayAnswerCard(it) }
+            answer?.let { Box(Modifier.fullSpan()) { DayAnswerCard(it) } }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
             recovery?.let { RecoveryCard(it) }
-            season?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
-            androidx.compose.foundation.layout.Box(Modifier.tourTarget("orbs")) {
-                // auch beim Neuladen die Karte zeigen – sonst blitzen kurz alte Werte (die vorletzte Nacht) auf
-                if (missing) MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload, noNight, data.pmc.num("tsb"))
-                else Dials(data.readiness, data.pmc, health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString()), sessionsOf(data.activities).isNotEmpty(),
-                    provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
-            }
-            if (!missing) data.readiness?.let { androidx.compose.foundation.layout.Box(Modifier.tourTarget("info")) { RecommendationCard(it, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }, brief = answer != null) } }
-            if (!missing && swap != null) health.athletedata.app.SessionSwap.suggest(data.readiness, data.plan, today.toString())?.let { s ->
-                var hidden by rememberSaveable { mutableStateOf(false) }
-                val ctx = data.readiness?.optJSONObject("context")
-                val reason = listOfNotNull(data.readiness.num("readiness_score")?.let { t("Bereitschaft ${it.fmt()}", "Readiness ${it.fmt()}") },
-                    ctx.num("hrv_z")?.takeIf { it <= -1 }?.let { t("HRV deutlich unter normal", "HRV clearly below normal") },
-                    ctx.num("rhr_z")?.takeIf { it >= 1 }?.let { t("Ruhepuls erhöht", "resting HR raised") }).joinToString(" · ")
-                if (!hidden) SwapCard(s, swap(health.athletedata.app.WatchPush.key(s), reason)) { hidden = true }
-            }
-            SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
-            DayPlanCard(calendar, data.plan, pool, today)
-            NutritionSummaryRow(nutrition?.day, onNutrition)
-            notes?.let { n -> health.athletedata.app.Notes.comeback(n.notes, today)?.let { ComebackCard(it) } }
-            NotesCard(notes, today)
-            MilestonesCard(milestones)
-            if (!missing) KeyStats(data.readiness?.optJSONObject("context"), data.sleep, onMetric)
-            data.pmc?.let { PmcCard(it) }
-            if (!missing) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
-            data.errors.forEach { Text(it, color = RecRed, fontSize = TextSize.Caption) }
-            Spacer(Modifier.height(16.dp))
+
+            val shown = layout.filter { it.visible }.map { it.card }
+            // Fehlt die Nacht, erklärt das eine eigene Karte – auch wenn nur die Kugeln ausgeblendet sind
+            val missingAt = if (missing) shown.firstOrNull { it == TodayLayout.Card.ORBS } ?: shown.firstOrNull { it == TodayLayout.Card.RECOVERY } else null
+            shown.forEach { card -> androidx.compose.runtime.key(card) {
+                if (card == missingAt) Box(Modifier.tourTarget("orbs")) {
+                    // auch beim Neuladen die Karte zeigen – sonst blitzen kurz alte Werte (die vorletzte Nacht) auf
+                    MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload, noNight, data.pmc.num("tsb"))
+                }
+                when (card) {
+                    TodayLayout.Card.RACE -> season?.let { Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
+                    TodayLayout.Card.ORBS -> if (!missing) Box(Modifier.tourTarget("orbs")) {
+                        Dials(data.readiness, data.pmc, health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString()), sessionsOf(data.activities).isNotEmpty(),
+                            provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
+                    }
+                    TodayLayout.Card.RECOVERY -> if (!missing && (data.readiness != null || data.sleep != null)) Box(Modifier.tourTarget("info")) {
+                        RecoveryDetailCard(data.readiness, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }, brief = answer != null, onMetric = onMetric)
+                    }
+                    TodayLayout.Card.SESSIONS -> {
+                        if (!missing && swap != null) health.athletedata.app.SessionSwap.suggest(data.readiness, data.plan, today.toString())?.let { s ->
+                            var hidden by rememberSaveable { mutableStateOf(false) }
+                            val ctx = data.readiness?.optJSONObject("context")
+                            val reason = listOfNotNull(data.readiness.num("readiness_score")?.let { t("Bereitschaft ${it.fmt()}", "Readiness ${it.fmt()}") },
+                                ctx.num("hrv_z")?.takeIf { it <= -1 }?.let { t("HRV deutlich unter normal", "HRV clearly below normal") },
+                                ctx.num("rhr_z")?.takeIf { it >= 1 }?.let { t("Ruhepuls erhöht", "resting HR raised") }).joinToString(" · ")
+                            if (!hidden) SwapCard(s, swap(health.athletedata.app.WatchPush.key(s), reason)) { hidden = true }
+                        }
+                        SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails)
+                    }
+                    TodayLayout.Card.DAY -> DayPlanCard(calendar, data.plan, pool, today)
+                    TodayLayout.Card.NUTRITION -> NutritionSummaryRow(nutrition?.day, onNutrition)
+                    TodayLayout.Card.NOTES -> {
+                        notes?.let { n -> health.athletedata.app.Notes.comeback(n.notes, today)?.let { ComebackCard(it) } }
+                        NotesCard(notes, today)
+                    }
+                    TodayLayout.Card.MILESTONES -> MilestonesCard(milestones)
+                    TodayLayout.Card.STATUS -> data.pmc?.let { PmcCard(it) }
+                    TodayLayout.Card.ZONES -> if (!missing) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
+                }
+            } }
+            data.errors.forEach { Text(it, color = RecRed, fontSize = TextSize.Caption, modifier = Modifier.fullSpan()) }
+            onCustomize?.let { CustomizeRow(Modifier.fullSpan(), it) }
+            Spacer(Modifier.fullSpan().height(16.dp))
         }
 }
 
@@ -332,101 +357,94 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
     }
 }
 
+/**
+ * Eine Karte für alles rund um die Erholung: je Wert der Messwert, der Vergleich mit dem Schnitt,
+ * der Einfluss auf die Erholung in Punkten – und ein Tipp öffnet den Verlauf.
+ */
 @Composable
-private fun RecommendationCard(r: JSONObject, sleep: JSONObject? = null, noteAdvice: String? = null, brief: Boolean = false) {
+private fun RecoveryDetailCard(r: JSONObject?, sleep: JSONObject?, noteAdvice: String?, brief: Boolean, onMetric: (KeyMetric) -> Unit) {
+    val ctx = r?.optJSONObject("context")
+    if (r == null && sleep == null) return
     val verdict = r.str("verdict")
-    val call = r.optJSONObject("readiness_call")
     DarkCard {
         // Mit Tagesantwort oben steht hier nur noch das Warum
-        if (brief) Caps(t("Deine Erholung im Detail", "Your recovery in detail"), info = Info.RECOMMENDATION, area = Area.RECOVERY)
-        else {
+        if (r != null && !brief) {
             Caps(t("Empfehlung", "Recommendation"), color = verdictColor(verdict), info = Info.RECOMMENDATION)
             Spacer(Modifier.height(6.dp))
             Text(verdictLabel(verdict), color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            val callText = when (call.str("call")) {
+            val callText = when (r.optJSONObject("readiness_call").str("call")) {
                 "train" -> t("Dein Training kann wie geplant stattfinden.", "Your training can go ahead as planned.")
                 "reduce" -> t("Reduziere heute Umfang oder Intensität.", "Reduce volume or intensity today.")
                 "rest" -> t("Heute lieber pausieren.", "Better rest today.")
                 else -> null
             }
             callText?.let { Text(it, color = TextSecondary, fontSize = TextSize.Body) }
+            Spacer(Modifier.height(16.dp))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Caps(t("Deine Erholung", "Your recovery"), info = Info.RECOVERY, area = Area.RECOVERY)
+                Spacer(Modifier.height(2.dp))
+                Text(t("Antippen für den Verlauf", "Tap for the history"), color = TextSecondary, fontSize = TextSize.Caption)
+            }
+            r.num("recovery_score")?.let {
+                Text("${it.fmt()} %", color = recoveryColor(it), fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            }
         }
         noteAdvice?.let {
             Spacer(Modifier.height(10.dp))
             Text(it, color = RecYellow, fontSize = TextSize.Body, lineHeight = 19.sp)
         }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric(t("Erholung", "Recovery"), "${r.num("recovery_score").fmt()} %", Modifier.weight(1f), color = recoveryColor(r.num("recovery_score")), info = if (brief) null else Info.RECOVERY)
-            Metric(t("Bereitschaft", "Readiness"), "${r.num("readiness_score").fmt()} %", Modifier.weight(1f), color = verdictColor(verdict), info = if (brief) null else Info.READINESS)
+        Spacer(Modifier.height(6.dp))
+        val comp = r?.optJSONObject("recovery_components")
+        val (hrvCmp, hrvCol) = compareText(ctx.num("hrv"), ctx.num("hrv_baseline_60d"), higherIsBetter = true)
+        val (rhrCmp, rhrCol) = compareText(ctx.num("resting_hr"), ctx.num("rhr_baseline_60d"), higherIsBetter = false)
+        var first = true
+        @Composable fun line(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, value: String, sub: String?, subColor: Color, tint: Color, points: Double?, m: KeyMetric) {
+            if (!first) Divider()
+            first = false
+            RecoveryLine(icon, name, value, sub, subColor, tint, points) { onMetric(m) }
         }
-        r.optJSONObject("recovery_components")?.let { comp ->
-            Spacer(Modifier.height(14.dp))
-            Caps(t("Was deine Erholung beeinflusst · Punkte", "What affects your recovery · points"), info = if (brief) null else Info.INFLUENCES)
-            Spacer(Modifier.height(6.dp))
-            val names = mapOf("hrv" to "HRV", "rhr" to t("Ruhepuls", "Resting HR"), "sleepContribution" to t("Schlaf", "Sleep"), "sleepDebt" to t("Schlafschuld", "Sleep debt"))
-            val scale = comp.keys().asSequence().mapNotNull { comp.num(it)?.let(Math::abs) }.maxOrNull()?.coerceAtLeast(1.0) ?: 10.0
-            val ctx = r.optJSONObject("context")
-            // Der tatsächliche Messwert hinter den Punkten, damit z. B. „−5,2“ nicht als Stunden gelesen wird
-            val measured = mapOf(
-                "hrv" to ctx.num("hrv")?.let { "${it.fmt()} ms" + (ctx.num("hrv_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
-                "rhr" to ctx.num("resting_hr")?.let { "${it.fmt()} bpm" + (ctx.num("rhr_baseline_60d")?.let { b -> " · Ø ${b.fmt()}" } ?: "") },
-                "sleepContribution" to sleep.num("asleep_min")?.let { minutesToHm(it) + t(" h geschlafen", " h slept") },
-                "sleepDebt" to ctx.num("sleep_debt_min")?.let { minutesToHm(it) + " h" },
-            )
-            comp.keys().forEach { k ->
-                val v = comp.num(k) ?: return@forEach
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.width(110.dp)) {
-                        Text(names[k] ?: k, color = TextPrimary, fontSize = TextSize.Body)
-                        measured[k]?.let { Text(it, color = TextSecondary, fontSize = TextSize.Label, maxLines = 1) }
-                    }
-                    // Balken: Mitte = 0, links negativ, rechts positiv
-                    val f = (Math.abs(v) / scale).toFloat().coerceIn(0.03f, 1f)
-                    Row(Modifier.weight(1f)) {
-                        Row(Modifier.weight(1f)) {
-                            if (v < 0) { Spacer(Modifier.weight(1f - f + 0.0001f)); ProgressBar(1f, RecRed, Modifier.weight(f)) }
-                        }
-                        Spacer(Modifier.width(2.dp))
-                        Row(Modifier.weight(1f)) {
-                            if (v >= 0) { ProgressBar(1f, RecGreen, Modifier.weight(f)); Spacer(Modifier.weight(1f - f + 0.0001f)) }
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text((if (v > 0) "+" else "") + v.fmt(1) + t(" P.", " pts"), Modifier.width(58.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = if (v >= 0) RecGreen else RecRed, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
-                }
-            }
+        ctx.num("hrv")?.let { line(Icons.Filled.MonitorHeart, "HRV", "${it.fmt()} ms", hrvCmp, hrvCol, RecGreen, comp.num("hrv"), KeyMetric.HRV) }
+        ctx.num("resting_hr")?.let { line(Icons.Filled.Favorite, t("Ruhepuls", "Resting HR"), "${it.fmt()} bpm", rhrCmp, rhrCol, RecRed, comp.num("rhr"), KeyMetric.RHR) }
+        sleep.num("asleep_min")?.let {
+            line(Icons.Filled.Bedtime, t("Schlafdauer", "Sleep duration"), minutesToHm(it) + " h",
+                "${sleep.str("bedtime") ?: "?"} – ${sleep.str("wake_time") ?: "?"}", TextSecondary, SleepPurple, comp.num("sleepContribution"), KeyMetric.SLEEP)
+        }
+        ctx.num("sleep_debt_min")?.let {
+            line(Icons.Filled.HourglassBottom, t("Schlafschuld", "Sleep debt"), minutesToHm(it) + " h", t("Nachholbedarf", "to catch up"), TextSecondary, RecYellow, comp.num("sleepDebt"), KeyMetric.DEBT)
+        }
+        ctx.num("respiratory_rate")?.let { line(Icons.Filled.Air, t("Atemfrequenz", "Breathing rate"), "${it.fmt(1)} /min", null, TextSecondary, Teal, null, KeyMetric.RESP) }
+        if (comp != null && comp.length() > 0) {
+            Spacer(Modifier.height(4.dp))
+            Caps(t("P. = Einfluss auf deine Erholung", "pts = effect on your recovery"), info = Info.INFLUENCES)
         }
     }
 }
 
+/** Zeile der Erholungskarte: links Name und Vergleich, rechts Messwert und Punkte. */
 @Composable
-private fun KeyStats(c: JSONObject?, sleep: JSONObject?, onMetric: (KeyMetric) -> Unit) {
-    if (c == null && sleep == null) return
-    DarkCard(padding = 14.dp) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Caps(t("Wichtige Werte", "Key metrics"), Modifier.weight(1f), area = Area.RECOVERY)
-            Caps(t("Antippen für Verlauf", "Tap for history"), color = TextSecondary.copy(alpha = 0.6f))
+private fun RecoveryLine(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, value: String, sub: String?, subColor: Color, tint: Color, points: Double?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         }
-        val (hrvCmp, hrvCol) = compareText(c.num("hrv"), c.num("hrv_baseline_60d"), higherIsBetter = true)
-        StatLine(Icons.Filled.MonitorHeart, "HRV", "${c.num("hrv").fmt()} ms", hrvCmp, hrvCol, iconColor = RecGreen) { onMetric(KeyMetric.HRV) }
-        Divider()
-        val (rhrCmp, rhrCol) = compareText(c.num("resting_hr"), c.num("rhr_baseline_60d"), higherIsBetter = false)
-        StatLine(Icons.Filled.Favorite, t("Ruhepuls", "Resting HR"), "${c.num("resting_hr").fmt()} bpm", rhrCmp, rhrCol, iconColor = RecRed) { onMetric(KeyMetric.RHR) }
-        Divider()
-        StatLine(Icons.Filled.Air, t("Atemfrequenz", "Breathing rate"), "${c.num("respiratory_rate").fmt(1)} /min", iconColor = Teal) { onMetric(KeyMetric.RESP) }
-        if (sleep != null) {
-            Divider()
-            StatLine(
-                Icons.Filled.Bedtime, t("Schlafdauer", "Sleep duration"), minutesToHm(sleep.num("asleep_min")) + " h",
-                "${sleep.str("bedtime") ?: "?"} – ${sleep.str("wake_time") ?: "?"}", iconColor = SleepPurple,
-            ) { onMetric(KeyMetric.SLEEP) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = TextPrimary, fontSize = TextSize.Body)
+            // Mit Punkten zeigen nur die Punkte gut/schlecht – sonst stünde Rot neben Grün
+            sub?.let { Text(it, color = if (points != null) TextSecondary else subColor, fontSize = TextSize.Caption) }
         }
-        c.num("sleep_debt_min")?.let {
-            Divider()
-            StatLine(Icons.Filled.HourglassBottom, t("Schlafschuld", "Sleep debt"), minutesToHm(it) + " h", t("Nachholbedarf", "to catch up"), iconColor = RecYellow) { onMetric(KeyMetric.DEBT) }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(value, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+            points?.let {
+                Text((if (it > 0) "+" else if (it < 0) "−" else "") + Math.abs(it).fmt(1) + t(" P.", " pts"),
+                    color = if (it >= 0) RecGreen else RecRed, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
+            }
         }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -721,7 +739,7 @@ private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(sourceLabel(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
             s.extra?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,8 +65,7 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
     val st = sport(sportKey)
     val longest = list.filter { it.km != null }.maxByOrNull { it.km!! }
     val swim = health.athletedata.app.Units.isSwim(sportKey)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardScroll {
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(46.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -117,6 +117,11 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
     DetailBack(onBack = onBack)
     LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
     val state by vm.activity.collectAsState()
+    var comparing by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf(false) }
+    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing }?.let { base ->
+        CompareScreen(vm, base, base.optJSONObject("activity")?.str("sourceActivityId"), null) { comparing = false }
+        return
+    }
     val fb by vm.feedback.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,20 +132,12 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
         LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
             val act = it.optJSONObject("activity")
             val aid = act?.str("sourceActivityId")
-            val isRide = health.athletedata.app.WeekShareBuilder.sportKey(act?.str("sportType")) == "ride"
             LaunchedEffect(it) {
                 if (aid != null) vm.loadSameRoute(aid, act)
-                // Rad: Verlauf für Zonen-Balken und Diagramme wie bei Einheiten von heute
-                if (isRide && aid != null) { vm.loadPerf(); vm.loadIntervalStream(aid, act.str("source"), act.num("elapsedSec")) }
             }
             val same by vm.sameRoute.collectAsState()
-            val streams by vm.intervalStreams.collectAsState()
-            val perf by vm.perf.collectAsState()
-            val ride = remember(it, aid?.let { k -> streams[k] }, aid?.let { k -> streams.containsKey(k) }, perf) {
-                if (!isRide) null else RideUi(aid?.let { k -> health.athletedata.app.RideStream.parse(streams[k]) }, aid != null && !streams.containsKey(aid),
-                    it.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp())
-            }
-            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, ride = ride) { rpe, feel ->
+            val trace = rememberStreamUi(vm, it, aid, null)
+            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, onCompare = { comparing = true }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }

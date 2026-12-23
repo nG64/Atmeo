@@ -115,6 +115,21 @@ fun PlanContent(
     // Vergangene Tage der Woche eingeklappt: der Plan beginnt bei heute
     var showPast by rememberSaveable { mutableStateOf(false) }
     val weatherDay = weather?.let { w -> runCatching { LocalDate.parse(w.date) }.getOrNull() }?.takeIf { it in upcoming } ?: today
+    if (twoColumns()) {
+        CardScroll(spacing = 12.dp) {
+            Box(Modifier.fullSpan()) { WeekSummary(data, start, today) }
+            if (past.isNotEmpty()) {
+                Box(Modifier.fullSpan()) { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
+                if (showPast) past.forEach { d -> PlanDay(d, start, today, byDay, data, onOpen) }
+            }
+            upcoming.forEach { d ->
+                PlanDay(d, start, today, byDay, data, onOpen)
+                if (weather != null && d == weatherDay) WeatherCard(weather, today)
+            }
+            Spacer(Modifier.fullSpan().height(12.dp))
+        }
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -246,13 +261,15 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(s.optString("title").ifBlank { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) },
                 s.optDouble("targetLoad").takeIf { !it.isNaN() }?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
             ).joinToString(" · ")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
+            // Status in der zweiten Zeile, damit der Name die ganze Breite bekommt
+            Row(Modifier.padding(top = if (pill != null) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (pill != null) { Pill(pill.first, pill.second); if (sub.isNotEmpty() || (watch && !rest)) Spacer(Modifier.width(8.dp)) }
+                if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false)
                 if (watch && !rest) {
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Filled.Watch, t("Auf der Uhr", "On watch"), tint = TextSecondary, modifier = Modifier.size(13.dp))
@@ -264,7 +281,6 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, onCli
             }
             SwimHint(s, today, Modifier.padding(top = 4.dp))
         }
-        if (pill != null) { Spacer(Modifier.width(8.dp)); Pill(pill.first, pill.second) }
         if (!rest) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
@@ -315,7 +331,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
     val steps = Workout.steps(s)
     val ex = Workout.exercises(s)
     val watch = "${s.optString("date")}|${s.optString("title")}" in onWatch
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardScroll {
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {

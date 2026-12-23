@@ -20,6 +20,19 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -99,6 +112,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
+        TodayLayout.load(appPrefs(this))
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -206,9 +220,35 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         health.athletedata.app.ui.LocalDetailOpen provides detailOpen,
         health.athletedata.app.ui.LocalHeaderScroll provides header.nestedScrollConnection,
     ) {
-    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+    // Tablet und Querformat: Navigation links statt unten, damit in der Höhe mehr Platz bleibt
+    val rail = health.athletedata.app.ui.railNavigation()
+    fun selectTab(i: Int) {
+        if (tab != i) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        tab = i
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
+    Row(Modifier.fillMaxSize()) {
+    if (rail) NavigationRail(containerColor = CardBg) {
+        // Im Querformat kleiner Handys reicht die Höhe nicht für alle fünf – dann scrollt die Leiste
+        androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            tabs.forEachIndexed { i, t ->
+                NavigationRailItem(
+                    modifier = if (i == 2) Modifier.tourTarget("nutrition") else Modifier,
+                    selected = tab == i, onClick = { selectTab(i) },
+                    icon = { Icon(t.icon, t.title) },
+                    label = { TabLabel(t.title) },
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = health.athletedata.app.ui.ThemeState.dyn?.onSecondaryContainer ?: TextPrimary, selectedTextColor = TextPrimary,
+                        unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,
+                        indicatorColor = health.athletedata.app.ui.ThemeState.dyn?.secondaryContainer ?: CardBg2,
+                    ),
+                )
+            }
+        }
+    }
     Scaffold(
-        modifier = Modifier.nestedScroll(header.nestedScrollConnection),
+        modifier = Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Start)) else Modifier)
+            .nestedScroll(header.nestedScrollConnection),
         containerColor = Bg,
         topBar = {
             androidx.compose.foundation.layout.Column {
@@ -230,18 +270,14 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
+            if (!rail) NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
-                        // Die Tour zeigt auf den Ernährungs-Tab unten
+                        // Die Tour zeigt auf den Ernährungs-Tab
                         modifier = if (i == 2) Modifier.tourTarget("nutrition") else Modifier,
-                        selected = tab == i,
-                        onClick = {
-                            if (tab != i) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                            tab = i
-                        },
+                        selected = tab == i, onClick = { selectTab(i) },
                         icon = { Icon(t.icon, t.title) },
-                        label = { health.athletedata.app.ui.FitText(t.title, androidx.compose.material3.MaterialTheme.typography.labelMedium, androidx.compose.material3.LocalContentColor.current) },
+                        label = { TabLabel(t.title) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = health.athletedata.app.ui.ThemeState.dyn?.onSecondaryContainer ?: TextPrimary, selectedTextColor = TextPrimary,
                             unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,
@@ -297,6 +333,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             }
         }
     }
+    }
     // Kurze Tour auf „Heute“ direkt nach der Einrichtung
     val tour by vm.tourPending.collectAsState()
     val tourNew by vm.tourOnlyNew.collectAsState()
@@ -320,6 +357,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         val fuel by vm.fuel.collectAsState()
         SettingsDialog(
             onTools = { showSettings = false; showTools = true },
+            onToday = if (ready) ({ showSettings = false; showTools = false; showRecap = false; showYear = false; tab = 0; vm.todayNav.value = "layout" }) else null,
             backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported),
             current = apiKey,
             notify = ns,
@@ -351,6 +389,10 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         )
     }
 }
+
+@Composable
+private fun TabLabel(title: String) = health.athletedata.app.ui.FitText(title, androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+    androidx.compose.material3.LocalContentColor.current)
 
 /** Baut die App mit frischem ViewModel neu auf (Demo starten oder beenden). */
 fun restartFresh(activity: androidx.activity.ComponentActivity) {

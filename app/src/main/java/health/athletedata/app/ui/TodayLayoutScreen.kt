@@ -1,0 +1,192 @@
+package health.athletedata.app.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SentimentSatisfied
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import health.athletedata.app.TodayLayout
+import health.athletedata.app.t
+import kotlin.math.roundToInt
+
+private val RowHeight = 60.dp
+
+private fun iconOf(c: TodayLayout.Card): Pair<ImageVector, Color> = when (c) {
+    TodayLayout.Card.RACE -> Icons.Filled.EmojiEvents to RecYellow
+    TodayLayout.Card.ORBS -> Icons.Filled.TrackChanges to RecGreen
+    TodayLayout.Card.RECOVERY -> Icons.Filled.Favorite to RecRed
+    TodayLayout.Card.SESSIONS -> Icons.Filled.FitnessCenter to LoadBlue
+    TodayLayout.Card.DAY -> Icons.Filled.Schedule to Teal
+    TodayLayout.Card.NUTRITION -> Icons.Filled.Restaurant to RecYellow
+    TodayLayout.Card.NOTES -> Icons.Filled.SentimentSatisfied to RecGreen
+    TodayLayout.Card.MILESTONES -> Icons.Filled.MilitaryTech to RecYellow
+    TodayLayout.Card.STATUS -> Icons.Filled.Speed to LoadBlue
+    TodayLayout.Card.ZONES -> Icons.Filled.Tune to SleepPurple
+}
+
+/** Eingang am Ende von „Heute“. */
+@Composable
+fun CustomizeRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButton(onClick = onClick) {
+            Icon(Icons.Filled.Tune, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(t("Heute anpassen", "Customise Today"), color = TextSecondary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Karten auf „Heute“ sortieren (am Griff ziehen) und ausblenden (Schalter). Jede Änderung gilt sofort. */
+@Composable
+fun TodayLayoutScreen(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, onBack: () -> Unit) {
+    DetailBack(onBack = onBack)
+    Column(Modifier.fillMaxSize().readable()) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+            Caps(t("Heute anpassen", "Customise Today"), Modifier.weight(1f))
+        }
+        TodayLayoutList(items, onChange)
+    }
+}
+
+@Composable
+fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val report by rememberUpdatedState(onChange)
+    // Eigener Stand: beim Ziehen kommen Bewegungen schneller an, als die Seite neu aufgebaut wird
+    val live = remember { mutableStateOf(items) }
+    fun change(l: List<TodayLayout.Item>) { live.value = l; report(l) }
+    androidx.compose.runtime.LaunchedEffect(items) { live.value = items }
+    // Karte, die gerade gezogen wird, und wie weit sie von ihrem Platz entfernt ist
+    var dragged by remember { mutableStateOf<TodayLayout.Card?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(t("Zieh die Karten am Griff in deine Reihenfolge. Ausgeschaltete Karten erscheinen nicht mehr auf „Heute“.",
+            "Drag cards by the handle into your order. Cards you switch off no longer appear on Today."),
+            color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        DarkCard(padding = 6.dp) {
+            val shown = live.value
+            shown.forEachIndexed { i, item ->
+                key(item.card) {
+                    val active = dragged == item.card
+                    val lift by animateDpAsState(if (active) 8.dp else 0.dp, label = "lift")
+                    val (icon, color) = iconOf(item.card)
+                    val up = t("Nach oben", "Move up"); val down = t("Nach unten", "Move down")
+                    Row(
+                        Modifier.zIndex(if (active) 1f else 0f).graphicsLayer { translationY = if (active) offset else 0f }
+                            .shadow(lift, RoundedCornerShape(Corner.Tile)).clip(RoundedCornerShape(Corner.Tile))
+                            .background(if (active) CardBg2 else Color.Transparent)
+                            .fillMaxWidth().height(RowHeight).padding(start = 2.dp, end = 10.dp)
+                            .semantics {
+                                customActions = listOfNotNull(
+                                    if (i > 0) CustomAccessibilityAction(up) { change(TodayLayout.move(live.value, i, i - 1)); true } else null,
+                                    if (i < shown.lastIndex) CustomAccessibilityAction(down) { change(TodayLayout.move(live.value, i, i + 1)); true } else null)
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(44.dp).semantics { contentDescription = t("${item.card.title} verschieben", "Move ${item.card.title}") }
+                            .pointerInput(item.card) {
+                                val h = RowHeight.toPx()
+                                detectDragGestures(
+                                    onDragStart = { dragged = item.card; offset = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragEnd = { dragged = null; offset = 0f },
+                                    onDragCancel = { dragged = null; offset = 0f },
+                                ) { ev, d ->
+                                    ev.consume()
+                                    offset += d.y
+                                    // Über die halbe Nachbarzeile gezogen → Plätze tauschen; der Versatz zählt ab dem neuen Platz
+                                    val list = live.value
+                                    val from = list.indexOfFirst { it.card == item.card }
+                                    val steps = (offset / h).roundToInt().coerceIn(-from, list.lastIndex - from)
+                                    if (steps != 0) {
+                                        offset -= steps * h
+                                        change(TodayLayout.move(list, from, from + steps))
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.DragHandle, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
+                        }
+                        Row(Modifier.weight(1f).alpha(if (item.visible) 1f else 0.45f), verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(icon, color, 34.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(item.card.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (item.card == TodayLayout.Card.MILESTONES || item.card == TodayLayout.Card.ZONES)
+                                    Text(t("Nur, wenn es welche gibt", "Only when there are any"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
+                            }
+                        }
+                        Switch(item.visible, onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            change(TodayLayout.toggle(live.value, item.card))
+                        }, Modifier.semantics { contentDescription = t("${item.card.title} anzeigen", "Show ${item.card.title}") })
+                    }
+                }
+            }
+        }
+        Text(t("Warnungen, „Kurz gesagt“ und die Rennwoche stehen immer oben – sie erscheinen nur, wenn es etwas zu sagen gibt.",
+            "Warnings, “In short” and race week always stay on top – they only appear when there is something to say."),
+            color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (live.value != TodayLayout.DEFAULT) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            AppOutlinedButton(onClick = { change(TodayLayout.DEFAULT) }) { Text(t("Standard wiederherstellen", "Restore default")) }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}

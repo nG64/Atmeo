@@ -60,6 +60,11 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     DetailBack(onBack = onBack)
     LaunchedEffect(id) { vm.loadActivity(id, source) }
     val state by vm.activity.collectAsState()
+    var comparing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf(false) }
+    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing }?.let { base ->
+        CompareScreen(vm, base, id, source) { comparing = false }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
@@ -71,11 +76,10 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
         LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) {
             val act = it.optJSONObject("activity")
             val plan = remember(it) { vm.planFor(act) }
-            val isRide = health.athletedata.app.WeekShareBuilder.sportKey(act?.str("sportType")) == "ride"
             LaunchedEffect(it) {
                 act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
                 vm.loadSameRoute(id, act)
-                if (plan != null || isRide) { vm.loadPerf(); vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec")) }
+                if (plan != null) vm.loadPerf()
             }
             val food by vm.sessionFood.collectAsState()
             val streams by vm.intervalStreams.collectAsState()
@@ -83,11 +87,8 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
             val same by vm.sameRoute.collectAsState()
-            val ride = remember(it, streams[id], streams.containsKey(id), perf) {
-                if (!isRide) null else RideUi(health.athletedata.app.RideStream.parse(streams[id]), !streams.containsKey(id),
-                    it.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp())
-            }
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", ride = ride) { rpe, feel ->
+            val trace = rememberStreamUi(vm, it, id, source)
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, onCompare = { comparing = true }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -252,7 +253,7 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
     val (big, unit) = when {
         // Schwimmen in Metern: „1.850 m“
         swim && km != null && km > 0 -> health.athletedata.app.Units.bigUnit(km, "swim")
-        km != null && km >= 0.1 -> (if (km >= 100) km.fmt() else km.fmt(if (km < 10) 2 else 1)).replace('.', ',') to "km"
+        km != null && km >= 0.1 -> (if (km >= 100) km.fmt() else km.fmt(if (km < 10) 2 else 1)) to "km"
         min != null -> prettyDuration(min).removeSuffix(" h").removeSuffix(" min") to (if (min >= 60) "h" else "min")
         else -> "–" to ""
     }
@@ -261,7 +262,7 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
         a.num("avgPower")?.let { add(t("Ø Watt", "Avg watts") to it.fmt()) }
         a.num("normalizedPower")?.let { add("NP" to it.fmt()) }
         a.num("avgHr")?.let { add(t("Ø Puls", "Avg HR") to it.fmt()) }
-        if (key == "ride" && km != null && min != null && min > 0) add(t("Schnitt", "Speed") to (km / (min / 60)).fmt(1).replace('.', ','))
+        if (key == "ride" && km != null && min != null && min > 0) add(t("Schnitt", "Speed") to (km / (min / 60)).fmt(1))
         if (swim && km != null && min != null && km > 0) {
             val p = min * 60 / (km * 10); add(t("Pace /100 m", "Pace /100 m") to "%d:%02d".format((p / 60).toInt(), Math.round(p % 60).toInt().coerceAtMost(59)))
         }
@@ -335,20 +336,20 @@ fun ActivityContent(
     plan: JSONObject? = null,
     /** Schlüssel des Symbols aus der Liste, damit es in den Kopf gleitet. */
     sharedKey: String? = null,
-    /** Radeinheit: Verlauf und FTP für Zonen-Balken und Diagramme. */
-    ride: RideUi? = null,
+    /** Verlauf, FTP und Pulszonen für die Balken im Kopf und die Diagramme. */
+    trace: StreamUi? = null,
+    onCompare: (() -> Unit)? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
     val st = sport(a.str("sportType") ?: "")
     val dm = json.optJSONObject("derived_metrics")
-    val isRide = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")) == "ride"
+    val kind = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType"))
+    val isRide = kind == "ride"; val isRun = kind == "run"; val isSwim = kind == "swim"
+    val swim = remember(json) { if (isSwim) health.athletedata.app.SwimWave.session(a) else null }
     val curve = remember(json) { if (isRide) health.athletedata.app.RideStream.curve(json) else emptyList() }
-    val stream = ride?.stream
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val stream = trace?.stream
+    CardScroll {
         // Kopf
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -370,43 +371,62 @@ fun ActivityContent(
                 Spacer(Modifier.height(12.dp))
                 Pill(t("✓ Geplant: $planTitle", "✓ Planned: $planTitle"), RecGreen)
             }
-            if (isRide) {
-                // Zonen-Balken: Leistung über die Zeit in Zonenfarben, darunter die wichtigsten Werte
-                val ftp = ride?.ftp
-                val blocks = remember(stream, ftp) { if (stream != null && ftp != null) health.athletedata.app.RideStream.blocks(stream, ftp) else emptyList() }
+            if (isRide || isRun || isSwim) {
+                // Balken über die Zeit: Rad Leistungszonen, Laufen Pace, Schwimmen jede Bahn; darunter die wichtigsten Werte
+                val ftp = trace?.ftp
+                val blocks = remember(stream, ftp) { if (isRide && stream != null && ftp != null) health.athletedata.app.RideStream.blocks(stream, ftp) else emptyList() }
                 if (blocks.isNotEmpty() && stream != null && ftp != null) {
                     Spacer(Modifier.height(14.dp))
                     ZoneBars(blocks, stream.duration, ftp)
                 }
+                if (isRun && stream != null && stream.has(stream.speed)) RunHeadBars(stream, trace.hrBounds)
+                swim?.let { SwimHeadBars(it) }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Metric(t("Dauer", "Duration"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)), Modifier.weight(1f), size = 16)
                     Metric(t("Distanz", "Distance"), health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType")) ?: "–", Modifier.weight(1f), size = 16)
-                    a.num("avgPower")?.let { Metric(t("Ø Leistung", "Avg power"), "${it.fmt()} W", Modifier.weight(1f), size = 16) }
-                        ?: Metric(t("Ø Puls", "Avg HR"), a.num("avgHr")?.let { "${it.fmt()} bpm" } ?: "–", Modifier.weight(1f), size = 16)
+                    val pace = if (isRide) null else paceText(a, isSwim)
+                    when {
+                        pace != null -> Metric(if (isSwim) "Pace /100" else "Pace /km", pace.substringBefore(" "), Modifier.weight(1f), size = 16)
+                        isRide && a.num("avgPower") != null -> Metric(t("Ø Leistung", "Avg power"), "${a.num("avgPower").fmt()} W", Modifier.weight(1f), size = 16)
+                        else -> Metric(t("Ø Puls", "Avg HR"), a.num("avgHr")?.let { "${it.fmt()} bpm" } ?: "–", Modifier.weight(1f), size = 16)
+                    }
                     Metric(t("Belastung", "Load"), a.num("trainingLoad")?.fmt() ?: "–", Modifier.weight(1f), size = 16)
                 }
             }
         }
 
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
+        if (onCompare != null && (isRide || isRun || isSwim)) CompareRow(onCompare)
         intervals?.let { IntervalCard(it) }
         sameRoute?.let { SameRouteCard(it) }
         fuel?.let { TrainingFuelCard(it) }
 
-        // Rad: Verläufe (Leistung, Leistungskurve, Puls, Trittfrequenz, Tempo)
-        if (isRide) RideCharts(a, json, ride ?: RideUi(null, false, null), curve)
-
-        // Kennzahlen; beim Rad nur, was Kopf und Diagramme nicht schon zeigen
-        val shown = buildSet {
-            if (isRide) addAll(listOf("dur", "dist", "load", if (a.num("avgPower") != null) "avgP" else "avgHr"))
-            // Während der Verlauf lädt, schon so tun, als käme er – sonst springen die Werte beim Laden weg
-            if (isRide && stream == null && ride?.loading == true) addAll(listOf("avgP", "np", "maxP", "avgHr", "maxHr", "cad"))
-            if (isRide && stream != null) {
-                if (stream.has(stream.watts)) addAll(listOf("avgP", "np", "maxP"))
-                if (stream.has(stream.hr)) addAll(listOf("avgHr", "maxHr"))
-                if (stream.has(stream.cad)) add("cad")
+        // Verläufe je Sportart; sonst (Kraft, Gehen …) der Puls
+        val ui = trace ?: StreamUi(null, false)
+        when {
+            isRide -> RideCharts(a, json, ui, curve)
+            isRun -> RunCharts(a, json, ui)
+            isSwim -> SwimCharts(a, ui, swim)
+            stream != null -> {
+                var sel by remember(stream) { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+                HrCard(a, stream, remember(stream) { health.athletedata.app.RideStream.marks(stream) }, { f -> health.athletedata.app.RideStream.where(stream, f) }, null, sel) { sel = it }
             }
+        }
+
+        // Kennzahlen: nur, was Kopf und Diagramme nicht schon zeigen
+        val shown = buildSet {
+            val charted = when {
+                // Während der Verlauf lädt, schon so tun, als käme er – sonst springen die Werte beim Laden weg
+                stream == null -> if (trace?.loading == true && (isRide || isRun)) listOf("avgP", "hr", "cad") else emptyList()
+                else -> listOfNotNull("avgP".takeIf { isRide && stream.has(stream.watts) }, "hr".takeIf { stream.has(stream.hr) }, "cad".takeIf { (isRide || isRun) && stream.has(stream.cad) })
+            }
+            if (isRide || isRun || isSwim) addAll(listOf("dur", "dist", "load"))
+            if (isRide) add(if (a.num("avgPower") != null) "avgP" else "avgHr")
+            if ("avgP" in charted) addAll(listOf("avgP", "np", "maxP"))
+            if ("hr" in charted) addAll(listOf("avgHr", "maxHr"))
+            if ("cad" in charted) add("cad")
+            if (isRun && stream != null && stream.has(stream.alt)) add("elev")
         }
         val stats = buildList {
             add(Triple("dur", t("Dauer", "Duration"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60))))
@@ -419,7 +439,8 @@ fun ActivityContent(
             a.num("maxPower")?.let { add(Triple("maxP", t("Max. Leistung", "Max power"), "${it.fmt()} W")) }
             dm.num("intensity_factor")?.let { add(Triple("if", t("Intensität (IF)", "Intensity (IF)"), it.fmt(2))) }
             a.num("elevationGainM")?.let { add(Triple("elev", t("Höhenmeter", "Elevation"), "${it.fmt()} m")) }
-            a.num("avgCadence")?.let { add(Triple("cad", t("Ø Kadenz", "Avg cadence"), it.fmt())) }
+            a.num("avgCadence")?.let { add(Triple("cad", if (isSwim) t("Züge /min", "Strokes /min") else t("Ø Kadenz", "Avg cadence"), it.fmt())) }
+            swim?.strokesPerLength?.let { add(Triple("str", t("Züge je Bahn", "Strokes per length"), it.fmt())) }
             json.num("energy_kcal")?.let { add(Triple("kcal", t("Kalorien", "Calories"), "${it.fmt()} kcal")) }
             a.str("total_volume_display")?.let { add(Triple("vol", t("Volumen", "Volume"), it.replace(",", "."))) }
             a.num("totalSets")?.let { add(Triple("sets", t("Sätze", "Sets"), it.fmt())) }
@@ -467,8 +488,8 @@ fun ActivityContent(
             }
         }
 
-        // Bestwerte (beim Rad steckt das in der Leistungskurve)
-        if (!isRide || curve.size < 2) json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
+        // Bestwerte (beim Rad steckt das in der Leistungskurve, beim Laufen zählt die Pace)
+        if (!isRun && (!isRide || curve.size < 2)) json.optJSONObject("mean_max_peaks")?.optJSONArray("power")?.takeIf { it.length() > 0 }?.let { arr ->
             DarkCard {
                 Caps(t("Beste Leistung", "Best power"), info = Info.BEST_POWER)
                 Spacer(Modifier.height(10.dp))

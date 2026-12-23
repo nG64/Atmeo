@@ -15,6 +15,7 @@ import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Arrangement
@@ -308,6 +309,7 @@ object Sym {
     val Run get() = Icons.Filled.DirectionsRun
     val Language get() = Icons.Filled.Language
     val Palette get() = Icons.Filled.Palette
+    val Tune get() = Icons.Filled.Tune
     val Bell get() = Icons.Filled.Notifications
     val Key get() = Icons.Filled.Key
     val Sources get() = Icons.Filled.Sync
@@ -484,7 +486,9 @@ fun DialStat(
     Column(
         // breit genug für die Beschriftung (Sperrschrift + Info-Symbol), auch wenn sie breiter ist als der Kreis
         modifier.widthIn(min = minOf(maxOf(size, (label.length * 8.6 + if (info != null) 20 else 4).dp), 132.dp))
-            .then(if (info != null) Modifier.clip(RoundedCornerShape(Corner.Card)).clickable { show = true } else Modifier)
+            // runde Welle ohne Zuschneiden, sonst fehlen der Beschriftung die Ecken
+            .then(if (info != null) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = androidx.compose.material3.ripple(bounded = false, radius = size * 0.62f)) { show = true } else Modifier)
             // Vorlesetext für TalkBack: Wert, Einheit und eine kurze Einordnung
             .semantics(mergeDescendants = true) {
                 val u = when (unit) { "%" -> t(" Prozent", " percent"); null -> ""; else -> " $unit" }
@@ -495,12 +499,14 @@ fun DialStat(
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Das Glas der Kugel ist auch im hellen Design dunkel, die Zahl darin deshalb immer weiß
+        val ink = if (orb) Color.White else TextPrimary
         val number: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.Bottom) {
                 AnimatedNumber(
-                    value, color = TextPrimary, fontSize = if (size > 120.dp) 50.sp else if (orb) (if (size > 100.dp) 40.sp else 32.sp) else 30.sp,
+                    value, color = ink, fontSize = if (size > 120.dp) 50.sp else if (orb) (if (size > 100.dp) 40.sp else 32.sp) else 30.sp,
                 )
-                if (unit != null) Text(unit, color = if (orb) TextPrimary.copy(alpha = 0.75f) else TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
+                if (unit != null) Text(unit, color = if (orb) ink.copy(alpha = 0.8f) else TextSecondary, fontSize = if (size > 120.dp) 16.sp else 12.sp, modifier = Modifier.padding(bottom = 4.dp, start = 1.dp))
             }
         }
         if (orb) LiquidOrb(progress, color, size) { number() }
@@ -614,10 +620,37 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: androi
     }
 }
 
+/** Der eine Pfeil für „hier geht es weiter“. */
 @Composable
-fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Chevron(modifier: Modifier = Modifier) =
+    Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = modifier.size(20.dp))
+
+/**
+ * Runde Leiste für Seiten: wechselt immer, was darunter steht (Fortschritt, Ernährung).
+ * Zeitraum und Filter wählt man dagegen mit [ChipRow].
+ */
+@Composable
+fun SegmentedTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    Row(modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg).padding(4.dp)) {
+        options.forEachIndexed { i, label ->
+            val sel = i == selected
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) TextPrimary else Color.Transparent)
+                .selectable(selected = sel, role = androidx.compose.ui.semantics.Role.Tab) {
+                    if (!sel) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(i) }
+                }
+                .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                FitText(label, TextStyle(fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold), if (sel) OnText else TextSecondary)
+            }
+        }
+    }
+}
+
+/** Kleine Chips: wählen immer einen Zeitraum oder Filter. [inset] = 0, wenn die Seite schon einen Rand hat. */
+@Composable
+fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, inset: Dp = 16.dp) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Row(modifier.padding(horizontal = inset, vertical = if (inset > 0.dp) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (v, l) ->
             FilterChip(
                 selected = selected == v,

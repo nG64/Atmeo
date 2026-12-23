@@ -75,7 +75,7 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
     }
     Highlights(ride, run, swim, weightKg, perf)
     var sel by rememberSaveable { mutableIntStateOf(startSport ?: sports.firstOrNull() ?: 2) }
-    Segmented(listOf(t("Rad", "Bike"), t("Laufen", "Run"), t("Schwimmen", "Swim")), sel) { sel = it }
+    ChipRow(listOf(0 to t("Rad", "Bike"), 1 to t("Laufen", "Run"), 2 to t("Schwimmen", "Swim")), sel, { sel = it }, inset = 0.dp)
     when (sel) {
         0 -> if (ride.isEmpty()) Empty(t("Keine Einheiten mit Leistungsmesser.", "No sessions with a power meter.")) else {
             CurveCard(t("Leistungskurve", "Power curve"), ride, RideC, pace = false, info = Info.BEST_POWER)
@@ -91,18 +91,6 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
 
 @Composable
 private fun Empty(text: String) = DarkCard { Text(text, color = TextSecondary, fontSize = TextSize.Footnote) }
-
-@Composable
-private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEachIndexed { i, o ->
-            Text(o, color = if (i == selected) TextPrimary else TextSecondary, fontSize = TextSize.Footnote, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (i == selected) CardBg else Color.Transparent)
-                    .clickable { onSelect(i) }.padding(vertical = 8.dp))
-        }
-    }
-}
 
 @Composable
 private fun Highlights(ride: List<BestPoint>, run: List<BestPoint>, swim: SwimBests.Summary?, weightKg: Double?, perf: JSONObject?) {
@@ -243,7 +231,7 @@ private fun SwimTiles(sw: SwimBests.Summary?, storedCss: Double?) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)
                     .then(if (pr) Modifier.background(Gold.copy(alpha = 0.10f)) else Modifier).padding(vertical = 9.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (d >= 1000) "${d / 1000.0} km".replace(".0", "").replace('.', ',') else "$d m", color = TextSecondary, fontSize = TextSize.Label)
+                    Text(if (d >= 1000) health.athletedata.app.I18n.decimal("${d / 1000.0} km".replace(".0", "")) else "$d m", color = TextSecondary, fontSize = TextSize.Label)
                     Text((a ?: b)?.let { mmss(it.sec) } ?: "–", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
                     Text((if (pr) "★ " else "") + ((a ?: b)?.let { pace(it.pacePer100) } ?: ""), color = if (pr) Gold else TextSecondary, fontSize = TextSize.Label, maxLines = 1)
                 }

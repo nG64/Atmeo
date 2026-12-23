@@ -1,0 +1,37 @@
+name: Fehler melden / Report a bug
+description: Etwas funktioniert nicht oder sieht falsch aus. / Something doesn't work or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Diese Seite ist öffentlich: Bitte keinen API-Key und keine Gesundheitsdaten posten, die du nicht zeigen möchtest.
+
+        *Thanks for reporting! This page is public: please don't post your API key or health data you'd rather keep private.*
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du getan, was kam dabei heraus und was hättest du erwartet? / What did you do, what was the result and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: bild
+    attributes:
+      label: Screenshot
+      description: Bild einfach hier hineinziehen. / Drag an image in here.
+  - type: input
+    id: version
+    attributes:
+      label: atmeo-Version / atmeo version
+      description: Einstellungen → Über die App / Settings → About the app
+      placeholder: z. B. / e.g. 3.45.0
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Android-Version / Device and Android version
+      placeholder: z. B. / e.g. Pixel 9, Android 16
+    validations:
+      required: true

@@ -972,12 +972,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Einheit im Detail ----------
 
     /** Öffnet eine Einheit über Datum und Namen (aus Listen ohne Aktivitäts-ID). */
-    fun loadActivityByDate(date: String, name: String) {
+    fun loadActivityByDate(date: String, name: String) = loadByDate(date, name, _activity)
+
+    /** Die zweite Einheit im Vergleich – getrennt von [activity], damit die offene Einheit stehen bleibt. */
+    private val _compare = MutableStateFlow<Load<JSONObject>>(Load.Idle)
+    val compare: StateFlow<Load<JSONObject>> = _compare
+    fun loadCompare(date: String, name: String) = loadByDate(date, name, _compare)
+
+    private fun loadByDate(date: String, name: String, into: MutableStateFlow<Load<JSONObject>>) {
         val cacheKey = "$date|$name"
-        activityCache[cacheKey]?.let { _activity.value = Load.Ok(it); return }
-        _activity.value = Load.Loading
+        activityCache[cacheKey]?.let { into.value = Load.Ok(it); return }
+        into.value = Load.Loading
         viewModelScope.launch {
-            _activity.value = runCatching {
+            into.value = runCatching {
                 val day = client.callTool("get_activity_detail", JSONObject().put("date", date))
                 val main = day.optJSONObject("activity")
                 val result = if (main == null || main.optString("name") == name) day else {

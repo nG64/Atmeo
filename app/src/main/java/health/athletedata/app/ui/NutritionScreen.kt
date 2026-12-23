@@ -68,8 +68,8 @@ fun NutritionContent(
     hydration: HydrationUi? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
-        ChipRow(listOf(0 to t("Heute", "Today"), 1 to t("Woche", "Week"), 2 to "Trend"), section, onSection)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SegmentedTabs(listOf(t("Heute", "Today"), t("Woche", "Week"), "Trend"), section, onSection, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp))
+        CardScroll {
             when (section) {
                 0 -> {
                     raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }

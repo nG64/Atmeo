@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke melden / Report a vulnerability
+    url: https://github.com/nG64/Atmeo/security/policy
+    about: Bitte nicht öffentlich – so geht es vertraulich. / Please don't post it publicly – here is how to report it privately.
+  - name: Frage zu athletedata / Question about athletedata
+    url: https://www.athletedata.health
+    about: Konto, API-Key und verbundene Uhren gehören zu athletedata, nicht zu atmeo. / Account, API key and connected devices belong to athletedata, not atmeo.

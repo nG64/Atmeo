@@ -91,6 +91,7 @@ fun SettingsDialog(
     onEndDemo: () -> Unit = {},
     dataCheck: health.athletedata.app.DataCheck.Result? = null,
     onCheckData: (() -> Unit)? = null,
+    onToday: (() -> Unit)? = null,
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
     // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
@@ -102,7 +103,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday)
     }
 }
 
@@ -131,6 +132,7 @@ fun SettingsContent(
     onEndDemo: () -> Unit = {},
     dataCheck: health.athletedata.app.DataCheck.Result? = null,
     onCheckData: (() -> Unit)? = null,
+    onToday: (() -> Unit)? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -147,7 +149,7 @@ fun SettingsContent(
     run {
         Column(Modifier.fillMaxSize().background(Bg)) {
             run {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (page != null) IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
                         Text(if (page == null) t("Einstellungen", "Settings") else pageTitle(page),
@@ -173,6 +175,8 @@ fun SettingsContent(
                             SettingsRow(Sym.Language, t("Sprache", "Language"), if (health.athletedata.app.I18n.lang == "en") "English" else "Deutsch") { page = "lang" }
                             SettingsRow(Sym.Palette, t("Design", "Design"), when (ThemeState.mode) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Automatisch", "Automatic") } +
                                 (if (ThemeState.dynamic) " · Material You" else "")) { page = "design" }
+                            onToday?.let { SettingsRow(Sym.Tune, t("Heute anpassen", "Customise Today"), health.athletedata.app.TodayLayout.items.collectAsState().value.count { c -> !c.visible }.let { n ->
+                                if (n > 0) t("$n ausgeblendet", "$n hidden") else null }, onClick = it) }
                             SettingsRow(Sym.Bell, t("Benachrichtigungen", "Notifications"),
                                 ns.vacationEnd()?.let { t("Urlaub bis ${prettyDate(it.toString())}", "Holiday until ${prettyDate(it.toString())}") } ?: t("$onCount an", "$onCount on")) { page = "notify" }
                             if (lockAvailable) SettingsRow(Sym.Lock, t("App-Sperre", "App lock"), if (lk) t("An", "On") else t("Aus", "Off")) { page = "privacy" }

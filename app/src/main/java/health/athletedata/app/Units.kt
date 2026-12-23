@@ -39,7 +39,7 @@ object Units {
     fun display(raw: String?, sport: String?): String? {
         if (raw.isNullOrBlank()) return null
         val km = km(raw) ?: return raw
-        return if (isSwim(sport)) meters(km) else raw.replace(".", ",").replace(Regex("(\\d)\\s*(km|m)$"), "$1 $2")
+        return if (isSwim(sport)) meters(km) else I18n.decimal(raw).replace(Regex("(\\d)\\s*(km|m)$"), "$1 $2")
     }
 
     /** Große Zahl + Einheit für Teilen-Bilder: („1.850“, „m“) oder („42,2“, „km“). */

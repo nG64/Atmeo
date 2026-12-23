@@ -295,7 +295,7 @@ private fun ToolDetail(vm: AppViewModel, tool: ToolInfo, connected: Set<String>,
     val props = tool.inputSchema?.optJSONObject("properties")
     val hasParams = (props?.length() ?: 0) > 0
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back")) }
             Caps(category.title)

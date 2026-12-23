@@ -83,8 +83,8 @@ fun TourOverlay(startDelayMs: Long = 700, onlyNew: Boolean = false, startAt: Int
         Triple("race", t("Dein Zielrennen", "Your goal race"), t("Countdown, Fitness und Phase – antippen öffnet die Saison mit Zielzeit und Verpflegung.", "Countdown, fitness and phase – tap to open the season with finish time and fueling.")),
         Triple("orbs", t("Die Kugeln", "The orbs"), t("Schlaf, Bereitschaft und Form. Je voller, desto besser – sie füllen sich jeden Morgen neu.", "Sleep, readiness and form. The fuller, the better – they refill every morning.")),
         Triple("info", t("Das ⓘ", "The ⓘ"), t("Steht an jedem Wert. Antippen erklärt, was er bedeutet und wie er berechnet wird.", "Next to every value. Tap it to learn what it means and how it is calculated.")),
-        Triple("nutrition", t("Ernährung im eigenen Tab", "Nutrition in its own tab"), t("Hier unten: Kalorien, Makros und Trinken für heute, deine Woche und der Trend. Mahlzeiten trägst du mit einem Tipp über Favoriten ein, Getränke mit typischen Mengen.",
-            "Down here: calories, macros and drinks for today, your week and the trend. Log meals with one tap via favourites, drinks with typical amounts.")),
+        Triple("nutrition", t("Ernährung im eigenen Tab", "Nutrition in its own tab"), t("In diesem Tab: Kalorien, Makros und Trinken für heute, deine Woche und der Trend. Mahlzeiten trägst du mit einem Tipp über Favoriten ein, Getränke mit typischen Mengen.",
+            "In this tab: calories, macros and drinks for today, your week and the trend. Log meals with one tap via favourites, drinks with typical amounts.")),
         Triple("extra", t("Karten nur bei Bedarf", "Cards only when needed"), t("Manche Karten erscheinen nur, wenn es etwas zu sagen gibt: Warnungen, Infekt-Anzeichen, Rennwoche, Rückblick nach dem Rennen oder ein Vorschlag zum Tauschen der Einheit. Warnungen blendest du mit ✕ für den Tag aus.",
             "Some cards only appear when there is something to say: warnings, signs of infection, race week, a review after a race or a suggestion to swap your session. Dismiss warnings for the day with ✕.")),
     )
@@ -127,7 +127,7 @@ fun TourOverlay(startDelayMs: Long = 700, onlyNew: Boolean = false, startAt: Int
             // Beim Überblenden den Text der jeweiligen Seite zeigen, nicht zweimal den neuen
             val (_, title, body) = visible[shown.coerceAtMost(visible.size - 1)]
             val idx = shown
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(TextPrimary).padding(14.dp)) {
+            Column(Modifier.readable(560.dp).fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(TextPrimary).padding(14.dp)) {
                 Text("$title · ${idx + 1}/${visible.size}", color = OnText, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
                 Text(body, color = OnText, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

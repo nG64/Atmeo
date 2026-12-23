@@ -48,6 +48,60 @@ object SwimWave {
         return Trace(lengths, meters, if (yards) null else best, yards)
     }
 
+    /**
+     * Eine Zeile der Uhr in zeitlicher Folge. [stroke] = null bei Pause; [per100] = null, wenn die Uhr sich hier
+     * offensichtlich verzählt hat (Wandberührung, halbe Bahn) – die Bahn zählt, aber ohne Pace.
+     */
+    data class Row(val stroke: String?, val sec: Double, val per100: Double?, val strokes: Int?, val swolf: Int?)
+
+    /** Eine Serie: Bahnen ohne Pause dazwischen. [per100] = null, wenn eine Bahn darin nicht sicher gemessen ist. */
+    data class Rep(val stroke: String, val lengths: Int, val meters: Int, val sec: Double, val per100: Double?, val restAfter: Double?)
+
+    /** Verlauf einer Becken-Einheit; [pool] = Beckenlänge in der Einheit des Beckens. */
+    data class Session(val rows: List<Row>, val reps: List<Rep>, val pool: Double, val yards: Boolean) {
+        val swum get() = rows.filter { it.stroke != null }
+        val duration get() = rows.sumOf { it.sec }
+        val swolf get() = swum.filter { it.per100 != null }.mapNotNull { it.swolf }.takeIf { it.size >= 4 }?.average()
+        val strokesPerLength get() = swum.filter { it.per100 != null }.mapNotNull { it.strokes }.takeIf { it.size >= 4 }?.average()
+    }
+
+    private val strRe = Regex("""\s(\d+)str\b""")
+    private val swolfRe = Regex("""\sswolf(\d+)""")
+    private val restRe = Regex("""#\d+\s+(?:rest|no distance)\s+([\d.]+)s""")
+
+    fun session(activity: JSONObject?): Session? {
+        val a = activity ?: return null
+        val meters = a.optDouble("poolLengthMeters").takeIf { !it.isNaN() && it in 10.0..100.0 } ?: return null
+        val arr = a.optJSONArray("poolLengths") ?: return null
+        val lines = (0 until arr.length()).map { arr.optString(it) }
+        val yards = lines.any { it.contains("/100yd") }
+        val pool = if (yards) meters / 0.9144 else meters
+        val raw = lines.mapNotNull { line ->
+            restRe.find(line)?.let { return@mapNotNull Row(null, it.groupValues[1].toDoubleOrNull() ?: 0.0, null, null, null) }
+            val m = lineRe.find(line) ?: return@mapNotNull null
+            val sec = m.groupValues[2].toDoubleOrNull() ?: return@mapNotNull null
+            val p = if (m.groupValues[3].isNotEmpty() && !line.contains("false-turn?")) sec / pool * 100 else null
+            Row(m.groupValues[1], sec, p, strRe.find(line)?.groupValues?.get(1)?.toIntOrNull(), swolfRe.find(line)?.groupValues?.get(1)?.toIntOrNull())
+        }
+        val paces = raw.mapNotNull { it.per100 }.sorted()
+        val median = paces.getOrNull(paces.size / 2) ?: return null
+        // gleiche Regeln wie bei der Welle: 0:55 bis 5:00 pro 100 und mindestens 60 % des Medians
+        val rows = raw.map { r -> if (r.per100 != null && (r.per100 < 55 || r.per100 > 300 || r.per100 < median * 0.6)) r.copy(per100 = null) else r }
+        if (rows.count { it.per100 != null } < 4) return null
+        val reps = mutableListOf<Rep>()
+        var cur = mutableListOf<Row>()
+        fun close(rest: Double?) {
+            if (cur.isEmpty()) { if (rest != null && reps.isNotEmpty()) reps[reps.lastIndex] = reps.last().let { it.copy(restAfter = (it.restAfter ?: 0.0) + rest) }; return }
+            val sec = cur.sumOf { it.sec }; val dist = cur.size * pool
+            val stroke = cur.groupingBy { it.stroke!! }.eachCount().let { c -> if (c.size == 1 || c.values.max() >= cur.size * 0.7) c.maxBy { it.value }.key else "mixed" }
+            reps += Rep(stroke, cur.size, Math.round(dist).toInt(), sec, if (cur.all { it.per100 != null }) sec / dist * 100 else null, rest)
+            cur = mutableListOf()
+        }
+        rows.forEach { r -> if (r.stroke == null) close(r.sec) else cur += r }
+        close(null)
+        return Session(rows, reps, pool, yards)
+    }
+
     fun name(stroke: String) = when (stroke) {
         "freestyle" -> t("Kraul", "Free"); "breaststroke" -> t("Brust", "Breast"); "backstroke" -> t("Rücken", "Back")
         "butterfly" -> t("Delfin", "Fly"); "im", "mixed" -> t("Lagen", "IM"); "drill" -> t("Technik", "Drill")

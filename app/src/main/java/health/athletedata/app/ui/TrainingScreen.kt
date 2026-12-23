@@ -97,10 +97,7 @@ fun TrainingContent(
     onAll: (() -> Unit)? = null,
     onSport: (String) -> Unit = {},
 ) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            CardScroll {
                 // Eingang zur Liste aller Einheiten ganz oben, damit man alte Trainings schnell findet
                 onAll?.let { AllSessionsRow(it) }
                 onYear?.let {

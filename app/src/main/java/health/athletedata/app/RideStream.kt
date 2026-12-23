@@ -2,13 +2,14 @@ package health.athletedata.app
 
 import org.json.JSONObject
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 
 /**
- * Verlauf einer Radeinheit aus get_activity_stream für die Detailseite: Leistung, Puls, Trittfrequenz, Tempo,
- * Strecke und Höhe je Messpunkt. Ein fehlender Wert ist null (kein Messwert), nicht 0.
+ * Verlauf einer Einheit aus get_activity_stream für die Detailseite (Rad, Laufen, Schwimmen …): Leistung, Puls,
+ * Tritt- oder Schrittfrequenz, Tempo, Strecke und Höhe je Messpunkt. Ein fehlender Wert ist null (kein Messwert), nicht 0.
  */
 object RideStream {
     data class Data(
@@ -120,7 +121,7 @@ object RideStream {
     fun marks(d: Data): List<Pair<Float, String>> {
         val totalKm = d.km.lastOrNull { it != null }
         if (totalKm != null && totalKm >= 2) {
-            val step = niceStep(totalKm / 3.2)
+            val step = axisStep(totalKm)
             val out = mutableListOf<Pair<Float, String>>()
             var m = step
             while (m < totalKm - step * 0.3) {
@@ -161,6 +162,12 @@ object RideStream {
     /** Höchster Messwert eines Kanals. */
     fun peak(ch: List<Double?>): Double? = ch.filterNotNull().maxOrNull()
 
+    /** Schritt der Strecken-Achse: 1/2/5 × 10^k, höchstens fünf Abschnitte. */
+    fun axisStep(total: Double): Double {
+        val e = 10.0.pow(kotlin.math.floor(kotlin.math.log10(total / 5.2)))
+        return listOf(1.0, 2.0, 5.0, 10.0).map { it * e }.first { total / it <= 5.2 }
+    }
+
     /** Achsenschritt 1, 2, 2,5 oder 5 × 10^k. */
     fun niceStep(raw: Double): Double {
         if (raw <= 0) return 1.0
@@ -168,6 +175,84 @@ object RideStream {
         val f = raw / e
         return e * when { f <= 1 -> 1.0; f <= 2 -> 2.0; f <= 2.5 -> 2.5; f <= 5 -> 5.0; else -> 10.0 }
     }
+
+    /** Ein Kilometer (der letzte darf kürzer sein): [km] = Länge, [sec] = Zeit, [climb] = Höhe am Ende minus Höhe am Anfang. */
+    data class Split(val index: Int, val km: Double, val sec: Double, val hr: Double?, val climb: Double?) {
+        /** Sekunden pro Kilometer. */
+        val pace get() = sec / km
+        val full get() = km > 0.99
+    }
+
+    /** Kilometer-Zeiten aus der Strecke; der Rest am Ende zählt ab 200 m. */
+    fun splits(d: Data): List<Split> {
+        val pts = d.t.indices.mapNotNull { i -> d.km[i]?.let { Triple(d.t[i].toDouble(), it, i) } }
+        if (pts.size < 10) return emptyList()
+        val total = pts.last().second
+        if (total < 1) return emptyList()
+        // Zeitpunkt, an dem eine Strecke erreicht ist – zwischen zwei Messpunkten gerade verbunden
+        fun timeAt(km: Double): Double {
+            val k = pts.indexOfFirst { it.second >= km }
+            if (k <= 0) return pts[if (k < 0) pts.lastIndex else 0].first
+            val (t0, k0) = pts[k - 1]; val (t1, k1) = pts[k]
+            return if (k1 - k0 < 1e-9) t1 else t0 + (t1 - t0) * (km - k0) / (k1 - k0)
+        }
+        val out = mutableListOf<Split>()
+        var from = 0.0
+        while (from < total - 1e-6) {
+            val to = minOf(from + 1, total)
+            val len = to - from
+            if (len < 0.2) break
+            val t0 = timeAt(from); val t1 = timeAt(to)
+            val idx = d.t.indices.filter { d.t[it] >= t0 && d.t[it] <= t1 }
+            val hr = idx.mapNotNull { d.hr[it] }.takeIf { it.isNotEmpty() }?.average()
+            val alt = idx.mapNotNull { d.alt[it] }
+            if (t1 > t0) out += Split(out.size + 1, len, t1 - t0, hr, if (alt.size >= 2) alt.last() - alt.first() else null)
+            from = to
+        }
+        return out
+    }
+
+    /** Achse eines Diagramms: Bereich und beschriftete Striche. */
+    data class Axis(val lo: Double, val hi: Double, val ticks: List<Pair<Double, String>>)
+
+    /** Sekunden als „5:12“ bzw. „1:02:30“. */
+    fun clock(sec: Double): String {
+        val s = Math.round(sec).toInt()
+        return if (s >= 3600) "${s / 3600}:${"%02d".format(s % 3600 / 60)}:${"%02d".format(s % 60)}" else "${s / 60}:${"%02d".format(s % 60)}"
+    }
+
+    /** Tempo in km/h → Pace „5:12“ je [per] Kilometer (1 = pro km, 0,1 = pro 100 m); „–“ im Stand. */
+    fun pace(kmh: Double, per: Double = 1.0): String = if (kmh < 0.3) "–" else clock(3600 * per / kmh)
+
+    /**
+     * Pace-Achse über Tempo-Werte (km/h, schnell = oben): Stehen und Gehpausen sprengen die Achse nicht,
+     * sie laufen unten am Rand. Striche auf runden Zeiten (5/10/15/30/60 s …).
+     */
+    fun paceAxis(speeds: List<Double?>, per: Double = 1.0, moving: Double = 4.0): Axis? {
+        val v = speeds.filterNotNull().filter { it >= moving }.sorted()
+        if (v.size < 2) return null
+        val fast = 3600 * per / v[((v.size - 1) * 0.99).toInt()]
+        // Langsamster Bereich: 5 % außen vor, höchstens das Doppelte der schnellsten Pace
+        val slow = (3600 * per / v[((v.size - 1) * 0.05).toInt()]).coerceIn(fast + 10, maxOf(fast * 2, fast + 10))
+        val step = listOf(5, 10, 15, 30, 60, 120, 300, 600).firstOrNull { (slow - fast) / it <= 4 } ?: 600
+        val lo = slow + step * 0.5; val hi = (fast - step * 0.5).coerceAtLeast(fast * 0.6)
+        val ticks = generateSequence((ceil(hi / step) * step)) { it + step }.takeWhile { it <= lo + 1e-6 }.toList()
+        return Axis(3600 * per / lo, 3600 * per / hi, ticks.map { 3600 * per / it to clock(it) })
+    }
+
+    /** Achse für Werte, bei denen Pausen (0 oder weit unter dem Üblichen) nicht den Maßstab bestimmen, z. B. Schrittfrequenz. */
+    fun steadyAxis(values: List<Double?>): Axis? {
+        val all = values.filterNotNull().filter { it > 0 }.sorted()
+        if (all.size < 2) return null
+        val med = all[all.size / 2]
+        val v = all.filter { it >= med * 0.75 }
+        val step = niceStep((v.last() - v.first()).coerceAtLeast(6.0) / 3)
+        val lo = kotlin.math.floor(v.first() / step) * step; val hi = (ceil(v.last() / step) * step).coerceAtLeast(lo + step)
+        return Axis(lo, hi, generateSequence(lo) { it + step }.takeWhile { it <= hi + 1e-6 }.map { it to it.toInt().toString() }.toList())
+    }
+
+    /** Pulszone 1–5 aus den Obergrenzen von Z1–Z4. */
+    fun hrZone(bpm: Double, bounds: List<Double>): Int = bounds.indexOfFirst { bpm <= it }.let { if (it < 0) bounds.size + 1 else it + 1 }
 
     /** Dauer-Beschriftung der Leistungskurve: 5 s, 1 min, 20 min, 1 h. */
     fun durLabel(sec: Int): String = when {
@@ -195,7 +280,7 @@ object RideStream {
                 m < 54 && ((m - 12) % 14) < 8 -> 232.0
                 m < 54 -> 140.0
                 m < 62 -> if (((m - 54) * 60).toInt() % 120 < 12) 560.0 else 150.0
-                else -> 155 - (m - 62) * 1.6
+                else -> (155 - (m - 62) * 1.6).coerceAtLeast(120.0)
             }
             val coast = rnd.nextDouble() < 0.04
             val w = if (coast) 0.0 else (target + rnd.nextGaussian() * target * 0.14).coerceAtLeast(0.0)
@@ -207,6 +292,44 @@ object RideStream {
             val cad = if (coast) 0 else (86 + rnd.nextGaussian() * 4 + (if (target > 400) 14 else 0)).toInt()
             "t=$t ${w.toInt()}W hr${hr.toInt()} cad$cad ${"%.1f".format(java.util.Locale.ROOT, v.coerceAtLeast(0.0))}km/h " +
                 "${"%.2f".format(java.util.Locale.ROOT, dist)}km alt${"%.1f".format(java.util.Locale.ROOT, alt)}m"
+        }
+        return JSONObject().put("status", "ok").put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
+    }
+
+    /** Erfundener Beispiellauf: Einlaufen, zügiger Mittelteil, Trinkpause, Auslaufen auf welliger Runde. */
+    fun demoRun(durationSec: Int = 2900, km: Double = 10.04, step: Int = 4, seed: Long = 5): JSONObject {
+        val rnd = java.util.Random(seed)
+        val base = km / (durationSec / 3600.0)
+        // Erst das Tempo je Punkt, dann so strecken, dass die Strecke genau stimmt
+        val n = durationSec / step
+        val raw = (0..n).map { i ->
+            val x = i.toDouble() / n
+            val f = when { x < 0.18 -> 0.90 + x * 0.35; x < 0.42 -> 1.02; x < 0.70 -> 1.12; x < 0.71 -> 0.0; x < 0.86 -> 1.03; else -> 0.94 }
+            if (f == 0.0) 0.0 else base * f * (1 - 0.05 * kotlin.math.sin(x * 14)) + rnd.nextGaussian() * 0.22
+        }
+        val k = km / raw.sumOf { it / 3600 * step }
+        var dist = 0.0; var hr = 98.0
+        val lines = raw.mapIndexed { i, v0 ->
+            val v = (v0 * k).coerceAtLeast(0.0)
+            if (i > 0) dist += v / 3600 * step
+            val x = i.toDouble() / n
+            hr += ((if (v < 3) 118.0 else 88 + v * 4.9 + x * 7) - hr) * 0.05
+            val cad = if (v < 3) 0 else (164 + (v - base) * 3.4 + rnd.nextGaussian() * 1.6).toInt()
+            val alt = 62 + 11 * kotlin.math.sin(x * 9) + 5 * kotlin.math.sin(x * 23 + 1)
+            "t=${i * step} hr${hr.toInt()} cad$cad ${"%.1f".format(java.util.Locale.ROOT, v)}km/h " +
+                "${"%.3f".format(java.util.Locale.ROOT, dist)}km alt${"%.1f".format(java.util.Locale.ROOT, alt)}m"
+        }
+        return JSONObject().put("status", "ok").put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
+    }
+
+    /** Beispielpuls ohne Tempo und Strecke (Becken, Kraft): Belastung und Pausen im Wechsel. */
+    fun demoHr(durationSec: Int = 1860, step: Int = 5, seed: Long = 9): JSONObject {
+        val rnd = java.util.Random(seed)
+        var hr = 92.0
+        val lines = (0..durationSec / step).map { i ->
+            val target = if ((i * step) % 330 < 270) 138.0 else 112.0
+            hr += (target - hr) * 0.08
+            "t=${i * step} hr${(hr + rnd.nextGaussian()).toInt()}"
         }
         return JSONObject().put("status", "ok").put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
     }

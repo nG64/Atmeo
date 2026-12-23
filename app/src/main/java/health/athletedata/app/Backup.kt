@@ -51,6 +51,7 @@ object Backup {
             if (has("notes")) t("Notizen", "Notes") else null,
             if (has("n_")) t("Benachrichtigungen", "Notifications") else null,
             if (has("theme", "lang")) t("Design & Sprache", "Design & language") else null,
+            if (has("today_layout")) t("Karten auf „Heute“", "Cards on Today") else null,
             if (has("tri_est_", "pred_hist_")) t("Verlauf der Schätzungen", "Estimate history") else null,
         )
     }

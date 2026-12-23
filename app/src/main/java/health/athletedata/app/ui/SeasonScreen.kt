@@ -233,10 +233,7 @@ fun SeasonContent(
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    CardScroll {
         reports.forEach { RaceReportCard(it) }
         SeasonCard(s) {}
         val daysLeft = ChronoUnit.DAYS.between(today, s.raceDate)
@@ -385,7 +382,7 @@ private fun ArcChart(s: Season, today: LocalDate) {
         val yt = yCtl(s.targetCtl)
         drawLine(LimeInk, Offset(left, yt), Offset(left + w, yt), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
         val tp = android.graphics.Paint(labelPaint).apply { color = LimeInk.toArgb(); textSize = 22f; isFakeBoldText = true }
-        drawContext.canvas.nativeCanvas.drawText("ZIEL ${s.targetCtl.fmt()}", left + 8f, yt - 8f, tp)
+        drawContext.canvas.nativeCanvas.drawText(t("ZIEL", "GOAL") + " ${s.targetCtl.fmt()}", left + 8f, yt - 8f, tp)
 
         // Soll-Kurve ab Saisonstart
         val soll = Path()

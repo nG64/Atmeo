@@ -52,8 +52,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** Was die Rad-Detailseite zusätzlich zur Einheit braucht: Verlauf (null = keiner), lädt noch, FTP für die Zonen. */
-data class RideUi(val stream: RideStream.Data?, val loading: Boolean, val ftp: Double?)
+/** Was die Detailseite zusätzlich zur Einheit braucht: Verlauf (null = keiner), lädt noch, FTP (Rad) und Pulszonen-Grenzen (Laufen). */
+data class StreamUi(val stream: RideStream.Data?, val loading: Boolean, val ftp: Double? = null, val hrBounds: List<Double>? = null)
 
 /** Farben der 7 Leistungszonen (Regeneration bis Neuromuskulär). */
 val PowerZoneColors: List<Color> get() = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, Color(0xFFFF8A3D), RecRed, Color(0xFFB04DFF))
@@ -115,41 +115,49 @@ fun Modifier.scrub(selected: Boolean, leftInset: Dp = 0.dp, onSelect: (Float?) -
 private fun niceFloor(v: Double, step: Double) = floor(v / step) * step
 private fun niceCeil(v: Double, step: Double) = ceil(v / step) * step
 
-/** Zonen-Balken im Kopf: Leistung über die Zeit, jeder Abschnitt in der Farbe seiner Zone. */
+/** Balken im Kopf einer Einheit: [from]/[to] als Anteil der Dauer, [height] 0..1, [tip] erscheint beim Antippen. */
+data class HeadBar(val from: Float, val to: Float, val height: Float, val color: Color, val tip: String)
+
+/** Balken über die Zeit; antippen oder darüberfahren zeigt den Wert. */
 @Composable
-fun ZoneBars(blocks: List<RideStream.Block>, durationSec: Int, ftp: Double, height: Dp = 92.dp) {
-    if (blocks.isEmpty()) return
-    var sel by remember(blocks) { mutableStateOf<Float?>(null) }
+fun HeadBars(bars: List<HeadBar>, desc: String, height: Dp = 92.dp) {
+    if (bars.isEmpty()) return
+    var sel by remember(bars) { mutableStateOf<Float?>(null) }
     val measurer = rememberTextMeasurer()
     val tip = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     val tipBg = TextPrimary
-    val colors = PowerZoneColors
-    val maxW = blocks.maxOf { it.watts }.coerceAtLeast(1.0)
-    val desc = t("Leistung nach Zonen über die Einheit, FTP ${ftp.toInt()} W", "Power by zone over the session, FTP ${ftp.toInt()} W")
     Canvas(Modifier.fillMaxWidth().height(height).semantics { contentDescription = desc }.scrub(sel != null) { sel = it }) {
         val w = size.width; val h = size.height
         val top = 26.dp.toPx()
         val gap = 2.dp.toPx()
-        val picked = sel?.let { f -> blocks.firstOrNull { f >= it.from && f <= it.to } }
-        blocks.forEach { b ->
+        // In einer Lücke (Pause) gilt der nächste Balken
+        val picked = sel?.let { f -> bars.firstOrNull { f >= it.from && f <= it.to } ?: bars.minByOrNull { minOf(abs(it.from - f), abs(it.to - f)) } }
+        fun tall(b: HeadBar) = (b.height * (h - top)).coerceAtLeast(5.dp.toPx())
+        bars.forEach { b ->
             val x0 = b.from * w + gap / 2; val x1 = b.to * w - gap / 2
             if (x1 - x0 < 0.5f) return@forEach
-            val bh = ((b.watts / maxW).toFloat() * (h - top)).coerceAtLeast(5.dp.toPx())
-            val c = colors[(b.zone - 1).coerceIn(0, 6)]
-            drawRoundRect(if (picked == null || picked == b) c else c.copy(alpha = 0.35f), Offset(x0, h - bh), Size(x1 - x0, bh),
+            drawRoundRect(if (picked == null || picked == b) b.color else b.color.copy(alpha = 0.35f), Offset(x0, h - tall(b)), Size(x1 - x0, tall(b)),
                 CornerRadius(minOf(4.dp.toPx(), (x1 - x0) / 2)))
         }
-        picked?.let { b ->
-            val sec = ((b.to - b.from) * durationSec).toInt()
-            val dur = if (sec >= 60) "${sec / 60}:${"%02d".format(sec % 60)} min" else "$sec s"
-            val bh = ((b.watts / maxW).toFloat() * (h - top)).coerceAtLeast(5.dp.toPx())
-            chartTip(measurer.measure("Z${b.zone} · ${b.watts.toInt()} W · $dur", tip), (b.from + b.to) / 2 * w, h - bh, tipBg)
-        }
+        picked?.let { b -> chartTip(measurer.measure(b.tip, tip), (b.from + b.to) / 2 * w, h - tall(b), tipBg) }
     }
 }
 
+/** Zonen-Balken im Kopf: Leistung über die Zeit, jeder Abschnitt in der Farbe seiner Zone. */
+@Composable
+fun ZoneBars(blocks: List<RideStream.Block>, durationSec: Int, ftp: Double, height: Dp = 92.dp) {
+    if (blocks.isEmpty()) return
+    val colors = PowerZoneColors
+    val maxW = blocks.maxOf { it.watts }.coerceAtLeast(1.0)
+    HeadBars(blocks.map { b ->
+        val sec = ((b.to - b.from) * durationSec).toInt()
+        val dur = if (sec >= 60) "${sec / 60}:${"%02d".format(sec % 60)} min" else "$sec s"
+        HeadBar(b.from, b.to, (b.watts / maxW).toFloat(), colors[(b.zone - 1).coerceIn(0, 6)], "Z${b.zone} · ${b.watts.toInt()} W · $dur")
+    }, t("Leistung nach Zonen über die Einheit, FTP ${ftp.toInt()} W", "Power by zone over the session, FTP ${ftp.toInt()} W"), height)
+}
+
 /**
- * Verlaufsdiagramm einer Radeinheit (Leistung, Puls, Trittfrequenz, Tempo): Linie mit Fläche, gestrichelter Durchschnitt,
+ * Verlaufsdiagramm einer Einheit (Leistung, Puls, Frequenz, Tempo, Pace): Linie mit Fläche, gestrichelter Durchschnitt,
  * das Höhenprofil blass dahinter, Achsen links und unten. Antippen oder darüberfahren zeigt Wert und Stelle.
  */
 @Composable
@@ -170,6 +178,8 @@ fun StreamChart(
     onSelect: ((Float?) -> Unit)? = null,
     /** Echter Messwert an einer Stelle; ohne: der gezeichnete Wert. */
     exact: ((Float) -> Double?)? = null,
+    /** Eigene Achse (Pace, Schrittfrequenz); ohne: runde Schritte über den Wertebereich. */
+    axis: RideStream.Axis? = null,
 ) {
     val vals = values.filterNotNull()
     if (vals.size < 2) return
@@ -177,14 +187,15 @@ fun StreamChart(
     val sel = if (onSelect != null) selected else local
     val setSel: (Float?) -> Unit = onSelect ?: { local = it }
     val measurer = rememberTextMeasurer()
-    val axis = TextStyle(color = TextSecondary, fontSize = TextSize.Label, fontFeatureSettings = "tnum")
+    val small = TextStyle(color = TextSecondary, fontSize = TextSize.Label, fontFeatureSettings = "tnum")
     val tip = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     val tipBg = TextPrimary; val grid = Track; val altC = TextSecondary.copy(alpha = 0.16f); val avgC = TextSecondary.copy(alpha = 0.8f); val bg = CardBg
     // Achse: oben etwas Luft, Schritte 1/2/2,5/5 × 10^k
     val hiRaw = vals.max(); val loRaw = if (fromZero) 0.0 else vals.min()
     val step = RideStream.niceStep((hiRaw - loRaw).coerceAtLeast(1.0) / 3)
-    val lo = if (fromZero) 0.0 else niceFloor(loRaw - step * 0.2, step)
-    val hi = niceCeil(hiRaw + step * 0.1, step).coerceAtLeast(lo + step)
+    val lo = axis?.lo ?: if (fromZero) 0.0 else niceFloor(loRaw - step * 0.2, step)
+    val hi = axis?.hi ?: niceCeil(hiRaw + step * 0.1, step).coerceAtLeast(lo + step)
+    val ticks = axis?.ticks ?: generateSequence(lo) { it + step }.takeWhile { it <= hi + 1e-6 }.map { it to it.toInt().toString() }.toList()
     val altVals = alt?.filterNotNull()?.takeIf { it.size >= 2 }
     Canvas(Modifier.fillMaxWidth().height(height).semantics { if (desc.isNotBlank()) contentDescription = desc }
         .scrub(sel != null, leftInset = 34.dp, onSelect = setSel)) {
@@ -195,14 +206,12 @@ fun StreamChart(
         fun x(i: Int) = left + pw * (i + 0.5f) / n
         fun y(v: Double) = top + ph * (1 - ((v - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f))
         // Einheit oben links, Gitter mit Beschriftung
-        drawText(measurer.measure(unit, axis), topLeft = Offset(0f, 0f))
-        var g = lo
-        while (g <= hi + 1e-6) {
+        drawText(measurer.measure(unit, small), topLeft = Offset(0f, 0f))
+        ticks.forEach { (g, label) ->
             val yy = y(g)
             drawLine(grid, Offset(left, yy), Offset(w, yy), strokeWidth = 1f)
-            val l = measurer.measure(g.toInt().toString(), axis)
+            val l = measurer.measure(label, small)
             drawText(l, topLeft = Offset(left - 6.dp.toPx() - l.size.width, yy - l.size.height / 2))
-            g += step
         }
         // Höhenprofil blass im unteren Teil
         if (altVals != null && alt != null) {
@@ -241,7 +250,7 @@ fun StreamChart(
         }
         // x-Achse
         marks.forEach { (f, label) ->
-            val l = measurer.measure(label, axis)
+            val l = measurer.measure(label, small)
             val px = (left + pw * f - l.size.width / 2).coerceIn(left, w - l.size.width)
             drawText(l, topLeft = Offset(px, h - bottom + 5.dp.toPx()))
         }
@@ -350,18 +359,24 @@ fun PowerCurveCard(curve: List<Pair<Int, Double>>, ftp: Double?) {
         val tiles = listOf(5, 60, 300, 600, 1200, 3600).mapNotNull { s -> curve.firstOrNull { it.first == s } }
         if (tiles.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            tiles.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (s, v) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(RideStream.durLabel(s), color = TextSecondary, fontSize = TextSize.Caption)
-                            Text("${v.toInt()} W", color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            TileGrid(tiles.map { (s, v) -> RideStream.durLabel(s) to "${v.toInt()} W" })
+        }
+    }
+}
+
+/** Kleine Wert-Kacheln, drei je Zeile. */
+@Composable
+fun TileGrid(items: List<Pair<String, String>>) {
+    items.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (l, v) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(l, color = TextSecondary, fontSize = TextSize.Caption)
+                    Text(v, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, fontFamily = NumberFont)
                 }
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -381,7 +396,7 @@ fun StreamPlaceholder() {
 
 /** Alle Verlaufs-Karten einer Radeinheit in der Reihenfolge Leistung, Leistungskurve, Puls, Trittfrequenz, Tempo. */
 @Composable
-fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, curve: List<Pair<Int, Double>>) {
+fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: StreamUi, curve: List<Pair<Int, Double>>) {
     val d = ride.stream
     // Linie ruhig (240 Abschnitte), beim Durchfahren zeigen Punkt und Blase den echten Messwert an der Stelle
     val n = 240
@@ -405,16 +420,7 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
         }
     }
     PowerCurveCard(curve, ride.ftp)
-    if (d != null && d.has(d.hr)) {
-        val hr = remember(d) { RideStream.buckets(d, d.hr, n) }
-        val footer = listOfNotNull(a.num("avgHr")?.let { t("Durchschn.", "Average") to "${it.fmt()} bpm" },
-            (a.num("maxHr") ?: RideStream.peak(d.hr))?.let { t("Max.", "Max") to "${it.fmt()} bpm" })
-        StreamCard(t("Puls", "Heart rate"), footer = footer) {
-            StreamChart(hr, RecRed, "bpm", marks, where, avg = a.num("avgHr"), alt = alt, fromZero = false, selected = sel, onSelect = pick,
-                exact = { RideStream.at(d, d.hr, it) },
-                desc = t("Pulsverlauf", "Heart rate over time") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
-        }
-    }
+    if (d != null) HrCard(a, d, marks, where, alt, sel, pick)
     if (d != null && d.has(d.cad)) {
         val cad = remember(d) { RideStream.buckets(d, d.cad, n) }
         val avgCad = a.num("avgCadence") ?: d.cad.filterNotNull().filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()
@@ -435,5 +441,20 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: RideUi, 
                 exact = { RideStream.at(d, d.speed, it) },
                 desc = t("Geschwindigkeit", "Speed") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
+    }
+}
+
+/** Pulsverlauf – für alle Sportarten gleich. */
+@Composable
+fun HrCard(a: org.json.JSONObject, d: RideStream.Data, marks: List<Pair<Float, String>>, where: (Float) -> String, alt: List<Double?>?,
+    selected: Float?, onSelect: (Float?) -> Unit) {
+    if (!d.has(d.hr)) return
+    val hr = remember(d) { RideStream.buckets(d, d.hr, 240) }
+    val footer = listOfNotNull(a.num("avgHr")?.let { t("Durchschn.", "Average") to "${it.fmt()} bpm" },
+        (a.num("maxHr") ?: RideStream.peak(d.hr))?.let { t("Max.", "Max") to "${it.fmt()} bpm" })
+    StreamCard(t("Puls", "Heart rate"), footer = footer) {
+        StreamChart(hr, RecRed, "bpm", marks, where, avg = a.num("avgHr"), alt = alt, fromZero = false, selected = selected, onSelect = onSelect,
+            exact = { RideStream.at(d, d.hr, it) },
+            desc = t("Pulsverlauf", "Heart rate over time") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
     }
 }

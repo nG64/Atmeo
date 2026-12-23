@@ -407,6 +407,6 @@ fun MonthReportRow(label: String, busy: Boolean, error: String? = null, onClick:
             Text(if (busy) t("Wird erstellt …", "Creating …") else error ?: t("$label als PDF teilen", "Share $label as PDF"),
                 color = if (!busy && error != null) RecYellow else TextSecondary, fontSize = TextSize.Caption)
         }
-        Text("›", color = TextSecondary, fontSize = TextSize.Title1)
+        Chevron()
     }
 }

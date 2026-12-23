@@ -96,7 +96,7 @@ fun RecapScreen(vm: AppViewModel, shareNow: Boolean = false, onClose: () -> Unit
         "month" -> MonthRecapScreen(vm, onArchive = { mode = "archive" }) { mode = "archive" }
         else -> {
             val state by vm.recap.collectAsState()
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().readable(560.dp)) {
                 LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecap(force = true) }) { r ->
                     RecapStory(r.pages, onClose, week = r.week, onArchive = { vm.loadRecapArchive(); mode = "archive" },
                         shareNow = shareNow, title = r.week?.let { t("Woche ${it.weekNo} · ${it.range}", "Week ${it.weekNo} · ${it.range}") } ?: t("Wochenrückblick", "Weekly recap"))
@@ -115,7 +115,7 @@ fun MonthRecapScreen(vm: AppViewModel, month: YearMonth? = null, onArchive: (() 
     LaunchedEffect(month) { if (month != null) vm.loadMonthRecap(month) }
     val state by vm.monthRecap.collectAsState()
     val shown by vm.monthShown.collectAsState()
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().readable(560.dp)) {
         LoadContent(state, Modifier.weight(1f), onRetry = { shown?.let { vm.loadMonthRecap(it, force = true) } }) { pages ->
             RecapStory(pages, onClose, title = shown?.let { t("Monatsrückblick · ${WeekStory.monthName(it)}", "Month in review · ${WeekStory.monthName(it)}") } ?: t("Monatsrückblick", "Month in review"),
                 onArchive = onArchive, footer = shown?.let { WeekStory.monthName(it) + t(" · getrackt mit atmeo", " · tracked with atmeo") })
@@ -132,7 +132,7 @@ fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     DetailBack(onBack = onClose)
     LaunchedEffect(Unit) { vm.loadYearRecap() }
     val state by vm.yearRecap.collectAsState()
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().readable(560.dp)) {
         LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadYearRecap(force = true) }) { pages ->
             val y = health.athletedata.app.YearRecap.year(LocalDate.now())
             RecapStory(pages, onClose, title = t("Jahresrückblick $y", "Year in review $y"), year = vm.yearShare.collectAsState().value,
@@ -404,7 +404,7 @@ fun RecapArchiveContent(weeks: List<Pair<LocalDate, Double>>, today: LocalDate, 
     val current = health.athletedata.app.WeekRecap.weekStart(today)
     val list = weeks.filter { it.first <= current }.reversed().take(12)
     val max = list.maxOfOrNull { it.second }?.coerceAtLeast(0.1) ?: 1.0
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Caps(t("Wochen", "Weeks"))
         if (list.isEmpty()) EmptyCard(Icons.Filled.DateRange, t("Noch keine Wochen", "No weeks yet"), t("Sobald Training da ist, erscheinen hier deine Wochen.", "Your weeks appear here once there is training."))
         list.forEach { (d, h) ->

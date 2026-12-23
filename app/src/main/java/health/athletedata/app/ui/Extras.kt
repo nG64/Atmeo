@@ -245,8 +245,8 @@ fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today:
         TrendSeries(t("Ruhepuls", "Resting HR"), "bpm", RecRed, weekly(rows, "restingHr", from), { it.fmt() }, false),
         TrendSeries(t("Schlaf", "Sleep"), "h", SleepPurple, weekly(rows, "sleepDurationMin", from, 1 / 60.0), { minutesToHm(it * 60) }, true),
     )
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChipRow(listOf(3 to t("3 Monate", "3 months"), 6 to t("6 Monate", "6 months"), 12 to t("12 Monate", "12 months")), months, onMonths, Modifier.padding(start = 0.dp))
+    CardScroll {
+        ChipRow(listOf(3 to t("3 Monate", "3 months"), 6 to t("6 Monate", "6 months"), 12 to t("12 Monate", "12 months")), months, onMonths, inset = 0.dp)
         Text(t("Wochen-Durchschnitte – so siehst du, ob der Aufbau wirkt.", "Weekly averages – see whether your build-up is working."), color = TextSecondary, fontSize = TextSize.Caption)
         val oldest = rows.firstOrNull()?.optString("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (loading && (oldest == null || oldest.isAfter(from.plusDays(7))))

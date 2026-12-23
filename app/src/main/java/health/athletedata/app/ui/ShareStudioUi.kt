@@ -239,7 +239,7 @@ fun ShareStudio(
 
     // Abstand zu Status- und Navigationsleiste: Das Vollbild-Fenster reicht bis unter die Gestenleiste,
     // sonst verschwindet die Leiste mit „Teilen“ darunter. Mit Tastatur rutscht sie darüber.
-    Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding().readable()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
             Text(content.dialogTitle, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)

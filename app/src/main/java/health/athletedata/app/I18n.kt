@@ -20,6 +20,9 @@ object I18n {
     fun save(p: SharedPreferences, l: String) { p.edit().putString("lang", l).apply(); lang = l }
 
     val locale: java.util.Locale get() = if (en) java.util.Locale.UK else java.util.Locale.GERMANY
+
+    /** Zahl mit Dezimalpunkt („30.09 km“) für die Anzeige: auf Deutsch mit Komma, auf Englisch bleibt der Punkt. */
+    fun decimal(s: String): String = if (en) s else s.replace('.', ',')
 }
 
 /** Text in der aktuellen Sprache. */

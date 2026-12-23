@@ -124,10 +124,7 @@ fun MetricContent(daily: JSONObject, metric: KeyMetric) {
     val ref = metric.reference(latestRow)
     val present = values.filterNotNull()
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    CardScroll {
         DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(metric.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {

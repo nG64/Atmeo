@@ -67,19 +67,9 @@ private val groups get() = listOf(
 
 @Composable
 fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val gi = groups.indexOfFirst { g -> g.second.any { it.first == section } }.coerceAtLeast(0)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg).padding(4.dp)) {
-            groups.forEachIndexed { i, (label, pages) ->
-                val sel = i == gi
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) TextPrimary else Color.Transparent)
-                    .clickable { if (!sel) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(pages.first().first) } }
-                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(label, color = if (sel) OnText else TextSecondary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-            }
-        }
+        SegmentedTabs(groups.map { it.first }, gi, { onSelect(groups[it].second.first().first) })
         val pages = groups[gi].second
         if (pages.size > 1) Row(Modifier.padding(top = 10.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             pages.forEach { (idx, label) ->
@@ -137,8 +127,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
 
 @Composable
 internal fun Scroll(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardScroll(vertical = 4.dp) {
         content()
         Spacer(Modifier.height(16.dp))
     }

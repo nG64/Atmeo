@@ -1,0 +1,20 @@
+name: Wunsch oder Idee / Feature request
+description: Etwas fehlt oder könnte einfacher sein. / Something is missing or could be easier.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Was wünschst du dir? / What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: warum
+    attributes:
+      label: Wobei hilft es dir? / What would it help you with?
+      description: Die Situation im Training oder Alltag – daraus wird oft die bessere Lösung. / The situation in training or daily life – it often leads to a better solution.
+  - type: textarea
+    id: bild
+    attributes:
+      label: Beispiel oder Skizze / Example or sketch
+      description: Optional, gern auch ein Bild. / Optional, a picture is welcome.

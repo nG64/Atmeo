@@ -80,10 +80,7 @@ private val factorDe get() = listOf(
 @Composable
 fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
     val score = n.num("score")
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    CardScroll {
         // Kopf mit Score
         DarkCard {
             Caps(nightTitle(n))

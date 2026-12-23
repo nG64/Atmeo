@@ -89,7 +89,7 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
     val months = AllSessions.months(shown)
     val oldestLabel = st.oldest?.let { AllSessions.monthLabel(java.time.YearMonth.from(it)) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "search") {
             OutlinedTextField(
@@ -181,7 +181,7 @@ private fun MonthHeader(m: AllSessions.Month) {
 }
 
 @Composable
-private fun SessionRow(s: Progress.Session, onClick: () -> Unit) {
+internal fun SessionRow(s: Progress.Session, onClick: () -> Unit) {
     val st = sport(s.sport ?: "")
     val swim = health.athletedata.app.Units.isSwim(s.sport ?: "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
