@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.43.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Rad-Einheiten neu",
+   "changes": [
+    "Zonen-Balken im Kopf: die Fahrt in den Farben der Leistungszonen, dazu Dauer, Distanz, Leistung und Belastung",
+    "Diagramme für Leistung, Puls, Trittfrequenz und Geschwindigkeit mit Durchschnitt und Höhenprofil im Hintergrund",
+    "Leistungskurve der Einheit von 5 s bis 1 h mit FTP-Linie und Kacheln",
+    "Mit dem Finger durchfahren: echter Messwert mit Kilometer und Zeit, alle Diagramme zeigen dieselbe Stelle",
+    "Kennzahlen ohne Doppelungen, Platzhalter beim Laden"
+   ],
+   "title_en": "Rides redesigned",
+   "changes_en": [
+    "Zone bars at the top: the ride in power-zone colours, plus duration, distance, power and load",
+    "Charts for power, heart rate, cadence and speed with average line and elevation profile behind",
+    "Power curve for the session from 5 s to 1 h with FTP line and tiles",
+    "Scrub with your finger: the real reading with distance and time, all charts show the same moment",
+    "Key figures without duplicates, placeholders while loading"
+   ]
+  },
+  {
    "version": "3.42.0",
    "name": "atmeo",
    "commit": null,
