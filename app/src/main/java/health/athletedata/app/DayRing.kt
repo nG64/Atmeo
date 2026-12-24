@@ -20,6 +20,16 @@ object DayRing {
     /** Offene Einheit; [start] = vorgeschlagener Beginn, null = heute passt kein Fenster mehr. */
     data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?, val id: String = "")
 
+    /** Ein ganzer Tag für Widget und Wochenansicht. [now] = Minute von heute; null = der Tag ist vorbei. [asleep] = geschlafene Minuten. */
+    data class Day(val date: LocalDate, val sleep: Arc?, val done: List<Arc>, val open: List<Arc> = emptyList(), val now: Int? = null, val asleep: Double? = null) {
+        /** Minuten Training; Einheiten ohne bekannte Dauer zählen nicht mit. */
+        val trained get() = done.filter { it.minutes >= 2 }.sumOf { it.minutes }
+        fun strokeAt(m: Int, half: Int): Arc? {
+            fun hit(a: Arc) = a.covers(m) || a.minutes < 2 * half && Math.abs(Math.floorMod(a.from + a.minutes / 2 - m + DAY / 2, DAY) - DAY / 2) <= half
+            return done.firstOrNull(::hit) ?: open.firstOrNull(::hit) ?: sleep?.takeIf { it.covers(m) }
+        }
+    }
+
     fun clock(min: Int): String { val m = Math.floorMod(min, DAY); return "${m / 60}:${"%02d".format(m % 60)}" }
 
     private fun minuteOf(hhmm: String?): Int? {

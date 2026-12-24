@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
@@ -137,12 +140,46 @@ class StrokeShots {
     @Test fun nightWithoutTimeline() { sleep(null); shot("183c_nachtbild_ohne_verlauf") }
     @Test fun nightLight() { health.athletedata.app.ui.ThemeState.mode = "light"; sleep(Load.Ok(nightRec)); shot("183d_nachtbild_hell") }
 
-    private fun ring(hour: Int = 9, minute: Int = 40, night: JSONObject? = nightRec, on: Boolean = true) {
+    private fun ring(hour: Int = 9, minute: Int = 40, night: JSONObject? = nightRec, on: Boolean = true, past: List<health.athletedata.app.ui.PastDay> = emptyList()) {
         val ride = json("ride_detail.json").apply { getJSONObject("activity").put("date", today.toString()).put("startTimeSec", today.atTime(7, 5).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()) }
         val plan = JSONObject().put("sessions", org.json.JSONArray().put(JSONObject().put("date", today.toString()).put("status", "planned").put("sport", "Run").put("title", "Lockerer Dauerlauf").put("targetDurationMin", 50).put("session_id", "p1")))
         val data = TodayData(call("get_readiness_today").put("as_of", today.toString()), call("get_pmc_status"), nights(1).getJSONArray("nights").getJSONObject(0), emptyList(), ride, plan)
-        page { health.athletedata.app.ui.TodayContent(data, today = today, hour = hour, minute = minute, greeting = false, ring = on, onRing = {}, night = night, onCustomize = {}) }
+        page { health.athletedata.app.ui.TodayContent(data, today = today, hour = hour, minute = minute, greeting = false, ring = on, onRing = {}, night = night, ringDays = past, onCustomize = {}) }
     }
+    /** Sechs erfundene Tage vor heute, gestern zuerst. */
+    private fun pastDays(): List<health.athletedata.app.ui.PastDay> {
+        fun e(h: Int, m: Int, min: Int, sport: String, title: String) = DayRing.Arc(h * 60 + m, min, DayRing.Kind.DONE, sport, title)
+        val done = listOf(listOf(e(17, 40, 52, "Run", "Lockerer Dauerlauf")), listOf(e(6, 40, 48, "Swim", "Technik"), e(17, 15, 55, "Strength", "Rumpf")), listOf(e(10, 5, 96, "Run", "Langer Lauf")),
+            listOf(e(9, 30, 215, "Ride", "Lange Ausfahrt")), emptyList(), listOf(e(7, 10, 62, "Ride", "Arbeitsweg"), e(17, 30, 58, "Ride", "Arbeitsweg")))
+        val n = nights(14).getJSONArray("nights").objects()
+        return done.mapIndexed { i, d -> val night = n[i + 1]; health.athletedata.app.ui.PastDay(DayRing.Day(today.minusDays(i + 1L), DayRing.sleep(night), d, asleep = night.optDouble("asleep_min")), night) }
+    }
+    @Test fun dayRingWeek() {
+        ring(past = pastDays()); shot("185a_ring_woche")
+        rule.onNodeWithContentDescription("Dein Tag als Ring", substring = true).performTouchInput { swipeRight() }; rule.waitForIdle()
+        rule.onNodeWithText("Gestern").assertExists(); shot("185b_ring_gestern")
+        rule.onNodeWithContentDescription("Montag, 21. Dezember", substring = true).performClick(); rule.waitForIdle(); rule.onNodeWithText("2 Einheiten").assertExists(); shot("185c_ring_vorgestern")
+        rule.onNodeWithContentDescription("Freitag, 18. Dezember", substring = true).performClick(); rule.waitForIdle(); rule.onNodeWithText("Ruhetag").assertExists(); shot("185d_ring_ruhetag")
+    }
+    /** Einzelbilder zum Zurückblättern, nur mit ATMEO_FRAMES. */
+    @Test fun dayRingSwipeFilm() {
+        val out = System.getenv("ATMEO_FRAMES") ?: return
+        health.athletedata.app.ui.Motion.enabled = true; rule.mainClock.autoAdvance = false
+        try {
+            val night = nights(1).getJSONArray("nights").getJSONObject(0)
+            val d = health.athletedata.app.ui.DayRingData(DayRing.sleep(night), listOf(DayRing.Arc(425, 72, DayRing.Kind.DONE, "Ride", "Morgenrunde")), listOf(DayRing.Open("Lockerer Dauerlauf", "Run", 50, 17 * 60)), 580, NightCurve.parse(nightRec, 160), today)
+            val past = pastDays(); val r = call("get_readiness_today"); val p = call("get_pmc_status")
+            page { Box(Modifier.testTag("ring").background(Bg).fillMaxWidth().height(578.dp).padding(horizontal = 16.dp, vertical = 14.dp)) { health.athletedata.app.ui.DayRingCard(r, p, night, d, true, false, {}, {}, past) } }
+            var f = 0
+            fun run(n: Int) = repeat(n) { rule.onNodeWithTag("ring").captureRoboImage("$out/ringwoche/f%03d.png".format(f++)); rule.mainClock.advanceTimeBy(32) }
+            // Finger nach rechts ziehen und loslassen, jedes Bild ein Stück weiter
+            fun drag() { rule.onNodeWithTag("ring").performTouchInput { down(Offset(width * 0.25f, height * 0.4f)) }
+                repeat(9) { rule.onNodeWithTag("ring").performTouchInput { moveBy(Offset(width * 0.075f, 0f)) }; run(1) }; rule.onNodeWithTag("ring").performTouchInput { up() } }
+            run(80); drag(); run(38); drag(); run(38)
+            label("Samstag, 19. Dezember").performClick(); run(44); label("Heute, ").performClick(); run(44)
+        } finally { health.athletedata.app.ui.Motion.enabled = false; rule.mainClock.autoAdvance = true }
+    }
+    @Test fun dayRingWeekLight() { health.athletedata.app.ui.ThemeState.mode = "light"; ring(past = pastDays()); shot("185e_ring_woche_hell") }
     @Test fun dayRing() {
         ring(); shot("184a_tagesring")
         // Unter dem Ring steht keine zweite Liste; die Uhrzeit des Vorschlags steht bei der geplanten Einheit

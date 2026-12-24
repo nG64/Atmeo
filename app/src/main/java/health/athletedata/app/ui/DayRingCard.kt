@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,9 +31,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +67,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -84,12 +91,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import health.athletedata.app.DayRing
+import health.athletedata.app.I18n
+import health.athletedata.app.RingArt
 import health.athletedata.app.NightCurve
 import health.athletedata.app.t
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -98,7 +109,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Alles für den Tagesring auf „Heute“. */
-class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open: List<DayRing.Open>, val now: Int, night: NightCurve.Night? = null, val date: LocalDate = LocalDate.now(), private val zone: ZoneId = ZoneId.systemDefault()) {
+class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open: List<DayRing.Open>, val now: Int, night: NightCurve.Night? = null, val date: LocalDate = LocalDate.now(), private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Der Tag ist vorbei: kein Zeiger, keine Vorschläge. */ val past: Boolean = false) {
+    /** Offene Einheiten mit vorgeschlagener Zeit. */
+    val plans = open.mapNotNull { o -> o.start?.let { DayRing.Arc(it, o.minutes, DayRing.Kind.PLANNED, o.sport, o.title) } }
+    val arcs = listOfNotNull(sleep) + done + plans
     private fun NightCurve.Night.at(m: Int): Float? { val s = sleep ?: return null
         val day = if (m >= s.from && s.from > s.to) date.minusDays(1) else date
         return depthAt(day.atStartOfDay(zone).toEpochSecond() + m * 60L)
@@ -108,6 +123,11 @@ class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open
     val hasDepth get() = curve != null
     /** Schlaftiefe 0..1 zur Minute [m] des Tages; null = dazu ist nichts aufgezeichnet. */
     fun depth(m: Int): Float? = curve?.at(m)
+}
+
+/** Ein vergangener Tag zum Zurückblättern; [night] = Nacht mit HRV und Ruhepuls. */
+class PastDay(val day: DayRing.Day, val night: JSONObject?) {
+    internal val data = DayRingData(day.sleep, day.done, emptyList(), DayRing.DAY, date = day.date, past = true)
 }
 
 /** Kleiner Knopf in der Ecke: wechselt zwischen Kugeln und Tagesring. */
@@ -127,55 +147,48 @@ private fun arcColor(a: DayRing.Arc) = if (a.kind == DayRing.Kind.SLEEP) StageLi
  * Innen steht nur die Uhr. Die Mitte zeigt die Bereitschaft und nach einem Tipp auf einen Bogen, was dahinter steckt.
  */
 @Composable
-fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingData, trainedToday: Boolean, provisional: Boolean, onSwitch: ((Boolean) -> Unit)?, onMetric: (KeyMetric) -> Unit) {
+fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingData, trainedToday: Boolean, provisional: Boolean, onSwitch: ((Boolean) -> Unit)?, onMetric: (KeyMetric) -> Unit, past: List<PastDay> = emptyList()) {
     val ctx = r?.optJSONObject("context"); val score = r.num("readiness_score"); val verdict = r.str("verdict"); val tsb = p.num("tsb")
     var info by remember { mutableStateOf<Info?>(null) }
     val asleep = sleep.num("asleep_min")
-    val open = remember(d) { d.open.mapNotNull { o -> o.start?.let { DayRing.Arc(it, o.minutes, DayRing.Kind.PLANNED, o.sport, o.title) } } }
-    val arcs = remember(d) { listOfNotNull(d.sleep) + d.done + open }
-    var picked by remember(arcs) { mutableStateOf<DayRing.Arc?>(null) }
-    // Nach einer Weile steht wieder die Bereitschaft in der Mitte
-    LaunchedEffect(picked) { if (picked != null) { delay(9000); picked = null } }
-    val haptic = LocalHapticFeedback.current
-    val pick: (DayRing.Arc?) -> Unit = { a -> if (a != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); picked = if (a == picked) null else a }
     // Der Ring baut sich einmal auf: vom Einschlafen im Uhrzeigersinn durch den Tag
     val build = remember { Animatable(if (Motion.enabled) 0f else 1f) }
     LaunchedEffect(Unit) { if (Motion.enabled) build.animateTo(1f, tween(1900, delayMillis = 120, easing = FastOutSlowInEasing)) else build.snapTo(1f) }
-    val grow = remember { derivedStateOf { build.value } }
-    val first = d.sleep?.from ?: 0
+    val grow = remember { derivedStateOf { build.value } }; val full = remember { mutableFloatStateOf(1f) }
+    // Seite 0 ist heute, nach rechts gewischt kommt gestern
+    val pager = rememberPagerState { past.size + 1 }; val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         // Im Ring ist der Platz fest: Sehr große Schrift würde die Schilder ineinanderschieben. Alles steht auch in den Karten darunter
         val dens = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale.coerceAtMost(1.1f))) { Box(Modifier.fillMaxWidth()) {
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val side = minOf(maxWidth, 392.dp); val r1 = side / 2 - 43.dp; val inner = r1 * 1.18f
-                val places = remember(arcs, d.now, r1) { places(arcs, d.now, r1.value) }
-                // Nur so hoch wie nötig: Steht mittags nichts am Ring, bleibt unten kein Loch
-                val top = reach(arcs, places, r1.value, -1).dp; val bottom = reach(arcs, places, r1.value, 1).dp
-                Box(Modifier.fillMaxWidth().height(top + bottom)) {
-                    Box(Modifier.align(Alignment.TopCenter).wrapContentHeight(Alignment.Top, unbounded = true).offset(y = top - side / 2).size(side), contentAlignment = Alignment.Center) {
-                        Ring(d, open, r1, first, grow, picked, places.last(), Modifier.size(side), pick, onEmpty = { picked = null })
-                        Labels(arcs, places, asleep, side, first, grow, picked, pick)
-                        // Erst ausblenden, dann einblenden – sonst stehen kurz zwei Zahlen übereinander
-                        AnimatedContent(picked, Modifier.width(inner), label = "mitte", transitionSpec = {
-                            if (Motion.enabled) fadeIn(tween(200, delayMillis = 110)) togetherWith fadeOut(tween(110)) else EnterTransition.None togetherWith ExitTransition.None
-                        }) { a ->
-                            Box(Modifier.width(inner).height(inner), contentAlignment = Alignment.Center) {
-                                if (a == null) Readiness(score, verdict, inner, grow) { info = Info.READINESS }
-                                else ArcCenter(a, asleep, d.hasDepth, inner) { picked = null }
-                            }
-                        }
-                    }
-                }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val side = minOf(maxWidth, 392.dp); val r1 = side / 2 - 43.dp
+                // Nur so hoch wie nötig: Steht mittags nichts am Ring, bleibt unten kein Loch. Oben bleibt der Platz beim Blättern gleich, damit der Ring nicht hüpft
+                val days = remember(d, past) { listOf(d) + past.map { it.data } }
+                val spots = remember(days, r1) { days.map { x -> places(x, r1.value) } }
+                val top = remember(spots) { days.indices.maxOf { reach(days[it], spots[it], r1.value, -1) }.dp }; val under = remember(spots) { days.indices.map { reach(days[it], spots[it], r1.value, 1).dp } }
+                @Composable fun today() = RingBody(d, asleep, side, r1, top to under[0], grow) { inner -> Readiness(score, verdict, inner, grow) { info = Info.READINESS } }
+                if (past.isEmpty()) today()
+                else {
+                    val below by animateDpAsState(under[pager.targetPage.coerceIn(under.indices)], if (Motion.enabled) tween(260) else snap(), label = "unten")
+                    // Bis an den Bildschirmrand, sonst schneidet das Blättern die Schilder neben dem Ring ab
+                    HorizontalPager(pager, Modifier.requiredWidth(maxWidth + 40.dp).height(top + below), reverseLayout = true, verticalAlignment = Alignment.Top) { i ->
+                    if (i == 0) today() else past[i - 1].let { x -> RingBody(x.data, x.day.asleep, side, r1, top to under[i], full) { inner -> PastCenter(x.day, inner) } }
+                } }
             }
-            if (provisional) Pill(t("VORLÄUFIG", "PROVISIONAL"), RecYellow, Modifier.align(Alignment.TopStart))
+            val shown = past.getOrNull(pager.currentPage - 1)
+            if (shown != null) Column(Modifier.align(Alignment.TopStart)) {
+                Text(if (pager.currentPage == 1) t("Gestern", "Yesterday") else shown.day.date.format(DateTimeFormatter.ofPattern("EEEE", I18n.locale)), color = TextPrimary, fontSize = 19.sp, lineHeight = 21.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                Text(shown.day.date.format(DateTimeFormatter.ofPattern(if (I18n.en) "d MMM" else "d. MMM", I18n.locale)), color = TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.Medium)
+            } else if (provisional) Pill(t("VORLÄUFIG", "PROVISIONAL"), RecYellow, Modifier.align(Alignment.TopStart))
             onSwitch?.let { RingSwitch(true, Modifier.align(Alignment.TopEnd), it) }
         } }
         Spacer(Modifier.height(10.dp))
+        val shown = past.getOrNull(pager.currentPage - 1)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            @Composable fun value(label: String, v: String, unit: String?, dot: Color?, weight: Float, go: () -> Unit) =
-                Column(Modifier.weight(weight).clip(RoundedCornerShape(Corner.Bar)).clickable(onClick = go).padding(vertical = 4.dp)) {
+            @Composable fun value(label: String, v: String, unit: String?, dot: Color?, weight: Float, go: (() -> Unit)?) =
+                Column(Modifier.weight(weight).clip(RoundedCornerShape(Corner.Bar)).then(if (go == null) Modifier else Modifier.clickable(onClick = go)).padding(vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         dot?.let { Box(Modifier.size(7.dp).clip(CircleShape).background(it)); Spacer(Modifier.width(6.dp)) }
                         Text(label, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false)
@@ -185,18 +198,88 @@ fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingDa
                         if (unit != null && v != "–") Text(" $unit", color = TextSecondary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 3.dp))
                     }
                 }
-            value(t("Schlaf", "Sleep"), asleep?.let { minutesToHm(it) } ?: "–", "h", StageLight, 1.15f) { onMetric(KeyMetric.SLEEP) }
-            value("Form", tsb?.let { (if (it > 0) "+" else "") + it.fmt() } ?: "–", null, null, 0.9f) { info = Info.FORM }
-            value("HRV", ctx.num("hrv")?.fmt() ?: "–", "ms", null, 1f) { onMetric(KeyMetric.HRV) }
-            value(t("Ruhepuls", "Resting HR"), ctx.num("resting_hr")?.fmt() ?: "–", null, null, 1f) { onMetric(KeyMetric.RHR) }
+            if (shown == null) {
+                value(t("Schlaf", "Sleep"), asleep?.let { minutesToHm(it) } ?: "–", "h", StageLight, 1.15f) { onMetric(KeyMetric.SLEEP) }
+                value("Form", tsb?.let { (if (it > 0) "+" else "") + it.fmt() } ?: "–", null, null, 0.9f) { info = Info.FORM }
+                value("HRV", ctx.num("hrv")?.fmt() ?: "–", "ms", null, 1f) { onMetric(KeyMetric.HRV) }
+                value(t("Ruhepuls", "Resting HR"), ctx.num("resting_hr")?.fmt() ?: "–", null, null, 1f) { onMetric(KeyMetric.RHR) }
+            } else {
+                value(t("Schlaf", "Sleep"), shown.day.asleep?.let { minutesToHm(it) } ?: "–", "h", StageLight, 1.15f, null)
+                value(t("Training", "Training"), if (shown.day.trained > 0) minutesToHm(shown.day.trained.toDouble()) else "–", "h", null, 1.1f, null)
+                value("HRV", shown.night.num("hrv_ms")?.fmt() ?: "–", "ms", null, 0.9f, null)
+                value(t("Ruhepuls", "Resting HR"), shown.night.num("resting_hr")?.fmt() ?: "–", null, null, 1f, null)
+            }
         }
-        if (provisional) Text(t("Die Nacht ist noch nicht komplett übertragen. Die Werte können sich in der nächsten Stunde noch ändern.",
+        if (past.isNotEmpty()) {
+            val now = remember(d, asleep) { DayRing.Day(d.date, d.sleep, d.done, d.plans, d.now, asleep) }
+            WeekStrip(listOf(now) + past.map { it.day }, pager.currentPage) { i -> scope.launch { if (Motion.enabled) pager.animateScrollToPage(i) else pager.scrollToPage(i) } }
+        }
+        if (provisional && shown == null) Text(t("Die Nacht ist noch nicht komplett übertragen. Die Werte können sich in der nächsten Stunde noch ändern.",
             "Last night hasn't fully synced yet. The values may still change within the next hour."), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
     when (info) {
         Info.READINESS -> InfoDialog(Info.READINESS, score?.let { t("Heute: ${it.fmt()} – ${verdictLabel(verdict)}", "Today: ${it.fmt()} – ${verdictLabel(verdict)}") }) { info = null }
         Info.FORM -> InfoDialog(Info.FORM, formExtra(tsb, ctx, trainedToday)) { info = null }
         else -> {}
+    }
+}
+
+/** Ein Ring mit seinen Schildern; [center] steht in der Mitte, bis ein Bogen angetippt wird. [room] = Platz nach oben und unten. */
+@Composable
+private fun RingBody(d: DayRingData, asleep: Double?, side: Dp, r1: Dp, room: Pair<Dp, Dp>, grow: State<Float>, center: @Composable (Dp) -> Unit) {
+    val arcs = d.arcs; val inner = r1 * 1.18f; val first = d.sleep?.from ?: 0
+    var picked by remember(arcs) { mutableStateOf<DayRing.Arc?>(null) }
+    // Nach einer Weile steht wieder die Bereitschaft in der Mitte
+    LaunchedEffect(picked) { if (picked != null) { delay(9000); picked = null } }
+    val haptic = LocalHapticFeedback.current
+    val pick: (DayRing.Arc?) -> Unit = { a -> if (a != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); picked = if (a == picked) null else a }
+    val places = remember(d, r1) { places(d, r1.value) }
+    Box(Modifier.fillMaxWidth().height(room.first + room.second)) {
+        Box(Modifier.align(Alignment.TopCenter).wrapContentHeight(Alignment.Top, unbounded = true).offset(y = room.first - side / 2).size(side), contentAlignment = Alignment.Center) {
+            Ring(d, d.plans, r1, first, grow, picked, places.last(), Modifier.size(side), pick, onEmpty = { picked = null })
+            Labels(arcs, places, asleep, side, first, grow, picked, pick)
+            // Erst ausblenden, dann einblenden – sonst stehen kurz zwei Zahlen übereinander
+            AnimatedContent(picked, Modifier.width(inner), label = "mitte", transitionSpec = {
+                if (Motion.enabled) fadeIn(tween(200, delayMillis = 110)) togetherWith fadeOut(tween(110)) else EnterTransition.None togetherWith ExitTransition.None
+            }) { a ->
+                Box(Modifier.width(inner).height(inner), contentAlignment = Alignment.Center) { if (a == null) center(inner) else ArcCenter(a, asleep, d.hasDepth, inner) { picked = null } }
+            }
+        }
+    }
+}
+
+/** Mitte eines vergangenen Tages: wie viel trainiert wurde. */
+@Composable
+private fun PastCenter(d: DayRing.Day, room: Dp) {
+    Column(Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (d.done.isEmpty()) {
+            Text(t("Ruhetag", "Rest day"), color = TextPrimary, fontSize = (room.value * 0.21f).sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        } else {
+            Text(t("Training", "Training"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false)
+            val big = (room.value * 0.40f).sp
+            Text(if (d.trained > 0) minutesToHm(d.trained.toDouble()) else "–", color = TextPrimary, fontSize = big, lineHeight = big, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Text(if (d.done.size == 1) d.done[0].title.ifBlank { sport(d.done[0].sport.orEmpty()).name } else t("${d.done.size} Einheiten", "${d.done.size} sessions"), color = TextSecondary, fontSize = 16.sp, lineHeight = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Die Woche aus Ringen: sieben kleine Tage, rechts heute; ein Tipp blättert den großen Ring dorthin. */
+@Composable
+private fun WeekStrip(days: List<DayRing.Day>, selected: Int, onPick: (Int) -> Unit) {
+    val dim = if (ThemeState.light) Color(0xFFA9AFBC) else Color(0xFF565C69)
+    val colors = RingArt.Colors(lerp(Track, dim, 0.4f).toArgb(), dim.toArgb(), TextPrimary.toArgb(), TextSecondary.toArgb(), StageLight.toArgb(), ThemeState.light)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        days.indices.reversed().forEach { i ->
+            val d = days[i]; val on = i == selected; val name = if (i == 0) t("Heute", "Today") else d.date.format(DateTimeFormatter.ofPattern("EE", I18n.locale)).trimEnd('.')
+            val say = listOfNotNull(if (i == 0) t("Heute", "Today") else d.date.format(DateTimeFormatter.ofPattern(if (I18n.en) "EEEE d MMMM" else "EEEE, d. MMMM", I18n.locale)),
+                if (d.trained > 0) t("${minutesToHm(d.trained.toDouble())} h Training", "${minutesToHm(d.trained.toDouble())} h training") else t("kein Training", "no training"),
+                d.asleep?.let { t("${minutesToHm(it)} h Schlaf", "${minutesToHm(it)} h sleep") }).joinToString(", ")
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(if (on) Track.copy(alpha = 0.75f) else Color.Transparent).clickable(role = Role.Tab) { onPick(i) }
+                .clearAndSetSemantics { contentDescription = say; role = Role.Tab; this.selected = on; onClick { onPick(i); true } }.padding(top = 7.dp, bottom = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.size(41.dp)) { RingArt.draw(drawContext.canvas.nativeCanvas, center.x, center.y, size.minDimension / 2, d, colors, n = 48, inner = 0.60f, hand = false, bold = 0.74f) }
+                Text(name, color = if (on) TextPrimary else TextSecondary, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 
@@ -241,18 +324,18 @@ private const val LABEL_W = 23f
 private const val LABEL_H = 31f
 
 /** Wo die Schilder stehen (in dp ab der Mitte): eines je Bogen, zuletzt „jetzt“. Zu nahe Schilder rücken auseinander, alle berühren den Ring nicht. */
-private fun places(arcs: List<DayRing.Arc>, now: Int, r1: Float): List<Offset> {
+private fun places(d: DayRingData, r1: Float): List<Offset> {
+    val arcs = d.arcs
     val gap = (62f / (2 * PI.toFloat() * (r1 + 34f)) * DayRing.DAY).roundToInt()
-    return DayRing.spread(arcs.map { it.from + it.minutes / 2 } + now, gap).mapIndexed { i, m ->
+    return DayRing.spread(arcs.map { it.from + it.minutes / 2 } + (if (d.past) emptyList() else listOf(d.now)), gap).mapIndexed { i, m ->
         val u = dir(m.toFloat()); val text = i == arcs.size
         u * (r1 + 9f + (if (text) 13f else LABEL_W) * kotlin.math.abs(u.x) + (if (text) 8f else LABEL_H) * kotlin.math.abs(u.y))
-    }
+    }.ifEmpty { listOf(Offset.Zero) }
 }
 
 /** Wie weit der Ring mit allem, was daran steht, nach oben ([way] = -1) oder unten (+1) reicht, in dp. */
-private fun reach(arcs: List<DayRing.Arc>, places: List<Offset>, r1: Float, way: Int): Float =
-    maxOf(r1 * 0.86f, places.mapIndexed { i, o -> o.y * way + if (i == arcs.size) 9f else LABEL_H }.max(),
-        arcs.maxOfOrNull { a -> (a.from..a.from + a.minutes step 10).maxOf { dir(it.toFloat()).y * way * (r1 + 7f) } } ?: 0f)
+private fun reach(d: DayRingData, places: List<Offset>, r1: Float, way: Int): Float { val arcs = d.arcs; return     maxOf(r1 * 0.86f, places.mapIndexed { i, o -> o.y * way + if (i == arcs.size) 9f else LABEL_H }.max(),
+        arcs.maxOfOrNull { a -> (a.from..a.from + a.minutes step 10).maxOf { dir(it.toFloat()).y * way * (r1 + 7f) } } ?: 0f) }
 
 /** Die Schilder außen am Ring: Zeichen, Name und Uhrzeit. Gefüllt = war schon, gestrichelt = Vorschlag. */
 @Composable
@@ -294,12 +377,13 @@ private fun Ring(d: DayRingData, open: List<DayRing.Arc>, outer: Dp, first: Int,
     val nowStyle = TextStyle(color = TextPrimary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
     val quiet = Track; val past = if (ThemeState.light) Color(0xFFA9AFBC) else Color(0xFF565C69); val ink = TextPrimary
     val night = StageLight; val deep = StageDeep
-    val arcs = listOfNotNull(d.sleep) + d.done + open
+    val arcs = d.arcs
     val colors = (d.done + open).associateWith { sport(it.sport.orEmpty()).color }
     val pulse: State<Float> = if (Motion.enabled) rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "puls") else remember { mutableFloatStateOf(0f) }
     val focus by animateFloatAsState(if (picked == null) 0f else 1f, if (Motion.enabled) tween(220) else snap(), label = "fokus")
     var last by remember { mutableStateOf(picked) }; if (picked != null) last = picked
-    val cd = t("Dein Tag als Ring, jetzt ist es ${DayRing.clock(d.now)}.", "Your day as a ring, it is now ${DayRing.clock(d.now)}.")
+    val day = d.date.format(DateTimeFormatter.ofPattern(if (I18n.en) "EEEE d MMMM" else "EEEE, d. MMMM", I18n.locale))
+    val cd = if (d.past) t("$day als Ring.", "$day as a ring.") else t("Dein Tag als Ring, jetzt ist es ${DayRing.clock(d.now)}.", "Your day as a ring, it is now ${DayRing.clock(d.now)}.")
     Canvas(modifier.semantics { contentDescription = cd }.pointerInput(arcs) {
         detectTapGestures { p ->
             val v = p - Offset(size.width / 2f, size.height / 2f); val dist = hypot(v.x, v.y); val r1 = outer.toPx()
@@ -344,6 +428,7 @@ private fun Ring(d: DayRingData, open: List<DayRing.Arc>, outer: Dp, first: Int,
         listOf(0, 6, 12, 18).forEach { h ->
             val l = measurer.measure("$h", hour); drawText(l, topLeft = center + dir(h * 60f) * (r0 - 20.dp.toPx()) - Offset(l.size.width / 2f, l.size.height / 2f))
         }
+        if (d.past) return@Canvas
         // Der Zeiger läuft beim Aufbau mit und bleibt bei „jetzt“ stehen
         val way = Math.floorMod(d.now - first, DayRing.DAY); val u = dir(first + minOf(way.toFloat(), b * 1.16f * DayRing.DAY)); val dot = center + u * (r0 - 7.dp.toPx())
         drawLine(ink, dot, center + u * (r1 + 4.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)

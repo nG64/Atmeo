@@ -260,6 +260,8 @@ fun TodayContent(
     ring: Boolean = false,
     onRing: ((Boolean) -> Unit)? = null,
     night: JSONObject? = null,
+    /** Vergangene Tage zum Zurückblättern im Ring, gestern zuerst. */
+    ringDays: List<PastDay> = emptyList(),
     minute: Int = java.time.LocalTime.now().minute,
     commute: health.athletedata.app.Weather.Commute? = null,
 ) {
@@ -308,7 +310,7 @@ fun TodayContent(
                                     health.athletedata.app.DayRing.done(data.activities, sessionDetails, today, { id, n -> health.athletedata.app.Hidden.isHidden(id, today.toString(), n, hidden) }),
                                     health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, now), now, curve, today)
                             }
-                            DayRingCard(data.readiness, data.pmc, sleep, d, trained, provisional, onRing, onMetric)
+                            DayRingCard(data.readiness, data.pmc, sleep, d, trained, provisional, onRing, onMetric, ringDays)
                         } else Dials(data.readiness, data.pmc, sleep, trained, provisional, onRing)
                     }
                     TodayLayout.Card.RECOVERY -> if (!missing && (data.readiness != null || data.sleep != null)) Box(Modifier.tourTarget("info")) {

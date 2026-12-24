@@ -1,0 +1,91 @@
+package health.athletedata.app
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+
+/** Zwei Einheiten auf einer Karte: früher und heute, mit der Aussage, was sich verbessert hat. */
+class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double, val nowMin: Double, val apart: String, val labelThen: String, val labelNow: String) {
+    class Head(val value: String, val unit: String, val text: String)
+    class Curves(val label: String, val now: List<Double?>, val then: List<Double?>, val hrNow: List<Double?>, val hrThen: List<Double?>, /** Kleinste halbe Spanne der Achse. */ val least: Double)
+
+    private fun mean(ch: List<Double?>?) = ch?.filterNotNull()?.takeIf { it.size >= 20 }?.average()
+    private val km1 = old.trace?.let { SessionCompare.totalKm(it) } ?: 0.0
+    private val km2 = now.trace?.let { SessionCompare.totalKm(it) } ?: 0.0
+    private val power = now.sport == "ride" && mean(now.trace?.watts) != null && mean(old.trace?.watts) != null
+    private val hr = mean(now.trace?.hr)?.let { a -> mean(old.trace?.hr)?.let { b -> Math.round(a) - Math.round(b) } }
+    private val run = now.sport == "run"
+
+    /** Die erfreulichste belegbare Veränderung; ist nichts besser, steht nur die Zeitdifferenz da. */
+    fun headline(): Head {
+        val same = hr != null && abs(hr) <= 2
+        val how = when { hr == null -> ""; same -> t(" bei gleichem Puls", " at the same heart rate"); hr < 0 -> t(" bei ${-hr} Schlägen weniger Puls", " with ${-hr} bpm less"); else -> "" }
+        if (power) { val w = Math.round(mean(now.trace!!.watts)!!) - Math.round(mean(old.trace!!.watts)!!); if (w >= 3) return Head("+$w", t("Watt", "watts"), t("mehr Leistung$how", "more power$how")) }
+        if (km1 > 0.5 && km2 > 0.5) {
+            val p1 = oldMin * 60 / km1; val p2 = nowMin * 60 / km2
+            if (run && p1 - p2 >= 3) return Head("${Math.round(p1 - p2)}", "s/km", t("schneller$how", "faster$how"))
+            val dv = 3600 / p2 - 3600 / p1; if (!run && dv >= 0.3) return Head("+" + ShareReport.f1(dv), "km/h", t("schneller$how", "faster$how"))
+        }
+        if (hr != null && hr <= -3) return Head("−${-hr}", "bpm", t("weniger Puls bei gleichem Tempo", "lower heart rate at the same pace"))
+        val m = Math.round(nowMin - oldMin)
+        return Head((if (m > 0) "+" else if (m < 0) "−" else "") + abs(m), "min", t("auf derselben Runde", "on the same route"))
+    }
+
+    internal fun rows(): List<ShareReport.Stat> {
+        val (h1, r1) = ShareReport.split(old); val (h2, r2) = ShareReport.split(now); val before = (h1 + r1).associateBy { it.label }
+        val want = listOf(t("Zeit", "Time"), t("Ø Leistung", "Avg power"), t("Ø Pace", "Avg pace"), t("Ø Tempo", "Avg speed"), t("Ø Puls", "Avg HR"))
+        return (h2 + r2).filter { it.label in want }.sortedBy { want.indexOf(it.label) }.map { ShareReport.Stat(it.label, it.value, it.unit, before[it.label]?.value) }
+    }
+
+    /** Beide Verläufe über dieselbe Strecke, geglättet. */
+    fun curves(n: Int): Curves {
+        val a = now.trace; val b = old.trace; val none = List<Double?>(n) { null }
+        if (a == null || b == null) return Curves("", none, none, none, none, 1.0)
+        val dist = km1 > 0.5 && km2 > 0.5; val km = min(km1, km2); val sec = min(a.duration, b.duration)
+        fun s(d: RideStream.Data, ch: List<Double?>) = (if (dist) SessionCompare.byKm(d, ch, km, n) else SessionCompare.byTime(d, ch, sec, n)).let { v -> v.indices.map { i -> (i - 4..i + 4).mapNotNull { v.getOrNull(it) }.takeIf { it.isNotEmpty() }?.average() } }
+        val (x, y) = if (power) a.watts to b.watts else a.speed to b.speed
+        return Curves(if (power) t("Leistung", "Power") else t("Tempo", "Speed"), s(a, x), s(b, y), s(a, a.hr), s(b, b.hr), if (power) 40.0 else 1.5)
+    }
+}
+
+/** Alle Strecken eines Zeitraums für ein gemeinsames Bild. */
+class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList()) {
+    /**
+     * Auf eine Fläche gebracht: die Gegend, in der die meisten Strecken liegen; weit entfernte Ausflüge bleiben weg, damit das Bild nicht schrumpft.
+     * Der Ausschnitt richtet sich nach dem dichten Teil, einzelne Ausreißer dürfen über den Rand laufen.
+     */
+    fun picture(w: Float, h: Float, pad: Float): List<Pair<String, List<Pair<Float, Float>>>> {
+        val mids = all.filter { it.second.size > 1 }.map { r -> r to RouteShape.Point(r.second.map { it.lat }.average(), r.second.map { it.lng }.average()) }
+        if (mids.isEmpty()) return emptyList()
+        val lat = mids.map { it.second.lat }.sorted()[mids.size / 2]; val lng = mids.map { it.second.lng }.sorted()[mids.size / 2]
+        val near = mids.filter { RouteShape.meters(it.second, RouteShape.Point(lat, lng)) < 60_000 }.map { it.first }
+        val c = cos(lat * PI / 180); val xs = near.flatMap { r -> r.second.map { it.lng * c } }.sorted(); val ys = near.flatMap { r -> r.second.map { it.lat } }.sorted()
+        fun q(v: List<Double>, f: Double) = v[((v.size - 1) * f).toInt()]
+        val x0 = q(xs, 0.003); val x1 = q(xs, 0.997); val y0 = q(ys, 0.003); val y1 = q(ys, 0.997)
+        val s = min((w - 2 * pad) / (x1 - x0).coerceAtLeast(1e-6), (h - 2 * pad) / (y1 - y0).coerceAtLeast(1e-6))
+        return near.map { (sport, p) -> sport to p.map { ((it.lng * c - (x0 + x1) / 2) * s + w / 2).toFloat() to (((y0 + y1) / 2 - it.lat) * s + h / 2).toFloat() } }
+    }
+
+    companion object {
+        /**
+         * Schneidet Anfang und Ende unterschiedlich weit ab: Bei vielen Strecken vom selben Startpunkt würden gleich lange Kürzungen
+         * einen Kreis um die Wohnung bilden. Außerdem fällt alles weg, was näher als [near] Meter am Start liegt.
+         */
+        fun hideHome(p: List<RouteShape.Point>, seed: Int, near: Double = 700.0): List<List<RouteShape.Point>> {
+            if (p.size < 3) return emptyList()
+            val rnd = java.util.Random(seed.toLong() * 7919 + 17); val r = near + rnd.nextDouble() * near
+            val ends = listOf(p.first(), p.last()); val out = mutableListOf<List<RouteShape.Point>>(); var cur = mutableListOf<RouteShape.Point>()
+            p.forEach { q -> if (ends.any { RouteShape.meters(it, q) < r }) { if (cur.size > 2) out += cur; cur = mutableListOf() } else cur += q }
+            if (cur.size > 2) out += cur
+            return out
+        }
+    }
+}
+
+/** Mehrere Einheiten eines Tages hintereinander, z. B. Rad und Lauf. */
+class Brick(val title: String, val date: String, val legs: List<Leg>, /** Minuten zwischen den Einheiten, nur bei echtem Koppeltraining. */ val pause: Int?) {
+    class Leg(val share: ActivityShare, val minutes: Double, val start: String, val end: String, val pace: Pair<String, String>?)
+    val minutes get() = legs.sumOf { it.minutes }
+}

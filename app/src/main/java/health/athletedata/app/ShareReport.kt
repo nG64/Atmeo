@@ -139,7 +139,8 @@ object ShareReport {
 
     // ---------- Werte ----------
 
-    internal class Stat(val label: String, val value: String, val unit: String)
+    /** [was] = früherer Wert für Vergleichskarten. */
+    internal class Stat(val label: String, val value: String, val unit: String, val was: String? = null)
 
     /** Kurze Beschriftung und Einheit zu einem Wert der Einheit („Ø Watt“ 187 → „Ø Leistung“ 187 W). */
     private fun stat(label: String, value: String): Stat = when (label) {

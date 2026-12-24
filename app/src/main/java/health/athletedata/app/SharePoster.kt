@@ -25,12 +25,12 @@ import kotlin.math.sqrt
  * [Look.paper] = heller Druck auf Papier, sonst dunkel.
  */
 object SharePoster {
-    private const val W = Share.W.toFloat()
-    private const val M = 84f
+    internal const val W = Share.W.toFloat()
+    internal const val M = 84f
 
     // ---------- Farben ----------
 
-    private class Look(val paper: Boolean, sport: String, val zone: IntArray? = null) {
+    internal class Look(val paper: Boolean, sport: String, val zone: IntArray? = null) {
         val bg = if (paper) 0xFFF4F0E8.toInt() else 0xFF0A0D12.toInt()
         val ink = if (paper) 0xFF1A212C.toInt() else 0xFFF3F5F8.toInt()
         val sub = if (paper) 0xFF7B7569.toInt() else 0xFF8792A2.toInt()
@@ -43,19 +43,23 @@ object SharePoster {
         /** Farbe der Zone [i] von [n]; mit fünf Pulszonen fallen Orange und Violett weg. */
         fun zone(i: Int, n: Int): Int = if (zone == null || n > zone.size) tone(i / (n - 1f)) else zone[if (n == 5) intArrayOf(0, 1, 2, 3, 5)[i] else i]
     }
-    private val MAIN = setOf("ride", "run", "swim", "strength")
+    internal val MAIN = setOf("ride", "run", "swim", "strength")
 
-    private fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
+    internal fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
 
     // ---------- Zeichenstift ----------
 
-    private class Kit(ctx: Context, val c: Canvas, val k: Look, val height: Int) {
+    internal class Kit(ctx: Context, val bmp: Bitmap, val k: Look, val height: Int, val play: Play? = null) {
+        val c = Canvas(bmp)
+        val at get() = play?.at ?: 1f
+        /** Zwischenstand eines Werts beim Abspielen, sonst der Wert selbst. */
+        fun shown(s: ShareReport.Stat) = play?.value(s.label, s.value) ?: s.value
         val num: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val semi: Typeface = runCatching { ResourcesCompat.getFont(ctx, R.font.barlow_condensed_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val med: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        private fun set(size: Float, font: Typeface, spacing: Float) { p.reset(); p.isAntiAlias = true; p.isSubpixelText = true; p.typeface = font; p.textSize = size; p.letterSpacing = spacing }
+        private fun set(size: Float, font: Typeface, spacing: Float) { p.reset(); p.isAntiAlias = true; p.isSubpixelText = true; p.typeface = font; p.textSize = size; p.letterSpacing = spacing; if (play != null) p.fontFeatureSettings = "tnum" }
         fun width(s: String, size: Float, font: Typeface, spacing: Float = 0f): Float { set(size, font, spacing); return p.measureText(s) }
         fun text(s: String, x: Float, y: Float, size: Float, color: Int = k.ink, font: Typeface = num, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f, spacing: Float = 0f): Float {
             set(size, font, spacing); p.color = color; p.textAlign = align
@@ -83,6 +87,7 @@ object SharePoster {
             if (unit.isNotEmpty()) text(unit, x0 + vw + gap, y, unitSize, k.sub, semi)
             return vw + gap + uw
         }
+        fun valueWidth(v: String, unit: String, size: Float, unitSize: Float) = width(v, size, num) + if (unit.isEmpty()) 0f else unitSize * 0.24f + width(unit, unitSize, semi)
         fun logo(x: Float, y: Float, size: Float, color: Int) {
             val s = size / 108f; val pts = listOf(54f to 22f, 86f to 80f, 22f to 80f)
             stroke(color, 9f * s); c.drawPath(Path().apply { pts.forEachIndexed { i, (a, b) -> if (i == 0) moveTo(x + a * s, y + b * s) else lineTo(x + a * s, y + b * s) }; close() }, p)
@@ -93,20 +98,30 @@ object SharePoster {
     }
     private const val CAPS = 0.13f
 
+    /** Leeres Blatt; beim Abspielen immer dasselbe. */
+    internal fun sheet(height: Int, play: Play?): Bitmap = play?.sheet?.takeIf { it.height == height } ?: Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888).also { play?.sheet = it }
+
+    /** Grundfarbe mit ganz schwachem Lichtschein in der Farbe der Sportart; beim Abspielen der fertige Grund. */
+    internal fun ground(g: Kit, cy: Float) {
+        g.play?.ground?.let { g.p.reset(); g.c.drawBitmap(it, 0f, 0f, null); return }
+        val k = g.k; val h = g.height; g.c.drawColor(k.bg); val i = if (k.paper) 0 else 1; val color = k.ramp[i]
+        g.fill(k.bg); g.p.shader = RadialGradient(W / 2, h * cy, W * 0.95f, alpha(color, if (k.paper) 0x30 else 0x2C), alpha(color, 0), Shader.TileMode.CLAMP)
+        g.c.drawRect(0f, 0f, W, h.toFloat(), g.p); g.p.shader = null
+    }
+    /** Zeichnet den ruhenden Teil des Motivs, beim Abspielen nur beim ersten Bild. */
+    internal fun still(g: Kit, draw: () -> Unit) { val p = g.play; if (p == null) draw() else if (p.ground == null) { draw(); p.ground = g.bmp.copy(Bitmap.Config.ARGB_8888, false) } }
+
     // ---------- Gerüst ----------
 
-    private val Kit.small get() = height < 1200
-    private val Kit.story get() = height >= 1600
+    internal val Kit.small get() = height < 1200
+    internal val Kit.story get() = height >= 1600
 
     /** Grund, Kopfzeile und Titel; [art] zeichnet das Motiv zwischen den beiden Grenzen, [stats] stehen am Fuß. */
-    private fun poster(ctx: Context, sport: String, paper: Boolean, height: Int, kicker: String, date: String, title: String,
-        giant: ShareReport.Stat?, stats: List<ShareReport.Stat>, keys: List<String> = emptyList(), badges: List<String> = emptyList(), art: (Kit, Float, Float) -> Unit): Bitmap {
-        val bmp = Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
-        val g = Kit(ctx, c, Look(paper, sport), height); val k = g.k
-        c.drawColor(k.bg)
-        // Ganz schwacher Lichtschein in der Farbe der Sportart
-        g.fill(k.bg); g.p.shader = RadialGradient(W / 2, height * 0.44f, W * 0.95f, alpha(k.ramp[if (paper) 0 else 1], if (paper) 0x30 else 0x2C), alpha(k.ramp[if (paper) 0 else 1], 0), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, W, height.toFloat(), g.p); g.p.shader = null
+    internal fun poster(ctx: Context, sport: String, paper: Boolean, height: Int, kicker: String, date: String, title: String,
+        giant: ShareReport.Stat?, stats: List<ShareReport.Stat>, keys: List<String> = emptyList(), badges: List<String> = emptyList(), play: Play? = null, art: (Kit, Float, Float) -> Unit): Bitmap {
+        val bmp = sheet(height, play)
+        val g = Kit(ctx, bmp, Look(paper, sport), height, play); val k = g.k
+        ground(g, 0.44f)
 
         val top = if (g.small) 92f else 118f
         // Fuß: Werte in Spalten, darüber die große Zahl
@@ -136,36 +151,37 @@ object SharePoster {
         if (g.small) {
             // Quadrat: große Zahl links, Werte rechts daneben in einer Zeile
             var x = M
-            giant?.let { x += g.value(it.value, it.unit, M - 4f, foot, gs, gs * 0.34f) + 56f }
+            giant?.let { g.value(g.shown(it), it.unit, M - 4f, foot, gs, gs * 0.34f); x += g.valueWidth(it.value, it.unit, gs, gs * 0.34f) + 56f }
             if (list.isNotEmpty()) columns(g, list, x, W - M, foot, 52f, keys)
         } else {
-            giant?.let { s -> val fit = min(gs, gs * (W - 2 * M) / (g.width(s.value, gs, g.num) + g.width(s.unit, gs * 0.3f, g.semi) + gs * 0.08f)); g.value(s.value, s.unit, M - 6f, foot - row - 2f, fit, fit * 0.3f) }
+            giant?.let { s -> val fit = min(gs, gs * (W - 2 * M) / (g.width(s.value, gs, g.num) + g.width(s.unit, gs * 0.3f, g.semi) + gs * 0.08f)); g.value(g.shown(s), s.unit, M - 6f, foot - row - 2f, fit, fit * 0.3f) }
             if (list.isNotEmpty()) { g.hair(foot - 104f); columns(g, list, M, W - M, foot, 60f, keys) }
         }
         return bmp
     }
 
     /** Werte in gleichmäßigen Spalten: kleine Beschriftung oben, Zahl darunter auf der Grundlinie [base]; [keys] = Sportart je Spalte für die Farberklärung. */
-    private fun columns(g: Kit, list: List<ShareReport.Stat>, l: Float, r: Float, base: Float, size: Float, keys: List<String>) {
+    internal fun columns(g: Kit, list: List<ShareReport.Stat>, l: Float, r: Float, base: Float, size: Float, keys: List<String>) {
         var z = size; var cap = 20f
-        fun w(s: ShareReport.Stat) = maxOf(g.width(s.value, z, g.num) + (if (s.unit.isEmpty()) 0f else g.width(s.unit, z * 0.5f, g.semi) + z * 0.12f), g.capsWidth(s.label, cap) + if (keys.isEmpty()) 0f else 18f)
+        fun w(s: ShareReport.Stat) = maxOf(g.width(s.value, z, g.num) + (if (s.unit.isEmpty()) 0f else g.width(s.unit, z * 0.5f, g.semi) + z * 0.12f), g.capsWidth(s.label, cap) + if (keys.isEmpty()) 0f else 18f, if (s.was == null) 0f else g.capsWidth(t("vorher ", "was ") + s.was, 19f))
         while (list.sumOf { w(it).toDouble() } + 26f * (list.size - 1) > r - l && z > 34f) { z -= 2f; cap = (cap - 0.4f).coerceAtLeast(15f) }
         val ws = list.map { w(it) }
         val gap = if (list.size > 1) ((r - l - ws.sum()) / (list.size - 1)) else 0f
         var x = l
         list.forEachIndexed { i, s ->
-            val dot = keys.getOrNull(i)?.let { g.fill(g.k.sport(it)); g.c.drawRoundRect(RectF(x, base - z * 0.72f - 18f - cap * 0.72f, x + 8f, base - z * 0.72f - 18f), 4f, 4f, g.p); 18f } ?: 0f
+            val dot = keys.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { g.fill(g.k.sport(it)); g.c.drawRoundRect(RectF(x, base - z * 0.72f - 18f - cap * 0.72f, x + 8f, base - z * 0.72f - 18f), 4f, 4f, g.p); 18f } ?: 0f
             g.caps(s.label, x + dot, base - z * 0.72f - 18f, cap)
-            g.value(s.value, s.unit, x - 1f, base, z, z * 0.5f)
+            g.value(g.shown(s), s.unit, x - 1f, base, z, z * 0.5f)
+            if (s.was != null) g.caps(t("vorher ", "was ") + s.was, x, base + 36f, 19f)
             x += ws[i] + gap
         }
     }
 
-    private fun titleSize(g: Kit, title: String): Float {
+    internal fun titleSize(g: Kit, title: String): Float {
         val big = if (g.small) 76f else 104f
         return if (g.width(title, big, g.num) <= W - 2 * M) big else big * 0.82f
     }
-    private fun wrap(g: Kit, s: String, size: Float): List<String> {
+    internal fun wrap(g: Kit, s: String, size: Float): List<String> {
         val out = mutableListOf<String>(); var line = ""
         s.split(" ").forEach { w -> val next = if (line.isEmpty()) w else "$line $w"
             if (line.isNotEmpty() && g.width(next, size, g.num) > W - 2 * M) { out += line; line = w } else line = next }
@@ -177,7 +193,7 @@ object SharePoster {
     // ---------- Anstrengung ----------
 
     /** Farberklärung: kurzer Verlauf mit kleinstem und größtem Wert, rechtsbündig bei [r]. */
-    private fun legend(g: Kit, e: Effort, r: Float, y: Float, paint: (Float) -> Int = g.k::tone) {
+    internal fun legend(g: Kit, e: Effort, r: Float, y: Float, paint: (Float) -> Int = g.k::tone) {
         val hw = g.caps(e.hi, r, y, 20f, g.k.sub, Paint.Align.RIGHT); val x1 = r - hw - 14f; val x0 = x1 - 120f
         for (i in 0 until 24) { g.fill(paint(i / 23f)); g.c.drawRect(x0 + i * 5f, y - 11f, x0 + i * 5f + 3f, y - 1f, g.p) }
         val lw = g.caps(e.lo, x0 - 14f, y, 20f, g.k.sub, Paint.Align.RIGHT)
@@ -186,14 +202,14 @@ object SharePoster {
 
     // ---------- Einheit ----------
 
-    fun activity(ctx: Context, a: ActivityShare, paper: Boolean = false, height: Int = Share.H, tiles: MapTiles.Source? = null): Bitmap {
+    fun activity(ctx: Context, a: ActivityShare, paper: Boolean = false, height: Int = Share.H, tiles: MapTiles.Source? = null, play: Play? = null): Bitmap {
         val (heroes, rest) = ShareReport.split(a)
         val stats = heroes.drop(1) + rest
         val route = a.route?.takeIf { it.size >= 2 }
         val roll = route == null && a.exercises.isNotEmpty()
         return poster(ctx, a.sport, paper, height, a.sportName.ifBlank { Share.sportNames[a.sport] ?: "" }, a.dateLine, a.title,
             // Im Zifferblatt steht die große Zahl in der Mitte
-            heroes.firstOrNull()?.takeIf { route != null || roll }, stats, badges = a.badges) { g, t, b ->
+            heroes.firstOrNull()?.takeIf { route != null || roll }, stats, badges = a.badges, play = play) { g, t, b ->
             val e = Effort.of(a.sport, a.trace)
             when {
                 route != null -> {
@@ -237,12 +253,10 @@ object SharePoster {
      * Strecke groß (mit [tiles] auf dem Straßennetz), darunter Werte, Verlauf mit Puls, Zonen und Intervalle, alles in Zonenfarben.
      * Abschnitte ohne Daten entfallen, in kleineren Formaten die hinteren; das Motiv füllt den übrigen Platz.
      */
-    fun full(ctx: Context, a: ActivityShare, paper: Boolean = false, height: Int = Share.H, tiles: MapTiles.Source? = null): Bitmap {
-        val bmp = Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
-        val g = Kit(ctx, c, Look(paper, a.sport, if (a.sport == "strength") null else Ramps.zones(a.sport, paper)), height); val k = g.k; val r = W - M
-        c.drawColor(k.bg)
-        g.fill(k.bg); g.p.shader = RadialGradient(W / 2, height * 0.30f, W * 0.95f, alpha(k.ramp[if (paper) 0 else 1], if (paper) 0x30 else 0x2C), alpha(k.ramp[if (paper) 0 else 1], 0), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, W, height.toFloat(), g.p); g.p.shader = null
+    fun full(ctx: Context, a: ActivityShare, paper: Boolean = false, height: Int = Share.H, tiles: MapTiles.Source? = null, play: Play? = null): Bitmap {
+        val bmp = sheet(height, play)
+        val g = Kit(ctx, bmp, Look(paper, a.sport, if (a.sport == "strength") null else Ramps.zones(a.sport, paper)), height, play); val k = g.k; val r = W - M
+        ground(g, 0.30f)
         val e = Effort.of(a.sport, a.trace); val (heroes, rest) = ShareReport.split(a); val route = a.route?.takeIf { it.size >= 2 }
         val lift = a.exercises.isNotEmpty() && route == null; val ring = route == null && !lift
         // Ein einzelner Wert rückt mit in die große Zeile, statt allein darunter zu stehen
@@ -289,7 +303,7 @@ object SharePoster {
 
         // Die großen Werte auf einer Linie; im Zifferblatt steht der erste schon in der Mitte
         val first = heroes.first()
-        val x = if (ring) M else { val fit = min(gs, gs * (W - 2 * M) * 0.62f / (g.width(first.value, gs, g.num) + g.width(first.unit, gs * 0.32f, g.semi))); M + g.value(first.value, first.unit, M - 5f, base, fit, fit * 0.32f) + 64f }
+        val x = if (ring) M else { val fit = min(gs, gs * (W - 2 * M) * 0.62f / (g.width(first.value, gs, g.num) + g.width(first.unit, gs * 0.32f, g.semi))); g.value(g.shown(first), first.unit, M - 5f, base, fit, fit * 0.32f); M + g.valueWidth(first.value, first.unit, fit, fit * 0.32f) + 64f }
         columns(g, lead, x, r, base, if (g.story) 88f else 76f, emptyList())
         if (shown.isNotEmpty()) g.hair(base + 34f)
         var y = base + 34f; shown.forEach { it.draw(y + it.gap); y += it.gap + it.height }
@@ -300,16 +314,16 @@ object SharePoster {
     private fun course(g: Kit, d: RideStream.Data, e: Effort, y0: Float, paint: (Float) -> Int) {
         val k = g.k; val r = W - M; val n = 156; val dx = (r - M) / n; val b = y0 + 208f; val pulse = !e.pulse && d.has(d.hr); val st = y0 + if (pulse) 104f else 44f
         val lab = g.caps(e.label, M, y0 + 8f, 21f, k.ink); legendAt(g, e, M + lab + 22f, y0 + 8f, paint)
-        for (i in 0 until n) { val f = e.at((i + 0.5) / n); bar(g, M + (i + 0.5f) * dx, b - (0.10f + 0.90f * f) * (b - st), b, dx, paint(f)) }
+        for (i in 0 until n) if ((i + 0.5f) / n <= g.at) { val f = e.at((i + 0.5) / n); bar(g, M + (i + 0.5f) * dx, b - (0.10f + 0.90f * f) * (b - st), b, dx, paint(f)) }
         if (pulse) {
             val raw = RideStream.buckets(d, d.hr, n); val s = raw.indices.map { i -> (i - 2..i + 2).mapNotNull { raw.getOrNull(it) }.takeIf { it.isNotEmpty() }?.average() }
             val v = s.filterNotNull(); val lo = v.minOrNull() ?: 0.0; val hi = v.maxOrNull() ?: 0.0; val t0 = y0 + 40f; val t1 = y0 + 112f
             fun yOf(h: Double) = (t1 - (h - lo) / (hi - lo).coerceAtLeast(1.0) * (t1 - t0)).toFloat()
             val path = Path(); var on = false
-            s.forEachIndexed { i, h -> if (h == null) on = false else { val px = M + (i + 0.5f) * dx; if (on) path.lineTo(px, yOf(h)) else path.moveTo(px, yOf(h)); on = true } }
+            s.forEachIndexed { i, h -> if (h == null || (i + 0.5f) / n > g.at) on = false else { val px = M + (i + 0.5f) * dx; if (on) path.lineTo(px, yOf(h)) else path.moveTo(px, yOf(h)); on = true } }
             g.stroke(k.bg, 11f); g.c.drawPath(path, g.p); g.stroke(k.ink, 4.5f); g.c.drawPath(path, g.p)
             val im = s.indexOfFirst { it == hi }
-            if (im >= 0) { val px = M + (im + 0.5f) * dx; g.fill(k.bg); g.c.drawCircle(px, yOf(hi), 10f, g.p); g.fill(k.ink); g.c.drawCircle(px, yOf(hi), 7f, g.p) }
+            if (im >= 0 && (im + 0.5f) / n <= g.at) { val px = M + (im + 0.5f) * dx; g.fill(k.bg); g.c.drawCircle(px, yOf(hi), 10f, g.p); g.fill(k.ink); g.c.drawCircle(px, yOf(hi), 7f, g.p) }
             val max = Math.round(d.hr.filterNotNull().max()); val pw = g.caps(t("Puls max. $max", "Max HR $max"), r, y0 + 8f, 20f, k.ink, Paint.Align.RIGHT)
             g.fill(k.ink); g.c.drawCircle(r - pw - 16f, y0 + 1f, 6f, g.p)
         }
@@ -320,10 +334,10 @@ object SharePoster {
     private fun strip(g: Kit, z: List<Double>, power: Boolean, y: Float) {
         val k = g.k; val w = W - 2 * M; val dx = w / 100; val pct = z.map { it / z.sum() * 100 }; val ends = pct.runningFold(0.0) { q, v -> q + v }.drop(1)
         g.caps(if (power) t("Leistungszonen", "Power zones") else t("Pulszonen", "Heart rate zones"), M, y - 14f, 20f, k.ink)
-        for (i in 0 until 100) { val q = ends.indexOfFirst { i + 0.5 <= it }.let { if (it < 0) z.lastIndex else it }; g.stroke(k.zone(q, z.size), dx * 0.5f); g.c.drawLine(M + (i + 0.5f) * dx, y + 10f, M + (i + 0.5f) * dx, y + 42f, g.p) }
+        for (i in 0 until 100) if (i < g.at * 100) { val q = ends.indexOfFirst { i + 0.5 <= it }.let { if (it < 0) z.lastIndex else it }; g.stroke(k.zone(q, z.size), dx * 0.5f); g.c.drawLine(M + (i + 0.5f) * dx, y + 10f, M + (i + 0.5f) * dx, y + 42f, g.p) }
         pct.forEachIndexed { i, v -> val x = M + i * w / z.size
             g.fill(k.zone(i, z.size)); g.c.drawRoundRect(RectF(x, y + 68f, x + 8f, y + 88f), 4f, 4f, g.p)
-            val zw = g.caps("Z${i + 1}", x + 18f, y + 88f, 20f); g.text("${Math.round(v)} %", x + 28f + zw, y + 89f, 30f, k.ink, g.num) }
+            val zw = g.caps("Z${i + 1}", x + 18f, y + 88f, 20f); g.text("${Math.round(v * g.at)} %", x + 28f + zw, y + 89f, 30f, k.ink, g.num) }
     }
 
     /** Letzter Abschnitt: Intervalle, sonst Schwimm-Serien, sonst Kilometer beim Laufen, sonst das Höhenprofil. */
@@ -354,7 +368,7 @@ object SharePoster {
             val raw = RideStream.buckets(d, d.alt, n); val s = raw.indices.map { i -> (i - 1..i + 1).mapNotNull { raw.getOrNull(it) }.takeIf { it.isNotEmpty() }?.average() }
             val v = s.filterNotNull(); val lo = v.minOrNull() ?: 0.0; val hi = v.maxOrNull() ?: 0.0
             g.caps(t("Höhe", "Elevation"), M, y, 21f, k.ink); g.caps("${Math.round(lo)}–${Math.round(hi)} m", W - M, y, 20f, k.sub, Paint.Align.RIGHT)
-            s.forEachIndexed { i, h -> if (h != null) bar(g, M + (i + 0.5f) * dx, b - (0.15f + 0.85f * ((h - lo) / (hi - lo).coerceAtLeast(1.0)).toFloat()) * (b - st), b, dx, col) }
+            s.forEachIndexed { i, h -> if (h != null && (i + 0.5f) / n <= g.at) bar(g, M + (i + 0.5f) * dx, b - (0.15f + 0.85f * ((h - lo) / (hi - lo).coerceAtLeast(1.0)).toFloat()) * (b - st), b, dx, col) }
             val far = d.km.filterNotNull().lastOrNull(); g.caps("0", M, b + 32f, 19f); if (far != null) g.caps("${ShareReport.f1(far)} km", W - M, b + 32f, 19f, k.sub, Paint.Align.RIGHT)
         }
     }
@@ -367,6 +381,7 @@ object SharePoster {
         val best = cells.indices.maxBy { cells[it].f }; val fs = min(46f, w * 0.40f); val st = y + 40f + fs; val m = (w / 9f).toInt().coerceAtLeast(4); val dx = w / m
         cells.forEachIndexed { i, cell ->
             val l = M + i * (w + gap); val y1 = b - (0.35f + 0.65f * cell.f) * (b - st)
+            if (g.at < 1f && (i + 1f) / cells.size > g.at + 1e-3f) return@forEachIndexed
             for (j in 0 until m) bar(g, l + (j + 0.5f) * dx, y1, b, dx, cell.color)
             g.text(cell.head, l + w / 2, y1 - 16f, fs, if (i == best) k.accent else k.ink, g.num, Paint.Align.CENTER)
             if (cell.foot.isNotEmpty()) { var z = 19f; while (g.capsWidth(cell.foot, z) > w + gap - 8f && z > 12f) z -= 1f; g.caps(cell.foot, l + w / 2, b + 34f, z, k.sub, Paint.Align.CENTER) }
@@ -385,21 +400,32 @@ object SharePoster {
         g.caps(e.hi, x0 + 132f, y, 20f)
     }
 
-    private fun contours(g: Kit, xy: List<Pair<Float, Float>>, t: Float, b: Float) = Contours.of(xy, W, t, b).forEach { l ->
+    internal fun contours(g: Kit, xy: List<Pair<Float, Float>>, t: Float, b: Float) = Contours.of(xy, W, t, b).forEach { l ->
         g.stroke(alpha(if (g.k.paper) g.k.ramp[2] else g.k.ramp[1], ((if (l.major) 0x70 else 0x40) * l.fade * l.fade).toInt()), if (l.major) 2.2f else 1.6f)
         g.c.drawLines(l.pts, g.p)
     }
 
-    private fun route(g: Kit, pts: List<RouteShape.Point>, a: ActivityShare, e: Effort?, tiles: MapTiles.Source?, t: Float, b: Float, clip: Float, legend: Boolean, paint: (Float) -> Int = g.k::tone, edge: Float? = null) {
+    /** Höhenlinien um [xy] zwischen [y0] und [y1], oben bis [soft] und unten weich eingeblendet. */
+    internal fun land(g: Kit, xy: List<Pair<Float, Float>>, y0: Float, soft: Float, y1: Float) {
+        g.c.saveLayer(0f, y0, W, y1, null); contours(g, xy, y0, y1)
+        fun fade(a: Float, z: Float) { g.p.reset(); g.p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            g.p.shader = LinearGradient(0f, a, 0f, z, 0xFF000000.toInt(), 0, Shader.TileMode.CLAMP); g.c.drawRect(0f, minOf(a, z), W, maxOf(a, z), g.p) }
+        fade(y0, soft); fade(y1, y1 - 110f); g.c.restore()
+    }
+
+    internal fun route(g: Kit, pts: List<RouteShape.Point>, a: ActivityShare, e: Effort?, tiles: MapTiles.Source?, t: Float, b: Float, clip: Float, legend: Boolean, paint: (Float) -> Int = g.k::tone, edge: Float? = null) {
         val k = g.k; val pad = edge ?: if (g.small) 40f else 70f
         // Karte über die ganze Breite, läuft oben und unten in den Grund aus
         val mt = 0f; val mb = clip + 40f
         val view = if (tiles != null) MapTiles.view(pts, W, b - t, if (edge != null) edge else pad + 40f) else null
         val full = view?.taller(t - mt, mb - mt)
-        val images = full?.let { v -> tiles?.load(v.tiles)?.takeIf { it.isNotEmpty() && it.size == v.tiles.size } }
-        val xy = (if (images != null) pts.map { view.at(it) } else RouteShape.project(pts, W - 2 * M + 40f, b - t, pad).map { (x, y) -> x + M - 20f to y }).map { (x, y) -> x to t + y }
+        val ready = g.play?.xy
+        val images = if (ready != null) null else full?.let { v -> tiles?.load(v.tiles)?.takeIf { it.isNotEmpty() && it.size == v.tiles.size } }
+        val xy = ready ?: (if (images != null && view != null) pts.map { view.at(it) } else RouteShape.project(pts, W - 2 * M + 40f, b - t, pad).map { (x, y) -> x + M - 20f to y }).map { (x, y) -> x to t + y }
         if (xy.size < 2) return
-        if (images != null) {
+        g.play?.let { it.xy = xy; if (ready == null) it.mapped = images != null }
+        val mapped = g.play?.mapped ?: (images != null)
+        still(g) { if (images != null && full != null) {
             g.p.reset(); g.p.isFilterBitmap = true; g.p.colorFilter = ShareReport.mapFilter(!k.paper)
             images.forEach { (tile, img) -> fun px(v: Float) = Math.round(v)
                 g.c.drawBitmap(img, null, android.graphics.Rect(px(full.edgeX(tile.x)), px(mt + full.edgeY(tile.y)), px(full.edgeX(tile.x + 1)), px(mt + full.edgeY(tile.y + 1))), g.p) }
@@ -409,27 +435,30 @@ object SharePoster {
             g.fill(k.bg); g.c.drawRect(0f, mb, W, g.height.toFloat(), g.p)
         } else {
             // Linien laufen oben und unten weich aus, statt an einer Kante zu enden
-            val y0 = t - 70f; val y1 = clip + 20f
-            g.c.saveLayer(0f, y0, W, y1, null); contours(g, xy, y0, y1)
-            fun fade(a: Float, z: Float) { g.p.reset(); g.p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
-                g.p.shader = LinearGradient(0f, a, 0f, z, 0xFF000000.toInt(), 0, Shader.TileMode.CLAMP); g.c.drawRect(0f, minOf(a, z), W, maxOf(a, z), g.p) }
-            fade(y0, t + 70f); fade(y1, y1 - 110f); g.c.restore()
-        }
-        val path = Path().apply { moveTo(xy[0].first, xy[0].second); xy.drop(1).forEach { (x, y) -> lineTo(x, y) } }
+            land(g, xy, t - 70f, t + 70f, clip + 20f)
+        } }
         val lw = if (g.small) 9f else 12f
+        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+        // Beim Abspielen: bis hierher ist die Strecke gefahren, der Rest ist nur angedeutet
+        val done = if (g.at >= 1f) cum.last() else g.play!!.way * (a.trace?.km?.lastOrNull { it != null }?.times(1000) ?: (cum.last() + 2 * a.routeFromM)) - a.routeFromM
+        val here = xy.indices.last { it == 0 || cum[it] <= done }
+        val tip = xy.getOrNull(here + 1)?.takeIf { done > 0 }?.let { n -> val f = ((done - cum[here]) / (cum[here + 1] - cum[here]).coerceAtLeast(1e-6)).toFloat().coerceIn(0f, 1f); xy[here].first + (n.first - xy[here].first) * f to xy[here].second + (n.second - xy[here].second) * f }
+        val line = xy.take(here + 1) + listOfNotNull(tip)
+        fun trace(p: List<Pair<Float, Float>>) = Path().apply { moveTo(p[0].first, p[0].second); p.drop(1).forEach { (x, y) -> lineTo(x, y) } }
+        if (here < xy.lastIndex) { g.stroke(alpha(k.ink, 0x38), 3f); g.c.drawPath(trace(xy), g.p) }
+        val path = trace(line)
         if (!k.paper) { g.stroke(alpha(k.ramp[2], 0x5A), lw * 2.2f); g.p.maskFilter = BlurMaskFilter(26f, BlurMaskFilter.Blur.NORMAL); g.c.drawPath(path, g.p) }
         g.stroke(k.bg, lw * 2f); g.c.drawPath(path, g.p)
-        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
-        for (i in 1 until xy.size) {
+        for (i in 1 until line.size) {
             val f = e?.byKm?.invoke((a.routeFromM + (cum[i] + cum[i - 1]) / 2) / 1000) ?: 0.66f
-            g.stroke(paint(f), lw); g.c.drawLine(xy[i - 1].first, xy[i - 1].second, xy[i].first, xy[i].second, g.p)
+            g.stroke(paint(f), lw); g.c.drawLine(line[i - 1].first, line[i - 1].second, line[i].first, line[i].second, g.p)
         }
         // Kilometer als feine Striche quer zur Strecke mit kleiner Zahl außen
         val km = (a.routeFromM + cum.last()) / 1000
         val step = listOf(1, 2, 5, 10, 20, 25, 50, 100).firstOrNull { km / it <= 7.5 } ?: 200
         val cx = xy.map { it.first }.average().toFloat(); val cy = xy.map { it.second }.average().toFloat()
         for (m in step..km.toInt() step step) {
-            val at = m * 1000 - a.routeFromM; if (at < 0) continue
+            val at = m * 1000 - a.routeFromM; if (at < 0 || at > done) continue
             val i = cum.indexOfFirst { it >= at }.takeIf { it > 0 } ?: continue
             val f = ((at - cum[i - 1]) / (cum[i] - cum[i - 1]).coerceAtLeast(1e-6)).toFloat()
             val x = xy[i - 1].first + (xy[i].first - xy[i - 1].first) * f; val y = xy[i - 1].second + (xy[i].second - xy[i - 1].second) * f
@@ -439,15 +468,23 @@ object SharePoster {
             val tx = x + nxv * 46f; val ty = y + nyv * 46f
             if (xy.any { hypot(it.first - tx, it.second - ty) < 22f }) continue
             g.stroke(k.ink, 2.5f); g.c.drawLine(x + nxv * 12f, y + nyv * 12f, x + nxv * 26f, y + nyv * 26f, g.p)
-            if (images != null) g.p.reset()
             g.text("$m", tx, ty + 9f, 27f, k.ink, g.semi, Paint.Align.CENTER)
         }
         if (a.routeMarkers) {
             g.fill(k.bg); g.c.drawCircle(xy[0].first, xy[0].second, lw * 1.5f, g.p); g.stroke(k.ink, 4f); g.c.drawCircle(xy[0].first, xy[0].second, lw * 1.3f, g.p)
         }
+        if (g.play != null) rider(g, line.last().first, line.last().second, lw)
         if (legend && e != null) legend(g, e, W - M, clip - 2f)
         // Pflicht-Hinweis der Kartendaten
-        if (images != null) g.text(MapTiles.credit, W - M, clip - (if (legend && e != null) 34f else 20f), 19f, k.sub, Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.RIGHT)
+        if (mapped) g.text(MapTiles.credit, W - M, clip - (if (legend && e != null) 34f else 20f), 19f, k.sub, Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.RIGHT)
+    }
+
+    /** Der helle Punkt, der beim Abspielen mitfährt; verschwindet, wenn die Karte fertig ist. */
+    internal fun rider(g: Kit, x: Float, y: Float, lw: Float) {
+        val a = 1f - (g.play?.rest ?: 1f); if (a <= 0f) return
+        fun v(x: Int) = (x * a).toInt()
+        g.fill(alpha(g.k.ink, v(0x66))); g.p.maskFilter = BlurMaskFilter(lw * 1.6f, BlurMaskFilter.Blur.NORMAL); g.c.drawCircle(x, y, lw * 2f, g.p)
+        g.fill(alpha(g.k.bg, v(0xFF))); g.c.drawCircle(x, y, lw * 1.35f, g.p); g.fill(alpha(g.k.ink, v(0xFF))); g.c.drawCircle(x, y, lw * 1.0f, g.p)
     }
 
     /** Höhenprofil aus Strichen über die ganze Breite, gefärbt nach Anstrengung; ohne Höhen zeigt die Länge die Anstrengung. */
@@ -458,7 +495,7 @@ object SharePoster {
         val v = s.filterNotNull(); if (v.isEmpty()) return
         val lo = v.min(); val hi = v.max(); val top = t + 56f
         s.forEachIndexed { i, x ->
-            val y = x ?: return@forEachIndexed
+            val y = x?.takeIf { (i + 0.5f) / n <= g.at } ?: return@forEachIndexed
             val h = ((y - lo) / (hi - lo).coerceAtLeast(1e-6)).toFloat() * 0.80f + 0.20f; val f = e?.at?.invoke((i + 0.5) / n) ?: 0.6f
             val px = M + (i + 0.5f) * dx; val y1 = b - h * (b - top)
             g.stroke(k.tone(f), dx * 0.52f)
@@ -497,6 +534,7 @@ object SharePoster {
         val w = (2 * PI * r0 / (1f / ticks.zipWithNext { a, c -> c.at - a.at }.filter { it > 0 }.ifEmpty { listOf(0.02f) }.min())).toFloat() * 0.5f
         g.stroke(k.hair, 2f); g.c.drawCircle(cx, cy, r0 - 22f, g.p)
         ticks.forEach { q ->
+            if (q.at > g.at) return@forEach
             val an = q.at * 2 * PI - PI / 2; val c = cos(an).toFloat(); val s = sin(an).toFloat()
             if (q.stack.isEmpty()) {
                 val out = r0 + (r1 - r0) * q.len
@@ -517,7 +555,7 @@ object SharePoster {
         val room = (r0 - 22f) * 2 * (if (seconds != null) 0.66f else 0.80f)
         var size = r0 * 0.78f
         while (g.width(mid.value, size, g.num) + (if (mid.unit.isEmpty()) 0f else g.width(mid.unit, size * 0.28f, g.semi) + size * 0.07f) > room) size -= 4f
-        g.value(mid.value, mid.unit, cx, cy + size * 0.30f, size, size * 0.28f, center = true)
+        g.value(g.shown(mid), mid.unit, cx, cy + size * 0.30f, size, size * 0.28f, center = true)
         // Beschriftung so schmal, dass sie an dieser Stelle in den Kreis passt
         val dy = size * 0.30f + (if (g.small) 40f else 54f); val chord = 2 * sqrt(((r0 - 22f) * (r0 - 22f) - dy * dy).coerceAtLeast(3600f)) * 0.82f
         var ls = if (g.small) 19f else 24f; while (g.capsWidth(label, ls) > chord && ls > 14f) ls -= 1f
