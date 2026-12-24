@@ -162,6 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _training.value = Load.Idle
         _tools.value = Load.Idle
         _allSessions.value = AllSessions.State()
+        _minis.value = emptyMap()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -980,22 +981,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadCompare(date: String, name: String) = loadByDate(date, name, _compare)
 
     private fun loadByDate(date: String, name: String, into: MutableStateFlow<Load<JSONObject>>) {
-        val cacheKey = "$date|$name"
-        activityCache[cacheKey]?.let { into.value = Load.Ok(it); return }
+        activityCache["$date|$name"]?.let { into.value = Load.Ok(it); return }
         into.value = Load.Loading
-        viewModelScope.launch {
-            into.value = runCatching {
-                val day = client.callTool("get_activity_detail", JSONObject().put("date", date))
-                val main = day.optJSONObject("activity")
-                val result = if (main == null || main.optString("name") == name) day else {
-                    val others = day.optJSONArray("other_activities_on_date")
-                    val o = others.objects().firstOrNull { it.optString("name") == name }
-                    if (o == null) day else client.callTool("get_activity_detail",
-                        JSONObject().put("source_activity_id", o.optString("source_activity_id")).put("source", o.optString("source")))
-                }
-                result.also { activityCache[cacheKey] = it }
-            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        viewModelScope.launch { into.value = runCatching { detailByDate(date, name) }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) }) }
+    }
+
+    /** Einheit über Datum und Name; der Tag selbst wird nur einmal gefragt, auch wenn er mehrere Einheiten hat. */
+    private suspend fun detailByDate(date: String, name: String): JSONObject {
+        val cacheKey = "$date|$name"
+        activityCache[cacheKey]?.let { return it }
+        fun has(d: JSONObject) = d.optJSONObject("activity")?.optString("name") == name || d.optJSONArray("other_activities_on_date").objects().any { it.optString("name") == name }
+        // Fehlt die Einheit im gemerkten Tag (heute kam noch eine dazu), den Tag neu holen
+        val day = activityCache["day|$date"]?.takeIf(::has) ?: client.callTool("get_activity_detail", JSONObject().put("date", date)).also { activityCache["day|$date"] = it }
+        val main = day.optJSONObject("activity")
+        val result = if (main == null || main.optString("name") == name) day else {
+            val o = day.optJSONArray("other_activities_on_date").objects().firstOrNull { it.optString("name") == name }
+            if (o == null) day else client.callTool("get_activity_detail",
+                JSONObject().put("source_activity_id", o.optString("source_activity_id")).put("source", o.optString("source")))
         }
+        return result.also { activityCache[cacheKey] = it }
+    }
+
+    // ---------- Kleine Bilder in „Alle Einheiten“ ----------
+
+    private val _minis = MutableStateFlow<Map<String, MiniArt>>(emptyMap())
+    val minis: StateFlow<Map<String, MiniArt>> = _minis
+    /** Höchstens zwei Einheiten gleichzeitig laden, damit die Liste flüssig bleibt und der Server nicht überrannt wird. */
+    private val miniGate = kotlinx.coroutines.sync.Semaphore(2)
+
+    /**
+     * Bild einer Einheit: aus dem Speicher, sonst einmal berechnen und behalten. Läuft in der Zeile selbst – wird sie
+     * weggescrollt, bricht das Laden ab. Bei einem Fehler wird nichts gespeichert, die Zeile zeigt dann ihr Symbol.
+     */
+    suspend fun mini(s: Progress.Session) {
+        val key = MiniArt.key(s)
+        if (_minis.value.containsKey(key)) return
+        fun show(m: MiniArt) { _minis.value = _minis.value + (key to m) }
+        MiniArt.parse(cached(key)?.first)?.let { show(it); return }
+        kotlinx.coroutines.delay(200)
+        try {
+            miniGate.acquire()
+            try {
+                val detail = detailByDate(s.date.take(10), s.name)
+                val a = detail.optJSONObject("activity") ?: return
+                // Nicht gefunden (Ersatz ist die Haupteinheit des Tages): lieber kein Bild als ein falsches
+                if (a.optString("name") != s.name && (detail.optJSONArray("other_activities_on_date")?.length() ?: 0) > 0) return
+                val sport = WeekShareBuilder.sportKey(a.optString("sportType"))
+                val id = a.optString("sourceActivityId")
+                val done = MiniArt.of(detail, null).takeIf { sport == "strength" || sport == "swim" && it.kind == MiniArt.Kind.DIAL }
+                val stream = if (done != null || id.isBlank()) null else {
+                    val sec = a.optDouble("elapsedSec").takeIf { !it.isNaN() }
+                    client.callTool("get_activity_stream", JSONObject().put("source_activity_id", id).put("channels", "lat,lng,watts,hr,velocity,distance")
+                        .put("sample_seconds", ((sec ?: 3600.0) / 260).toInt().coerceIn(4, 90)).apply { a.optString("source").takeIf { it.isNotBlank() }?.let { put("source", it) } })
+                }
+                // Ein Lesefehler auf dem Server ist vorübergehend: nicht als „kein Bild“ merken
+                if (stream?.optString("status") == "stream_unavailable") return
+                val m = done ?: withContext(Dispatchers.Default) { MiniArt.of(detail, stream) }
+                if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, m.toJson().toString()) }
+                show(m)
+            } finally { miniGate.release() }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     fun loadActivity(id: String, source: String?) {
@@ -1031,6 +1076,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** GPS-Spur einer Einheit, für den Kopf der Detailseite und zum Teilen. */
     fun loadRoute(id: String, source: String?, durationSec: Double?) {
         if (_routeShapes.value.containsKey(id)) return
         viewModelScope.launch {

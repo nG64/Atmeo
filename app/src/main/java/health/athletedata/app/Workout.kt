@@ -163,6 +163,16 @@ object Workout {
         return out.map { (n, s) -> Exercise(n, s.joinToString(", "), n in warm) }
     }
 
+    /** Geplante Sätze je Kraftübung, für das kleine Bild der Einheit. */
+    fun setCounts(session: JSONObject): List<Int> {
+        val out = mutableListOf<Pair<String, Int>>()
+        blocks(session).filter { it.optString("kind") == "strength" }.forEach { b ->
+            val name = b.optString("exerciseName").ifBlank { b.optString("exerciseCategory") }; val n = b.optInt("sets", 1).coerceIn(1, 12)
+            if (out.lastOrNull()?.first == name) out[out.lastIndex] = name to out.last().second + n else out += name to n
+        }
+        return out.map { it.second }
+    }
+
     /** Eine gemachte Kraftübung neben dem Plan: [plan] z. B. „3×8–12 × 10 kg“, Sätze geplant/gemacht. */
     data class StrengthRow(val plan: String?, val plannedSets: Int?, val doneSets: Int)
     data class StrengthCompare(val rows: List<StrengthRow>, val plannedSets: Int, val doneSets: Int)

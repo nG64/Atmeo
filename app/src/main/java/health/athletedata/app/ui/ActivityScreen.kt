@@ -88,7 +88,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, onCompare = { comparing = true }) { rpe, feel ->
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, route = rememberRouteUi(vm, it, id, source), onCompare = { comparing = true }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -153,7 +153,7 @@ internal fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?,
                 }
                 ShareSwitch(t("Karte im Hintergrund", "Map in the background"),
                     t("Für Poster, Papier, Hell und Dunkel. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
-                        "For “Light” and “Dark”. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
+                        "For Poster, Paper, Light and Dark. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
                 if (map && trimM == 0) Text(t("Ohne Kürzen zeigt die Karte genau, wo du gestartet bist.", "Without trimming, the map shows exactly where you started."),
                     color = RecYellow, fontSize = TextSize.Footnote)
                 if (mapFailed) Text(t("Die Karte ist gerade nicht erreichbar. Die Strecke erscheint ohne Karte.", "The map can't be reached right now. The route is shown without it."),
@@ -335,6 +335,8 @@ fun ActivityContent(
     sharedKey: String? = null,
     /** Verlauf, FTP und Pulszonen für die Balken im Kopf und die Diagramme. */
     trace: StreamUi? = null,
+    /** GPS-Strecke: dann beginnt die Seite mit der Strecke statt mit der Kopfkarte. */
+    route: RouteUi? = null,
     onCompare: (() -> Unit)? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
@@ -346,9 +348,19 @@ fun ActivityContent(
     val swim = remember(json) { if (isSwim) health.athletedata.app.SwimWave.session(a) else null }
     val curve = remember(json) { if (isRide) health.athletedata.app.RideStream.curve(json) else emptyList() }
     val stream = trace?.stream
+    val ftp = trace?.ftp
+    val blocks = remember(stream, ftp) { if (isRide && stream != null && ftp != null) health.athletedata.app.RideStream.blocks(stream, ftp) else emptyList() }
+    // Eine Stelle für alles: Strecke, Höhenprofil und die Diagramme darunter zeigen denselben Moment
+    val sel = remember(stream) { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    val hero = route?.takeIf { it.show }
+    val wide = twoColumns()
     CardScroll {
         // Kopf
-        DarkCard {
+        if (hero != null) {
+            Box(Modifier.fullSpan()) { RouteHero(a, hero, stream, sel, planTitle, bleed = !wide) }
+            if (blocks.isNotEmpty() && stream != null && ftp != null) DarkCard { Caps(t("Leistungszonen", "Power zones"), info = Info.POWER_ZONES); Spacer(Modifier.height(12.dp)); ZoneBars(blocks, stream.duration, ftp) }
+            if (isRun && stream != null && stream.has(stream.speed)) DarkCard { Caps(t("Pace und Pulszone", "Pace and HR zone")); RunHeadBars(stream, trace.hrBounds) }
+        } else DarkCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.shared(sharedKey).size(52.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                     Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(26.dp))
@@ -370,8 +382,6 @@ fun ActivityContent(
             }
             if (isRide || isRun || isSwim) {
                 // Balken über die Zeit: Rad Leistungszonen, Laufen Pace, Schwimmen jede Bahn; darunter die wichtigsten Werte
-                val ftp = trace?.ftp
-                val blocks = remember(stream, ftp) { if (isRide && stream != null && ftp != null) health.athletedata.app.RideStream.blocks(stream, ftp) else emptyList() }
                 if (blocks.isNotEmpty() && stream != null && ftp != null) {
                     Spacer(Modifier.height(14.dp))
                     ZoneBars(blocks, stream.duration, ftp)
@@ -402,8 +412,8 @@ fun ActivityContent(
         // Verläufe je Sportart; sonst (Kraft, Gehen …) der Puls
         val ui = trace ?: StreamUi(null, false)
         when {
-            isRide -> RideCharts(a, json, ui, curve)
-            isRun -> RunCharts(a, json, ui)
+            isRide -> RideCharts(a, json, ui, curve, sel.takeIf { hero != null })
+            isRun -> RunCharts(a, json, ui, sel.takeIf { hero != null })
             isSwim -> SwimCharts(a, ui, swim)
             stream != null -> {
                 var sel by remember(stream) { androidx.compose.runtime.mutableStateOf<Float?>(null) }
@@ -424,6 +434,7 @@ fun ActivityContent(
             if ("hr" in charted) addAll(listOf("avgHr", "maxHr"))
             if ("cad" in charted) add("cad")
             if (isRun && stream != null && stream.has(stream.alt)) add("elev")
+            if (hero != null) { add("avgHr"); add(if (a.num("elevationGainM") != null) "elev" else "load"); if (a.num("elevationGainM") != null) remove("load") }
         }
         val stats = buildList {
             add(Triple("dur", t("Dauer", "Duration"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60))))

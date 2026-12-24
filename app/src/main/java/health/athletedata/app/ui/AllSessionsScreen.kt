@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,22 +45,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import health.athletedata.app.AllSessions
 import health.athletedata.app.AppViewModel
 import health.athletedata.app.Progress
 import health.athletedata.app.t
 
-/** Eingang im Training-Tab. */
+/** Eingang im Training-Tab: Liste und Tagebuch nebeneinander. */
 @Composable
-fun AllSessionsRow(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().card().clickable(onClick = onClick).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(Icons.AutoMirrored.Filled.ViewList, Teal, 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t("Alle Einheiten", "All sessions"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
-            Text(t("Jedes Training nach Monaten – mit Suche und Filter", "Every session by month – with search and filter"), color = TextSecondary, fontSize = TextSize.Caption)
+fun AllSessionsRow(onDiary: (() -> Unit)? = null, onClick: () -> Unit) {
+    @Composable
+    fun entry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, modifier: Modifier, go: () -> Unit) =
+        Row(modifier.card().clickable(onClick = go).padding(horizontal = 14.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = sport("ride").color, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
+                Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
+            }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        entry(Icons.AutoMirrored.Filled.ViewList, t("Alle Einheiten", "All sessions"), t("Liste mit Suche", "List with search"), Modifier.weight(1f).fillMaxHeight(), onClick)
+        onDiary?.let { entry(Sym.Calendar, t("Tagebuch", "Diary"), t("Monate als Kalender", "Months as a calendar"), Modifier.weight(1f).fillMaxHeight(), it) }
     }
 }
 
@@ -73,14 +80,16 @@ fun AllSessionsScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Progress.Se
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Alle Einheiten", "All sessions"), Modifier.weight(1f))
         }
-        AllSessionsContent(st, onMore = { vm.loadAllSessions(more = true) }, onRetry = { vm.loadAllSessions() }, onOpen = onOpen)
+        val minis by vm.minis.collectAsState()
+        AllSessionsContent(st, onMore = { vm.loadAllSessions(more = true) }, onRetry = { vm.loadAllSessions() }, minis = minis, onMini = vm::mini, onOpen = onOpen)
     }
 }
 
 private fun sportName(key: String) = if (key == "other") t("Sonstige", "Other") else sport(key).name
 
 @Composable
-fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: () -> Unit = {}, onOpen: (Progress.Session) -> Unit = {}) {
+fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: () -> Unit = {},
+    minis: Map<String, health.athletedata.app.MiniArt> = emptyMap(), onMini: suspend (Progress.Session) -> Unit = {}, onOpen: (Progress.Session) -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     val hidden by health.athletedata.app.Hidden.entries.collectAsState()
@@ -90,7 +99,7 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
     val oldestLabel = st.oldest?.let { AllSessions.monthLabel(java.time.YearMonth.from(it)) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ) {
         item(key = "search") {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
@@ -108,7 +117,7 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
         }
         val sports = AllSessions.sports(visible)
         if (sports.size > 1) item(key = "chips") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOf("all") + sports).forEach { k ->
                     FilterChip(
                         selected = filter == k, onClick = { filter = if (filter == k && k != "all") "all" else k },
@@ -139,12 +148,12 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
 
         months.forEach { m ->
             item(key = "h${m.ym}") { MonthHeader(m) }
-            item(key = "m${m.ym}") {
-                DarkCard(padding = 6.dp) {
-                    m.sessions.forEachIndexed { i, s ->
-                        if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 58.dp, end = 12.dp))
-                        SessionRow(s) { onOpen(s) }
-                    }
+            // Jede Einheit einzeln, damit nur Bilder für sichtbare Zeilen geladen werden
+            m.sessions.forEachIndexed { i, s ->
+                item(key = "s${m.ym}-$i-${s.date}-${s.name}") {
+                    val key = health.athletedata.app.MiniArt.key(s)
+                    LaunchedEffect(key) { onMini(s) }
+                    PictureRow(s, minis[key]) { onOpen(s) }
                 }
             }
         }
@@ -171,12 +180,43 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
 }
 
 @Composable
-private fun MonthHeader(m: AllSessions.Month) {
+internal fun MonthHeader(m: AllSessions.Month) {
     val n = m.sessions.size
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom) {
-        Text(AllSessions.monthLabel(m.ym), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Text(AllSessions.monthLabel(m.ym), color = TextPrimary, fontSize = 25.sp, lineHeight = 28.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text("$n ${if (n == 1) t("Einheit", "session") else t("Einheiten", "sessions")} · ${prettyDuration(m.minutes)}",
-            color = TextSecondary, fontSize = TextSize.Caption)
+            color = TextSecondary, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Eine Einheit mit ihrem kleinen Bild. */
+@Composable
+internal fun PictureRow(s: Progress.Session, art: health.athletedata.app.MiniArt?, onClick: () -> Unit) {
+    val key = AllSessions.group(s).let { if (it == "other") s.sport ?: "" else it }
+    val st = sport(key); val swim = health.athletedata.app.Units.isSwim(s.sport ?: ""); val km = s.km?.takeIf { it > 0 }
+    Column {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            MiniPicture(art, key)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.name.ifBlank { st.name }, color = TextPrimary, fontSize = 20.sp, lineHeight = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(prettyDate(s.date), color = TextSecondary, fontSize = TextSize.Caption)
+                    AllSessions.legLabel(s.leg)?.let { Spacer(Modifier.width(6.dp)); Pill(it, st.color) }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                val big = if (km == null) prettyDuration(s.minutes) else if (swim) health.athletedata.app.Units.meters(km) else "${km.fmt(if (km < 10) 2 else 1)} km"
+                val i = big.lastIndexOf(' ')
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(if (i > 0) big.take(i) else big, color = TextPrimary, fontSize = 23.sp, lineHeight = 25.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    if (i > 0) Text(big.drop(i), color = TextSecondary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 1.dp))
+                }
+                if (km != null) Text(prettyDuration(s.minutes), color = TextSecondary, fontSize = 15.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
+        }
+        Hairline()
     }
 }
 

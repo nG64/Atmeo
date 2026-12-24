@@ -396,12 +396,13 @@ fun StreamPlaceholder() {
 
 /** Alle Verlaufs-Karten einer Radeinheit in der Reihenfolge Leistung, Leistungskurve, Puls, Trittfrequenz, Tempo. */
 @Composable
-fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: StreamUi, curve: List<Pair<Int, Double>>) {
+fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: StreamUi, curve: List<Pair<Int, Double>>,
+    shared: androidx.compose.runtime.MutableState<Float?>? = null) {
     val d = ride.stream
     // Linie ruhig (240 Abschnitte), beim Durchfahren zeigen Punkt und Blase den echten Messwert an der Stelle
     val n = 240
     // Eine Stelle für alle Verläufe: fährst du in Leistung durch, zeigen Puls, Trittfrequenz und Tempo denselben Moment
-    var sel by remember(d) { mutableStateOf<Float?>(null) }
+    var sel by shared ?: remember(d) { mutableStateOf<Float?>(null) }
     val pick: (Float?) -> Unit = { sel = it }
     val marks = remember(d) { d?.let { RideStream.marks(it) }.orEmpty() }
     val alt = remember(d) { d?.takeIf { it.has(it.alt) }?.let { RideStream.buckets(it, it.alt, n) } }

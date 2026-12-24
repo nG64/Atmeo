@@ -151,11 +151,11 @@ private fun HeadNote(text: String) = Text(text, color = TextSecondary, fontSize 
 
 /** Verläufe eines Laufs: Pace, Kilometer-Zeiten, Puls, Schrittfrequenz, Höhe. */
 @Composable
-fun RunCharts(a: JSONObject, json: JSONObject, ui: StreamUi) {
+fun RunCharts(a: JSONObject, json: JSONObject, ui: StreamUi, shared: androidx.compose.runtime.MutableState<Float?>? = null) {
     val d = ui.stream
     if (d == null) { if (ui.loading) StreamPlaceholder(); FastestCard(json); return }
     val n = 240
-    var sel by remember(d) { mutableStateOf<Float?>(null) }
+    var sel by shared ?: remember(d) { mutableStateOf<Float?>(null) }
     val pick: (Float?) -> Unit = { sel = it }
     val marks = remember(d) { RideStream.marks(d) }
     val alt = remember(d) { d.takeIf { it.has(it.alt) }?.let { RideStream.buckets(it, it.alt, n) } }

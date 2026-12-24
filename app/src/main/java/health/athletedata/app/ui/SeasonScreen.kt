@@ -45,6 +45,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,7 +63,21 @@ private val Lime = Color(0xFFB5E550)
 /** Lindgrün als Schrift-/Linienfarbe – im hellen Design dunkler für Kontrast. */
 private val LimeInk: Color get() = if (ThemeState.light) Color(0xFF5E8A00) else Color(0xFFB5E550)
 
-private fun phaseColor(p: Phase) = Color(p.color)
+/** Phasen in einer Farbfamilie: je näher am Rennen, desto kräftiger. */
+private fun phaseColor(p: Phase) = Color(if (ThemeState.light) when (p) {
+    Phase.BASE -> 0xFF9CC7B3; Phase.BUILD -> 0xFF3A946F; Phase.PEAK, Phase.TAPER -> 0xFF14573F; Phase.RACE -> 0xFF0C3F2E
+} else when (p) {
+    Phase.BASE -> 0xFF23705A; Phase.BUILD -> 0xFF4BB58D; Phase.PEAK, Phase.TAPER -> 0xFFC9F2CB; Phase.RACE -> 0xFFF2FBDC
+})
+/** Dieselben Farben als Schrift, mit genug Kontrast. */
+private fun phaseInk(p: Phase) = if (p == Phase.BASE) (if (ThemeState.light) Color(0xFF1F7A58) else Color(0xFF56BD93)) else if (ThemeState.light && p == Phase.BUILD) Color(0xFF237A58) else phaseColor(p)
+
+/** Der Punkt einer Phase: gefüllt, im Tapering ein offener Ring. */
+@Composable
+private fun PhaseDot(p: Phase, size: androidx.compose.ui.unit.Dp, alpha: Float = 1f) = Canvas(Modifier.size(size)) {
+    val c = phaseColor(p).copy(alpha = alpha); val r = this.size.minDimension / 2
+    if (p == Phase.TAPER) drawCircle(c, r - 0.8.dp.toPx(), style = Stroke(1.6.dp.toPx())) else drawCircle(c, r)
+}
 
 private fun dateShort(d: LocalDate) = "${d.dayOfMonth}.${d.monthValue}."
 
@@ -115,7 +133,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
         Text(t("${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % der Ziel-Fitness erreicht", "${((cur ?: 0.0) / season.targetCtl * 100).fmt()} % of target fitness reached"), color = TextSecondary, fontSize = TextSize.Label)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (phase != null) Pill(phase.phase.title, phaseColor(phase.phase))
+            if (phase != null) Pill(phase.phase.title, phaseInk(phase.phase))
             Spacer(Modifier.width(8.dp))
             if (cur != null) {
                 val d = cur - soll
@@ -130,6 +148,124 @@ fun SeasonCard(season: Season, onClick: () -> Unit) {
             }
         }
     }
+}
+
+// ---------- Punktefeld ----------
+
+/** Aufteilung des Punktefelds: Spalten sind immer ganze Wochen, damit jeder Wochentag seine Spalte behält. */
+internal data class FieldGrid(val first: LocalDate, val cols: Int, val rows: Int) {
+    fun index(d: LocalDate) = ChronoUnit.DAYS.between(first, d).toInt()
+    fun date(i: Int): LocalDate = first.plusDays(i.toLong())
+    companion object {
+        /** [width] in dp; so viele Wochen je Zeile, dass das Feld höchstens etwa [maxRows] Zeilen hoch wird. */
+        fun of(today: LocalDate, race: LocalDate, historyStart: LocalDate?, width: Float, maxRows: Int = 19): FieldGrid {
+            val from = Season.monday(maxOf(today.minusDays(34), historyStart ?: today))
+            val n = ChronoUnit.DAYS.between(from, race).toInt() + 1
+            val most = (width / 11f / 7).toInt().coerceAtLeast(2)
+            val weeks = (2..most).firstOrNull { w -> (n + w * 7 - 1) / (w * 7) <= maxRows && width / (w * 7) <= 30f } ?: most
+            val cols = weeks * 7
+            return FieldGrid(from, cols, (n + cols - 1) / cols)
+        }
+    }
+}
+
+/** Ein Punkt je Tag bis zum Rennen: dahinter liegendes Training grau und nach Belastung groß, die Phasen werden zum Rennen hin kräftiger. */
+@Composable
+fun SeasonField(s: Season, today: LocalDate) {
+    val days = ChronoUnit.DAYS.between(today, s.raceDate)
+    val cur = s.currentCtl; val accent = sport("ride").color
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps(t("Zielrennen", "Goal race"), color = accent, info = Info.SEASON)
+            Spacer(Modifier.width(10.dp))
+            Text("${prettyDate(s.raceDate.toString())} ${s.raceDate.year}", color = TextSecondary, fontSize = TextSize.Caption)
+        }
+        Text(s.raceName, color = TextPrimary, fontSize = TextSize.Display, lineHeight = 36.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Text("$days", color = TextPrimary, fontSize = 84.sp, lineHeight = 84.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(if (days == 1L) t("Tag", "day") else t("Tage", "days"), color = TextSecondary, fontSize = 26.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+            }
+            Column(Modifier.padding(bottom = 12.dp), horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(cur.fmt(), color = TextPrimary, fontSize = 27.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                    Text(" → ${s.targetCtl.fmt()}", color = TextSecondary, fontSize = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold)
+                }
+                Text(t("Fitness bis Ziel", "Fitness to goal"), color = TextSecondary, fontSize = TextSize.Caption)
+                cur?.let { c -> val d = c - s.targetAt(today)
+                    Text(when { d >= 1 -> t("${d.fmt()} über Soll", "${d.fmt()} above target"); d <= -1 -> t("${(-d).fmt()} unter Soll", "${(-d).fmt()} below target"); else -> t("genau im Soll", "right on target") },
+                        color = if (d >= -1) accent else RecYellow, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        val loads = androidx.compose.runtime.remember(s) { s.history.mapNotNull { h -> h.load?.let { h.date to it } }.toMap() }
+        val races = s.otherRaces.filter { !it.date.isBefore(today) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val g = FieldGrid.of(today, s.raceDate, s.history.firstOrNull()?.date, maxWidth.value)
+            val px = maxWidth / g.cols; val py = minOf(26.dp, px * 1.12f)
+            val top = g.index(today).let { n -> (0 until n).mapNotNull { loads[g.date(it)] }.sorted().let { v -> if (v.isEmpty()) 1.0 else v[(v.size * 0.92).toInt().coerceAtMost(v.lastIndex)] } }.coerceAtLeast(1.0)
+            val phases = s.phases; val ink = TextPrimary; val past = TextSecondary; val goalC = phaseColor(Phase.RACE)
+            val cd = t("Noch $days Tage bis ${s.raceName}. ", "$days days until ${s.raceName}. ") + phases.filter { !it.end.isBefore(today) }.joinToString { "${it.phase.title} ${prettyDate(maxOf(it.start, today).toString())} – ${prettyDate(it.end.toString())}" }
+            Canvas(Modifier.fillMaxWidth().height(py * g.rows).semantics { contentDescription = cd }
+                .pointerInput(g) { detectTapGestures { p ->
+                    val i = (p.y / py.toPx()).toInt() * g.cols + (p.x / px.toPx()).toInt().coerceIn(0, g.cols - 1)
+                    val d = g.date(i); picked = d.toString().takeIf { it != picked && !d.isAfter(s.raceDate) }
+                } }) {
+                val r = minOf(px.toPx(), py.toPx()) * 0.205f
+                for (i in 0..g.index(s.raceDate)) {
+                    val d = g.date(i); val c = Offset((i % g.cols + 0.5f) * px.toPx(), (i / g.cols + 0.5f) * py.toPx())
+                    when {
+                        d.isBefore(today) -> { val h = ((loads[d] ?: 0.0) / top).toFloat().coerceIn(0f, 1f); drawCircle(past.copy(alpha = 0.32f + 0.5f * h), r * (0.42f + 1.35f * kotlin.math.sqrt(h)), c) }
+                        d == s.raceDate -> { drawCircle(goalC.copy(alpha = 0.22f), r * 2.7f, c); drawCircle(goalC, r * 1.6f, c); drawCircle(goalC, r * 2.25f, c, style = Stroke(1.5.dp.toPx())) }
+                        d == today -> drawCircle(ink, r * 1.7f, c, style = Stroke(2.2.dp.toPx()))
+                        else -> when (val p = phases.firstOrNull { !d.isAfter(it.end) }?.phase ?: Phase.BASE) {
+                            Phase.TAPER, Phase.RACE -> drawCircle(phaseColor(Phase.TAPER), r * 0.86f, c, style = Stroke(1.5.dp.toPx()))
+                            else -> drawCircle(phaseColor(p), r, c)
+                        }
+                    }
+                    if (races.any { it.date == d }) drawCircle(ink, r * 1.85f, c, style = Stroke(1.4.dp.toPx()))
+                    if (picked == d.toString() && d != today) drawCircle(ink, r * 2.05f, c, style = Stroke(2.2.dp.toPx()))
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        FieldLegend(races.isNotEmpty())
+        Spacer(Modifier.height(12.dp)); Hairline(); Spacer(Modifier.height(12.dp))
+        val pick = picked?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        Text(if (pick != null) fieldDay(s, pick, today, loads[pick]) else fieldSentence(s, today), color = TextPrimary, fontSize = TextSize.Body, lineHeight = 21.sp)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FieldLegend(races: Boolean) = androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    listOf(Phase.BASE, Phase.BUILD, Phase.PEAK, Phase.TAPER).forEach { p ->
+        Row(verticalAlignment = Alignment.CenterVertically) { PhaseDot(p, 9.dp); Spacer(Modifier.width(5.dp)); Text(p.title, color = TextSecondary, fontSize = TextSize.Caption) }
+    }
+    if (races) Row(verticalAlignment = Alignment.CenterVertically) {
+        val ink = TextPrimary; Canvas(Modifier.size(11.dp)) { drawCircle(ink, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(1.4.dp.toPx())) }
+        Spacer(Modifier.width(5.dp)); Text(t("Weiteres Rennen", "Another race"), color = TextSecondary, fontSize = TextSize.Caption)
+    }
+}
+
+private fun fieldSentence(s: Season, today: LocalDate): String {
+    val p = s.phaseAt(today); val left = p?.let { ChronoUnit.DAYS.between(today, it.end).toInt() + 1 } ?: 0
+    val span = if (left >= 14) t("${(left + 3) / 7} Wochen", "${(left + 3) / 7} weeks") else if (left == 1) t("1 Tag", "1 day") else t("$left Tage", "$left days")
+    return when {
+        p == null -> ""
+        p.phase == Phase.RACE -> t("Rennwoche. ", "Race week. ")
+        else -> t("Noch $span ${p.phase.title}. ", "$span of ${p.phase.title.lowercase()} left. ")
+    } + t("Grau ist, was du schon trainiert hast: je größer der Punkt, desto mehr.", "Grey is what you've already trained: the bigger the dot, the more.")
+}
+
+/** Was an einem angetippten Tag war oder ansteht. */
+private fun fieldDay(s: Season, d: LocalDate, today: LocalDate, load: Double?): String = prettyDate(d.toString()) + " · " + when {
+    d == s.raceDate -> s.raceName
+    d.isBefore(today) -> if ((load ?: 0.0) < 1) t("kein Training", "no training") else t("Belastung ${load.fmt()}", "load ${load.fmt()}")
+    else -> listOfNotNull(s.otherRaces.firstOrNull { it.date == d }?.name, s.phases.firstOrNull { !d.isAfter(it.end) }?.phase?.title,
+        t("Soll-Fitness ${s.targetAt(d).fmt()}", "target fitness ${s.targetAt(d).fmt()}")).joinToString(" · ")
 }
 
 // ---------- Saisonansicht ----------
@@ -235,8 +371,8 @@ fun SeasonContent(
     val cur = s.currentCtl
     CardScroll {
         reports.forEach { RaceReportCard(it) }
-        SeasonCard(s) {}
         val daysLeft = ChronoUnit.DAYS.between(today, s.raceDate)
+        if (daysLeft >= 0) Box(Modifier.fullSpan()) { SeasonField(s, today) } else SeasonCard(s) {}
         if (daysLeft >= 0) {
             val sharingState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var sharing by sharingState
@@ -259,7 +395,7 @@ fun SeasonContent(
             s.phases.forEach { p ->
                 val active = !today.isBefore(p.start) && !today.isAfter(p.end)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(Corner.Bar)).background(phaseColor(p.phase).copy(alpha = if (active) 1f else 0.5f)))
+                    PhaseDot(p.phase, 11.dp, if (active) 1f else 0.7f)
                     Spacer(Modifier.width(10.dp))
                     Text(p.phase.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
                     Text("${prettyDate(p.start.toString())} – ${prettyDate(p.end.toString())}", color = TextSecondary, fontSize = TextSize.Caption)
@@ -267,7 +403,7 @@ fun SeasonContent(
                 if (active) {
                     val total = ChronoUnit.DAYS.between(p.start, p.end) + 1
                     val done = ChronoUnit.DAYS.between(p.start, today) + 1
-                    Text(t("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", "Week ${(done + 6) / 7} of ${(total + 6) / 7}"), color = phaseColor(p.phase), fontSize = TextSize.Caption, modifier = Modifier.padding(start = 22.dp))
+                    Text(t("Woche ${(done + 6) / 7} von ${(total + 6) / 7}", "Week ${(done + 6) / 7} of ${(total + 6) / 7}"), color = phaseInk(p.phase), fontSize = TextSize.Caption, modifier = Modifier.padding(start = 22.dp))
                 }
             }
         }
@@ -352,7 +488,7 @@ private fun ArcChart(s: Season, today: LocalDate) {
             if (x1 > x0) {
                 drawRect(phaseColor(p.phase).copy(alpha = 0.10f), Offset(x0, top), Size(x1 - x0, h))
                 if (x1 - x0 > 70) {
-                    val lp = android.graphics.Paint(labelPaint).apply { color = phaseColor(p.phase).toArgb(); isFakeBoldText = true; textSize = 22f }
+                    val lp = android.graphics.Paint(labelPaint).apply { color = phaseInk(p.phase).toArgb(); isFakeBoldText = true; textSize = 22f }
                     val t = p.phase.title.uppercase()
                     drawContext.canvas.nativeCanvas.drawText(t, (x0 + x1) / 2 - lp.measureText(t) / 2, top + 26f, lp)
                 }

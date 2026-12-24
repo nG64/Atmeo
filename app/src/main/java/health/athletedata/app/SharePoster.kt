@@ -36,31 +36,13 @@ object SharePoster {
         val sub = if (paper) 0xFF7B7569.toInt() else 0xFF8792A2.toInt()
         val hair = if (paper) 0x2E1A212C else 0x2BFFFFFF
         /** Von locker nach hart: gleiche Farbfamilie, auf dunklem Grund heller, auf Papier dunkler werdend. */
-        val ramp: IntArray = (if (paper) when (sport) {
-            "run" -> longArrayOf(0xFFE9C3A8, 0xFFDC8A5A, 0xFFBC4E1C, 0xFF6B220A)
-            "swim" -> longArrayOf(0xFFB5D0DE, 0xFF6AA5C7, 0xFF1F6F9C, 0xFF0D3B5A)
-            "strength" -> longArrayOf(0xFFCBC2E2, 0xFF9485C8, 0xFF5F4B9E, 0xFF2F2160)
-            else -> longArrayOf(0xFFB4CFBF, 0xFF5FA384, 0xFF1F7A58, 0xFF0C3F2E)
-        } else when (sport) {
-            "run" -> longArrayOf(0xFF6E2D18, 0xFFC4562A, 0xFFF09A5E, 0xFFFFEBCF)
-            "swim" -> longArrayOf(0xFF174B73, 0xFF2B82B5, 0xFF7CC8E6, 0xFFE8F9FD)
-            "strength" -> longArrayOf(0xFF40347A, 0xFF6F5BC0, 0xFFA997E8, 0xFFF0EBFF)
-            else -> longArrayOf(0xFF1A5C48, 0xFF2F9D78, 0xFF8FDDB0, 0xFFF2FBDC)
-        }).map { it.toInt() }.toIntArray()
+        val ramp: IntArray = Ramps.of(if (sport in MAIN) sport else "ride", paper)
         val accent = if (paper) ramp[2] else ramp[2]
-        private val sports = if (paper) mapOf("ride" to 0xFF1F7A58, "run" to 0xFFC4561F, "swim" to 0xFF1F6F9C, "strength" to 0xFF5F4B9E)
-            else mapOf("ride" to 0xFF56BD93, "run" to 0xFFE58A5A, "swim" to 0xFF5BA8CF, "strength" to 0xFFA08BD8)
-        fun sport(key: String) = sports[key]?.toInt() ?: if (paper) 0xFFA39C8E.toInt() else 0xFF6B7686.toInt()
-        fun tone(f: Float): Int {
-            val x = f.coerceIn(0f, 1f) * (ramp.size - 1); val i = x.toInt().coerceAtMost(ramp.size - 2)
-            return mix(ramp[i], ramp[i + 1], x - i)
-        }
+        fun sport(key: String) = Ramps.base(key.takeIf { it in MAIN } ?: "", paper) ?: if (paper) 0xFFA39C8E.toInt() else 0xFF6B7686.toInt()
+        fun tone(f: Float): Int = Ramps.tone(ramp, f)
     }
+    private val MAIN = setOf("ride", "run", "swim", "strength")
 
-    private fun mix(a: Int, b: Int, f: Float): Int {
-        fun ch(sh: Int) = (((a ushr sh) and 0xFF) * (1 - f) + ((b ushr sh) and 0xFF) * f).toInt() shl sh
-        return 0xFF000000.toInt() or ch(16) or ch(8) or ch(0)
-    }
     private fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
 
     // ---------- Zeichenstift ----------
@@ -192,36 +174,6 @@ object SharePoster {
 
     // ---------- Anstrengung ----------
 
-    /** Verlauf der Anstrengung: Leistung, sonst Tempo, sonst Puls; [of] liefert 0 (locker) bis 1 (hart). */
-    private class Effort(val label: String, val lo: String, val hi: String, val at: (Double) -> Float, val byKm: (Double) -> Float)
-
-    private fun effort(a: ActivityShare): Effort? {
-        val d = a.trace ?: return null
-        val n = 220
-        val watts = a.sport == "ride" && d.has(d.watts) && d.watts.any { (it ?: 0.0) > 0 }
-        val pace = a.sport == "run" && d.has(d.speed)
-        val ch = when { watts -> d.watts; pace -> d.speed; d.has(d.hr) -> d.hr; else -> return null }
-        val b = RideStream.buckets(d, ch, n)
-        val s = b.indices.map { i -> (i - 2..i + 2).mapNotNull { b.getOrNull(it) }.takeIf { it.isNotEmpty() }?.average() }
-        val v = s.filterNotNull().sorted(); if (v.size < 10) return null
-        val lo = v[(v.size * 0.05).toInt()]; val hi = v[((v.size - 1) * 0.97).toInt()]; if (hi - lo < 1e-6) return null
-        fun norm(x: Double?) = (((x ?: lo) - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f)
-        fun at(f: Double): Float { val x = (f * n - 0.5).coerceIn(0.0, n - 1.0); val i = x.toInt().coerceAtMost(n - 2); val u = (x - i).toFloat(); return norm(s[i]) * (1 - u) + norm(s[i + 1]) * u }
-        // Zuordnung Kilometer → Zeit über den Kilometerstand der Aufzeichnung
-        val kms = d.km; val known = kms.indices.filter { kms[it] != null }
-        val total = known.lastOrNull()?.let { kms[it] } ?: 0.0
-        val byKm: (Double) -> Float = if (known.size < 20 || total <= 0) { _ -> 0.5f } else { km ->
-            var i = known.binarySearchBy(km) { kms[it] }; if (i < 0) i = (-i - 1).coerceAtMost(known.size - 1)
-            at((d.t[known[i]] - d.start).toDouble() / d.duration)
-        }
-        fun f0(x: Double) = Math.round(x).toString()
-        return when {
-            watts -> Effort(t("Leistung", "Power"), f0(lo) + " W", f0(hi) + " W", ::at, byKm)
-            pace -> Effort("Pace", RideStream.pace(lo), RideStream.pace(hi) + " /km", ::at, byKm)
-            else -> Effort(t("Puls", "Heart rate"), f0(lo), f0(hi) + " bpm", ::at, byKm)
-        }
-    }
-
     /** Farberklärung: kurzer Verlauf mit kleinstem und größtem Wert, rechtsbündig bei [r]. */
     private fun legend(g: Kit, e: Effort, r: Float, y: Float) {
         val hw = g.caps(e.hi, r, y, 20f, g.k.sub, Paint.Align.RIGHT); val x1 = r - hw - 14f; val x0 = x1 - 120f
@@ -241,7 +193,7 @@ object SharePoster {
         return poster(ctx, a.sport, paper, height, a.sportName.ifBlank { Share.sportNames[a.sport] ?: "" }, a.dateLine, a.title,
             // Im Zifferblatt steht die große Zahl in der Mitte
             heroes.firstOrNull()?.takeIf { route != null || roll }, stats, badges = a.badges) { g, t, b ->
-            val e = effort(a)
+            val e = Effort.of(a.sport, a.trace)
             when {
                 route != null -> {
                     val ridge = a.trace?.takeIf { height >= 1300 }
@@ -266,38 +218,9 @@ object SharePoster {
         }
     }
 
-    /** Feine Linien in wachsendem Abstand zur Strecke, wie Höhenlinien auf einer Wanderkarte (reiner Schmuck, keine Höhen). */
-    private fun contours(g: Kit, xy: List<Pair<Float, Float>>, t: Float, b: Float) {
-        val s = 12f; val nx = (W / s).toInt() + 3; val ny = ((b - t) / s).toInt() + 3; val x0 = -s; val y0 = t - s
-        val pts = xy.filterIndexed { i, _ -> i % maxOf(1, xy.size / 160) == 0 } + xy.last()
-        var f = Array(ny) { j -> FloatArray(nx) { i ->
-            val x = x0 + i * s; val y = y0 + j * s; var best = Float.MAX_VALUE
-            for (q in 1 until pts.size) {
-                val (ax, ay) = pts[q - 1]; val (bx, by) = pts[q]; val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
-                val u = if (l2 == 0f) 0f else (((x - ax) * dx + (y - ay) * dy) / l2).coerceIn(0f, 1f)
-                val ex = ax + u * dx - x; val ey = ay + u * dy - y; val d = ex * ex + ey * ey; if (d < best) best = d
-            }
-            sqrt(best)
-        } }
-        repeat(6) { val o = f; f = Array(ny) { j -> FloatArray(nx) { i -> var sum = 0f; var n = 0
-            for (dj in -1..1) for (di in -1..1) { val v = o.getOrNull(j + dj)?.getOrNull(i + di) ?: continue; sum += v; n++ }; sum / n } } }
-        var level = 38f; var step = 26f; var i = 0
-        while (level < 620f) {
-            val path = Path()
-            for (j in 0 until ny - 1) for (q in 0 until nx - 1) {
-                val a = f[j][q]; val c = f[j][q + 1]; val d = f[j + 1][q + 1]; val e = f[j + 1][q]
-                if (minOf(a, c, minOf(d, e)) >= level || maxOf(a, c, maxOf(d, e)) < level) continue
-                val px = x0 + q * s; val py = y0 + j * s
-                val cut = ArrayList<Pair<Float, Float>>(4)
-                fun edge(v0: Float, v1: Float, ax: Float, ay: Float, bx: Float, by: Float) { if ((v0 < level) != (v1 < level)) { val u = (level - v0) / (v1 - v0); cut += (ax + (bx - ax) * u) to (ay + (by - ay) * u) } }
-                edge(a, c, px, py, px + s, py); edge(c, d, px + s, py, px + s, py + s); edge(d, e, px + s, py + s, px, py + s); edge(e, a, px, py + s, px, py)
-                var m = 0; while (m + 1 < cut.size) { path.moveTo(cut[m].first, cut[m].second); path.lineTo(cut[m + 1].first, cut[m + 1].second); m += 2 }
-            }
-            val fade = (1f - level / 620f)
-            g.stroke(alpha(if (g.k.paper) g.k.ramp[2] else g.k.ramp[1], ((if (i % 4 == 0) 0x70 else 0x40) * fade * fade).toInt()), if (i % 4 == 0) 2.2f else 1.6f)
-            g.c.drawPath(path, g.p)
-            level += step; step *= 1.045f; i++
-        }
+    private fun contours(g: Kit, xy: List<Pair<Float, Float>>, t: Float, b: Float) = Contours.of(xy, W, t, b).forEach { l ->
+        g.stroke(alpha(if (g.k.paper) g.k.ramp[2] else g.k.ramp[1], ((if (l.major) 0x70 else 0x40) * l.fade * l.fade).toInt()), if (l.major) 2.2f else 1.6f)
+        g.c.drawLines(l.pts, g.p)
     }
 
     private fun route(g: Kit, pts: List<RouteShape.Point>, a: ActivityShare, e: Effort?, tiles: MapTiles.Source?, t: Float, b: Float, clip: Float, legend: Boolean) {

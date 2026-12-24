@@ -1067,7 +1067,12 @@ private val sportStyles = mapOf(
     "rest" to SportStyle("Ruhetag", nameEn = "Rest day", color = TextSecondary, icon = Icons.Filled.Hotel),
 )
 
-fun sport(s: String): SportStyle = sportStyles[s.lowercase()] ?: SportStyle(s, TextSecondary, Icons.Filled.SportsScore)
+/** Name, Zeichen und Farbe einer Sportart; die Farben sind dieselben gedeckten Töne wie auf den Postern. */
+fun sport(s: String): SportStyle {
+    val key = s.lowercase()
+    val st = sportStyles[key] ?: return SportStyle(s, TextSecondary, Icons.Filled.SportsScore)
+    return health.athletedata.app.Ramps.base(key, ThemeState.light)?.let { st.copy(color = Color(it)) } ?: st
+}
 
 /** "1h12m00s" → Minuten */
 fun durationToMin(d: String?): Double? {
