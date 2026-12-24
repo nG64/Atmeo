@@ -63,7 +63,12 @@ class FullWindowDeviceTest {
         if (n != null) { out += n; for (i in 0 until n.childCount) all(n.getChild(i), out) }
         return out
     }
-    private fun nodes(text: String) = all(ins.uiAutomation.rootInActiveWindow).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
+    /** Ab Android 14 merkt sich die Abfrage alte Stände der Oberfläche. */
+    private fun root(): AccessibilityNodeInfo? { if (android.os.Build.VERSION.SDK_INT >= 34) ins.uiAutomation.clearCache(); return ins.uiAutomation.rootInActiveWindow }
+    /** Mit dem Finger ein Stück nach oben wischen, wie in der Hand. */
+    private fun swipeUp() { val a = area(); val x = a.centerX(); val y = a.top + a.height() * 3 / 4
+        ins.uiAutomation.executeShellCommand("input swipe $x $y $x ${y - a.height() / 3} 400").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }; Thread.sleep(900) }
+    private fun nodes(text: String) = all(root()).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
     private fun rects(text: String) = nodes(text).map { Rect().also(it::getBoundsInScreen) }
     private fun await(text: String, s: Int = 20): List<Rect> { repeat(s * 4) { rects(text).takeIf { it.isNotEmpty() }?.let { r -> Thread.sleep(700); return rects(text).ifEmpty { r } }; Thread.sleep(250) }; return emptyList() }
 
@@ -95,8 +100,9 @@ class FullWindowDeviceTest {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
         check("studio", "Einheit teilen", *save, "Video", "Teilen")
         // Mit Tastatur rutscht die Leiste nach oben
-        fun fields() = all(ins.uiAutomation.rootInActiveWindow).filter { it.isEditable && it.isVisibleToUser }
-        repeat(8) { if (fields().isEmpty()) { all(ins.uiAutomation.rootInActiveWindow).filter { it.isScrollable }.maxByOrNull { n -> Rect().also(n::getBoundsInScreen).height() }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); Thread.sleep(600) } }
+        fun fields() = all(root()).filter { it.isEditable && it.isVisibleToUser }
+        repeat(8) { if (fields().isEmpty()) swipeUp() }
+        photo("studio_unten"); assertTrue("Textfeld nach dem Scrollen", fields().isNotEmpty())
         val field = fields().first(); val before = rects("Video").first()
         field.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(2500); photo("studio_tastatur")
         Log.i(TAG, "Tastatur: Video $before -> ${rects("Video")}")
@@ -115,14 +121,14 @@ class FullWindowDeviceTest {
 
     @Test fun foodSheets() {
         val ui = NutritionUi(null); show { FoodSheet(ui) { open.value = false } }
-        Thread.sleep(2500); photo("essen"); val a = area(); val r = all(ins.uiAutomation.rootInActiveWindow).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Thread.sleep(2500); photo("essen"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
         Log.i(TAG, "essen: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 
     @Test fun mealSheet() {
         val m = Nutrition.Meal(java.time.LocalTime.of(12, 30), "lunch", "Nudeln mit Tomatensoße", 620.0, 22.0, 98.0, 14.0, id = "1")
         show { MealSheet(m, NutritionUi(null)) { open.value = false } }
-        Thread.sleep(2500); photo("mahlzeit"); val a = area(); val r = all(ins.uiAutomation.rootInActiveWindow).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Thread.sleep(2500); photo("mahlzeit"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
         Log.i(TAG, "mahlzeit: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 
