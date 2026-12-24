@@ -70,8 +70,8 @@ fun rememberRouteUi(vm: AppViewModel, json: JSONObject, id: String?, source: Str
     return remember(all[id]) { RouteUi(all[id].orEmpty(), loading = !all.containsKey(id)) }
 }
 
-/** Die Strecke, fertig gerechnet auf einer gedachten Fläche von 1080 Breite. */
-private class RoutePicture(val h: Float, val xy: List<Pair<Float, Float>>, val cum: DoubleArray, val tones: FloatArray, val lines: List<Contours.Line>) {
+/** Die Strecke, fertig gerechnet auf einer gedachten Fläche von [w] × [h]; ein Handy ist 1080 breit, ein Tablet entsprechend breiter. */
+private class RoutePicture(val w: Float, val h: Float, val xy: List<Pair<Float, Float>>, val cum: DoubleArray, val tones: FloatArray, val lines: List<Contours.Line>) {
     /** Ort nach dem Anteil [f] der Strecke. */
     fun at(f: Double): Pair<Float, Float> {
         val m = f.coerceIn(0.0, 1.0) * cum.last(); var i = cum.asList().binarySearch(m); if (i < 0) i = -i - 1
@@ -81,14 +81,14 @@ private class RoutePicture(val h: Float, val xy: List<Pair<Float, Float>>, val c
     }
 }
 
-private fun picture(pts: List<RouteShape.Point>, e: Effort?, km: Double?, h: Float): RoutePicture {
-    val xy = RouteShape.project(pts, W, h, minOf(110f, h * 0.16f))
+private fun picture(pts: List<RouteShape.Point>, e: Effort?, km: Double?, w: Float, h: Float): RoutePicture {
+    val xy = RouteShape.project(pts, w, h, minOf(110f, h * 0.16f))
     val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
     val total = cum.last().coerceAtLeast(1e-6)
     val tones = FloatArray(pts.size) { i -> val f = (cum[i] + cum[maxOf(0, i - 1)]) / 2 / total; if (e == null) 0.62f else if (km != null) e.byKm(f * km) else e.at(f) }
-    return RoutePicture(h, xy, cum, tones, Contours.of(xy, W, 0f, h))
+    return RoutePicture(w, h, xy, cum, tones, Contours.of(xy, w, 0f, h))
 }
-private const val W = 1080f
+private const val PER_DP = 2.7f
 
 /** Anteil der Strecke an einer Stelle der Zeit (0..1). */
 private fun routeFraction(d: RideStream.Data?, km: Double?, f: Float): Double {
@@ -113,17 +113,17 @@ fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableSt
             val extra = 16.dp.roundToPx(); val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * extra, maxWidth = c.maxWidth + 2 * extra))
             layout(c.maxWidth, p.height) { p.place(-extra, 0) }
         }) {
-            val hDp = 300.dp; val vh = W * (hDp / maxWidth)
-            var pic by remember(route.points, d, vh) { mutableStateOf(if (route.points.size >= 2 && !Motion.enabled) picture(route.points, effort, km, vh) else null) }
+            val hDp = 300.dp; val vw = maxWidth.value * PER_DP; val vh = hDp.value * PER_DP
+            var pic by remember(route.points, d, vw) { mutableStateOf(if (route.points.size >= 2 && !Motion.enabled) picture(route.points, effort, km, vw, vh) else null) }
             // Höhenlinien und Färbung im Hintergrund rechnen, damit die Seite beim Öffnen nicht ruckelt
-            LaunchedEffect(route.points, d, vh) { if (pic == null && route.points.size >= 2) pic = withContext(Dispatchers.Default) { picture(route.points, effort, km, vh) } }
+            LaunchedEffect(route.points, d, vw) { if (pic == null && route.points.size >= 2) pic = withContext(Dispatchers.Default) { picture(route.points, effort, km, vw, vh) } }
             val bg = Bg; val ink = TextPrimary; val accent = Color(ramp[2]); val faint = Color(if (light) ramp[2] else ramp[1])
             val cd = t("Strecke", "Route") + (effort?.let { t(", gefärbt nach ${it.label}", ", coloured by ${it.label.lowercase()}") } ?: "")
             val path = remember(pic) { pic?.let { p -> Path().apply { p.xy.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) } } } }
             Canvas(Modifier.fillMaxWidth().height(hDp).semantics { contentDescription = cd }) {
                 if (!light) drawRect(Brush.radialGradient(listOf(Color(ramp[0]).copy(alpha = 0.40f), Color.Transparent), center = Offset(size.width / 2, size.height * 0.5f), radius = size.width * 0.62f))
                 val p = pic ?: return@Canvas
-                val k = size.width / W
+                val k = size.width / p.w
                 scale(k, k, Offset.Zero) {
                     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND }
                     p.lines.forEach { l ->
@@ -134,6 +134,7 @@ fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableSt
                 }
                 // Oben und unten weich auslaufen
                 drawRect(Brush.verticalGradient(0f to bg, 0.18f to bg.copy(alpha = 0f), 0.80f to bg.copy(alpha = 0f), 1f to bg))
+                if (!bleed) drawRect(Brush.horizontalGradient(0f to bg, 0.12f to bg.copy(alpha = 0f), 0.88f to bg.copy(alpha = 0f), 1f to bg))
                 scale(k, k, Offset.Zero) {
                     path?.let {
                         if (!light) listOf(46f to 0.06f, 32f to 0.09f).forEach { (w, al) -> drawPath(it, accent.copy(alpha = al), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)) }

@@ -275,7 +275,7 @@ private fun WeeksCard(weeks: List<JSONObject>) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             weeks.forEach { w ->
-                Text(w.str("week")?.let { it.substring(8, 10) + "." + it.substring(5, 7) + "." } ?: "", color = TextSecondary, fontSize = TextSize.Label, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                Text(dayMonth(w.str("week"), true), color = TextSecondary, fontSize = TextSize.Label, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
         if (weeks.any { it.optBoolean("is_partial_week") }) {

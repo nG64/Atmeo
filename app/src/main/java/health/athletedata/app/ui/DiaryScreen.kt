@@ -163,6 +163,8 @@ private fun YearBars(months: List<Diary.Month>, today: LocalDate, onPick: (YearM
 @Composable
 private fun MonthSheet(m: Diary.Month, long: Double, today: LocalDate, picked: String?, onPick: (String) -> Unit, row: @Composable (Progress.Session) -> Unit) {
     val ink = TextPrimary; val quiet = Track
+    // Bei großer Schrift braucht die Zahl über dem Punkt mehr Platz
+    val head = 13.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f); val cell = 41.dp + head
     Column {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 26.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
             Text(AllSessions.monthLabel(m.ym, m.ym.year != today.year), color = TextPrimary, fontSize = 25.sp, lineHeight = 28.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -178,14 +180,14 @@ private fun MonthSheet(m: Diary.Month, long: Double, today: LocalDate, picked: S
             Row(Modifier.fillMaxWidth()) {
                 (0 until 7).forEach { c ->
                     val n = w * 7 + c - m.lead + 1
-                    if (n !in 1..m.ym.lengthOfMonth()) { Spacer(Modifier.weight(1f).height(54.dp)); return@forEach }
+                    if (n !in 1..m.ym.lengthOfMonth()) { Spacer(Modifier.weight(1f).height(cell)); return@forEach }
                     val d = m.ym.atDay(n); val day = m.days[n]; val sel = picked == d.toString()
                     val parts = day?.parts.orEmpty().map { (k, f) -> partColor(k) to f }
                     val words = prettyDate(d.toString()) + ": " + (day?.let { x -> x.sessions.joinToString { it.name.ifBlank { sport(it.sport ?: "").name } } + ", " + prettyDuration(x.minutes) } ?: t("kein Training", "no training"))
-                    Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(if (sel) CardBg2 else androidx.compose.ui.graphics.Color.Transparent)
+                    Box(Modifier.weight(1f).height(cell).clip(RoundedCornerShape(10.dp)).background(if (sel) CardBg2 else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (day != null) Modifier.clickable { onPick(d.toString()) } else Modifier).semantics(mergeDescendants = true) { contentDescription = words }) {
                         Text("$n", color = if (d == today) ink else TextSecondary, fontSize = TextSize.Label, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 5.dp, top = 1.dp))
-                        Canvas(Modifier.fillMaxSize().padding(top = 13.dp)) {
+                        Canvas(Modifier.fillMaxSize().padding(top = head)) {
                             if (day == null) { if (!d.isAfter(today)) drawCircle(quiet, 2.dp.toPx(), center); return@Canvas }
                             val r = Diary.size(day.minutes, long) * minOf(size.minDimension / 2 - 1.dp.toPx(), 16.5.dp.toPx())
                             if (parts.size == 1) drawCircle(parts[0].first, r, center)

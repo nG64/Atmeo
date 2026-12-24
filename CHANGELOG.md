@@ -2,6 +2,16 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.48.0 – Strich für Strich
+
+- Einheit mit Strecke: Deine Route liegt oben auf der Seite, gefärbt nach Leistung, Pace oder Puls, darunter das Höhenprofil. Fährst du mit dem Finger darüber, läuft der Punkt auf der Strecke mit
+- Neues Trainingstagebuch: zwölf Monate als Kalender, je größer der Punkt, desto mehr Training. Ein Tipp auf einen Tag zeigt seine Einheiten. Du findest es im Tab „Fortschritt“ neben „Alle Einheiten“
+- „Alle Einheiten“ zeigt zu jeder Einheit ein kleines Bild: die Strecke, die Bahnen beim Schwimmen oder die Sätze beim Krafttraining. Beim ersten Öffnen erscheinen die Bilder nach und nach
+- Tagesring für „Heute“: Schlaf, erledigtes Training und ein Vorschlag für das nächste Zeitfenster in einem 24-Stunden-Ring. Umschalten über das kleine Symbol an den Kugeln oder unter „Heute anpassen“
+- Schlaf: Die letzte Nacht ist ein Bild aus Strichen, je länger, desto tiefer der Schlaf. „Dein Rhythmus“ zeigt, wann du ins Bett gehst und aufstehst. Den genauen Verlauf gibt es mit Garmin
+- Plan als Wochenblatt mit sieben Balken für die Woche, Saison als Punktefeld mit einem Punkt für jeden Tag bis zum Rennen
+- Stabiler: Unvollständige oder unsinnige Werte vom Server bringen Fortschritt, Schlaf, Plan und Saison nicht mehr zum Absturz
+
 ## 3.47.0 – Deine Daten als Poster
 
 - Zwei neue Teilen-Stile, „Poster“ (dunkel) und „Papier“ (hell): Deine Messwerte sind selbst das Bild, dazu eine große Zahl und wenige Werte. Für Einheit, Woche, Jahr, Rennergebnis und Countdown, in Story, Feed und Quadrat

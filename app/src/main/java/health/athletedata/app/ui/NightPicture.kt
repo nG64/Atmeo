@@ -74,7 +74,7 @@ fun NightStrokes(rec: JSONObject?, height: Dp = 178.dp) {
                     val x = (i + 0.5f) * dx; val y0 = top + 5.dp.toPx()
                     if (night == null) { drawLine(quiet, Offset(x, y0), Offset(x, y0 + room * 0.5f), w, StrokeCap.Round); continue }
                     if (night.stages[i] < 0) continue
-                    val c = colors[night.stages[i]].let { if (f != null && kotlin.math.abs((i + 0.5f) / n - f) > 0.5f / n) it.copy(alpha = 0.55f) else it }
+                    val c = colors[night.stages[i]].let { if (f != null && kotlin.math.abs((i + 0.5f) / n - f) > 0.5f / n) it.copy(alpha = 0.7f) else it }
                     val y = y0 + (room - 5.dp.toPx()) * night.depth[i]
                     drawLine(c, Offset(x, y0), Offset(x, y), w, StrokeCap.Round); drawCircle(c, w * 0.95f, Offset(x, y))
                 }

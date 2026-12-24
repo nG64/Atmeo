@@ -616,7 +616,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: androi
     Row(modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.padding(end = 4.dp).size(13.dp))
-        Text(text, color = color, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(text, color = color, fontSize = TextSize.Caption, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -1035,6 +1035,12 @@ private val monthsDe = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", 
 private val monthsEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val weekdays get() = if (health.athletedata.app.I18n.en) weekdaysEn else weekdaysDe
 private val months get() = if (health.athletedata.app.I18n.en) monthsEn else monthsDe
+
+/** „2026-12-05“ → „5.12.“ (mit [zeros] „05.12.“); leer bei allem, was kein Datum ist. */
+fun dayMonth(date: String?, zeros: Boolean = false): String {
+    val d = runCatching { java.time.LocalDate.parse(date.orEmpty().take(10)) }.getOrNull() ?: return ""
+    return if (zeros) "%02d.%02d.".format(d.dayOfMonth, d.monthValue) else "${d.dayOfMonth}.${d.monthValue}."
+}
 
 /** "2026-11-27" → "Fr, 27. Nov" */
 fun prettyDate(iso: String?): String {

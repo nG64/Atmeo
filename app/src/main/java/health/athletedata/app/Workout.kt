@@ -68,7 +68,7 @@ object Workout {
                 "interval" -> {
                     val work = b.optJSONObject("work") ?: JSONObject()
                     val rest = b.optJSONObject("rest")
-                    repeat(b.optInt("repeats", 1)) {
+                    repeat(b.optInt("repeats", 1).coerceIn(0, 200)) {
                         out += Segment(seconds(work, sport), intensity(work))
                         if (rest != null) out += Segment(seconds(rest, sport), intensity(rest))
                     }

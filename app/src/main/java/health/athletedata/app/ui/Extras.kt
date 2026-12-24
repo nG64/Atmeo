@@ -211,7 +211,7 @@ fun PredictionCard(p: health.athletedata.app.AppViewModel.Prediction?, raceName:
                 color = TextSecondary, fontSize = TextSize.Caption)
             Spacer(Modifier.height(6.dp))
             val pts = p.history.takeLast(30)
-            LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
+            LineChart(pts.map { it.second / 60 }, pts.map { d -> dayMonth(d.first) },
                 LoadBlue, { v -> "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}" }, height = 130.dp)
             val first = pts.first().second; val last = pts.last().second
             val diff = (first - last) / 60
@@ -452,7 +452,7 @@ fun TriEstimateCard(e: health.athletedata.app.TriEstimate.Result?, goal: Pair<Do
                 color = TextSecondary, fontSize = TextSize.Caption)
             Spacer(Modifier.height(6.dp))
             val pts = history.takeLast(30)
-            LineChart(pts.map { it.second / 60 }, pts.map { d -> d.first.substring(8).trimStart('0') + "." + d.first.substring(5, 7).trimStart('0') + "." },
+            LineChart(pts.map { it.second / 60 }, pts.map { d -> dayMonth(d.first) },
                 Color(0xFF3FC1E8), { v -> "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}" }, height = 120.dp)
         }
         TextButton(onClick = { showAssumptions = !showAssumptions }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {

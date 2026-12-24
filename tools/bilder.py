@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/img"
 FONT = ROOT / "app/src/main/res/font"
 PHONES = {"1_heute": "heute", "2_plan": "plan", "3_schlaf": "schlaf", "4_fortschritt": "fortschritt", "5_saison": "saison", "6_einheit": "rad",
-          "10_ernaehrung": "ernaehrung", "14_schwimmen": "schwimmen", "17_lauf": "laufen", "18_vergleich": "vergleich", "20_alle_einheiten": "einheiten", "19_anpassen": "anpassen"}
+          "10_ernaehrung": "ernaehrung", "14_schwimmen": "schwimmen", "17_lauf": "laufen", "18_vergleich": "vergleich", "20_alle_einheiten": "einheiten", "19_anpassen": "anpassen",
+          "23_tagebuch": "tagebuch", "24_tagesring": "tagesring"}
 TABLETS = {"21_tablet_heute": "tablet_heute", "22_tablet_einheit": "tablet_rad"}
 BLUE, GREEN, ORANGE = (63, 193, 232), (30, 214, 122), (255, 138, 61)
 TEXT = {
@@ -81,9 +82,9 @@ def hero(lang):
     w, h = 2400, 1200
     im = Image.new("RGBA", (w, h), (9, 11, 14, 255))
     d = shots(lang)
-    put(im, device(d / "22_tablet_einheit.png", 1500, 34, 14), (1010, 130))
+    put(im, device(d / "21_tablet_heute.png", 1500, 34, 14), (1010, 130))
     put(im, device(d / "3_schlaf.png", 440, 44, 11), (1880, 330))
-    put(im, device(d / "1_heute.png", 440, 44, 11), (1360, 330))
+    put(im, device(d / "6_einheit.png", 440, 44, 11), (1360, 330))
     # nach links ausblenden, damit der Text ruhig steht
     fade = Image.new("L", (w, 1), 0)
     for x in range(w): fade.putpixel((x, 0), 255 if x < 960 else max(0, 255 - round((x - 960) * 255 / 260)))

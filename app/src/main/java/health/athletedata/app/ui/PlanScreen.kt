@@ -158,11 +158,10 @@ private fun PastDays(sessions: List<JSONObject>, open: Boolean, onToggle: () -> 
     val skipped = training.count { it.optString("status") == "skipped" }
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Bisher", "So far"), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+            Text(t("Bisher", "So far"), color = TextPrimary, fontSize = TextSize.Body, maxLines = 1, softWrap = false)
             Text(t("$done von ${training.size} erledigt", "$done of ${training.size} done") + (if (skipped > 0) t(" · $skipped ausgelassen", " · $skipped skipped") else ""),
-                color = TextSecondary, fontSize = TextSize.Caption)
-            Spacer(Modifier.width(12.dp))
-            Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
+                color = TextSecondary, fontSize = TextSize.Caption, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+            Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
         Hairline()
     }

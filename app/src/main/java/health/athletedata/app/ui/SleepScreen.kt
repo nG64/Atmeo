@@ -123,7 +123,7 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
                 if (list.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, t("Keine Nächte im Zeitraum", "No nights in this period"), t("Trag deine Uhr nachts und synchronisiere sie – oder wähle oben einen längeren Zeitraum.", "Wear your watch at night and sync it – or pick a longer period above."))
                 else {
                     Box(Modifier.fullSpan()) { LastNight(list.first(), timeline) { list.first().str("date")?.let(onOpen) } }
-                    regularity?.let { r -> Box(Modifier.fullSpan().padding(bottom = 8.dp)) { SleepRhythm(r) } }
+                    regularity?.let { r -> Box(Modifier.fullSpan().padding(top = 14.dp, bottom = 8.dp)) { SleepRhythm(r) } }
                     SleepChart(list.reversed())
                     SleepDebtCard(list.reversed(), sleepNeedMin)
                     Averages(list)
@@ -291,7 +291,7 @@ private fun SleepDebtCard(nights: List<JSONObject>, needMin: Double?) {
         Spacer(Modifier.height(10.dp))
         BalanceChart(
             pts.map { it.num("asleep_min")!! - need },
-            pts.map { if (pts.size <= 14) shortWeekday(it.str("date")) else it.str("date")?.let { d -> "${d.substring(8).trimStart('0')}." } ?: "" },
+            pts.map { if (pts.size <= 14) shortWeekday(it.str("date")) else dayMonth(it.str("date")).substringBefore('.', "").let { d -> if (d.isEmpty()) "" else "$d." } },
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -272,8 +272,10 @@ object RideStream {
     /** Erfundene Beispielfahrt für die Demo und Tests: Einfahren, 3 × 8 min Schwelle, Sprints, Ausfahren, welliges Profil. */
     fun demo(durationSec: Int = 4320, km: Double = 28.41, step: Int = 5, seed: Long = 3): JSONObject {
         val rnd = java.util.Random(seed)
-        var hr = 92.0; var dist = 0.0
-        val lines = (0..durationSec / step).map { i ->
+        var hr = 92.0
+        // Erst alle Punkte, dann das Tempo so strecken, dass die Strecke genau stimmt
+        class P(val t: Int, val w: Double, val hr: Double, val cad: Int, val v: Double, val alt: Double)
+        val raw = (0..durationSec / step).map { i ->
             val t = i * step; val m = t / 60.0
             val target = when {
                 m < 12 -> 120 + m * 4
@@ -286,12 +288,16 @@ object RideStream {
             val w = if (coast) 0.0 else (target + rnd.nextGaussian() * target * 0.14).coerceAtLeast(0.0)
             val alt = 120 + 18 * kotlin.math.sin(m / 9) + 9 * kotlin.math.sin(m / 3.1 + 1)
             val v = (km / (durationSec / 3600.0)) * (0.82 + 0.25 * (w / 200).coerceAtMost(1.6) * 0.6) + rnd.nextGaussian() * 0.8 - 3 * kotlin.math.cos(m / 9)
-            dist += v.coerceAtLeast(0.0) / 3600 * step
             val hrTarget = 95 + w.coerceAtMost(320.0) * 0.27
             hr += (hrTarget - hr) * 0.12
             val cad = if (coast) 0 else (86 + rnd.nextGaussian() * 4 + (if (target > 400) 14 else 0)).toInt()
-            "t=$t ${w.toInt()}W hr${hr.toInt()} cad$cad ${"%.1f".format(java.util.Locale.ROOT, v.coerceAtLeast(0.0))}km/h " +
-                "${"%.2f".format(java.util.Locale.ROOT, dist)}km alt${"%.1f".format(java.util.Locale.ROOT, alt)}m"
+            P(t, w, hr, cad, v.coerceAtLeast(0.0), alt)
+        }
+        val k = km / raw.sumOf { it.v / 3600 * step }.coerceAtLeast(1e-6); var dist = 0.0
+        val lines = raw.map { p ->
+            dist += p.v * k / 3600 * step
+            "t=${p.t} ${p.w.toInt()}W hr${p.hr.toInt()} cad${p.cad} ${"%.1f".format(java.util.Locale.ROOT, p.v * k)}km/h " +
+                "${"%.2f".format(java.util.Locale.ROOT, dist)}km alt${"%.1f".format(java.util.Locale.ROOT, p.alt)}m"
         }
         return JSONObject().put("status", "ok").put("stream", JSONObject().put("samples", org.json.JSONArray(lines)))
     }
