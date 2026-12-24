@@ -61,7 +61,7 @@ object Milestones {
             if (ChronoUnit.DAYS.between(d, today) !in 0..6) return@mapNotNull null
             val km = Units.km(best.optString("distance_display")) ?: return@mapNotNull null
             val dist = if (k == "swim") Units.meters(km) else "${fmt(km)} km"
-            Milestone("longest:$k:$d", "🏅", t("Längste $label seit $weeks Wochen: $dist", "Longest $label in $weeks weeks: $dist"),
+            Milestone("longest:$k:$d", "🏅", t("${if (k == "run") "Längster" else "Längste"} $label seit $weeks Wochen: $dist", "Longest $label in $weeks weeks: $dist"),
                 t("Am ${d.dayOfMonth}.${d.monthValue}. – stark!", "On ${d.dayOfMonth}/${d.monthValue} – strong!"))
         }
     }

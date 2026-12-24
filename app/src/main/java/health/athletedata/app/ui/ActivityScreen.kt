@@ -105,12 +105,16 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var trimM by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(500) }
     var map by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.MapTiles.enabled(prefs)) }
+    // Beim ersten Mal fragen: Das Straßennetz gehört zum Bild, wird aber nie ungefragt geladen
+    var ask by remember { androidx.compose.runtime.mutableStateOf(!health.athletedata.app.MapTiles.decided(prefs)) }
+    fun choose(on: Boolean) { map = on; ask = false; health.athletedata.app.MapTiles.setEnabled(prefs, on) }
     val mapFailed by health.athletedata.app.MapTiles.failed.collectAsState()
     val content = remember(json, route, show, trimM, badges, trace, ftp, map) {
         activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null)
     }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map), onDismiss = onDismiss) {
-        RouteOptions(route, show, trimM, map, map && mapFailed, { show = it }, { trimM = it }) { map = it; health.athletedata.app.MapTiles.setEnabled(prefs, it) }
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map), onDismiss = onDismiss,
+        notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) }) {
+        RouteOptions(route, show, trimM, map, map && mapFailed, { show = it }, { trimM = it }, ::choose)
     }
 }
 
@@ -126,11 +130,29 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
         stats = card.stats, badges = badges,
-        cards = posterCards { c, sel, paper, h -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles) } +
+        cards = listOf(false, true).map { paper ->
+            StudioCard(if (paper) t("Komplett hell", "Complete light") else t("Komplett", "Complete"), t("Strecke, Verlauf, Zonen und Intervalle in einem Bild", "Route, effort, zones and intervals in one picture"),
+                if (paper) "full_light" else "full") { c, sel, f -> health.athletedata.app.SharePoster.full(c, with(sel), paper, f.h, tiles) }
+        } + posterCards { c, sel, paper, h -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles) } +
             reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
         overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
     )
+}
+
+/** Einmalige Frage im Teilen-Studio: Straßennetz hinter der Strecke laden? */
+@Composable
+internal fun MapQuestion(onChoose: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
+        Text(t("Straßennetz hinter der Strecke?", "Street map behind the route?"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+        Text(t("Es kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend. Start und Ziel bleiben gekürzt. Ändern kannst du das jederzeit weiter unten.",
+            "It comes from OpenStreetMap; its server sees your IP address and the rough area. Start and finish stay trimmed. You can change this any time further down."),
+            color = TextSecondary, fontSize = TextSize.Caption)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            androidx.compose.material3.TextButton(onClick = { onChoose(false) }) { Text(t("Ohne Karte", "No map"), color = TextSecondary) }
+            androidx.compose.material3.TextButton(onClick = { onChoose(true) }) { Text(t("Einschalten", "Turn on"), color = RecGreen, fontWeight = FontWeight.Bold) }
+        }
+    }
 }
 
 @Composable
@@ -152,8 +174,8 @@ internal fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?,
                     }
                 }
                 ShareSwitch(t("Karte im Hintergrund", "Map in the background"),
-                    t("Für Poster, Papier, Hell und Dunkel. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
-                        "For Poster, Paper, Light and Dark. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
+                    t("Für Komplett, Poster, Papier, Hell und Dunkel. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
+                        "For Complete, Poster, Paper, Light and Dark. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
                 if (map && trimM == 0) Text(t("Ohne Kürzen zeigt die Karte genau, wo du gestartet bist.", "Without trimming, the map shows exactly where you started."),
                     color = RecYellow, fontSize = TextSize.Footnote)
                 if (mapFailed) Text(t("Die Karte ist gerade nicht erreichbar. Die Strecke erscheint ohne Karte.", "The map can't be reached right now. The route is shown without it."),

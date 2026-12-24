@@ -137,6 +137,8 @@ object MapTiles {
 
     // ---------- Schalter ----------
 
+    /** Hat jemand den Schalter schon einmal bedient oder die Frage beantwortet? */
+    fun decided(p: android.content.SharedPreferences) = p.contains("share_map")
     fun enabled(p: android.content.SharedPreferences) = p.getBoolean("share_map", false)
     fun setEnabled(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_map", on).apply() }
 }

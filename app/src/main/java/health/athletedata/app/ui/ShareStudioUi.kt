@@ -138,6 +138,7 @@ fun ShareStudioDialog(
     initialStyle: OverlayStyle? = null,
     extraKey: Any? = null,
     onDismiss: () -> Unit,
+    notice: @Composable () -> Unit = {},
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -148,7 +149,7 @@ fun ShareStudioDialog(
             (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
                 ?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        ShareStudio(content, initialStyle, extraKey, onDismiss, extra)
+        ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra)
     }
 }
 
@@ -159,6 +160,8 @@ fun ShareStudio(
     initialStyle: OverlayStyle? = null,
     extraKey: Any? = null,
     onDismiss: () -> Unit = {},
+    /** Direkt unter der Vorschau, z. B. eine einmalige Frage. */
+    notice: @Composable () -> Unit = {},
     extra: @Composable ColumnScope.() -> Unit = {},
     /** Nur für Vorschaubilder: Foto vorgeben. */
     previewPhoto: Bitmap? = null,
@@ -300,6 +303,7 @@ fun ShareStudio(
                     slot.sub.isNotBlank() && content.cards.isNotEmpty() -> slot.sub + t(" · zum Durchwischen der Stile links oder rechts wischen.", " · swipe left or right to switch styles.")
                     else -> t("Zum Durchwischen der Stile links oder rechts wischen.", "Swipe left or right to switch styles.")
                 }, color = TextSecondary, fontSize = TextSize.Caption)
+                if (!style.transparent) notice()
 
                 StudioCaps(t("Format", "Format"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

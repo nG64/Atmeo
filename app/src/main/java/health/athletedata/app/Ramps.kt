@@ -32,6 +32,18 @@ object Ramps {
     /** Grundfarbe der Sportart; null bei unbekannten Sportarten. */
     fun base(sport: String, light: Boolean): Int? = (if (light) paperBase else darkBase)[sport]?.toInt()
 
+    /** Zonenfarben Z1–Z7 in gedeckten Tönen, von kühl nach heiß und zur Farbwelt der Sportart hin verschoben. */
+    fun zones(sport: String, light: Boolean): IntArray = (when {
+        sport == "ride" && light -> longArrayOf(0xFF8A9A94, 0xFF3E8296, 0xFF1F7A58, 0xFF6E9A2E, 0xFFBE9416, 0xFFC4661F, 0xFFB0403A)
+        sport == "ride" -> longArrayOf(0xFF5E7C76, 0xFF3F97AC, 0xFF4DB885, 0xFFA6CF6B, 0xFFE6C75C, 0xFFE9955A, 0xFFDC625A)
+        sport == "run" && light -> longArrayOf(0xFF9C908C, 0xFF6B7FA8, 0xFFA08A2E, 0xFFD0901C, 0xFFC4561F, 0xFFA8302C, 0xFF7E2F5E)
+        sport == "run" -> longArrayOf(0xFF85787C, 0xFF7990BA, 0xFFBDA96C, 0xFFF0B85C, 0xFFF0864C, 0xFFDF534A, 0xFFB44C88)
+        sport == "swim" && light -> longArrayOf(0xFF8A98A4, 0xFF1F6F9C, 0xFF16858A, 0xFF4F9A5E, 0xFFBE9A1C, 0xFFC4661F, 0xFFB0403A)
+        sport == "swim" -> longArrayOf(0xFF64788C, 0xFF3F8BCB, 0xFF41B5BC, 0xFF8FD6A4, 0xFFE4D06C, 0xFFE9995C, 0xFFDC625A)
+        light -> longArrayOf(0xFF8E949E, 0xFF2F6FB0, 0xFF2E8C5C, 0xFFC09A1E, 0xFFC4661F, 0xFFB5383E, 0xFF7C45A8)
+        else -> longArrayOf(0xFF7C8592, 0xFF4A8BD0, 0xFF4DB885, 0xFFE4C25A, 0xFFE78E4C, 0xFFDB5558, 0xFFA66CD2)
+    }).map { it.toInt() }.toIntArray()
+
     fun tone(ramp: IntArray, f: Float): Int {
         val x = f.coerceIn(0f, 1f) * (ramp.size - 1); val i = x.toInt().coerceAtMost(ramp.size - 2)
         return mix(ramp[i], ramp[i + 1], x - i)
@@ -46,7 +58,9 @@ object Ramps {
 }
 
 /** Verlauf der Anstrengung: Leistung, sonst Tempo, sonst Puls; [at] und [byKm] liefern 0 (locker) bis 1 (hart). */
-class Effort(val label: String, val lo: String, val hi: String, val at: (Double) -> Float, val byKm: (Double) -> Float) {
+class Effort(val label: String, val lo: String, val hi: String, val at: (Double) -> Float, val byKm: (Double) -> Float,
+    /** Messwerte zu 0 und 1; [pulse] = der Verlauf ist der Puls selbst. */
+    val from: Double = 0.0, val to: Double = 1.0, val pulse: Boolean = false) {
     companion object {
         fun of(sport: String, d: RideStream.Data?): Effort? {
             if (d == null) return null
@@ -69,9 +83,9 @@ class Effort(val label: String, val lo: String, val hi: String, val at: (Double)
             }
             fun f0(x: Double) = Math.round(x).toString()
             return when {
-                watts -> Effort(t("Leistung", "Power"), f0(lo) + " W", f0(hi) + " W", ::at, byKm)
-                pace -> Effort("Pace", RideStream.pace(lo), RideStream.pace(hi) + " /km", ::at, byKm)
-                else -> Effort(t("Puls", "Heart rate"), f0(lo), f0(hi) + " bpm", ::at, byKm)
+                watts -> Effort(t("Leistung", "Power"), f0(lo) + " W", f0(hi) + " W", ::at, byKm, lo, hi)
+                pace -> Effort("Pace", RideStream.pace(lo), RideStream.pace(hi) + " /km", ::at, byKm, lo, hi)
+                else -> Effort(t("Puls", "Heart rate"), f0(lo), f0(hi) + " bpm", ::at, byKm, lo, hi, true)
             }
         }
     }
