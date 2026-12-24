@@ -2,6 +2,35 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.50.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Deine Einheit als Video",
+   "changes": [
+    "Teilen als Video: Im Teilen-Studio gibt es bei „Komplett“, „Poster“, „Papier“ und „3D“ den Knopf „Video“. Dein Bild zeichnet sich in acht Sekunden selbst, als Story, Feed oder Quadrat. Das Video entsteht auf deinem Handy und wird nirgends hochgeladen",
+    "Neuer Teilen-Stil „3D“: deine Strecke im Raum, gefärbt nach Steigung. Erscheint bei Einheiten mit GPS und Höhenunterschied",
+    "Neuer Teilen-Stil „Koppeltag“: Liegen zwei oder drei Sportarten direkt hintereinander, kommen sie auf eine gemeinsame Karte, mit den Pausen dazwischen",
+    "Früher und heute: Der Vergleich zweier Radfahrten oder Läufe lässt sich jetzt teilen, beide Verläufe übereinander. Auch bei „Gleiche Runde vor einem Jahr“ gibt es dafür einen Knopf",
+    "Alle Strecken in einem Bild: deine Radfahrten und Läufe mit GPS aus drei Monaten, dem Jahr oder zwölf Monaten übereinander. Du findest es über das Strecken-Symbol in „Alle Einheiten“ und bei „Strecken“. Beim ersten Mal lädt atmeo jede Strecke einzeln, das dauert etwas. Start und Ziel sind immer gekürzt",
+    "Tagesring: Unter dem Ring stehen die letzten Tage. Ein Tipp zeigt den Tag mit Schlaf, Training, HRV und Ruhepuls",
+    "Neues Widget „Tagesring“ für den Startbildschirm. Der Zeiger rückt etwa alle 30 Minuten weiter",
+    "Wochenrückblick: Neue Teilen-Karte „Ringe“ mit sieben Tagesringen, dunkel und hell",
+    "Behoben: Bei Garmin-Einheiten, die älter als 30 Tage sind, fehlten „Gleiche Runde vor einem Jahr“ und die Einträge unter „Strecken“"
+   ],
+   "title_en": "Your session as a video",
+   "changes_en": [
+    "Share as a video: in the share studio, “Complete”, “Poster”, “Paper” and “3D” now have a “Video” button. Your picture draws itself in eight seconds, as a story, feed post or square. The video is made on your phone and isn't uploaded anywhere",
+    "New share style “3D”: your route in space, coloured by gradient. Shown for sessions with GPS and a difference in height",
+    "New share style “Brick day”: two or three sports done back to back go on one shared card, including the breaks between them",
+    "Then and now: you can now share the comparison of two rides or runs, with both curves on top of each other. “Same route a year ago” has a button for it too",
+    "All routes in one picture: your GPS rides and runs from three months, the year or twelve months on top of each other. Find it via the route icon in “All sessions” and under “Routes”. The first time, atmeo loads every route one by one, which takes a while. Start and end are always cut off",
+    "Day ring: the last few days are shown below the ring. Tap one to see that day with sleep, training, HRV and resting heart rate",
+    "New “Day ring” widget for your home screen. Its hand moves on about every 30 minutes",
+    "Weekly recap: new share card “Rings” with seven day rings, dark and light",
+    "Fixed: for Garmin sessions older than 30 days, “Same route a year ago” and the entries under “Routes” were missing"
+   ]
+  },
+  {
    "version": "3.49.0",
    "name": "atmeo",
    "commit": null,
