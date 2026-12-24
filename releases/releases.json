@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.49.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Lebendiger Tagesring",
+   "changes": [
+    "Tagesring: An jedem Bogen steht jetzt ein kleines Schild mit Zeichen, Name und Uhrzeit, zum Beispiel Schlaf, Radfahren oder Vorschlag. Gefüllt heißt erledigt, gestrichelt heißt Vorschlag",
+    "Tagesring: Tippst du auf einen Bogen oder sein Schild, zeigt die Mitte, was dahinter steckt: Dauer, Uhrzeiten und Name der Einheit. Der Rest tritt so lange zurück",
+    "Tagesring: Der Ring baut sich beim Öffnen auf, vom Einschlafen durch den Tag bis zum Vorschlag, und die Bereitschaft zählt mit hoch. Sind Animationen auf dem Handy ausgeschaltet, steht er sofort da",
+    "Tagesring: Ein Zeiger markiert „jetzt“, und unter dem Ring bleibt kein leerer Platz mehr",
+    "Tagesring: Hat Garmin den Schlafverlauf der letzten Nacht noch nicht geliefert, sind die Schlafstriche alle gleich lang. Vorher wurden sie dann winzig"
+   ],
+   "title_en": "A livelier day ring",
+   "changes_en": [
+    "Day ring: every arc now has a small label with an icon, a name and a time, for example sleep, cycling or suggested. Filled means done, dashed means suggested",
+    "Day ring: tap an arc or its label and the centre shows what is behind it: duration, times and the session name. The rest fades back meanwhile",
+    "Day ring: the ring builds up when you open it, from falling asleep through the day to the suggestion, and your readiness counts up with it. If animations are turned off on your phone, it is there at once",
+    "Day ring: a hand marks “now”, and there is no empty space left below the ring",
+    "Day ring: if Garmin hasn't delivered last night's sleep timeline yet, all sleep strokes have the same length. Before, they shrank to almost nothing"
+   ]
+  },
+  {
    "version": "3.48.2",
    "name": "atmeo",
    "commit": null,
