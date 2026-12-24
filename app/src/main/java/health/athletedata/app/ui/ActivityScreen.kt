@@ -141,7 +141,7 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
         cards = filmCards(t("Komplett", "Complete"), t("Strecke, Verlauf, Zonen und Intervalle in einem Bild", "Route, effort, zones and intervals in one picture"), "full", trace) { c, sel, paper, h, play ->
             health.athletedata.app.SharePoster.full(c, with(sel), paper, h, tiles, play) } +
             filmCards("Poster", t("Deine Daten als Bild", "Your data as artwork"), "poster", trace, light = t("Papier", "Paper")) { c, sel, paper, h, play -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles, play) } +
-            (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace) { c, sel, paper, h, play ->
+            (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false) { c, sel, paper, h, play ->
                 health.athletedata.app.PosterCards.relief(c, with(sel), paper, h, play) } else emptyList()) +
             brickCards(brick, show, trimM) +
             reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
@@ -155,7 +155,7 @@ private fun brickCards(b: BrickUi?, show: Boolean, trimM: Int): List<StudioCard>
     if (b == null || b.chain.size < 2) return emptyList()
     val day = health.athletedata.app.Bricks.build(b.chain, b.chain.indices.map { sharedActivity(b.chain[it].json, b.routes[it], show, trimM, b.traces[it]) })
     val name = t("Koppeltag", "Brick day")
-    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Beide Einheiten des Tages auf einer Karte", "Both sessions of the day on one card"), if (paper) "brick_light" else "brick") { c, _, f ->
+    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Beide Einheiten des Tages auf einer Karte", "Both sessions of the day on one card"), if (paper) "brick_light" else "brick", map = false, fixed = true) { c, _, f ->
         health.athletedata.app.PosterCards.brick(c, day, paper, f.h) } }
 }
 

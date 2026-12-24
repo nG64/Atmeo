@@ -78,6 +78,8 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
     var share by remember { mutableStateOf<RouteSet?>(null) }
     var set by remember { mutableStateOf<RouteSet?>(null) }
     var img by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Erst teilen, wenn alles da ist: Sonst stünde „Mein Jahr“ mit zu wenig Kilometern im Bild
+    val ready = set != null && !state.busy
     // Neue Strecken kommen im Sekundentakt dazu: höchstens gut drei Bilder je Sekunde zeichnen
     val input by rememberUpdatedState(Triple(state, want, hidden))
     val paper = ThemeState.light
@@ -94,7 +96,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Alle Strecken", "All routes"), Modifier.weight(1f), info = Info.ROUTE_PICTURE)
-            if (set != null) IconButton(onClick = { share = set }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
+            if (ready) IconButton(onClick = { share = set }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
         }
         ChipRow(listOf(0 to t("3 Monate", "3 months"), 1 to "${RouteBook.year(today)}", 2 to t("12 Monate", "12 months")), RouteBook.Span.entries.indexOf(span), { onSpan(RouteBook.Span.entries[it]) })
         Scroll {
@@ -104,7 +106,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                 else t("Sobald du draußen mit GPS fährst oder läufst, entsteht hier dein Bild.", "Once you ride or run outside with GPS, your picture appears here."))
             else {
                 Box(Modifier.fillMaxWidth().aspectRatio(ShareFormat.FEED.ratio).clip(RoundedCornerShape(Corner.Card)).background(CardBg)
-                    .then(if (set != null) Modifier.clickable(onClickLabel = t("Teilen", "Share")) { share = set } else Modifier), contentAlignment = Alignment.Center) {
+                    .then(if (ready) Modifier.clickable(onClickLabel = t("Teilen", "Share")) { share = set } else Modifier), contentAlignment = Alignment.Center) {
                     img?.let { Image(it, t("Alle Strecken übereinander", "All routes on top of each other"), Modifier.fillMaxSize()) }
                         ?: Text(t("Strecken werden gesucht …", "Looking for routes …"), color = TextSecondary, fontSize = TextSize.Body)
                 }
@@ -113,7 +115,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                     { sport = listOf(null, "ride", "run")[it] }, inset = 0.dp)
                 Text(t("Ohne Straßen und Ortsnamen. Anfang und Ende jeder Strecke fehlen, damit niemand sieht, wo du wohnst.",
                     "No streets or place names. The start and end of every route are cut so nobody can see where you live."), color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp))
-                if (set != null) AppButton(onClick = { share = set }, modifier = Modifier.fillMaxWidth(),
+                if (ready) AppButton(onClick = { share = set }, modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Bild teilen", "Share picture"), fontWeight = FontWeight.Bold)
                 }

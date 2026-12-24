@@ -394,6 +394,8 @@ class Demo(
             .put("durationDisplay", if (sec >= 3600) "${sec / 3600}h${"%02d".format(sec / 60 % 60)}m${"%02d".format(sec % 60)}s" else "${sec / 60}m${"%02d".format(sec % 60)}s")
         a.put("startTimeSec", startOf(date, s)); a.remove("avgPaceDisplay")
         if (sport == "ride" || sport == "run") {
+            // Startpunkt der erfundenen Runde: Ohne ihn gilt eine Einheit als drinnen und zeigt keine Strecke
+            if (listOf("Schwelle", "Sweet", "VO2", "Rolle", "Indoor").none { it in s.optString("name") }) a.put("startLat", 50.0).put("startLng", 8.0) else { a.remove("startLat"); a.remove("startLng") }
             km?.let { a.put("distanceMeters", Math.round(it * 1000)).put("distanceDisplay", "%.2fkm".format(java.util.Locale.ROOT, it)) }
             val d = RideStream.parse(trace(id)) ?: return base
             d.hr.filterNotNull().let { a.put("avgHr", Math.round(it.average())).put("maxHr", Math.round(it.max())) }

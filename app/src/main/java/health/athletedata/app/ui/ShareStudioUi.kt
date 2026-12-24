@@ -89,6 +89,7 @@ data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, v
 
 /** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Hell“). Mit [key] merkt sich das Studio die Wahl fürs nächste Mal. */
 class StudioCard(val title: String, val sub: String = "", val key: String? = null, /** Karte als Film; null = nur als Bild. */ val film: ((Context, ShareSel, ShareFormat) -> ShareFilm)? = null,
+    /** false: Diese Karte zeigt nie ein Straßennetz. */ val map: Boolean = true, /** true: Werte, Titel und Auszeichnung gelten hier nicht, die Karte bringt alles selbst mit. */ val fixed: Boolean = false,
     val render: (Context, ShareSel, ShareFormat) -> Bitmap)
 
 /** Poster dunkel und auf hellem Papier; [draw] bekommt „Papier?“ und die Bildhöhe. */
@@ -98,9 +99,9 @@ fun posterCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> 
 )
 
 /** Ein Motiv dunkel und auf Papier, das sich auch als Film abspielen lässt; [trace] gibt den Takt vor. */
-fun filmCards(title: String, sub: String, key: String, trace: health.athletedata.app.RideStream.Data?, light: String = "$title ${t("hell", "light")}",
+fun filmCards(title: String, sub: String, key: String, trace: health.athletedata.app.RideStream.Data?, light: String = "$title ${t("hell", "light")}", map: Boolean = true,
     draw: (Context, ShareSel, Boolean, Int, health.athletedata.app.Play?) -> Bitmap): List<StudioCard> = listOf(false, true).map { paper ->
-    StudioCard(if (paper) light else title, sub, if (paper) "${key}_light" else key,
+    StudioCard(if (paper) light else title, sub, if (paper) "${key}_light" else key, map = map,
         film = { c, sel, f -> ShareFilm(health.athletedata.app.Play(trace)) { p -> draw(c, sel, paper, f.h, p) } }) { c, sel, f -> draw(c, sel, paper, f.h, null) }
 }
 
@@ -333,7 +334,7 @@ fun ShareStudio(
                     slot.sub.isNotBlank() && content.cards.isNotEmpty() -> slot.sub + t(" · zum Durchwischen der Stile links oder rechts wischen.", " · swipe left or right to switch styles.")
                     else -> t("Zum Durchwischen der Stile links oder rechts wischen.", "Swipe left or right to switch styles.")
                 }, color = TextSecondary, fontSize = TextSize.Caption)
-                if (!style.transparent) notice()
+                if (!style.transparent && slot.card?.map != false) notice()
 
                 StudioCaps(t("Format", "Format"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,7 +356,8 @@ fun ShareStudio(
                     androidx.compose.material3.Switch(dark, { dark = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RecGreen))
                 }
 
-                if (content.stats.size > 1) {
+                val fixed = slot.card?.fixed == true
+                if (content.stats.size > 1 && !fixed) {
                     StudioCaps(t("Werte", "Values"))
                     Text(t("Antippen zum Auswählen – die Reihenfolge zählt. Overlays zeigen die ersten 3.", "Tap to choose – order matters. Overlays show the first 3."),
                         color = TextSecondary, fontSize = TextSize.Label)
@@ -369,12 +371,12 @@ fun ShareStudio(
                         }
                     }
                 }
-                if (content.title != null) {
+                if (content.title != null && !fixed) {
                     StudioCaps(t("Titel", "Title"))
                     OutlinedTextField(title, { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
                 }
-                if (content.badges.isNotEmpty()) {
+                if (content.badges.isNotEmpty() && !fixed) {
                     StudioCaps(t("Auszeichnung", "Badge"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         content.badges.forEach { b -> StudioChip("★ $b", b in badgeOn) { if (b in badgeOn) badgeOn.remove(b) else badgeOn.add(b) } }

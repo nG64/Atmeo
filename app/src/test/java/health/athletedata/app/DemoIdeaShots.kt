@@ -1,0 +1,92 @@
+package health.athletedata.app
+
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+
+/** Die echte App im Demo-Modus: Ring zurückblättern, alle Strecken, Woche aus Ringen, 3D und Koppeltag (Bilder in build/demo/). */
+@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h866dp-xhdpi")
+class DemoIdeaShots {
+    @get:Rule(order = -1) val freshCompose = FreshCompose()
+    @get:Rule val compose = createEmptyComposeRule()
+
+    /** Die ViewModel-Fabrik merkt sich die Application des ersten Tests im Prozess; davor und danach vergessen lassen. */
+    @org.junit.After fun forget() {
+        val f = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java
+        f.declaredFields.filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == f }.forEach { it.isAccessible = true; it.set(null, null) }
+    }
+    @org.junit.Before fun work() {
+        forget()
+        val ctx = RuntimeEnvironment.getApplication()
+        runCatching { androidx.work.WorkManager.initialize(ctx, androidx.work.Configuration.Builder().setExecutor { it.run() }.build()) }
+    }
+
+    private fun settle(n: Int = 12) = repeat(n) { ShadowLooper.idleMainLooper(); Thread.sleep(80); compose.waitForIdle() }
+    private fun shot(n: String) = captureScreenRoboImage("build/demo/ideen_$n.png")
+    private fun count(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().size
+    /** Wartet, bis etwas da ist: Karten und Antworten entstehen im Hintergrund. */
+    private fun await(what: String, m: androidx.compose.ui.test.SemanticsMatcher) { var i = 0; while (count(m) == 0 && i++ < 60) settle(2); assertTrue("fehlt: $what", count(m) > 0) }
+    private fun tap(m: androidx.compose.ui.test.SemanticsMatcher, scroll: Boolean = false) { await("$m", m); compose.onAllNodes(m).onFirst().apply { if (scroll) performScrollTo() }.performClick(); settle(6) }
+    /** Ohne Fingertipp: Im Studio holt hier das Textfeld den Fokus und verschiebt die Seite. */
+    private fun press(m: androidx.compose.ui.test.SemanticsMatcher) { await("$m", m); compose.onAllNodes(m).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(20) }
+    private fun desc(s: String) = hasContentDescription(s, substring = true)
+
+    private fun app(block: () -> Unit) {
+        val p = appPrefs(RuntimeEnvironment.getApplication())
+        p.edit().clear().putString("lang", "de").putInt("tour_v", 99).putBoolean("today_ring", true).putBoolean("onboarded", true).putBoolean(Demo.PREF, true).commit()
+        try { ActivityScenario.launch(MainActivity::class.java).use { settle(); block() } } finally { Demo.end(p); TodayLayout.setRing(p, false) }
+    }
+
+    @Test fun ringGoesBackAndRoutesAppear() = app {
+        shot("1_ring_heute")
+        val days = (1L..6L).map { java.time.LocalDate.now().minusDays(it) }
+        val name = days[0].format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", java.util.Locale.GERMANY))
+        tap(desc(name), scroll = true); await("Gestern", hasText("Gestern")); settle(); shot("2_ring_gestern"); assertTrue("Training von gestern geladen", count(hasText("…")) == 0)
+        // Alle Einheiten → alle Strecken
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tap(desc("Alle Strecken in einem Bild"))
+        await("Bild aller Strecken", desc("Alle Strecken übereinander")); settle(4); shot("3_alle_strecken")
+        assertTrue("Teilen erst, wenn alle Strecken da sind", count(hasText("Bild teilen")) == 0)
+        var i = 0; while (count(hasText("Bild teilen")) == 0 && i++ < 400) settle(1)
+        tap(hasText("Bild teilen"), scroll = true); await("Studio", hasText("Alle Strecken teilen")); settle(20); shot("4_strecken_teilen")
+    }
+
+    @Test fun weekHasRings() = app {
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Wochenrückblick"), scroll = true); await("Story", desc("Teilen")); tap(desc("Teilen"))
+        await("Karte Ringe", hasText("Ringe") and hasClickAction()); press(hasText("Ringe") and hasClickAction()); shot("5_woche_ringe")
+    }
+
+    @Test fun rideHasFilmAndRelief() = app {
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tap(hasText("Lange Ausfahrt")); await("Einheit", desc("Teilen")); tap(desc("Teilen"))
+        await("3D", hasText("3D") and hasClickAction()); await("Koppeltag", hasText("Koppeltag") and hasClickAction()); await("Video", hasText("Video"))
+        press(hasText("3D") and hasClickAction()); await("3D gewählt", hasText("Deine Strecke im Raum", substring = true)); assertTrue("3D ohne Frage nach dem Straßennetz", count(hasText("Straßennetz hinter", substring = true)) == 0); shot("6_3d")
+        press(hasText("Koppeltag") and hasClickAction()); await("Koppeltag gewählt", hasText("Beide Einheiten", substring = true)); assertTrue(count(hasText("WERTE")) == 0); shot("7_koppeltag")
+        // Den Video-Baustein gibt es hier nicht: Die App muss das sauber melden statt abzustürzen
+        press(hasText("Komplett") and hasClickAction()); await("Straßennetz-Frage", hasText("Straßennetz hinter", substring = true)); assertTrue(count(hasText("WERTE")) > 0); press(hasText("Video") and hasClickAction()); await("Hinweis", hasText("nicht erstellen", substring = true))
+        press(hasText("Schließen")); assertTrue(count(hasText("nicht erstellen", substring = true)) == 0)
+    }
+
+    @Test fun compareCanBeShared() = app {
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tap(hasText("Lange Ausfahrt")); tap(hasText("vergleichen", substring = true, ignoreCase = true), scroll = true); settle(10); shot("9_auswahl")
+        tap(hasText("Lange Ausfahrt") and hasClickAction()); await("Teilen", desc("Vergleich teilen")); settle(10); shot("10_vergleich")
+        tap(desc("Vergleich teilen")); await("Studio", hasText("Vergleich teilen")); settle(20); shot("11_vergleich_teilen")
+    }
+}
