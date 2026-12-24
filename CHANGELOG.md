@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.50.1 – Video-Knopf und vollständige Listen
+
+- Teilen-Studio: Auf manchen Handys war die untere Leiste mit „Speichern“, „Video“ und „Teilen“ abgeschnitten. Jetzt ist sie immer ganz zu sehen
+- Mahlzeit eintragen und ändern: Auch diese Fenster nutzen jetzt den ganzen Bildschirm, ohne dass unten etwas fehlt
+- Alle Strecken: Es fehlten viele Fahrten und Läufe, weil athletedata lange Listen kürzt. atmeo lädt den Rest jetzt nach, auch bei „Alle Einheiten“, Lieblingsstrecken, Schlaf über 30 Nächte und Plan
+- Alle Strecken: Unter dem Bild steht, warum eine Einheit fehlt. Gibt es Aufzeichnungen erst seit dem Herbst, heißt das Bild zum Beispiel „Unterwegs seit September“ statt „Mein Jahr“
+
 ## 3.50.0 – Deine Einheit als Video
 
 - Teilen als Video: Im Teilen-Studio gibt es bei „Komplett“, „Poster“, „Papier“ und „3D“ den Knopf „Video“. Dein Bild zeichnet sich in acht Sekunden selbst, als Story, Feed oder Quadrat. Das Video entsteht auf deinem Handy und wird nirgends hochgeladen

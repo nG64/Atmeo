@@ -103,6 +103,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
             if (state.error != null && state.items.isEmpty()) ErrorState(state.error, onRetry)
             else if (!state.busy && set == null && state.span != null) EmptyCard(Icons.Filled.Route, t("Noch keine Strecken", "No routes yet"),
                 if (state.failed > 0) t("Die Strecken ließen sich gerade nicht laden.", "The routes couldn't be loaded right now.")
+                else if (state.missing > 0) t("athletedata hat zu deinen Einheiten noch keine GPS-Aufzeichnung. Neue Einheiten erscheinen hier von selbst.", "athletedata has no GPS recording for your sessions yet. New sessions will appear here by themselves.")
                 else t("Sobald du draußen mit GPS fährst oder läufst, entsteht hier dein Bild.", "Once you ride or run outside with GPS, your picture appears here."))
             else {
                 Box(Modifier.fillMaxWidth().aspectRatio(ShareFormat.FEED.ratio).clip(RoundedCornerShape(Corner.Card)).background(CardBg)
@@ -110,7 +111,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                     img?.let { Image(it, t("Alle Strecken übereinander", "All routes on top of each other"), Modifier.fillMaxSize()) }
                         ?: Text(t("Strecken werden gesucht …", "Looking for routes …"), color = TextSecondary, fontSize = TextSize.Body)
                 }
-                RoutesProgress(state, onRetry)
+                RoutesProgress(state, onRetry, set?.away ?: 0)
                 if (sports.size > 1) ChipRow(listOf(0 to t("Alle", "All"), 1 to t("Rad", "Bike"), 2 to t("Laufen", "Running")), when (want) { "ride" -> 1; "run" -> 2; else -> 0 },
                     { sport = listOf(null, "ride", "run")[it] }, inset = 0.dp)
                 Text(t("Ohne Straßen und Ortsnamen. Anfang und Ende jeder Strecke fehlen, damit niemand sieht, wo du wohnst.",
@@ -127,14 +128,14 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
 
 /** „42 von 130 Strecken“ mit Balken; am Ende, wie viele Strecken im Bild sind. */
 @Composable
-private fun RoutesProgress(state: RouteBook.State, onRetry: () -> Unit) {
+private fun RoutesProgress(state: RouteBook.State, onRetry: () -> Unit, away: Int) {
     val n = state.items.size; val drawn = state.items.count { !state.ways[it.id].isNullOrEmpty() }; val at = state.done + state.failed
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         Text(when {
             state.listing || n == 0 -> t("Einheiten werden gesucht …", "Looking for sessions …")
             state.busy -> t("$at von $n Strecken geladen", "$at of $n routes loaded")
             state.failed > 0 -> t("$drawn Strecken, ${state.failed} ließen sich nicht laden", "$drawn routes, ${state.failed} couldn't be loaded")
-            else -> t("$drawn Strecken", "$drawn routes") + (n - drawn).let { if (it > 0) t(" · $it zu kurz oder ohne GPS", " · $it too short or without GPS") else "" }
+            else -> if (drawn == 1) t("1 Strecke", "1 route") else t("$drawn Strecken", "$drawn routes")
         }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
         if (state.busy && n > 0) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(RoundedCornerShape(Corner.Bar)).background(Track).semantics { contentDescription = "$at / $n" }) {
@@ -142,6 +143,14 @@ private fun RoutesProgress(state: RouteBook.State, onRetry: () -> Unit) {
             Text(t("Beim ersten Mal dauert es etwas, danach sind sie gespeichert.", "The first time takes a moment, after that they are stored."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp))
         } else if (!state.busy && state.failed > 0) Text(t("Noch einmal versuchen", "Try again"), color = Accent, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable(onClick = onRetry).padding(vertical = 8.dp))
+        val why = if (state.busy) emptyList() else listOfNotNull(
+            state.missing.takeIf { it > 0 }?.let { if (it == 1) t("Zu 1 weiteren Einheit hat athletedata keine GPS-Aufzeichnung.", "athletedata has no GPS recording for 1 more session.")
+                else t("Zu $it weiteren Einheiten hat athletedata keine GPS-Aufzeichnung. Gespeichert wird sie erst, seit deine Uhr dort verbunden ist.", "athletedata has no GPS recording for $it more sessions. Recordings are only stored since your watch was connected there.") },
+            state.close.takeIf { it > 0 }?.let { if (it == 1) t("1 kurze Runde liegt ganz im ausgeblendeten Bereich um den Start.", "1 short route lies entirely in the hidden area around the start.")
+                else t("$it kurze Runden liegen ganz im ausgeblendeten Bereich um den Start.", "$it short routes lie entirely in the hidden area around the start.") },
+            away.takeIf { it > 0 }?.let { if (it == 1) t("1 Tour liegt weiter weg und zählt nur bei den Zahlen mit.", "1 tour is further away and only counts towards the numbers.")
+                else t("$it Touren liegen weiter weg und zählen nur bei den Zahlen mit.", "$it tours are further away and only count towards the numbers.") })
+        if (why.isNotEmpty()) Text(why.joinToString(" "), color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp), modifier = Modifier.padding(top = 4.dp))
     }
 }
 

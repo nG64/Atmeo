@@ -276,7 +276,7 @@ fun ShareStudio(
 
     // Abstand zu Statusleiste, Gestenleiste und Kamera-Aussparung: Das Fenster reicht bis unter sie. Mit Tastatur rutscht die Leiste darüber.
     Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().readable()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
             Text(content.dialogTitle, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
             // Teilen auch oben – immer sichtbar, egal wie das Fenster unten abschneidet

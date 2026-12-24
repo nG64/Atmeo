@@ -145,6 +145,10 @@ object PosterCards {
                 g.stroke(alpha(color, if (k.paper) 0x58 else 0x40), thin); if (!k.paper) g.p.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
                 g.c.drawPath(path, g.p)
             }
+            // Was über den Ausschnitt hinausführt, läuft weich aus, statt durch Titel und Zahlen zu gehen
+            val fade = 70f; val y1 = b + 40f; val yh = (y1 - y0 + 2 * fade)
+            g.fill(0); g.p.shader = android.graphics.LinearGradient(0f, y0 - fade, 0f, y1 + fade, intArrayOf(0, -1, -1, 0), floatArrayOf(0f, fade / yh, 1 - fade / yh, 1f), android.graphics.Shader.TileMode.CLAMP)
+            g.p.color = -1; g.p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); g.c.drawRect(0f, 0f, W, g.height.toFloat(), g.p); g.p.shader = null; g.p.xfermode = null
             g.c.restore()
         }
 

@@ -12,10 +12,12 @@ object GarminRow {
     fun id(o: JSONObject): String? = listOf("activityId", "source_activity_id", "summaryId").firstNotNullOfOrNull { k -> o.optString(k).takeIf { it.isNotBlank() && it != "null" } }
 
     private val indoor = listOf("INDOOR", "VIRTUAL", "TREADMILL", "SPIN")
+    /** Im Archiv steht bei Rollenfahrten nur „Ride“; der Name verrät die App. */
+    private val apps = Regex("\\b(rouvy|zwift|mywhoosh|trainerroad|bkool|fulgaz|tacx)\\b", RegexOption.IGNORE_CASE)
     /** „ride“ oder „run“ für Einheiten, die draußen stattgefunden haben können; sonst null. */
     fun outdoor(o: JSONObject): String? {
         val s = type(o)
-        if (indoor.any { it in s }) return null
+        if (indoor.any { it in s } || apps.containsMatchIn(name(o))) return null
         return when { "RID" in s || "CYCL" in s || "BIK" in s -> "ride"; "RUN" in s -> "run"; else -> null }
     }
 }

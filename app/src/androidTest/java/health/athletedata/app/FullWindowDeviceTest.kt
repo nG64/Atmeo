@@ -49,7 +49,8 @@ class FullWindowDeviceTest {
 
     private fun show(content: @Composable () -> Unit) {
         act = ins.startActivitySync(Intent(ins.targetContext, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
-        ins.runOnMainSync { act.enableEdgeToEdge(); act.setContent { AthleteTheme { if (open.value) content() } } }
+        // Beim allerersten Start liest die App ihre Sprache im Hintergrund ein: erst danach festlegen
+        Thread.sleep(1500); ins.runOnMainSync { I18n.lang = "de"; act.enableEdgeToEdge(); act.setContent { AthleteTheme { if (open.value) content() } } }
     }
 
     private fun studio(ctx: Context): ShareContent {
@@ -87,24 +88,29 @@ class FullWindowDeviceTest {
         found.forEach { (t, r) -> assertTrue("$name: $t fehlt", r.isNotEmpty()); r.forEach { assertTrue("$name: $t $it liegt nicht in $a", a.contains(it) && it.height() > 20) } }
     }
 
+    /** In die Galerie speichern geht ab Android 10. */
+    private val save = if (Share.canSave) arrayOf("Speichern") else emptyArray()
+
     @Test fun studioShowsAllButtons() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        check("studio", "Einheit teilen", "Speichern", "Video", "Teilen")
+        check("studio", "Einheit teilen", *save, "Video", "Teilen")
         // Mit Tastatur rutscht die Leiste nach oben
-        val field = nodes("Titel").ifEmpty { all(ins.uiAutomation.rootInActiveWindow).filter { it.isEditable } }.first(); val before = rects("Speichern").first()
+        fun fields() = all(ins.uiAutomation.rootInActiveWindow).filter { it.isEditable && it.isVisibleToUser }
+        repeat(8) { if (fields().isEmpty()) { all(ins.uiAutomation.rootInActiveWindow).filter { it.isScrollable }.maxByOrNull { n -> Rect().also(n::getBoundsInScreen).height() }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); Thread.sleep(600) } }
+        val field = fields().first(); val before = rects("Video").first()
         field.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(2500); photo("studio_tastatur")
-        Log.i(TAG, "Tastatur: Speichern $before -> ${rects("Speichern")}")
+        Log.i(TAG, "Tastatur: Video $before -> ${rects("Video")}")
         ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200)
         if (!open.value) return
         ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200)
-        assertFalse("Zurück schließt das Studio", open.value); assertEquals(0, nodes("Speichern").size)
+        assertFalse("Zurück schließt das Studio", open.value); assertEquals(0, nodes("Video").size)
     }
 
     @Test fun videoFromStudio() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
         await("Video"); var n: AccessibilityNodeInfo? = nodes("Video").first(); while (n != null && !n.isClickable) n = n.parent
         assertNotNull(n); n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        assertTrue("Video fertig", await("Dein Video ist fertig", 90).isNotEmpty()); check("video", "Dein Video ist fertig", "Speichern", "Teilen", "Schließen")
+        assertTrue("Video fertig", await("Dein Video ist fertig", 90).isNotEmpty()); check("video", "Dein Video ist fertig", *save, "Teilen", "Schließen")
     }
 
     @Test fun foodSheets() {
@@ -118,16 +124,6 @@ class FullWindowDeviceTest {
         show { MealSheet(m, NutritionUi(null)) { open.value = false } }
         Thread.sleep(2500); photo("mahlzeit"); val a = area(); val r = all(ins.uiAutomation.rootInActiveWindow).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
         Log.i(TAG, "mahlzeit: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
-    }
-
-    /** Vorläufig: so sah es bis 3.50.0 aus (zum Vergleich, ohne Bewertung). */
-    @Test fun before() {
-        val c = studio(ins.targetContext)
-        show { androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            val view = androidx.compose.ui.platform.LocalView.current
-            androidx.compose.runtime.SideEffect { (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setLayout(-1, -1) }
-            health.athletedata.app.ui.ShareStudio(c) } }
-        val r = await("Speichern"); photo("vorher"); Log.i(TAG, "vorher: Speichern $r, sichtbar ${area()}")
     }
 
     private companion object { const val TAG = "atmeo-fenster" }

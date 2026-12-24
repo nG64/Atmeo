@@ -738,9 +738,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Hevy liefert max. 10 Workouts pro Seite – 3 Seiten ≈ die letzten 30 Krafteinheiten
                 val all = JSONArray()
                 for (page in 1..3) {
-                    val r = runCatching { client.callTool("hevy_get_workouts", JSONObject().put("page", page).put("pageSize", 10)) }.getOrNull() ?: break
-                    val w = r.optJSONArray("workouts") ?: break
-                    for (i in 0 until w.length()) w.optJSONObject(i)?.let { all.put(it) }
+                    suspend fun ask(p: Int, n: Int) = runCatching { client.callTool("hevy_get_workouts", JSONObject().put("page", p).put("pageSize", n)) }.getOrNull()
+                    val r = ask(page, 10) ?: break
+                    // Umfangreiche Einheiten kürzt der Server: dieselben zehn dann in zwei Hälften holen
+                    val parts = if (r.optString("result_truncated").isBlank()) listOf(r) else listOf(ask(page * 2 - 1, 5), ask(page * 2, 5)).let { h -> if (h.all { it != null }) h.filterNotNull() else listOf(r) }
+                    parts.forEach { p -> p.optJSONArray("workouts").objects().forEach { all.put(it) } }
                     if (page >= r.optInt("page_count", 1)) break
                 }
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
@@ -1142,11 +1144,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun collectRoutes(span: RouteBook.Span) {
         val (from, to) = RouteBook.range(span, java.time.LocalDate.now())
-        _routeBook.update { RouteBook.State(span, ways = it.ways, listing = true) }
+        _routeBook.update { RouteBook.State(span, ways = it.ways, none = it.none, listing = true) }
         val items = try {
             // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
-            val garmin = try { RouteBook.chunks(from, to).flatMap { (a, b) -> RouteBook.items(client.callTool("garmin_get_activities",
-                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500))) }.distinctBy { it.id }
+            val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
+                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500))) } }.map { it.await() }.flatten().distinctBy { it.id } }
             } catch (e: McpException) { emptyList() }
             garmin.ifEmpty {
                 val days = RouteBook.days(client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", to.toString())))
@@ -1161,13 +1163,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         coroutineScope {
             items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit {
                 val key = RouteBook.key(x.id)
-                val ways = RouteBook.parse(cached(key)?.first) ?: try {
+                val way = RouteBook.parse(cached(key)?.first) ?: try {
                     val o = client.callTool("get_activity_stream", JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds))
-                        .apply { x.source?.let { put("source", it) } })
-                    if (o.optString("status") == "stream_unavailable") null
-                    else withContext(Dispatchers.Default) { RouteBook.cut(RouteShape.parse(o), x.id) }.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
+                        .apply { x.source?.takeIf { it != "garmin" }?.let { put("source", it) } }) // Garmin ohne Angabe: Der Server darf eine andere Kopie mit GPS nehmen
+                    withContext(Dispatchers.Default) { RouteBook.way(o, x.id) }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                _routeBook.update { if (ways == null) it.copy(failed = it.failed + 1) else it.copy(ways = it.ways + (x.id to ways)) }
+                _routeBook.update { if (way == null) it.copy(failed = it.failed + 1) else it.with(x.id, way) }
             } } }
         }
     }

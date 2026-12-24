@@ -9,11 +9,19 @@ object RouteBook {
     data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double)
     enum class Span { QUARTER, YEAR, TWELVE }
 
-    data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = ohne GPS. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
+    data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = nichts zu zeichnen. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
+        /** Davon: Einheiten, zu denen es keine GPS-Aufzeichnung gibt. */ val none: Set<String> = emptySet(),
         val listing: Boolean = false, val error: String? = null, /** Bei so vielen Einheiten ging das Laden schief. */ val failed: Int = 0) {
         val done get() = items.count { it.id in ways }
         val busy get() = listing || done + failed < items.size
+        /** Mit GPS, aber ganz im ausgeblendeten Bereich um Start und Ziel. */
+        val close get() = items.count { it.id !in none && ways[it.id]?.isEmpty() == true }
+        val missing get() = items.count { it.id in none }
+        fun with(id: String, w: Way) = copy(ways = ways + (id to w.parts), none = if (w.recorded) none - id else none + id)
     }
+
+    /** Eine gespeicherte Strecke ohne Anfang und Ende. [recorded] = false: Zu der Einheit gibt es keine GPS-Aufzeichnung. */
+    data class Way(val parts: List<List<RouteShape.Point>>, val recorded: Boolean = true)
 
     fun range(span: Span, today: LocalDate): Pair<LocalDate, LocalDate> = when (span) {
         Span.QUARTER -> today.minusMonths(3).plusDays(1) to today
@@ -57,11 +65,25 @@ object RouteBook {
     /** Grobe Abtastung reicht: Im gemeinsamen Bild ist jede Strecke nur wenige Zentimeter groß. */
     fun sampleSeconds(sec: Double) = (sec / 180).toInt().coerceIn(4, 120)
 
-    fun toJson(ways: List<List<RouteShape.Point>>): JSONObject = JSONObject().put("w", JSONArray(ways.map { w ->
-        w.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.ROOT, it.lat, it.lng) } }))
-    fun parse(o: JSONObject?): List<List<RouteShape.Point>>? = o?.optJSONArray("w")?.let { a -> (0 until a.length()).map { i ->
-        a.optString(i).split(";").mapNotNull { p -> val (x, y) = p.split(",").takeIf { it.size == 2 } ?: return@mapNotNull null
-            RouteShape.Point(x.toDoubleOrNull() ?: return@mapNotNull null, y.toDoubleOrNull() ?: return@mapNotNull null) } }.filter { it.size > 1 } }
+    /**
+     * Antwort von get_activity_stream. null = gerade nicht zu bekommen, später noch einmal versuchen. Nur eindeutige Antworten zählen
+     * als „ohne GPS“, sonst bliebe eine Einheit nach einer Störung für immer aus dem Bild.
+     */
+    fun way(o: JSONObject, id: String): Way? = when {
+        o.optJSONObject("stream")?.optJSONArray("samples") != null -> RouteShape.parse(o).let { p -> if (p.size < 3) Way(emptyList(), false) else Way(cut(p, id)) }
+        o.optString("status") in setOf("no_stream", "no_data") -> Way(emptyList(), false)
+        else -> null
+    }
+
+    fun toJson(w: Way): JSONObject = JSONObject().put("gps", w.recorded).put("w", JSONArray(w.parts.map { p ->
+        p.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.ROOT, it.lat, it.lng) } }))
+    /** Leere Strecken aus der Zeit vor 3.50.1 („gps“ fehlt) können von einer Störung stammen: null, also neu laden. */
+    fun parse(o: JSONObject?): Way? {
+        val a = o?.optJSONArray("w") ?: return null
+        val parts = (0 until a.length()).map { i -> a.optString(i).split(";").mapNotNull { p -> val (x, y) = p.split(",").takeIf { it.size == 2 } ?: return@mapNotNull null
+            RouteShape.Point(x.toDoubleOrNull() ?: return@mapNotNull null, y.toDoubleOrNull() ?: return@mapNotNull null) } }.filter { it.size > 1 }
+        return if (parts.isEmpty() && !o.has("gps")) null else Way(parts, o.optBoolean("gps", true))
+    }
 
     /** Anfang und Ende weg, je Einheit unterschiedlich weit (siehe [RouteSet.hideHome]). */
     fun cut(points: List<RouteShape.Point>, id: String) = RouteSet.hideHome(points, id.hashCode())
@@ -80,12 +102,16 @@ object RouteBook {
             listOfNotNull(up.takeIf { it >= 50 }?.let { ShareReport.Stat(t("Anstieg", "Ascent"), ShareReport.int(it), "m") }, ShareReport.Stat(t("Längste", "Longest"), ShareReport.int(far), "km"))
         val (from, to) = range(span, today)
         fun month(d: LocalDate) = d.format(java.time.format.DateTimeFormatter.ofPattern("MMM", I18n.locale)).trimEnd('.')
-        val title = when (span) {
+        // Aufgezeichnet wird erst, seit athletedata verbunden ist: Dann steht im Bild, ab wann es zählt, und nicht „Mein Jahr“ mit einem Bruchteil der Kilometer
+        val first = list.minOf { it.date }; val since = first.takeIf { s.missing > 0 && it > from.plusMonths(1) }
+        val title = if (since != null) since.format(java.time.format.DateTimeFormatter.ofPattern(if (since.year == to.year) "MMMM" else "MMMM yyyy", I18n.locale)).let { t("Unterwegs seit $it", "On the move since $it") } else when (span) {
             Span.YEAR -> t("Mein Jahr auf der Straße", "My year on the road")
             Span.TWELVE -> t("Zwölf Monate unterwegs", "Twelve months on the move")
             Span.QUARTER -> t("Drei Monate unterwegs", "Three months on the move")
         }
-        val period = if (span == Span.YEAR) "${from.year}" else if (from.year == to.year) "${month(from)} – ${month(to)} ${to.year}" else "${month(from)} ${from.year} – ${month(to)} ${to.year}"
-        return RouteSet(by.first().first, title, period, list.sumOf { it.km }, list.flatMap { i -> s.ways.getValue(i.id).map { i.sport to it } }, stats, if (by.size > 1) by.map { it.first } else emptyList())
+        val a = since ?: from
+        val period = if (span == Span.YEAR && since == null) "${from.year}" else if (a.year == to.year) (if (a.month == to.month) "" else "${month(a)} – ") + "${month(to)} ${to.year}" else "${month(a)} ${a.year} – ${month(to)} ${to.year}"
+        val all = list.flatMap { i -> s.ways.getValue(i.id).map { i.sport to it } }; val frame = RouteSet.frame(all.map { it.second })
+        return RouteSet(by.first().first, title, period, list.sumOf { it.km }, all, stats, if (by.size > 1) by.map { it.first } else emptyList(), list.count { i -> frame != null && s.ways.getValue(i.id).none(frame::sees) })
     }
 }

@@ -72,7 +72,7 @@ jobs:
           "$A" logcat -c
           "$A" logcat -v time -s atmeo-video:V atmeo-fenster:V ACodec:E MediaCodec:E AndroidRuntime:E &
           rot=0
-          for t in FullWindowDeviceTest#studioShowsAllButtons FullWindowDeviceTest#videoFromStudio FullWindowDeviceTest#foodSheets FullWindowDeviceTest#mealSheet FullWindowDeviceTest#before \
+          for t in FullWindowDeviceTest#studioShowsAllButtons FullWindowDeviceTest#videoFromStudio FullWindowDeviceTest#foodSheets FullWindowDeviceTest#mealSheet \
             VideoMakerDeviceTest#storyInFullSize VideoMakerDeviceTest#feedOnPaper VideoMakerDeviceTest#turningReliefAsSquare VideoMakerDeviceTest#smallerSizeAfterAFailure VideoMakerDeviceTest#cancelLeavesNoFile; do
             echo "== $t $(date -u +%T)"
             timeout 420 "$A" shell am instrument -w -e class "health.athletedata.app.$t" app.atmeo.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt

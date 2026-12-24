@@ -127,8 +127,10 @@ class McpClient(
         return text
     }
 
-    /** Ruft ein Tool auf und parst die Antwort als JSON-Objekt. */
-    suspend fun callTool(name: String, args: JSONObject = JSONObject()): JSONObject {
+    /** Ruft ein Tool auf und parst die Antwort als JSON-Objekt. Vom Server gekürzte Listen werden vollständig nachgeladen (siehe [Whole]). */
+    suspend fun callTool(name: String, args: JSONObject = JSONObject()): JSONObject = Whole.complete(name, args, callOnce(name, args)) { callOnce(name, it) }
+
+    private suspend fun callOnce(name: String, args: JSONObject): JSONObject {
         val text = callToolText(name, args)
         return when (val v = runCatching { JSONTokener(text).nextValue() }.getOrNull()) {
             is JSONObject -> v

@@ -74,27 +74,37 @@ class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double,
 }
 
 /** Alle Strecken eines Zeitraums für ein gemeinsames Bild. */
-class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList()) {
-    /**
-     * Auf eine Fläche gebracht: die Gegend, in der die meisten Strecken liegen; weit entfernte Ausflüge bleiben weg, damit das Bild nicht schrumpft.
-     * Der Ausschnitt richtet sich nach dem dichten Teil, einzelne Ausreißer dürfen über den Rand laufen.
-     */
+class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList(), /** So viele Touren liegen ganz woanders: Sie zählen bei den Zahlen mit, sind aber nicht zu sehen. */ val away: Int = 0) {
+    /** Gezeigte Gegend in Grad; [k] gleicht die Breite der Längengrade aus. */
+    internal class Frame(val k: Double, val x0: Double, val x1: Double, val y0: Double, val y1: Double) {
+        fun sees(p: List<RouteShape.Point>) = p.any { it.lng * k in x0..x1 && it.lat in y0..y1 }
+    }
+
+    /** Auf eine Fläche gebracht. Touren, die nur zum Teil durch die Gegend führen, laufen über den Rand hinaus. */
     fun picture(w: Float, h: Float, pad: Float): List<Pair<String, List<Pair<Float, Float>>>> {
-        val mids = all.filter { it.second.size > 1 }.map { r -> r to RouteShape.Point(r.second.map { it.lat }.average(), r.second.map { it.lng }.average()) }
-        if (mids.isEmpty()) return emptyList()
-        val lat = mids.map { it.second.lat }.sorted()[mids.size / 2]; val lng = mids.map { it.second.lng }.sorted()[mids.size / 2]
-        val near = mids.filter { RouteShape.meters(it.second, RouteShape.Point(lat, lng)) < 60_000 }.map { it.first }
-        val c = cos(lat * PI / 180); val xs = near.flatMap { r -> r.second.map { it.lng * c } }.sorted(); val ys = near.flatMap { r -> r.second.map { it.lat } }.sorted()
-        fun q(v: List<Double>, f: Double) = v[((v.size - 1) * f).toInt()]
-        val x0 = q(xs, 0.003); val x1 = q(xs, 0.997); val y0 = q(ys, 0.003); val y1 = q(ys, 0.997)
-        val s = min((w - 2 * pad) / (x1 - x0).coerceAtLeast(1e-6), (h - 2 * pad) / (y1 - y0).coerceAtLeast(1e-6))
-        return near.map { (sport, p) -> sport to p.map { ((it.lng * c - (x0 + x1) / 2) * s + w / 2).toFloat() to (((y0 + y1) / 2 - it.lat) * s + h / 2).toFloat() } }
+        val f = frame(all.map { it.second }) ?: return emptyList()
+        val s = min((w - 2 * pad) / (f.x1 - f.x0).coerceAtLeast(1e-6), (h - 2 * pad) / (f.y1 - f.y0).coerceAtLeast(1e-6))
+        return all.filter { f.sees(it.second) }.map { (sport, p) -> sport to p.map { ((it.lng * f.k - (f.x0 + f.x1) / 2) * s + w / 2).toFloat() to (((f.y0 + f.y1) / 2 - it.lat) * s + h / 2).toFloat() } }
     }
 
     /** Dieselbe Sammlung mit eigenem Titel. */
-    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys)
+    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys, away)
 
     companion object {
+        /**
+         * Die Gegend, in der die meisten Strecken liegen. Weit entfernte Ausflüge bestimmen den Ausschnitt nicht, damit das Bild nicht schrumpft;
+         * er richtet sich nach dem dichten Teil.
+         */
+        internal fun frame(all: List<List<RouteShape.Point>>): Frame? {
+            val mids = all.filter { it.size > 1 }.map { r -> r to RouteShape.Point(r.map { it.lat }.average(), r.map { it.lng }.average()) }
+            if (mids.isEmpty()) return null
+            val lat = mids.map { it.second.lat }.sorted()[mids.size / 2]; val lng = mids.map { it.second.lng }.sorted()[mids.size / 2]
+            val near = mids.filter { RouteShape.meters(it.second, RouteShape.Point(lat, lng)) < 60_000 }.map { it.first }.ifEmpty { listOf(mids.first().first) }
+            val k = cos(lat * PI / 180); val xs = near.flatMap { r -> r.map { it.lng * k } }.sorted(); val ys = near.flatMap { r -> r.map { it.lat } }.sorted()
+            fun q(v: List<Double>, f: Double) = v[((v.size - 1) * f).toInt()]
+            return Frame(k, q(xs, 0.003), q(xs, 0.997), q(ys, 0.003), q(ys, 0.997))
+        }
+
         /**
          * Schneidet Anfang und Ende ab, bei jeder Strecke unterschiedlich weit. Übereinandergelegt bleibt bei vielen Strecken vom selben
          * Startpunkt trotzdem ein Loch. Damit dessen Mitte nicht die Wohnung verrät, liegt der Kreis um die Mitte eines festen Feldes

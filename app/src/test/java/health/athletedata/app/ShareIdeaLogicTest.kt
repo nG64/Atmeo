@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -152,10 +154,68 @@ class ShareIdeaLogicTest {
     }
 
     @Test fun storedRoutesSurviveTheCache() {
-        val w = RouteBook.cut(loop(30.0), "x"); val back = RouteBook.parse(JSONObject(RouteBook.toJson(w).toString()))!!
-        assertEquals(w.map { it.size }, back.map { it.size }); assertTrue(RouteShape.meters(w[0][5], back[0][5]) < 2)
-        assertEquals(emptyList<Any>(), RouteBook.parse(JSONObject(RouteBook.toJson(emptyList()).toString()))); assertNull(RouteBook.parse(null)); assertNull(RouteBook.parse(JSONObject("{\"x\":1}")))
-        assertTrue(RouteBook.parse(JSONObject("{\"w\":[\"kaputt;1,x;;2\"]}"))!!.isEmpty())
+        fun round(w: RouteBook.Way) = RouteBook.parse(JSONObject(RouteBook.toJson(w).toString()))
+        val w = RouteBook.cut(loop(30.0), "x"); val back = round(RouteBook.Way(w))!!
+        assertEquals(w.map { it.size }, back.parts.map { it.size }); assertTrue(back.recorded); assertTrue(RouteShape.meters(w[0][5], back.parts[0][5]) < 2)
+        listOf(true, false).forEach { gps -> assertEquals(RouteBook.Way(emptyList(), gps), round(RouteBook.Way(emptyList(), gps))) }
+        assertNull(RouteBook.parse(null)); assertNull(RouteBook.parse(JSONObject("{\"x\":1}")))
+        // Stand bis 3.50.0: volle Strecken bleiben, leere werden noch einmal geladen
+        assertEquals(1, RouteBook.parse(JSONObject("{\"w\":[\"50.1,8.1;50.2,8.2\"]}"))!!.parts.size)
+        assertNull(RouteBook.parse(JSONObject("{\"w\":[]}"))); assertNull(RouteBook.parse(JSONObject("{\"w\":[\"kaputt;1,x;;2\"]}")))
+    }
+
+    @Test fun onlyClearAnswersCountAsWithoutGps() {
+        fun answer(status: String, pts: List<RouteShape.Point>? = null) = JSONObject().put("status", status).apply { if (pts != null) put("stream", JSONObject().put("samples", JSONArray(pts.mapIndexed { i, p -> "t=$i pos${p.lat},${p.lng}" }))) }
+        assertTrue(RouteBook.way(answer("ok", loop(30.0)), "a")!!.let { it.recorded && it.parts.isNotEmpty() })
+        assertEquals("kurze Runde ums Haus", RouteBook.Way(emptyList(), true), RouteBook.way(answer("ok", loop(1.0)), "a"))
+        listOf(answer("no_stream"), answer("no_data"), answer("ok", emptyList())).forEach { assertEquals(RouteBook.Way(emptyList(), false), RouteBook.way(it, "a")) }
+        // Störung, Limit oder unbekannte Antwort: später noch einmal, nicht für immer „ohne GPS“
+        listOf(answer("stream_unavailable"), answer("rate_limited"), JSONObject().put("text", "Too many requests"), JSONObject()).forEach { assertNull(RouteBook.way(it, "a")) }
+    }
+
+    // ---------- Vom Server gekürzte Listen ----------
+
+    /** Verhält sich wie der Server: neueste zuerst, höchstens [max] Zeilen, Rest mit Hinweis weggelassen. */
+    private class Cutting(val days: List<LocalDate>, val max: Int, val asc: Boolean = false, val note: Boolean = true) {
+        val asked = mutableListOf<Pair<String, String>>()
+        fun answer(a: JSONObject, list: String, day: String, start: String, end: String): JSONObject {
+            val to = a.optString(end).ifBlank { days.max().toString() }; val from = a.optString(start).ifBlank { LocalDate.parse(to).minusDays(a.optInt("days") - 1L).toString() }; asked += from to to
+            val hit = days.withIndex().filter { it.value.toString() in from..to }.let { l -> if (asc) l.sortedBy { it.value } else l.sortedByDescending { it.value } }
+            return JSONObject().put(list, JSONArray(hit.take(max).map { JSONObject().put("id", it.index).put(day, it.value.toString()) })).apply {
+                if (hit.size > max) if (note) put("result_truncated", "Cut from 41555 to fit 24000 chars: the last ${hit.size - max} of ${hit.size} items in `$list` were left out whole") else put("count", hit.size) else if (!note) put("count", hit.size) }
+        }
+    }
+    private fun ids(o: JSONObject, list: String) = o.getJSONArray(list).objects().map { it.getInt("id") }
+    private fun arg(vararg p: Pair<String, Any>) = JSONObject().apply { p.forEach { (k, v) -> put(k, v) } }
+
+    @Test fun cutListsAreCompleted() = kotlinx.coroutines.runBlocking {
+        val rnd = java.util.Random(5); val days = List(230) { day.minusDays(rnd.nextInt(340).toLong()) }
+        val a = arg("start_date" to day.minusDays(364).toString(), "end_date" to day.toString(), "limit" to 500)
+        val g = Cutting(days, 16); fun ask(x: JSONObject) = g.answer(x, "activities", "local_date", "start_date", "end_date")
+        val o = Whole.complete("garmin_get_activities", a, ask(a), ::ask)
+        assertEquals(days.indices.toList(), ids(o, "activities").sorted()); assertFalse(o.has("result_truncated")); assertTrue("${g.asked.size} Anfragen", g.asked.size in 14..30)
+        // Einheiten-Liste: 60 Zeilen, dafür mit Gesamtzahl
+        val b = arg("view" to "sessions", "start" to day.minusDays(364).toString(), "end" to day.toString()); val s = Cutting(days, 60, note = false); fun more(x: JSONObject) = s.answer(x, "sessions", "date", "start", "end")
+        assertEquals(days.indices.toList(), ids(Whole.complete("analyze_pattern", b, more(b), ::more), "sessions").sorted()); assertEquals(4, s.asked.size)
+        // Schlaf fragt nur nach „30 Nächten“
+        val c = arg("days" to 30, "end" to day.toString()); val n = Cutting((0L..40L).map { day.minusDays(it) }, 29); fun nights(x: JSONObject) = n.answer(x, "nights", "date", "start", "end")
+        assertEquals((0..29).toList(), ids(Whole.complete("get_sleep", c, nights(c), ::nights), "nights"))
+        // Der Plan ist aufsteigend sortiert
+        val p = arg("start_date" to day.toString(), "end_date" to day.plusDays(120).toString()); val w = Cutting((0L..60L).map { day.plusDays(it / 2) }, 13, asc = true); fun plan(x: JSONObject) = w.answer(x, "sessions", "date", "start_date", "end_date")
+        assertEquals((0..60).toList(), ids(Whole.complete("get_planned_workouts", p, plan(p), ::plan), "sessions"))
+    }
+
+    @Test fun completingEndsAndLeavesOthersAlone() = kotlinx.coroutines.runBlocking {
+        // Ein Tag mit mehr Zeilen, als in eine Antwort passen: kein endloses Nachladen
+        val days = List(9) { day } + List(3) { day.minusDays(2) }; val g = Cutting(days, 4); fun ask(x: JSONObject) = g.answer(x, "activities", "local_date", "start_date", "end_date")
+        val a = arg("start_date" to day.minusDays(9).toString(), "end_date" to day.toString())
+        assertEquals(listOf(0, 1, 2, 3, 9, 10, 11), ids(Whole.complete("garmin_get_activities", a, ask(a), ::ask), "activities")); assertEquals(2, g.asked.size)
+        val full = arg("activities" to JSONArray().put(JSONObject()), "count" to 1)
+        assertSame(full, Whole.complete("garmin_get_activities", a, full) { error("nicht nötig") })
+        assertSame(full, Whole.complete("get_readiness_today", a, full.put("result_truncated", "`activities`")) { error("andere Werkzeuge bleiben, wie sie sind") }); full.remove("result_truncated")
+        // Fehler beim Nachladen: lieber eine Meldung als eine halbe Liste
+        assertThrows(McpException::class.java) { kotlinx.coroutines.runBlocking { Whole.complete("garmin_get_activities", a, Cutting(List(9) { day.minusDays(it.toLong()) }, 4).answer(a, "activities", "local_date", "start_date", "end_date")) { throw McpException("Serverfehler") } } }
+        Unit
     }
 
     /** Garmin schickt neue Einheiten und Archiv-Einheiten mit verschiedenen Feldnamen. */
@@ -166,7 +226,7 @@ class ShareIdeaLogicTest {
 
     @Test fun bothGarminFormatsAreRead() {
         val l = JSONObject().put("activities", JSONArray().put(fresh("1", "2026-12-18", "GRAVEL_CYCLING", 30.0)).put(archive("2", "2026-08-02", "Ride", 30.5)).put(archive("3", "2026-07-02", "Run", 9.0))
-            .put(fresh("4", "2026-12-10", "INDOOR_CYCLING", 30.0)).put(fresh("5", "2026-12-11", "VIRTUAL_RIDE", 30.0)).put(fresh("6", "2026-12-12", "LAP_SWIMMING", 2.4)).put(archive("7", "2026-06-02", "Ride", 1.1)).put(JSONObject()))
+            .put(fresh("4", "2026-12-10", "INDOOR_CYCLING", 30.0)).put(fresh("5", "2026-12-11", "VIRTUAL_RIDE", 30.0)).put(fresh("6", "2026-12-12", "LAP_SWIMMING", 2.4)).put(archive("7", "2026-06-02", "Ride", 1.1)).put(archive("8", "2026-06-03", "Ride", 90.0).put("activity_name", "ROUVY - Musterrunde")).put(JSONObject()))
         val i = RouteBook.items(l); assertEquals(listOf("1", "2", "3"), i.map { it.id }); assertEquals(listOf("ride", "ride", "run"), i.map { it.sport })
         // Lieblingsstrecken: nur zusammen sind es drei Fahrten
         val r = Progress.routes(JSONObject().put("activities", JSONArray().put(fresh("1", "2026-12-18", "ROAD_BIKING", 30.0)).put(archive("2", "2026-08-02", "Ride", 30.5)).put(archive("3", "2026-07-02", "Ride", 29.6))))
@@ -195,6 +255,14 @@ class ShareIdeaLogicTest {
         assertEquals(10.0, RouteBook.set(s, "run", day)!!.km, 0.01); assertTrue(RouteBook.set(s, "run", day)!!.keys.isEmpty())
         assertEquals("ausgeblendet", 10.0, RouteBook.set(s, null, day) { it.id == "1" }!!.km, 0.01); assertNull(RouteBook.set(RouteBook.State(), null, day))
         assertEquals("Meine Runden", all.titled("Meine Runden").title); assertEquals(all.title, all.titled(" ").title)
+        // Ohne Aufzeichnung vor September: Das Bild sagt, ab wann es zählt
+        val old = items + RouteBook.Item("4", null, LocalDate.parse("2026-03-01"), "ride", "Früher", 80.0, 9000.0, 0.0); val sep = items.map { if (it.id == "1") it.copy(date = LocalDate.parse("2026-09-15")) else it }
+        val late = RouteBook.State(RouteBook.Span.YEAR, sep + old.last(), s.ways + ("4" to emptyList()), setOf("4")); assertEquals(1, late.missing); assertEquals(1, late.close)
+        RouteBook.set(late, null, day)!!.let { assertEquals("Unterwegs seit September", it.title); assertTrue(it.period, it.period.startsWith("Sep") && it.period.endsWith("Dez 2026")) }
+        assertEquals("2026", RouteBook.set(late.copy(none = emptySet()), null, day)!!.period)
+        // Weit weg: zählt bei den Zahlen, ist aber nicht im Bild
+        val away = RouteBook.State(RouteBook.Span.YEAR, items, mapOf("1" to listOf(loop(60.0)), "2" to listOf(loop(10.0)), "3" to listOf(loop(30.0, at = 3.0))))
+        RouteBook.set(away, null, day)!!.let { assertEquals(1, it.away); assertEquals(100.0, it.km, 0.01); assertEquals(2, it.picture(1080f, 900f, 40f).size) }
         // Noch nicht geladene Strecken: beschäftigt, aber das Bild wächst schon
         assertTrue(s.copy(ways = mapOf("1" to listOf(loop(60.0)))).busy)
     }

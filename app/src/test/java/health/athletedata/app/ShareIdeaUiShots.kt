@@ -73,6 +73,11 @@ class ShareIdeaUiShots {
     @Test fun routesDone() { val s = book(); shot("150b_alle_strecken", PIC) { health.athletedata.app.ui.RoutesPictureContent(s, RouteBook.Span.YEAR, today = today) } }
     @Test fun routesDoneLight() { val s = book(span = RouteBook.Span.QUARTER); health.athletedata.app.ui.ThemeState.mode = "light"
         try { shot("150c_alle_strecken_hell", PIC) { health.athletedata.app.ui.RoutesPictureContent(s, RouteBook.Span.QUARTER, today = today) } } finally { health.athletedata.app.ui.ThemeState.mode = "dark" } }
+    /** Wie bei echten Konten: Aufzeichnungen erst seit September, kurze Runden ums Haus, eine Tour ganz woanders. */
+    @Test fun routesSinceSeptember() { val s = book(); val from = java.time.LocalDate.of(RouteBook.year(today), 9, 15); val late = s.items.filter { it.date >= from }; val far = late.first { it.sport == "ride" }
+        val none = s.items.filter { it.date < from }.map { it.id }.toSet(); val short = late.filter { it.sport == "run" }.take(3).map { it.id }.toSet()
+        val ways = s.ways.mapValues { (id, w) -> when (id) { in none, in short -> emptyList(); far.id -> w.map { p -> p.map { RouteShape.Point(it.lat + 2, it.lng + 1) } }; else -> w } }
+        shot("150f_alle_strecken_seit", PIC) { health.athletedata.app.ui.RoutesPictureContent(s.copy(ways = ways, none = none), RouteBook.Span.YEAR, today = today) } }
     @Test fun routesEmpty() = shot("150d_alle_strecken_leer") { health.athletedata.app.ui.RoutesPictureContent(RouteBook.State(RouteBook.Span.YEAR), RouteBook.Span.YEAR, today = today) }
     @Test fun routesRow() = shot("150e_strecken_reiter") { health.athletedata.app.ui.RoutesContent(Progress.routes(call("garmin_get_activities")), onPicture = {}) }
 
