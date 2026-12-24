@@ -88,6 +88,8 @@ object VideoMaker {
             try { encode(film, out, w, h, frames, onFrame); return out }
             catch (e: Stopped) { out.delete(); throw e }
             catch (e: Exception) { out.delete(); last = e }
+            // Zu wenig Speicher für diese Größe: die kleinere braucht nicht einmal halb so viel
+            catch (e: OutOfMemoryError) { out.delete(); last = IllegalStateException("out of memory at $w x $h", e) }
         }
         throw last ?: IllegalStateException("no size")
     }
@@ -127,14 +129,16 @@ object VideoMaker {
         val fmt = format(w, h); val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(fmt)
         val codec = if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createEncoderByType(MIME)
         var muxer: MediaMuxer? = null; var muxing = false; var running = false
-        val f = Yuv(w, h); val painter = Painter(film, f)
+        var painter: Painter? = null
         try {
+            // Erst fragen, ob der Baustein die Größe kann, dann den Speicher dafür holen
             codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start(); running = true
+            val f = Yuv(w, h); val paint = Painter(film, f).also { painter = it }
             val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also { muxer = it }
             val info = MediaCodec.BufferInfo(); var track = -1; var written = 0
             var drawn = -1; var fed = 0; var done = false; var moved = System.nanoTime()
             while (!done) {
-                if (fed < frames && drawn < fed) { val bmp = painter.next(fed); drawn = fed; if (!onFrame(fed, bmp)) throw Stopped(); moved = System.nanoTime() }
+                if (fed < frames && drawn < fed) { val bmp = paint.next(fed); drawn = fed; if (!onFrame(fed, bmp)) throw Stopped(); moved = System.nanoTime() }
                 // Einspeisen: ein Bild oder, nach dem letzten, das Zeichen für das Ende
                 if (fed <= frames) {
                     val i = codec.dequeueInputBuffer(2_000)
@@ -168,7 +172,7 @@ object VideoMaker {
             check(written > 0) { "nothing written" }
             muxing = false; mux.stop()
         } finally {
-            painter.close()
+            painter?.close()
             if (running) runCatching { codec.stop() }
             runCatching { codec.release() }
             if (muxing) runCatching { muxer?.stop() }

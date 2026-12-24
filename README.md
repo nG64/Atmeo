@@ -31,8 +31,9 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 - **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
 - **Fortschritt:** alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story
+- **Teilen:** Einheit, Woche und Rennen als Bild oder kurzes Video, Strecke in 3D, alle Strecken in einem Bild; Start und Ziel lassen sich kürzen
 - **Saison:** Trainingsbogen, Zielzeit, Verpflegungsplan, Packliste und Rennbericht
-- **Drumherum:** Widgets, Benachrichtigungen, Teilen-Bilder, App-Sperre, helles und dunkles Design, Tablet und Querformat
+- **Drumherum:** Widgets (auch der Tagesring), Benachrichtigungen, App-Sperre, helles und dunkles Design, Tablet und Querformat
 
 ## Installation
 

@@ -2,6 +2,18 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.50.0 – Deine Einheit als Video
+
+- Teilen als Video: Im Teilen-Studio gibt es bei „Komplett“, „Poster“, „Papier“ und „3D“ den Knopf „Video“. Dein Bild zeichnet sich in acht Sekunden selbst, als Story, Feed oder Quadrat. Das Video entsteht auf deinem Handy und wird nirgends hochgeladen
+- Neuer Teilen-Stil „3D“: deine Strecke im Raum, gefärbt nach Steigung. Erscheint bei Einheiten mit GPS und Höhenunterschied
+- Neuer Teilen-Stil „Koppeltag“: Liegen zwei oder drei Sportarten direkt hintereinander, kommen sie auf eine gemeinsame Karte, mit den Pausen dazwischen
+- Früher und heute: Der Vergleich zweier Radfahrten oder Läufe lässt sich jetzt teilen, beide Verläufe übereinander. Auch bei „Gleiche Runde vor einem Jahr“ gibt es dafür einen Knopf
+- Alle Strecken in einem Bild: deine Radfahrten und Läufe mit GPS aus drei Monaten, dem Jahr oder zwölf Monaten übereinander. Du findest es über das Strecken-Symbol in „Alle Einheiten“ und bei „Strecken“. Beim ersten Mal lädt atmeo jede Strecke einzeln, das dauert etwas. Start und Ziel sind immer gekürzt
+- Tagesring: Unter dem Ring stehen die letzten Tage. Ein Tipp zeigt den Tag mit Schlaf, Training, HRV und Ruhepuls
+- Neues Widget „Tagesring“ für den Startbildschirm. Der Zeiger rückt etwa alle 30 Minuten weiter
+- Wochenrückblick: Neue Teilen-Karte „Ringe“ mit sieben Tagesringen, dunkel und hell
+- Behoben: Bei Garmin-Einheiten, die älter als 30 Tage sind, fehlten „Gleiche Runde vor einem Jahr“ und die Einträge unter „Strecken“
+
 ## 3.49.0 – Lebendiger Tagesring
 
 - Tagesring: An jedem Bogen steht jetzt ein kleines Schild mit Zeichen, Name und Uhrzeit, zum Beispiel Schlaf, Radfahren oder Vorschlag. Gefüllt heißt erledigt, gestrichelt heißt Vorschlag
