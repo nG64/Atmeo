@@ -33,6 +33,7 @@ android {
         targetSdk = 36
         versionCode = 106
         versionName = "3.49.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Fester Signier-Schlüssel aus Umgebungsvariablen (GitHub-Secrets bzw. lokal) – liegt nie im Repository.
@@ -112,6 +113,9 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // Nur für den Video-Test im Emulator (siehe .github/workflows/video.yml)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }

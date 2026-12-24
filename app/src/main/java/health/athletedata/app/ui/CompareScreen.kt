@@ -87,14 +87,15 @@ fun CompareRow(onClick: () -> Unit) {
 
 /** Vergleich zur offenen Einheit [base]: erst die zweite Einheit wählen, dann beide übereinander. */
 @Composable
-fun CompareScreen(vm: AppViewModel, base: JSONObject, id: String?, source: String?, onBack: () -> Unit) {
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val back: () -> Unit = { if (picked != null) picked = null else onBack() }
+fun CompareScreen(vm: AppViewModel, base: JSONObject, id: String?, source: String?, /** „datum|name“: ohne Auswahl direkt damit vergleichen. */ direct: String? = null, onBack: () -> Unit) {
+    var picked by rememberSaveable { mutableStateOf(direct) }
+    val back: () -> Unit = { if (picked != null && direct == null) picked = null else onBack() }
     DetailBack(onBack = back)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(if (picked == null) t("Womit vergleichen?", "Compare with what?") else t("Vergleich", "Comparison"), Modifier.weight(1f))
+            if (picked != null) (vm.compare.collectAsState().value as? Load.Ok)?.value?.let { VersusShare(vm, base, id, source, it) }
         }
         val key = picked
         if (key == null) {

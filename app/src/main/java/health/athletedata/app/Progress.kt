@@ -177,20 +177,20 @@ object Progress {
 
     data class Route(val name: String, val km: Double, val rides: List<Ride>)
 
-    private val routeTypes = setOf("CYCLING", "ROAD_BIKING", "GRAVEL_CYCLING", "MOUNTAIN_BIKING", "RUNNING", "TRAIL_RUNNING")
+    private val routeTypes = setOf("CYCLING", "ROAD_BIKING", "GRAVEL_CYCLING", "MOUNTAIN_BIKING", "RUNNING", "TRAIL_RUNNING", "RIDE", "RUN")
 
     /** Gruppiert Fahrten/Läufe gleichen Namens und ähnlicher Länge (±10 %) zu Strecken; nur Strecken mit ≥ 3 Einheiten. */
     fun routes(activities: JSONObject?): List<Route> {
         val arr = activities?.optJSONArray("activities") ?: JSONArray()
         val rides = arr.objects()
-            .filter { it.optString("activityType") in routeTypes }
+            .filter { GarminRow.type(it) in routeTypes }
             .mapNotNull { a ->
                 val d = runCatching { LocalDate.parse(a.optString("local_date")) }.getOrNull() ?: return@mapNotNull null
                 val km = (a.d("distanceInMeters") ?: return@mapNotNull null) / 1000
                 val min = (a.d("durationInSeconds") ?: return@mapNotNull null) / 60
                 if (km < 3 || min < 5) return@mapNotNull null
                 val p = a.optJSONObject("power")
-                Ride(d, a.optString("activityName"), km, min, km / (min / 60), a.d("averageHeartRateInBeatsPerMinute"),
+                Ride(d, GarminRow.name(a), km, min, km / (min / 60), a.d("averageHeartRateInBeatsPerMinute"),
                     p.d("avg_watts"), p.d("normalized_watts"))
             }
         val groups = mutableListOf<MutableList<Ride>>()

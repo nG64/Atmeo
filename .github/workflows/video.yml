@@ -1,0 +1,59 @@
+name: Video
+
+# Erstellt die Teilen-Videos im Android-Emulator und liest sie wieder ein. Den Video-Baustein gibt es in den normalen Tests nicht.
+on:
+  push:
+    paths:
+      - app/src/main/java/health/athletedata/app/VideoMaker.kt
+      - app/src/main/java/health/athletedata/app/Play.kt
+      - app/src/androidTest/**
+      - .github/workflows/video.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 34]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Bauen
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
+      - name: Emulator starten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};default;x86_64"
+          (yes || true) | "$T/sdkmanager" --licenses > /dev/null || true
+          "$T/sdkmanager" emulator platform-tools "$I" > /dev/null
+          echo no | "$T/avdmanager" create avd -n video -k "$I" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd video -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+      - name: Videos erstellen und prüfen
+        run: |
+          A="$ANDROID_HOME/platform-tools/adb"
+          "$A" install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+          "$A" install -r app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
+          "$A" logcat -c
+          timeout 900 "$A" shell am instrument -w -e class health.athletedata.app.VideoMakerDeviceTest app.atmeo.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt
+          "$A" logcat -d -s atmeo-video:V CCodec:W MediaCodec:W ACodec:W AndroidRuntime:E | tail -120
+          grep -q "^OK (" ergebnis.txt

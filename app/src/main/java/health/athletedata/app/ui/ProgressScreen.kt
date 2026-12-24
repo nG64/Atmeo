@@ -105,7 +105,12 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     LaunchedEffect(Unit) { vm.loadPerf() }
                     LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
                 }
-                4 -> { val s by vm.routes.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it)) } }
+                4 -> {
+                    var picture by rememberSaveable { mutableStateOf(false) }
+                    val s by vm.routes.collectAsState()
+                    if (picture) RoutesPictureScreen(vm) { picture = false }
+                    else LoadContent(s, Modifier, { vm.loadProgress(true) }) { RoutesContent(Progress.routes(it), onPicture = { picture = true }) }
+                }
                 6 -> {
                     val s by vm.trends.collectAsState(); val pat by vm.patterns.collectAsState()
                     LoadContent(s, Modifier, { vm.loadProgress(true) }) {
@@ -406,7 +411,7 @@ private fun BodyCard(
 // ---------- Strecken ----------
 
 @Composable
-fun RoutesContent(routes: List<Progress.Route>) {
+fun RoutesContent(routes: List<Progress.Route>, onPicture: (() -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val sel = open?.let { routes.getOrNull(it) }
     if (sel != null) {
@@ -421,6 +426,7 @@ fun RoutesContent(routes: List<Progress.Route>) {
         return
     }
     Scroll {
+        onPicture?.let { RoutesPictureRow(it) }
         DarkCard {
             Caps(t("Deine Strecken · 4 Monate", "Your routes · 4 months"), info = Info.ROUTES)
             Spacer(Modifier.height(6.dp))

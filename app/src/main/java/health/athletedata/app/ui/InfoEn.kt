@@ -61,6 +61,8 @@ object InfoEn {
             "Weekly averages of the last 13 weeks. Weight only comes from a connected scale, not from profile entries. A falling resting heart rate and a rising HRV over weeks are typical signs of growing endurance fitness."),
         Info.ROUTES to ("Routes" to
             "Rides and runs with the same name and similar length (±10 %) are recognised as one route – e.g. your commute. That way you can see directly whether you are getting faster or more efficient on the same route. Wind and traffic lights affect the speed too, of course."),
+        Info.ROUTE_PICTURE to ("All routes" to
+            "All your rides and runs with GPS from the chosen period, drawn on top of each other. The line gets brighter where you go often.\n\nThe first time, atmeo loads every route once and then stores it on your phone. Before that the app cuts off the start and end, by a different distance for every route. So your starting point is neither in the picture nor in this page's storage.\n\nHidden sessions, indoor rides and treadmill runs are left out."),
         Info.EFFICIENCY to ("Efficiency" to
             "Average power divided by average heart rate. If you push more watts at the same heart rate, the value rises – a good sign of growing aerobic endurance, largely independent of the wind."),
         Info.SLEEP_DEBT to ("Sleep debt" to

@@ -173,7 +173,7 @@ class Demo(
                     .put("hrv", JSONObject().put("days_present", 28).put("sources", JSONObject().put("garmin", 28)))
                     .put("weight", JSONObject().put("days_present", 20).put("sources", JSONObject().put("withings", 20))))
                 .put("no_activity_ranges", JSONArray()).toString()
-            "garmin_get_activities" -> file("routes.json")
+            "garmin_get_activities" -> if (args.optInt("limit") == 500) garminList(args).toString() else file("routes.json")
             "get_activity_stream" -> args.optString("source_activity_id").let { id ->
                 val ch = args.optString("channels")
                 (if (!ch.contains("lat")) trace(id) else if (ch.contains("hr")) tracedRoute(id) else stream(id)).toString()
@@ -218,8 +218,17 @@ class Demo(
     private fun point(id: String, f: Double): String {
         val r0 = java.util.Random(id.hashCode().toLong()); val k = if (id.contains("@")) List(5) { r0.nextDouble() } else listOf(0.5, 0.5, 0.5, 0.5, 0.5)
         val a = f * 2 * Math.PI
-        val r = 0.03 * (1 + (0.10 + 0.36 * k[0]) * Math.sin(3 * a + 6 * (k[1] - 0.5)) + 0.24 * k[2] * Math.cos(5 * a + 1) + 0.5 * (k[3] - 0.5) * Math.sin(2 * a))
-        return "pos${"%.5f".format(java.util.Locale.US, 50.0 + r * Math.sin(a) * (0.4 + 0.6 * k[4]))},${"%.5f".format(java.util.Locale.US, 8.0 + r * Math.cos(a) * 1.3)}"
+        fun at(w: Double): Pair<Double, Double> {
+            val r = 0.03 * (1 + (0.10 + 0.36 * k[0]) * Math.sin(3 * w + 6 * (k[1] - 0.5)) + 0.24 * k[2] * Math.cos(5 * w + 1) + 0.5 * (k[3] - 0.5) * Math.sin(2 * w))
+            return r * Math.sin(w) * (0.4 + 0.6 * k[4]) to r * Math.cos(w) * 1.3
+        }
+        val (y, x) = at(a); val m = madeSession(id)?.second
+        fun pos(lat: Double, lng: Double) = "pos${"%.5f".format(java.util.Locale.US, lat)},${"%.5f".format(java.util.Locale.US, lng)}"
+        if (m == null) return pos(50.0 + y, 8.0 + x)
+        // Erfundene Einheiten beginnen alle am selben Ort, führen in verschiedene Richtungen und sind so groß wie ihre Strecke lang
+        val (y0, x0) = at(0.0); val s = (Units.km(m.optString("distance")) ?: 25.0) / 25; val turn = r0.nextDouble() * 2 * Math.PI
+        val dy = (y - y0) * s; val dx = (x - x0) * s * 0.64
+        return pos(50.0 + dy * Math.cos(turn) + dx * Math.sin(turn), 8.0 + (dx * Math.cos(turn) - dy * Math.sin(turn)) / 0.64)
     }
 
     private fun stream(id: String): JSONObject =
@@ -322,9 +331,14 @@ class Demo(
         fun others(l: List<JSONObject>) = JSONArray(l.map {
             JSONObject().put("name", it.optString("name")).put("sport_type", it.optString("sport")).put("source", "garmin").put("source_activity_id", madeId(it, date))
         })
-        if (swim.getJSONObject("activity").date("date") == date) return swim.put("other_activities_on_date", others(day))
+        if (swim.getJSONObject("activity").date("date") == date) {
+            // Das Schwimmen steht auch in der Tagesliste: nur einmal zeigen, mit derselben Uhrzeit
+            val (same, rest) = day.partition { it.optString("sport") == "swim" }
+            same.firstOrNull()?.let { swim.getJSONObject("activity").put("startTimeSec", startOf(date, it)) }
+            return swim.put("other_activities_on_date", others(rest))
+        }
         val strength = obj("strength_detail.json")
-        if (date == today().minusDays(3)) return strength.apply { getJSONObject("activity").put("date", date.toString()) }.put("other_activities_on_date", others(day))
+        if (date == today().minusDays(3)) return strength.apply { getJSONObject("activity").put("date", date.toString()).put("startTimeSec", date.atTime(19, 10).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()) }.put("other_activities_on_date", others(day))
         if (day.isNotEmpty()) return made(madeId(day[0], date))!!.put("other_activities_on_date", others(day.drop(1)))
         return JSONObject().put("status", "no_activity").put("message", "No activity on $date")
     }
@@ -333,6 +347,28 @@ class Demo(
         val a = JSONObject().put("start", date.toString()).put("end", date.toString())
         val file = obj("recap_sessions.json").getJSONArray("sessions").objects().filter { inRange(it.date("date"), a, "start", "end") }
         return (file.ifEmpty { history(date, date) }).filter { it.optString("sport") in setOf("ride", "run", "swim", "strength") }
+    }
+
+    /** Einheiten draußen mit Kennung, wie sie „Alle Strecken“ abfragt. */
+    private fun garminList(args: JSONObject): JSONObject {
+        val from = args.date("start_date") ?: today().minusDays(90); val to = minOf(args.date("end_date") ?: today(), today())
+        val file = obj("recap_sessions.json").getJSONArray("sessions").objects(); val fileDays = file.mapNotNull { it.date("date") }.toSet()
+        val all = file.filter { it.date("date")!! in from..to } + history(from, to).filter { it.date("date") !in fileDays }
+        return JSONObject().put("activities", JSONArray(all.filter { it.optString("sport") in setOf("ride", "run") && !it.optString("name").contains(Regex("Schwelle|Sweet|VO2")) }.map { s ->
+            val km = Units.km(s.optString("distance")) ?: 0.0
+            JSONObject().put("activityId", madeId(s, LocalDate.parse(s.optString("date")))).put("activityName", s.optString("name")).put("activityType", if (s.optString("sport") == "ride") "ROAD_BIKING" else "RUNNING")
+                .put("local_date", s.optString("date")).put("distanceInMeters", km * 1000).put("durationInSeconds", seconds(s.optString("duration"))).put("totalElevationGainInMeters", Math.round(km * 5.8))
+        }))
+    }
+
+    /** Beginn einer erfundenen Einheit: am Wochenende vormittags, sonst nach Feierabend; Laufen nach dem Radfahren schließt direkt an. */
+    private fun startOf(date: LocalDate, s: JSONObject): Long {
+        val weekend = date.dayOfWeek.value >= 6; var min = if (weekend) 9 * 60 + 20 else 17 * 60 + 5
+        for (x in daySessions(date)) {
+            if (x.optString("name") == s.optString("name")) break
+            min = if (weekend) min + seconds(x.optString("duration")) / 60 + 9 else 7 * 60 + 5
+        }
+        return date.atTime(min / 60 % 24, min % 60).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
     }
 
     private fun madeId(s: JSONObject, date: LocalDate) = "demo-${s.optString("sport")}@$date@${s.optString("name")}"
@@ -356,7 +392,7 @@ class Demo(
         val km = Units.km(s.optString("distance"))
         a.put("date", date.toString()).put("name", s.optString("name")).put("sourceActivityId", id).put("elapsedSec", sec)
             .put("durationDisplay", if (sec >= 3600) "${sec / 3600}h${"%02d".format(sec / 60 % 60)}m${"%02d".format(sec % 60)}s" else "${sec / 60}m${"%02d".format(sec % 60)}s")
-        a.remove("startTimeSec"); a.remove("avgPaceDisplay")
+        a.put("startTimeSec", startOf(date, s)); a.remove("avgPaceDisplay")
         if (sport == "ride" || sport == "run") {
             km?.let { a.put("distanceMeters", Math.round(it * 1000)).put("distanceDisplay", "%.2fkm".format(java.util.Locale.ROOT, it)) }
             val d = RideStream.parse(trace(id)) ?: return base
@@ -377,9 +413,11 @@ class Demo(
         val sec = m?.second?.optString("duration")?.let(::seconds)?.takeIf { it > 600 }
         val km = m?.second?.optString("distance")?.let { Units.km(it) }
         val seed = m?.first?.toEpochDay() ?: 0
+        // Nur die Sportart vorn zählt: In „Morgenrunde“ steckt auch „run“
+        val kind = id.substringBefore("@")
         return when {
-            id.contains("swim") || id.contains("strength") || id.startsWith("a1b2c3d4") -> RideStream.demoHr(sec ?: 1860)
-            id.contains("run") -> if (sec != null && km != null) RideStream.demoRun(sec, km, seed = seed) else RideStream.demoRun()
+            kind.contains("swim") || kind.contains("strength") || id.startsWith("a1b2c3d4") -> RideStream.demoHr(sec ?: 1860)
+            kind.contains("run") -> if (sec != null && km != null) RideStream.demoRun(sec, km, seed = seed) else RideStream.demoRun()
             else -> if (sec != null && km != null) RideStream.demo(sec, km, seed = seed) else RideStream.demo()
         }
     }
@@ -428,7 +466,7 @@ class Demo(
                 3 -> add("run", "Lockerer Lauf", 8.0 + r.nextDouble() * 3, 45 + r.nextInt(15))
                 4 -> { add("swim", "Schwimmbad", 2.0 + r.nextDouble() * 1.2, 50 + r.nextInt(15)); if (r.nextBoolean()) add("strength", "Kraft – Ganzkörper", null, 30 + r.nextInt(15)) }
                 5 -> if (r.nextInt(3) > 0) add("ride", "Arbeitsweg", 24.2 + r.nextDouble(), 58 + r.nextInt(8))
-                6 -> add("ride", "Lange Ausfahrt", 70.0 + r.nextDouble() * 40, 160 + r.nextInt(80))
+                6 -> { add("ride", "Lange Ausfahrt", 70.0 + r.nextDouble() * 40, 160 + r.nextInt(80)); if (d.toEpochDay() / 7 % 2 == 0L) add("run", "Koppellauf", 5.0 + r.nextDouble() * 2, 27 + r.nextInt(6)) }
                 7 -> add("run", "Langer Lauf", 14.0 + r.nextDouble() * 8, 80 + r.nextInt(40))
             }
             d = d.minusDays(1)

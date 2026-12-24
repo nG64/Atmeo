@@ -69,7 +69,8 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
         navSport == "month" -> { DetailBack { openSport = null }; MonthRecapScreen(vm, health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())) { openSport = null } }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1]) { openSession = null }
         navSport == "diary" -> DiaryScreen(vm, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
-        navSport == "all" -> AllSessionsScreen(vm, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
+        navSport == "all" -> AllSessionsScreen(vm, { openSport = null }, onRoutes = { openSport = "routes" }) { s -> openSession = "${s.date}|${s.name}" }
+        navSport == "routes" -> RoutesPictureScreen(vm) { openSport = "all" }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) })

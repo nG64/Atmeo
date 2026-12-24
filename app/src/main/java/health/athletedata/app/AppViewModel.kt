@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -164,6 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _allSessions.value = AllSessions.State()
         _minis.value = emptyMap()
         _lastNights.value = emptyMap(); nightKeys.clear()
+        _ringItems.value = emptyMap(); _routeBook.value = RouteBook.State()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -1056,6 +1059,117 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 show(m)
             } finally { miniGate.release() }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    // ---------- Tagesring: vergangene Tage ----------
+
+    private val _ringItems = MutableStateFlow<Map<java.time.LocalDate, List<RingDays.Item>>>(emptyMap())
+    /** Einheiten mit Startzeit je vergangenem Tag; ein fehlender Tag ist noch nicht geladen. */
+    val ringItems: StateFlow<Map<java.time.LocalDate, List<RingDays.Item>>> = _ringItems
+    private val ringGate = kotlinx.coroutines.sync.Semaphore(2)
+    private val ringBusy = mutableSetOf<java.time.LocalDate>()
+
+    /** Lädt die Tage [dates] für den Ring, jeden nur einmal; spätere Aufrufe holen höchstens nach, was noch frisch ist. */
+    fun loadRingDays(dates: List<java.time.LocalDate>) = dates.filter { ringBusy.add(it) }.forEach { d ->
+        viewModelScope.launch { try { ringItems(d) } finally { ringBusy -= d } }
+    }
+
+    /** Einheiten eines vergangenen Tages: aus dem Speicher, sonst vom Server. null = gerade nicht zu bekommen. */
+    private suspend fun ringItems(d: java.time.LocalDate): List<RingDays.Item>? {
+        fun show(l: List<RingDays.Item>) = l.also { _ringItems.update { m -> m + (d to l) } }
+        if (demo.value) _ringItems.value[d]?.let { return it }
+        val kept = cached(RingDays.key(d))?.let { (o, at) -> RingDays.parse(o)?.let { it to at } }
+        kept?.let { (l, at) -> show(l); if (RingDays.fresh(d, at, System.currentTimeMillis())) return l }
+        return ringGate.withPermit {
+            try {
+                val day = dayDetail(d.toString(), again = kept != null)
+                // Unklare Antwort (z. B. Störung) nicht als Ruhetag zeigen
+                if (day.optJSONObject("activity") == null && !day.optString("status").startsWith("no")) return@withPermit kept?.first
+                val details = day.optJSONArray("other_activities_on_date").objects().mapNotNull { o ->
+                    val id = o.optString("source_activity_id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    id to detailById(id, o.optString("source"))
+                }.toMap()
+                val list = withContext(Dispatchers.Default) { RingDays.items(day, details, d) }
+                if (!demo.value) withContext(Dispatchers.IO) { cache.put(RingDays.key(d), RingDays.toJson(list).toString()) }
+                show(list)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { kept?.first }
+        }
+    }
+
+    /** Alle Einheiten eines Tages; die längste steht vorn, die übrigen in „other_activities_on_date“. */
+    private suspend fun dayDetail(date: String, again: Boolean = false): JSONObject =
+        activityCache["day|$date"]?.takeIf { !again } ?: client.callTool("get_activity_detail", JSONObject().put("date", date)).also { activityCache["day|$date"] = it }
+
+    private suspend fun detailById(id: String, source: String?): JSONObject = activityCache[id] ?: client.callTool("get_activity_detail",
+        JSONObject().put("source_activity_id", id).apply { source?.takeIf { it.isNotBlank() }?.let { put("source", it) } }).also { activityCache[id] = it }
+
+    /** Die sieben Tagesringe der Woche ab [monday] für die Teilen-Karte; null, wenn ein Tag fehlt. */
+    suspend fun ringWeek(monday: java.time.LocalDate): List<DayRing.Day>? = coroutineScope {
+        val today = java.time.LocalDate.now(); val dates = (0L..6L).map { monday.plusDays(it) }
+        val nights = async {
+            val key = "sleep_ring_$monday"; val kept = cached(key)
+            (kept?.takeIf { RingDays.fresh(dates.last(), it.second, System.currentTimeMillis()) }?.first ?: runCatching {
+                fetch(key, "get_sleep", JSONObject().put("days", (java.time.temporal.ChronoUnit.DAYS.between(monday, today) + 1).coerceIn(1, 90)))
+            }.getOrNull() ?: kept?.first)?.optJSONArray("nights").objects()
+        }
+        val items = dates.map { d -> async { if (d > today) emptyList() else ringItems(d) } }.map { it.await() }
+        val hidden = Hidden.entries.value
+        if (items.any { it == null }) null else dates.mapIndexed { i, d ->
+            RingDays.day(d, items[i].orEmpty(), nights.await().firstOrNull { it.optString("date").take(10) == d.toString() }) { Hidden.isHidden(it.id, d.toString(), it.name, hidden) } }
+    }
+
+    // ---------- Koppeltag ----------
+
+    /** Einheiten, die direkt an [detail] anschließen (z. B. Rad und Lauf); leer = kein Koppeltag. */
+    suspend fun brickChain(detail: JSONObject): List<Bricks.Part> {
+        val me = Bricks.part(detail) ?: return emptyList(); val date = detail.optJSONObject("activity")?.optString("date")?.take(10).orEmpty()
+        return try {
+            val day = dayDetail(date); val hidden = Hidden.entries.value
+            val rest = day.optJSONArray("other_activities_on_date").objects().filter { o -> WeekShareBuilder.sportKey(o.optString("sport_type")) in setOf("ride", "run", "swim") &&
+                o.optString("source_activity_id").let { it.isNotBlank() && it != me.id && !Hidden.isHidden(it, date, o.optString("name"), hidden) } }
+            Bricks.chain(listOf(me) + listOfNotNull(Bricks.part(day)) + rest.mapNotNull { Bricks.part(detailById(it.optString("source_activity_id"), it.optString("source"))) }, me.id)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+    }
+
+    // ---------- Alle Strecken in einem Bild ----------
+
+    private val _routeBook = MutableStateFlow(RouteBook.State())
+    val routeBook: StateFlow<RouteBook.State> = _routeBook
+
+    /**
+     * Sammelt die Strecken eines Zeitraums. Läuft, solange die Seite offen ist; jede Strecke wird einmal geholt und ohne Anfang und
+     * Ende gespeichert, damit es beim nächsten Mal schnell geht.
+     */
+    suspend fun collectRoutes(span: RouteBook.Span) {
+        val (from, to) = RouteBook.range(span, java.time.LocalDate.now())
+        _routeBook.update { RouteBook.State(span, ways = it.ways, listing = true) }
+        val items = try {
+            // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
+            val garmin = try { RouteBook.chunks(from, to).flatMap { (a, b) -> RouteBook.items(client.callTool("garmin_get_activities",
+                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500))) }.distinctBy { it.id }
+            } catch (e: McpException) { emptyList() }
+            garmin.ifEmpty {
+                val days = RouteBook.days(client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", to.toString())))
+                val few = kotlinx.coroutines.sync.Semaphore(3)
+                coroutineScope { days.map { d -> async { few.withPermit { try { RouteBook.ofDay(dayDetail(d.toString()), d) } catch (e: McpException) { emptyList() } } } }.map { it.await() } }.flatten().distinctBy { it.id }.sortedByDescending { it.date }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            _routeBook.update { it.copy(listing = false, error = errMsg(e)) }; return
+        }
+        _routeBook.update { it.copy(items = items, listing = false) }
+        val gate = kotlinx.coroutines.sync.Semaphore(3)
+        coroutineScope {
+            items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit {
+                val key = RouteBook.key(x.id)
+                val ways = RouteBook.parse(cached(key)?.first) ?: try {
+                    val o = client.callTool("get_activity_stream", JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds))
+                        .apply { x.source?.let { put("source", it) } })
+                    if (o.optString("status") == "stream_unavailable") null
+                    else withContext(Dispatchers.Default) { RouteBook.cut(RouteShape.parse(o), x.id) }.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                _routeBook.update { if (ways == null) it.copy(failed = it.failed + 1) else it.copy(ways = it.ways + (x.id to ways)) }
+            } } }
+        }
     }
 
     fun loadActivity(id: String, source: String?) {

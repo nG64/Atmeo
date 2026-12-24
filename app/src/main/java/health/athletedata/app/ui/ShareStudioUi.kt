@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -74,6 +75,7 @@ import health.athletedata.app.OverlayData
 import health.athletedata.app.OverlayStyle
 import health.athletedata.app.Placement
 import health.athletedata.app.Share
+import health.athletedata.app.ShareFilm
 import health.athletedata.app.ShareFormat
 import health.athletedata.app.ShareStudio
 import health.athletedata.app.appPrefs
@@ -86,13 +88,21 @@ import kotlinx.coroutines.withContext
 data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, val badges: List<String>)
 
 /** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Hell“). Mit [key] merkt sich das Studio die Wahl fürs nächste Mal. */
-class StudioCard(val title: String, val sub: String = "", val key: String? = null, val render: (Context, ShareSel, ShareFormat) -> Bitmap)
+class StudioCard(val title: String, val sub: String = "", val key: String? = null, /** Karte als Film; null = nur als Bild. */ val film: ((Context, ShareSel, ShareFormat) -> ShareFilm)? = null,
+    val render: (Context, ShareSel, ShareFormat) -> Bitmap)
 
 /** Poster dunkel und auf hellem Papier; [draw] bekommt „Papier?“ und die Bildhöhe. */
 fun posterCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
     StudioCard(prefix + "Poster", t("Deine Daten als Bild, dunkel", "Your data as artwork, dark"), "poster") { c, sel, f -> draw(c, sel, false, f.h) },
     StudioCard(prefix + t("Papier", "Paper"), t("Deine Daten als Bild, wie auf Papier gedruckt", "Your data as artwork, like a paper print"), "paper") { c, sel, f -> draw(c, sel, true, f.h) },
 )
+
+/** Ein Motiv dunkel und auf Papier, das sich auch als Film abspielen lässt; [trace] gibt den Takt vor. */
+fun filmCards(title: String, sub: String, key: String, trace: health.athletedata.app.RideStream.Data?, light: String = "$title ${t("hell", "light")}",
+    draw: (Context, ShareSel, Boolean, Int, health.athletedata.app.Play?) -> Bitmap): List<StudioCard> = listOf(false, true).map { paper ->
+    StudioCard(if (paper) light else title, sub, if (paper) "${key}_light" else key,
+        film = { c, sel, f -> ShareFilm(health.athletedata.app.Play(trace)) { p -> draw(c, sel, paper, f.h, p) } }) { c, sel, f -> draw(c, sel, paper, f.h, null) }
+}
 
 /** Dieselbe Karte hell und dunkel; [draw] bekommt „dunkel?“ und die Bildhöhe, damit sie jedes Format selbst füllt. */
 fun reportCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
@@ -182,6 +192,11 @@ fun ShareStudio(
     }.coerceAtLeast(0)
     val pager = rememberPagerState(start) { slots.size }
     val slot = slots[pager.currentPage.coerceIn(0, slots.lastIndex)]
+    // Kommen Karten dazu (Verlauf oder zweite Einheit fertig geladen), bleibt die gewählte Karte stehen
+    val names = slots.map { it.title }
+    var shownName by remember { mutableStateOf(slot.title) }
+    LaunchedEffect(names) { names.indexOf(shownName).takeIf { it >= 0 && it != pager.currentPage }?.let { pager.scrollToPage(it) } }
+    LaunchedEffect(pager.settledPage) { names.getOrNull(pager.settledPage)?.let { shownName = it } }
     val style = slot.style
     var format by remember { mutableStateOf(previewFormat) }
     var photo by remember { mutableStateOf(previewPhoto) }
@@ -198,6 +213,7 @@ fun ShareStudio(
     val caption = captionEdited ?: content.caption(sel.copy(stats = sel.stats.take(3)))
     var copyCaption by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var filming by remember { mutableStateOf<ShareFilm?>(null) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
     fun base(c: Context, sl: Slot): Bitmap =
@@ -252,6 +268,20 @@ fun ShareStudio(
                 runCatching { Share.share(ctx, bmp, if (copyCaption) caption else null) }
                 onDismiss()
             }
+        }
+    }
+
+    fun copy() {
+        if (copyCaption && caption.isNotBlank()) (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
+    }
+    filming?.let { film ->
+        FilmDialog(film, format, onDismiss = { filming = null }) { file, save ->
+            slot.card?.key?.let { ShareStudio.saveLastStyle(prefs, style); ShareStudio.saveLastCard(prefs, it) }
+            copy()
+            if (save) scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { Share.saveVideo(ctx, file) }.getOrDefault(false) }
+                android.widget.Toast.makeText(ctx, if (ok) t("In der Galerie gespeichert (Filme/atmeo)", "Saved to gallery (Movies/atmeo)") else t("Speichern fehlgeschlagen", "Saving failed"), android.widget.Toast.LENGTH_SHORT).show()
+            } else { runCatching { Share.shareVideo(ctx, file, if (copyCaption) caption else null) }; filming = null }
         }
     }
 
@@ -375,6 +405,12 @@ fun ShareStudio(
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(t("Als Serie", "As series"), color = TextPrimary, maxLines = 1)
             }
+            slot.card?.film?.let { make -> AppOutlinedButton(onClick = { filming = make(ctx, sel.copy(stats = sel.stats.take(content.cardStats)), format) }, enabled = !busy, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(Icons.Filled.PlayArrow, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Video", color = TextPrimary, maxLines = 1)
+            } }
             AppButton(onClick = { finish(false) }, enabled = !busy, modifier = Modifier.weight(1f),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {
                 Text(if (busy) "…" else t("Teilen", "Share"), fontWeight = FontWeight.Bold)

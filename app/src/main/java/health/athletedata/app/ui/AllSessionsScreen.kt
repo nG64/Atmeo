@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.FilterChip
@@ -71,7 +72,7 @@ fun AllSessionsRow(onDiary: (() -> Unit)? = null, onClick: () -> Unit) {
 }
 
 @Composable
-fun AllSessionsScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Progress.Session) -> Unit) {
+fun AllSessionsScreen(vm: AppViewModel, onBack: () -> Unit, onRoutes: (() -> Unit)? = null, onOpen: (Progress.Session) -> Unit) {
     DetailBack(onBack = onBack)
     LaunchedEffect(Unit) { vm.loadAllSessions() }
     val st by vm.allSessions.collectAsState()
@@ -79,6 +80,7 @@ fun AllSessionsScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Progress.Se
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Alle Einheiten", "All sessions"), Modifier.weight(1f))
+            onRoutes?.let { IconButton(onClick = it) { Icon(Icons.Filled.Route, t("Alle Strecken in einem Bild", "All routes in one picture"), tint = TextPrimary) } }
         }
         val minis by vm.minis.collectAsState()
         AllSessionsContent(st, onMore = { vm.loadAllSessions(more = true) }, onRetry = { vm.loadAllSessions() }, minis = minis, onMini = vm::mini, onOpen = onOpen)

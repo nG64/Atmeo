@@ -72,13 +72,13 @@ object SameRoute {
         } ?: return null
         val target = now.date.minusDays(365)
         val candidates = arr.objects().mapNotNull { o ->
-            if (family(o.optString("activityType")) != fam) return@mapNotNull null
+            if (family(GarminRow.type(o)) != fam) return@mapNotNull null
             val d = runCatching { LocalDate.parse(o.optString("local_date").take(10)) }.getOrNull() ?: return@mapNotNull null
             if (abs(java.time.temporal.ChronoUnit.DAYS.between(target, d)) > WINDOW_DAYS) return@mapNotNull null
             val km = (o.d("distanceInMeters") ?: return@mapNotNull null) / 1000
             val min = (o.d("durationInSeconds") ?: return@mapNotNull null) / 60
             if (km <= 0 || min <= 0 || abs(km - now.km) / now.km > DIST_TOL) return@mapNotNull null
-            val r = Ride(d, o.optString("activityName"), km, min, o.d("averageHeartRateInBeatsPerMinute"),
+            val r = Ride(d, GarminRow.name(o), km, min, o.d("averageHeartRateInBeatsPerMinute"),
                 o.optJSONObject("power").d("avg_watts"), o.d("startingLatitudeInDegree"), o.d("startingLongitudeInDegree"))
             val near = if (now.lat != null && now.lng != null && r.lat != null && r.lng != null)
                 distanceKm(now.lat, now.lng, r.lat, r.lng).takeIf { it <= MAX_KM } ?: return@mapNotNull null

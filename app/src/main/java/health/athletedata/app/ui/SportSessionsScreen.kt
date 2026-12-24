@@ -117,9 +117,9 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
     DetailBack(onBack = onBack)
     LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
     val state by vm.activity.collectAsState()
-    var comparing by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf(false) }
-    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing }?.let { base ->
-        CompareScreen(vm, base, base.optJSONObject("activity")?.str("sourceActivityId"), null) { comparing = false }
+    var comparing by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing != null }?.let { base ->
+        CompareScreen(vm, base, base.optJSONObject("activity")?.str("sourceActivityId"), null, direct = comparing?.ifEmpty { null }) { comparing = null }
         return
     }
     val fb by vm.feedback.collectAsState()
@@ -137,7 +137,7 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
             }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, aid, null)
-            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, route = rememberRouteUi(vm, it, aid, null), onCompare = { comparing = true }) { rpe, feel ->
+            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, route = rememberRouteUi(vm, it, aid, null), onCompare = { comparing = it }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }

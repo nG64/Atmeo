@@ -636,4 +636,32 @@ object Share {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+
+    /** Ziel für das fertige Video; alte Teilen-Dateien werden dabei weggeräumt. */
+    fun videoFile(ctx: Context): File = File(ctx.cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }.let { File(it, "atmeo.mp4") }
+
+    fun shareVideo(ctx: Context, f: File, text: String? = null) {
+        val send = Intent(Intent.ACTION_SEND).setType("video/mp4")
+            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(ctx, ctx.packageName + ".share", f))
+            .apply { text?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_TEXT, it) } }
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Legt das Video unter Filme/atmeo ab. */
+    fun saveVideo(ctx: Context, f: File): Boolean {
+        if (!canSave) return false
+        val r = ctx.contentResolver; val store = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val uri = r.insert(store, android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "atmeo-${System.currentTimeMillis()}.mp4")
+            put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/atmeo")
+            put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+        }) ?: return false
+        return runCatching {
+            r.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+            r.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+            true
+        }.getOrElse { r.delete(uri, null, null); false }
+    }
 }

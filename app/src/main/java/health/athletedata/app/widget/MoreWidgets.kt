@@ -189,8 +189,9 @@ class LastActivityWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = LastActivityWidget()
 }
 
-/** Aktualisiert die beiden zusätzlichen Widgets. */
+/** Aktualisiert die zusätzlichen Widgets. */
 suspend fun refreshMoreWidgets(context: Context) {
     runCatching { NextSessionWidget().updateAll(context) }
     runCatching { MiniCountdownWidget().updateAll(context) }
+    runCatching { RingWidget().updateAll(context) }
 }

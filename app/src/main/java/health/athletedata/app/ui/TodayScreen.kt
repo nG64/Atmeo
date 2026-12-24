@@ -161,8 +161,14 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val lastNights by vm.lastNights.collectAsState()
             val nightDate = data.sleep.str("date")?.takeIf { ring && data.sleep.str("source") == "garmin" }
             androidx.compose.runtime.LaunchedEffect(nightDate) { nightDate?.let { vm.loadLastNight(it, final = data.sleep?.optBoolean("still_syncing") != true) } }
+            // Zurückblättern: Nächte aus dem Schlaf-Tab, Einheiten je Tag einmal geladen und behalten
+            val day0 = java.time.LocalDate.now()
+            androidx.compose.runtime.LaunchedEffect(ring, day0, refreshing) { if (ring && !refreshing) vm.loadRingDays((1L..6L).map { day0.minusDays(it) }) }
+            val ringItems by vm.ringItems.collectAsState(); val nightsState by vm.sleep.collectAsState(); val hiddenNow by health.athletedata.app.Hidden.entries.collectAsState()
+            val nightList = (nightsState as? health.athletedata.app.Load.Ok)?.value
+            val ringDays = androidx.compose.runtime.remember(ring, day0, ringItems, nightList, hiddenNow) { if (!ring) emptyList() else pastDays(day0, ringItems, nightList, hiddenNow) }
             TodayContent(
-                data, refreshing, commute = vm.weather.collectAsState().value,
+                data, refreshing, commute = vm.weather.collectAsState().value, ringDays = ringDays,
                 ring = ring, onRing = { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxW), it) },
                 night = (nightDate?.let { lastNights[it] } as? health.athletedata.app.Load.Ok)?.value,
                 layout = TodayLayout.items.collectAsState().value,

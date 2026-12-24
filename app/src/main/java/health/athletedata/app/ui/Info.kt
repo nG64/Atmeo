@@ -90,6 +90,8 @@ enum class Info(val titleDe: String, val bodyDe: String) {
         "Wochenschnitte der letzten 13 Wochen. Gewicht kommt nur von einer verbundenen Waage, nicht aus Profilangaben. Ein sinkender Ruhepuls und eine steigende HRV über Wochen sind typische Zeichen wachsender Ausdauerfitness."),
     ROUTES("Strecken",
         "Fahrten und Läufe mit gleichem Namen in Garmin und ähnlicher Länge (±10 %) werden als eine Strecke erkannt – z. B. dein Arbeitsweg. So siehst du direkt, ob du auf derselben Strecke schneller oder effizienter wirst. Wind und Ampeln beeinflussen das Tempo natürlich mit."),
+    ROUTE_PICTURE("Alle Strecken",
+        "Alle deine Fahrten und Läufe mit GPS aus dem gewählten Zeitraum, übereinander gezeichnet. Wo du oft unterwegs bist, wird die Linie heller.\n\nBeim ersten Mal lädt atmeo jede Strecke einmal und speichert sie danach auf deinem Handy. Vorher schneidet die App Anfang und Ende ab, bei jeder Strecke unterschiedlich weit. Dein Startpunkt ist deshalb weder im Bild noch im Speicher dieser Seite.\n\nAusgeblendete Einheiten, Rolle und Laufband fehlen."),
     EFFICIENCY("Effizienz",
         "Durchschnittliche Leistung geteilt durch den durchschnittlichen Puls. Trittst du bei gleichem Puls mehr Watt, steigt der Wert – ein gutes Zeichen für wachsende Grundlagenausdauer, weitgehend unabhängig vom Wind."),
     SLEEP_DEBT("Schlafschuld",

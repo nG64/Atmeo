@@ -1,0 +1,91 @@
+package health.athletedata.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Sammlung der eigenen Strecken für das gemeinsame Bild „Alle Strecken“. Gespeichert wird jede Strecke nur ohne Anfang und Ende. */
+object RouteBook {
+    data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double)
+    enum class Span { QUARTER, YEAR, TWELVE }
+
+    data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = ohne GPS. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
+        val listing: Boolean = false, val error: String? = null, /** Bei so vielen Einheiten ging das Laden schief. */ val failed: Int = 0) {
+        val done get() = items.count { it.id in ways }
+        val busy get() = listing || done + failed < items.size
+    }
+
+    fun range(span: Span, today: LocalDate): Pair<LocalDate, LocalDate> = when (span) {
+        Span.QUARTER -> today.minusMonths(3).plusDays(1) to today
+        // Im Januar ist „dieses Jahr“ noch leer: dann zählt das alte Jahr
+        Span.YEAR -> year(today).let { y -> LocalDate.of(y, 1, 1) to minOf(today, LocalDate.of(y, 12, 31)) }
+        Span.TWELVE -> today.minusYears(1).plusDays(1) to today
+    }
+    fun year(today: LocalDate) = if (today.monthValue == 1) today.year - 1 else today.year
+
+    /** Lange Zeiträume in Stücken abfragen, weil eine Antwort höchstens 500 Einheiten enthält. */
+    fun chunks(from: LocalDate, to: LocalDate): List<Pair<LocalDate, LocalDate>> = generateSequence(to) { it.minusMonths(3) }.takeWhile { it >= from }
+        .map { end -> maxOf(from, end.minusMonths(3).plusDays(1)) to end }.toList()
+
+    fun items(list: JSONObject?): List<Item> = list?.optJSONArray("activities").objects().mapNotNull { o ->
+        val sport = GarminRow.outdoor(o) ?: return@mapNotNull null; val id = GarminRow.id(o) ?: return@mapNotNull null
+        val d = runCatching { LocalDate.parse(o.optString("local_date").take(10)) }.getOrNull() ?: return@mapNotNull null
+        fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() } ?: 0.0
+        val km = n("distanceInMeters") / 1000; if (km < 2) return@mapNotNull null
+        Item(id, "garmin", d, sport, GarminRow.name(o), km, n("durationInSeconds"), n("totalElevationGainInMeters"))
+    }.distinctBy { it.id }.sortedByDescending { it.date }
+
+    /** Ohne Garmin: Tage mit Fahrten oder Läufen aus der allgemeinen Einheiten-Liste; Kennungen kommen dann je Tag. */
+    fun days(sessions: JSONObject?): List<LocalDate> = sessions?.optJSONArray("sessions").objects().filter { o ->
+        WeekShareBuilder.sportKey(o.optString("sport")).let { it == "ride" || it == "run" } && (Units.km(o.optString("distance")) ?: 0.0) >= 2
+    }.mapNotNull { runCatching { LocalDate.parse(it.optString("date").take(10)) }.getOrNull() }.distinct()
+
+    /** Fahrten und Läufe eines Tages aus get_activity_detail. */
+    fun ofDay(day: JSONObject, date: LocalDate): List<Item> {
+        fun item(id: String, source: String, sport: String, name: String, km: Double?, sec: Double?, up: Double): Item? {
+            val k = WeekShareBuilder.sportKey(sport).takeIf { it == "ride" || it == "run" }
+            return if (k == null || id.isBlank() || km == null || km < 2 || sport.lowercase().startsWith("virtual")) null else Item(id, source.ifBlank { null }, date, k, name, km, sec ?: (km * 180), up)
+        }
+        val a = day.optJSONObject("activity")
+        val main = a?.let { item(it.optString("sourceActivityId"), it.optString("source"), it.optString("sportType"), it.optString("name"), it.optDouble("distanceMeters").takeIf { m -> !m.isNaN() }?.div(1000), Units.seconds(it),
+            it.optDouble("elevationGainM").takeIf { m -> !m.isNaN() } ?: 0.0) }
+        return listOfNotNull(main) + day.optJSONArray("other_activities_on_date").objects().mapNotNull { o ->
+            item(o.optString("source_activity_id"), o.optString("source"), o.optString("sport_type"), o.optString("name"), Units.km(o.optString("distance_display")), null, 0.0) }
+    }
+
+    fun key(id: String) = "way_$id"
+    /** Grobe Abtastung reicht: Im gemeinsamen Bild ist jede Strecke nur wenige Zentimeter groß. */
+    fun sampleSeconds(sec: Double) = (sec / 180).toInt().coerceIn(4, 120)
+
+    fun toJson(ways: List<List<RouteShape.Point>>): JSONObject = JSONObject().put("w", JSONArray(ways.map { w ->
+        w.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.ROOT, it.lat, it.lng) } }))
+    fun parse(o: JSONObject?): List<List<RouteShape.Point>>? = o?.optJSONArray("w")?.let { a -> (0 until a.length()).map { i ->
+        a.optString(i).split(";").mapNotNull { p -> val (x, y) = p.split(",").takeIf { it.size == 2 } ?: return@mapNotNull null
+            RouteShape.Point(x.toDoubleOrNull() ?: return@mapNotNull null, y.toDoubleOrNull() ?: return@mapNotNull null) } }.filter { it.size > 1 } }
+
+    /** Anfang und Ende weg, je Einheit unterschiedlich weit (siehe [RouteSet.hideHome]). */
+    fun cut(points: List<RouteShape.Point>, id: String) = RouteSet.hideHome(points, id.hashCode())
+
+    fun sports(s: State) = listOf("ride", "run").filter { k -> s.items.any { it.sport == k && !s.ways[it.id].isNullOrEmpty() } }
+
+    /** Bild aus allen bisher geladenen Strecken; [sport] null = Rad und Laufen zusammen. null, solange nichts da ist. */
+    fun set(s: State, sport: String?, today: LocalDate, hidden: (Item) -> Boolean = { false }): RouteSet? {
+        val span = s.span ?: return null
+        val list = s.items.filter { !s.ways[it.id].isNullOrEmpty() && (sport == null || it.sport == sport) && !hidden(it) }
+        if (list.isEmpty()) return null
+        val by = listOf("ride", "run").map { k -> k to list.count { it.sport == k } }.filter { it.second > 0 }
+        fun unit(k: String, n: Int) = if (k == "ride") (if (n == 1) t("Fahrt", "ride") else t("Fahrten", "rides")) else (if (n == 1) t("Lauf", "run") else t("Läufe", "runs"))
+        val up = list.sumOf { it.up }; val far = list.maxOf { it.km }
+        val stats = by.map { (k, n) -> ShareReport.Stat(Share.sportNames[k] ?: k, "$n", unit(k, n)) } +
+            listOfNotNull(up.takeIf { it >= 50 }?.let { ShareReport.Stat(t("Anstieg", "Ascent"), ShareReport.int(it), "m") }, ShareReport.Stat(t("Längste", "Longest"), ShareReport.int(far), "km"))
+        val (from, to) = range(span, today)
+        fun month(d: LocalDate) = d.format(java.time.format.DateTimeFormatter.ofPattern("MMM", I18n.locale)).trimEnd('.')
+        val title = when (span) {
+            Span.YEAR -> t("Mein Jahr auf der Straße", "My year on the road")
+            Span.TWELVE -> t("Zwölf Monate unterwegs", "Twelve months on the move")
+            Span.QUARTER -> t("Drei Monate unterwegs", "Three months on the move")
+        }
+        val period = if (span == Span.YEAR) "${from.year}" else if (from.year == to.year) "${month(from)} – ${month(to)} ${to.year}" else "${month(from)} ${from.year} – ${month(to)} ${to.year}"
+        return RouteSet(by.first().first, title, period, list.sumOf { it.km }, list.flatMap { i -> s.ways.getValue(i.id).map { i.sport to it } }, stats, if (by.size > 1) by.map { it.first } else emptyList())
+    }
+}

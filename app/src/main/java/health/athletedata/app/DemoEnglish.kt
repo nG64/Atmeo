@@ -8,7 +8,7 @@ object DemoEnglish {
     private val exact = mapOf(
         "Arbeitsweg" to "Commute", "Arbeitsweg zurück" to "Commute home", "Morgenrunde" to "Morning loop", "Feierabendrunde" to "After-work loop",
         "Lange Ausfahrt" to "Long ride", "Indoor-Intervalle" to "Indoor intervals", "Schwelle 3 × 10 min" to "Threshold 3 × 10 min",
-        "Lauf" to "Run", "Lauf (35 min)" to "Run (35 min)", "Lockerer Lauf" to "Easy run", "Langer Lauf" to "Long run", "Tempodauerlauf – 10 km" to "Tempo run – 10 km",
+        "Lauf" to "Run", "Lauf (35 min)" to "Run (35 min)", "Lockerer Lauf" to "Easy run", "Langer Lauf" to "Long run", "Koppellauf" to "Brick run", "Tempodauerlauf – 10 km" to "Tempo run – 10 km",
         "Dauerlauf mit 6×20 s Steigerungen" to "Endurance run with 6×20 s strides", "Lockerer Lauf – 40 min" to "Easy run – 40 min",
         "Dauerlauf – 40 min" to "Endurance run – 40 min", "Dauerlauf – 45 min" to "Endurance run – 45 min",
         "Grundlage auf der Rolle – 1:15 h" to "Endurance on the trainer – 1:15 h", "Lange Ausfahrt – 3:45 h" to "Long ride – 3:45 h",

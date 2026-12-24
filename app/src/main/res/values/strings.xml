@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">atmeo</string>
     <string name="widget_description">Bereitschaft, Schlaf und nächste Einheit</string>
+    <string name="ring_widget_description">Dein Tag als Ring: Schlaf, Training und Bereitschaft</string>
     <string name="countdown_widget_description">Countdown bis zu deinem Zielrennen</string>
     <string name="nutrition_widget_description">Kalorien, Eiweiß und Trinken von heute, mit Schnell-Eintrag</string>
     <string name="next_session_widget_description">Deine nächste geplante Einheit mit Uhrzeit und Bad-Fenster</string>

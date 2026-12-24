@@ -11,6 +11,29 @@ class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double,
     class Head(val value: String, val unit: String, val text: String)
     class Curves(val label: String, val now: List<Double?>, val then: List<Double?>, val hrNow: List<Double?>, val hrThen: List<Double?>, /** Kleinste halbe Spanne der Achse. */ val least: Double)
 
+    companion object {
+        /** „nach einem Jahr“, „nach 8 Monaten“ … */
+        fun apart(days: Long): String {
+            val d = abs(days); val m = Math.round(d / 30.44).toInt(); val y = Math.round(d / 365.25).toInt()
+            return when {
+                d == 0L -> t("am selben Tag", "on the same day")
+                d == 1L -> t("nach einem Tag", "a day later")
+                d < 14 -> t("nach $d Tagen", "$d days later")
+                d < 60 -> t("nach ${Math.round(d / 7.0)} Wochen", "${Math.round(d / 7.0)} weeks later")
+                m < 12 -> t("nach $m Monaten", "$m months later")
+                m in 12..13 -> t("nach einem Jahr", "a year later")
+                m < 24 -> t("nach $m Monaten", "$m months later")
+                else -> t("nach $y Jahren", "$y years later")
+            }
+        }
+        /** Kurze Beschriftung beider Tage: „Nov 2025“ und „Nov 2026“, im selben Monat mit Tag. */
+        fun labels(then: java.time.LocalDate, now: java.time.LocalDate): Pair<String, String> {
+            val day = then.year == now.year && then.month == now.month
+            fun f(d: java.time.LocalDate) = d.format(java.time.format.DateTimeFormatter.ofPattern(if (day) t("d. MMM", "d MMM") else "MMM yyyy", I18n.locale)).replace(".", if (day && !I18n.en) "." else "").trimEnd('.')
+            return f(then) to f(now)
+        }
+    }
+
     private fun mean(ch: List<Double?>?) = ch?.filterNotNull()?.takeIf { it.size >= 20 }?.average()
     private val km1 = old.trace?.let { SessionCompare.totalKm(it) } ?: 0.0
     private val km2 = now.trace?.let { SessionCompare.totalKm(it) } ?: 0.0
@@ -68,18 +91,28 @@ class RouteSet internal constructor(val sport: String, val title: String, val pe
         return near.map { (sport, p) -> sport to p.map { ((it.lng * c - (x0 + x1) / 2) * s + w / 2).toFloat() to (((y0 + y1) / 2 - it.lat) * s + h / 2).toFloat() } }
     }
 
+    /** Dieselbe Sammlung mit eigenem Titel. */
+    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys)
+
     companion object {
         /**
-         * Schneidet Anfang und Ende unterschiedlich weit ab: Bei vielen Strecken vom selben Startpunkt würden gleich lange Kürzungen
-         * einen Kreis um die Wohnung bilden. Außerdem fällt alles weg, was näher als [near] Meter am Start liegt.
+         * Schneidet Anfang und Ende ab, bei jeder Strecke unterschiedlich weit. Übereinandergelegt bleibt bei vielen Strecken vom selben
+         * Startpunkt trotzdem ein Loch. Damit dessen Mitte nicht die Wohnung verrät, liegt der Kreis um die Mitte eines festen Feldes
+         * von rund 550 × 550 m, in dem sich der Startpunkt irgendwo befindet. Näher als 500 m an Start und Ziel ist nie etwas zu sehen.
          */
-        fun hideHome(p: List<RouteShape.Point>, seed: Int, near: Double = 700.0): List<List<RouteShape.Point>> {
+        fun hideHome(p: List<RouteShape.Point>, seed: Int): List<List<RouteShape.Point>> {
             if (p.size < 3) return emptyList()
-            val rnd = java.util.Random(seed.toLong() * 7919 + 17); val r = near + rnd.nextDouble() * near
-            val ends = listOf(p.first(), p.last()); val out = mutableListOf<List<RouteShape.Point>>(); var cur = mutableListOf<RouteShape.Point>()
+            val rnd = java.util.Random(seed.toLong() * 7919 + 17); val r = 900 + rnd.nextDouble() * 600
+            val ends = listOf(p.first(), p.last()).map(::field); val out = mutableListOf<List<RouteShape.Point>>(); var cur = mutableListOf<RouteShape.Point>()
             p.forEach { q -> if (ends.any { RouteShape.meters(it, q) < r }) { if (cur.size > 2) out += cur; cur = mutableListOf() } else cur += q }
             if (cur.size > 2) out += cur
             return out
+        }
+
+        /** Mitte des Feldes, in dem [q] liegt; bis zu 400 m daneben und für alle Punkte desselben Feldes gleich. */
+        internal fun field(q: RouteShape.Point): RouteShape.Point {
+            val h = 0.005; val lat = (Math.floor(q.lat / h) + 0.5) * h; val w = h / cos(lat * PI / 180).coerceAtLeast(0.05)
+            return RouteShape.Point(lat, (Math.floor(q.lng / w) + 0.5) * w)
         }
     }
 }

@@ -97,7 +97,7 @@ fun RecapScreen(vm: AppViewModel, shareNow: Boolean = false, onClose: () -> Unit
             val state by vm.recap.collectAsState()
             Column(Modifier.fillMaxSize().readable(560.dp)) {
                 LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadRecap(force = true) }) { r ->
-                    RecapStory(r.pages, onClose, week = r.week, onArchive = { vm.loadRecapArchive(); mode = "archive" },
+                    RecapStory(r.pages, onClose, week = r.week, loadRings = r.start?.let { m -> { vm.ringWeek(m) } }, onArchive = { vm.loadRecapArchive(); mode = "archive" },
                         shareNow = shareNow, title = r.week?.let { t("Woche ${it.weekNo} · ${it.range}", "Week ${it.weekNo} · ${it.range}") } ?: t("Wochenrückblick", "Weekly recap"))
                 }
                 if (state !is Load.Ok) {
@@ -152,10 +152,13 @@ fun RecapStory(
     pages: List<RecapPage>, onClose: () -> Unit = {}, startPage: Int = 0, week: WeekShare? = null,
     title: String = t("Wochenrückblick", "Weekly recap"), year: YearShare? = null,
     onArchive: (() -> Unit)? = null, footer: String? = null, shareNow: Boolean = false,
+    /** Lädt die sieben Tagesringe der Woche, sobald das Teilen geöffnet wird. */
+    loadRings: (suspend () -> List<health.athletedata.app.DayRing.Day>?)? = null,
     /** Nur für Vorschaubilder: Fortschritt der aktuellen Seite festhalten. */
     previewProgress: Float? = null,
 ) {
     var choose by remember { mutableStateOf(shareNow) }
+    var rings by remember(week) { mutableStateOf<List<health.athletedata.app.DayRing.Day>?>(null) }
     val pager = rememberPagerState(startPage) { pages.size }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -195,7 +198,8 @@ fun RecapStory(
         }
         if (choose) {
             val page = pages[pager.currentPage.coerceIn(0, pages.lastIndex)]
-            ShareStudioDialog(remember(page, week, year) { recapShareContent(pages, page, week, year, footer) }, onDismiss = { choose = false })
+            if (week != null && loadRings != null) LaunchedEffect(week) { if (rings == null) rings = loadRings() }
+            ShareStudioDialog(remember(page, week, year, rings) { recapShareContent(pages, page, week, year, footer, rings) }, onDismiss = { choose = false })
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
             RecapPageView(pages[i], pager.currentPage == i, onShare = { choose = true }, modifier = Modifier.pointerInput(i) {
@@ -439,8 +443,8 @@ fun RecapArchiveContent(weeks: List<Pair<LocalDate, Double>>, today: LocalDate, 
 }
 
 /** Studio-Inhalt für eine Story: diese Seite, die Wochen- bzw. Jahreskarten, Overlays und alle Seiten als Serie. */
-fun recapShareContent(pages: List<RecapPage>, page: RecapPage, week: WeekShare?, year: YearShare?, footer: String?): ShareContent {
-    val weekContent = week?.let { weekShareContent(it) }
+fun recapShareContent(pages: List<RecapPage>, page: RecapPage, week: WeekShare?, year: YearShare?, footer: String?, rings: List<health.athletedata.app.DayRing.Day>? = null): ShareContent {
+    val weekContent = week?.let { weekShareContent(it, rings) }
     val cards = buildList {
         add(StudioCard(t("Diese Seite", "This page"), page.kicker) { c, _, _ -> Share.page(c, page, week, footer) })
         weekContent?.let { addAll(it.cards) }
@@ -460,8 +464,8 @@ fun recapShareContent(pages: List<RecapPage>, page: RecapPage, week: WeekShare?,
     )
 }
 
-/** Inhalt des Teilen-Studios für eine Woche. */
-fun weekShareContent(w: WeekShare): ShareContent {
+/** Inhalt des Teilen-Studios für eine Woche; [rings] = die sieben Tagesringe, falls schon geladen. */
+fun weekShareContent(w: WeekShare, rings: List<health.athletedata.app.DayRing.Day>? = null): ShareContent {
     val base = OverlayData.of(w)
     val stats = buildList {
         add(t("Einheiten", "Sessions") to w.sessions.toString())
@@ -475,12 +479,19 @@ fun weekShareContent(w: WeekShare): ShareContent {
     return ShareContent(
         key = "week", dialogTitle = t("Woche teilen", "Share week"), title = null, stats = stats, badges = w.badges, cardStats = 3,
         cards = posterCards { c, sel, paper, h -> health.athletedata.app.SharePoster.week(c, w.copy(badges = sel.badges), paper, h) } +
+            ringCards(w, rings) +
             reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.week(c, w.copy(badges = sel.badges), dark, h) },
         overlay = { sel -> base.copy(stats = sel.stats) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionWeek(w, sel.badges) },
     )
 }
 
+/** „Ringe“ dunkel und hell; leer, solange die Tage fehlen oder nirgends etwas eingetragen ist. */
+private fun ringCards(w: WeekShare, rings: List<health.athletedata.app.DayRing.Day>?): List<StudioCard> {
+    if (rings == null || rings.size != 7 || rings.all { it.done.isEmpty() && it.sleep == null }) return emptyList()
+    return listOf(false, true).map { paper -> StudioCard(if (paper) t("Ringe hell", "Rings light") else t("Ringe", "Rings"), t("Sieben Tage als Ringe", "Seven days as rings"), if (paper) "rings_light" else "rings") { c, sel, f ->
+        health.athletedata.app.PosterCards.weekRings(c, w.copy(badges = sel.badges), rings, paper, f.h) } }
+}
 
 /** Zeitpunkt innerhalb der Enthüllung (0..1) auf einen Abschnitt [a]..[b] abbilden. */
 private fun phase(p: Float, a: Float, b: Float) = ((p - a) / (b - a)).coerceIn(0f, 1f)

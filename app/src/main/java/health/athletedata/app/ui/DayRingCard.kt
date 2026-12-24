@@ -94,6 +94,7 @@ import health.athletedata.app.DayRing
 import health.athletedata.app.I18n
 import health.athletedata.app.RingArt
 import health.athletedata.app.NightCurve
+import health.athletedata.app.objects
 import health.athletedata.app.t
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,9 +127,16 @@ class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open
 }
 
 /** Ein vergangener Tag zum Zurückblättern; [night] = Nacht mit HRV und Ruhepuls. */
-class PastDay(val day: DayRing.Day, val night: JSONObject?) {
+class PastDay(val day: DayRing.Day, val night: JSONObject?, /** false: Die Einheiten des Tages sind noch nicht geladen. */ val known: Boolean = true) {
     internal val data = DayRingData(day.sleep, day.done, emptyList(), DayRing.DAY, date = day.date, past = true)
 }
+
+/** Die sechs Tage vor [today], gestern zuerst; [nights] = Antwort von get_sleep. */
+internal fun pastDays(today: java.time.LocalDate, items: Map<java.time.LocalDate, List<health.athletedata.app.RingDays.Item>>, nights: JSONObject?, hidden: List<health.athletedata.app.Hidden.Entry>): List<PastDay> =
+    (1L..6L).map { n ->
+        val d = today.minusDays(n); val night = nights?.optJSONArray("nights").objects().firstOrNull { it.optString("date").take(10) == d.toString() }
+        PastDay(health.athletedata.app.RingDays.day(d, items[d].orEmpty(), night) { health.athletedata.app.Hidden.isHidden(it.id, d.toString(), it.name, hidden) }, night, items.containsKey(d))
+    }
 
 /** Kleiner Knopf in der Ecke: wechselt zwischen Kugeln und Tagesring. */
 @Composable
@@ -174,7 +182,7 @@ fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingDa
                     val below by animateDpAsState(under[pager.targetPage.coerceIn(under.indices)], if (Motion.enabled) tween(260) else snap(), label = "unten")
                     // Bis an den Bildschirmrand, sonst schneidet das Blättern die Schilder neben dem Ring ab
                     HorizontalPager(pager, Modifier.requiredWidth(maxWidth + 40.dp).height(top + below), reverseLayout = true, verticalAlignment = Alignment.Top) { i ->
-                    if (i == 0) today() else past[i - 1].let { x -> RingBody(x.data, x.day.asleep, side, r1, top to under[i], full) { inner -> PastCenter(x.day, inner) } }
+                    if (i == 0) today() else past[i - 1].let { x -> RingBody(x.data, x.day.asleep, side, r1, top to under[i], full) { inner -> PastCenter(x.day, x.known, inner) } }
                 } }
             }
             val shown = past.getOrNull(pager.currentPage - 1)
@@ -250,9 +258,10 @@ private fun RingBody(d: DayRingData, asleep: Double?, side: Dp, r1: Dp, room: Pa
 
 /** Mitte eines vergangenen Tages: wie viel trainiert wurde. */
 @Composable
-private fun PastCenter(d: DayRing.Day, room: Dp) {
+private fun PastCenter(d: DayRing.Day, known: Boolean, room: Dp) {
     Column(Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (d.done.isEmpty()) {
+        if (!known) Text("…", color = TextSecondary, fontSize = (room.value * 0.30f).sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+        else if (d.done.isEmpty()) {
             Text(t("Ruhetag", "Rest day"), color = TextPrimary, fontSize = (room.value * 0.21f).sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         } else {
             Text(t("Training", "Training"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false)
