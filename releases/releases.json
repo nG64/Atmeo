@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.47.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Deine Daten als Poster",
+   "changes": [
+    "Zwei neue Teilen-Stile, „Poster“ (dunkel) und „Papier“ (hell): Deine Messwerte sind selbst das Bild, dazu eine große Zahl und wenige Werte. Für Einheit, Woche, Jahr, Rennergebnis und Countdown, in Story, Feed und Quadrat",
+    "Einheiten mit Strecke: Die Linie ist nach Anstrengung gefärbt (Leistung, Pace oder Puls), darunter das Höhenprofil in denselben Farben. Mit „Karte im Hintergrund“ liegt die Karte über die ganze Breite dahinter",
+    "Ohne Strecke wird die Einheit zum Zifferblatt: ein Strich je Bahn beim Schwimmen, der Verlauf im Kreis beim Indoor-Training. Kraft zeigt jeden Satz als Balken mit Wiederholungen",
+    "Woche als sieben Bögen, Jahr als Ring aus zwölf Monaten, Rennergebnis als Ring nach Disziplinen, Countdown mit einem Punkt für jeden Tag bis zum Rennen",
+    "Die Stil-Leiste im Teilen-Studio läuft beim Wischen mit, damit der gewählte Stil sichtbar bleibt. „Hell“ und „Dunkel“ gibt es weiterhin als ausführlichen Bericht"
+   ],
+   "title_en": "Your data as a poster",
+   "changes_en": [
+    "Two new share styles, “Poster” (dark) and “Paper” (light): your own values are the artwork, with one big number and a few details. For session, week, year, race result and countdown, in story, feed and square",
+    "Sessions with a route: the line is coloured by effort (power, pace or heart rate), with the elevation profile in the same colours below. With “Map in the background” the map fills the full width behind it",
+    "Without a route the session becomes a dial: one mark per length when swimming, the whole session as a circle for indoor training. Strength shows every set as a bar with its reps",
+    "Week as seven arcs, year as a ring of twelve months, race result as a ring by discipline, countdown with one dot for every day until the race",
+    "The style bar in the share studio follows when you swipe, so the chosen style stays visible. “Light” and “Dark” remain as the detailed report"
+   ]
+  },
+  {
    "version": "3.46.0",
    "name": "atmeo",
    "commit": null,
