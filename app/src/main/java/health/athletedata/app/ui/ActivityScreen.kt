@@ -126,7 +126,8 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
         stats = card.stats, badges = badges,
-        cards = reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
+        cards = posterCards { c, sel, paper, h -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles) } +
+            reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
         overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
     )
@@ -151,7 +152,7 @@ internal fun RouteOptions(route: List<health.athletedata.app.RouteShape.Point>?,
                     }
                 }
                 ShareSwitch(t("Karte im Hintergrund", "Map in the background"),
-                    t("Für „Hell“ und „Dunkel“. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
+                    t("Für Poster, Papier, Hell und Dunkel. Das Kartenbild kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend.",
                         "For “Light” and “Dark”. The map image comes from OpenStreetMap; its server sees your IP address and the rough area."), map, onMap)
                 if (map && trimM == 0) Text(t("Ohne Kürzen zeigt die Karte genau, wo du gestartet bist.", "Without trimming, the map shows exactly where you started."),
                     color = RecYellow, fontSize = TextSize.Footnote)
@@ -298,6 +299,12 @@ fun activityShareCard(json: JSONObject): health.athletedata.app.ActivityShare {
                 e.optString("name") to ("${sets.size} × $r" + (kg?.takeIf { it > 0 }?.let { " · ${it.fmt()} kg" } ?: ""))
             }
         }.orEmpty(),
+        exercises = a.optJSONArray("strengthExercises")?.objects().orEmpty().mapNotNull { e ->
+            val sets = e.optJSONArray("sets")?.objects().orEmpty().filter { it.optString("type") != "warmup" }.mapNotNull { s ->
+                (s.optInt("reps").takeIf { it > 0 } ?: s.num("durationSec")?.toInt()?.takeIf { it > 0 })?.let { health.athletedata.app.ActivityShare.Lift(it, s.num("weightKg")) }
+            }
+            if (sets.isEmpty()) null else health.athletedata.app.ActivityShare.Exercise(e.optString("name"), sets)
+        },
     )
 }
 

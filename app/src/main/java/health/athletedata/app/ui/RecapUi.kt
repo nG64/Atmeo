@@ -444,7 +444,9 @@ fun recapShareContent(pages: List<RecapPage>, page: RecapPage, week: WeekShare?,
     val cards = buildList {
         add(StudioCard(t("Diese Seite", "This page"), page.kicker) { c, _, _ -> Share.page(c, page, week, footer) })
         weekContent?.let { addAll(it.cards) }
-        if (year != null) addAll(reportCards(if (week != null) t("Jahr ", "Year ") else "") { c, _, dark, h -> health.athletedata.app.ShareReport.year(c, year, dark, h) })
+        val yearly = if (week != null) t("Jahr ", "Year ") else ""
+        if (year != null) addAll(posterCards(yearly) { c, _, paper, h -> health.athletedata.app.SharePoster.year(c, year, paper, h) })
+        if (year != null) addAll(reportCards(yearly) { c, _, dark, h -> health.athletedata.app.ShareReport.year(c, year, dark, h) })
     }
     val first = pages.firstOrNull()
     return ShareContent(
@@ -472,7 +474,8 @@ fun weekShareContent(w: WeekShare): ShareContent {
     }.distinctBy { it.first }
     return ShareContent(
         key = "week", dialogTitle = t("Woche teilen", "Share week"), title = null, stats = stats, badges = w.badges, cardStats = 3,
-        cards = reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.week(c, w.copy(badges = sel.badges), dark, h) },
+        cards = posterCards { c, sel, paper, h -> health.athletedata.app.SharePoster.week(c, w.copy(badges = sel.badges), paper, h) } +
+            reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.week(c, w.copy(badges = sel.badges), dark, h) },
         overlay = { sel -> base.copy(stats = sel.stats) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionWeek(w, sel.badges) },
     )

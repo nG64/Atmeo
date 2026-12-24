@@ -52,7 +52,13 @@ data class ActivityShare(
     val sets: List<SwimWave.SetRow> = emptyList(),
     /** Werte wurden selbst umsortiert: die ersten beiden stehen groß neben der Distanz. */
     val ownOrder: Boolean = false,
-)
+    /** Kraftübungen Satz für Satz (ohne Aufwärmsätze) für die Poster-Karte. */
+    val exercises: List<Exercise> = emptyList(),
+) {
+    /** Ein Satz: Wiederholungen oder Sekunden, Gewicht in kg. */
+    data class Lift(val amount: Int, val kg: Double?)
+    data class Exercise(val name: String, val sets: List<Lift>)
+}
 
 /** Teilen-Stil für eine Einheit oder Woche: die bisherige Karte oder ein Overlay mit transparentem Hintergrund. */
 enum class OverlayStyle(private val de: String, private val en: String, private val subDe: String, private val subEn: String) {

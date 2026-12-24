@@ -139,7 +139,7 @@ object ShareReport {
 
     // ---------- Werte ----------
 
-    private class Stat(val label: String, val value: String, val unit: String)
+    internal class Stat(val label: String, val value: String, val unit: String)
 
     /** Kurze Beschriftung und Einheit zu einem Wert der Einheit („Ø Watt“ 187 → „Ø Leistung“ 187 W). */
     private fun stat(label: String, value: String): Stat = when (label) {
@@ -158,7 +158,7 @@ object ShareReport {
     }
 
     /** Welche Werte nach vorne gehören: erst Zeit und das Tempo der Sportart, dann der Rest in gewählter Reihenfolge. */
-    private fun split(a: ActivityShare): Pair<List<Stat>, List<Stat>> {
+    internal fun split(a: ActivityShare): Pair<List<Stat>, List<Stat>> {
         val lead = when (a.sport) {
             "ride" -> listOf(t("Zeit", "Time"), t("Schnitt", "Speed"), t("Ø Watt", "Avg watts"))
             "run" -> listOf(t("Zeit", "Time"), "Pace")
@@ -335,8 +335,8 @@ object ShareReport {
 
     /** „182 km“ → „182“ und „km“. */
     private fun unit(s: String) = s.lastIndexOf(' ').let { i -> if (i > 0) s.take(i) to s.drop(i + 1) else s to "" }
-    private fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
-    private fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
+    internal fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
+    internal fun int(v: Double) = String.format(I18n.locale, "%,d", Math.round(v))
 
     /** Zeit je Sportart als Balken; [last] = Wert ganz rechts (Anteil, Kilometer) in einer Spalte der Breite [lastW]. */
     private fun sports(g: Kit, all: List<Pair<String, Double>>, lastW: Float, hours: (Double) -> String = { Share.hm(it * 60) }, last: (String, Double) -> Pair<String, String>?): Block? {
@@ -444,7 +444,7 @@ object ShareReport {
     }
 
     /** „9:42:13“ bzw. „3:45“ in Sekunden. */
-    private fun seconds(s: String): Int? = s.trim().split(":").map { it.toIntOrNull() ?: return null }.takeIf { it.size in 2..3 }?.fold(0) { a, v -> a * 60 + v }
+    internal fun seconds(s: String): Int? = s.trim().split(":").map { it.toIntOrNull() ?: return null }.takeIf { it.size in 2..3 }?.fold(0) { a, v -> a * 60 + v }
 
     /** Offizielles Ergebnis: Endzeit, Platzierungen, Aufteilung der Zeit und Abschnitte. */
     fun result(ctx: Context, r: Analysis.RaceResult, event: String, year: Int, dark: Boolean = false, height: Int = Share.H): Bitmap = card(ctx, "ride", dark, height) { g, blocks ->
@@ -505,7 +505,7 @@ object ShareReport {
     // ---------- Strecke ----------
 
     /** Karte blasser und ruhiger, damit die Strecke im Vordergrund steht; im dunklen Stil umgekehrt. */
-    private fun mapFilter(dark: Boolean): ColorMatrixColorFilter {
+    internal fun mapFilter(dark: Boolean): ColorMatrixColorFilter {
         val m = ColorMatrix().apply { setSaturation(if (dark) 0f else 0.35f) }
         m.postConcat(ColorMatrix(if (dark) floatArrayOf(-0.62f, 0f, 0f, 0f, 176f, 0f, -0.62f, 0f, 0f, 183f, 0f, 0f, -0.62f, 0f, 193f, 0f, 0f, 0f, 1f, 0f)
             else floatArrayOf(0.72f, 0f, 0f, 0f, 70f, 0f, 0.72f, 0f, 0f, 71f, 0f, 0f, 0.72f, 0f, 73f, 0f, 0f, 0f, 1f, 0f)))

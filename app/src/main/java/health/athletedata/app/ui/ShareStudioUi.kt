@@ -88,10 +88,16 @@ data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, v
 /** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Hell“). Mit [key] merkt sich das Studio die Wahl fürs nächste Mal. */
 class StudioCard(val title: String, val sub: String = "", val key: String? = null, val render: (Context, ShareSel, ShareFormat) -> Bitmap)
 
+/** Poster dunkel und auf hellem Papier; [draw] bekommt „Papier?“ und die Bildhöhe. */
+fun posterCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
+    StudioCard(prefix + "Poster", t("Deine Daten als Bild, dunkel", "Your data as artwork, dark"), "poster") { c, sel, f -> draw(c, sel, false, f.h) },
+    StudioCard(prefix + t("Papier", "Paper"), t("Deine Daten als Bild, wie auf Papier gedruckt", "Your data as artwork, like a paper print"), "paper") { c, sel, f -> draw(c, sel, true, f.h) },
+)
+
 /** Dieselbe Karte hell und dunkel; [draw] bekommt „dunkel?“ und die Bildhöhe, damit sie jedes Format selbst füllt. */
 fun reportCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
-    StudioCard(prefix + t("Hell", "Light"), t("Heller Hintergrund", "Light background"), "light") { c, sel, f -> draw(c, sel, false, f.h) },
-    StudioCard(prefix + t("Dunkel", "Dark"), t("Dunkler Hintergrund", "Dark background"), "dark") { c, sel, f -> draw(c, sel, true, f.h) },
+    StudioCard(prefix + t("Hell", "Light"), t("Ausführlicher Bericht, hell", "Detailed report, light"), "light") { c, sel, f -> draw(c, sel, false, f.h) },
+    StudioCard(prefix + t("Dunkel", "Dark"), t("Ausführlicher Bericht, dunkel", "Detailed report, dark"), "dark") { c, sel, f -> draw(c, sel, true, f.h) },
 )
 
 /** Inhalt für das Teilen-Studio (Einheit, Woche, Rennergebnis, Countdown). */
@@ -273,7 +279,10 @@ fun ShareStudio(
             }
             // Bis fünf kurze Namen passen nebeneinander, bei großer Schrift nur vier
             val few = slots.size <= 4 || slots.size == 5 && slots.all { it.title.length <= 7 } && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
-            Row(Modifier.fillMaxWidth().then(if (few) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+            // Der gewählte Stil bleibt in der Leiste sichtbar, auch nach dem Wischen
+            val chips = rememberScrollState()
+            LaunchedEffect(pager.currentPage, chips.maxValue) { if (slots.size > 1 && chips.maxValue in 1 until Int.MAX_VALUE) chips.animateScrollTo(chips.maxValue * pager.currentPage / (slots.size - 1)) }
+            Row(Modifier.fillMaxWidth().then(if (few) Modifier else Modifier.horizontalScroll(chips))
                 .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 slots.forEachIndexed { i, s ->
                     val on = i == pager.currentPage

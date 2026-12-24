@@ -50,6 +50,8 @@ object MapTiles {
     class View internal constructor(val z: Int, private val left: Double, private val top: Double, val scale: Double, private val w: Float, private val h: Float) {
         private val world = SIZE * 2.0.pow(z)
         fun at(p: RouteShape.Point): Pair<Float, Float> = ((worldX(p.lng) * world - left) * scale).toFloat() to ((worldY(p.lat) * world - top) * scale).toFloat()
+        /** Gleicher Ausschnitt, oben um [up] Bildpunkte größer und insgesamt [height] hoch. */
+        fun taller(up: Float, height: Float) = View(z, left, top - up / scale, scale, w, height)
         /** Linke obere Ecke der Kachelspalte bzw. -zeile auf der Fläche. */
         fun edgeX(x: Int) = ((x * SIZE - left) * scale).toFloat()
         fun edgeY(y: Int) = ((y * SIZE - top) * scale).toFloat()
