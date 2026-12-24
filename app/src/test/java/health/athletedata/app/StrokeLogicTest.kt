@@ -176,4 +176,12 @@ class StrokeLogicTest {
         assertEquals("Spielraum über Mitternacht", sleep, DayRing.at(22 * 60 + 50, all)); assertNull(DayRing.at(900, all))
         assertEquals(1f, DayRing.grown(1f, 1379, 1380)); assertEquals(0f, DayRing.grown(0f, 1380, 1380)); assertTrue(DayRing.grown(0.5f, 0, 1380) > DayRing.grown(0.5f, 900, 1380))
     }
+    @Test fun nightCurveOnlyForItsOwnNight() {
+        val z = java.time.ZoneId.of("UTC"); val d = LocalDate.of(2026, 11, 26); val t0 = d.atTime(23, 0).atZone(z).toEpochSecond()
+        val n = NightCurve.Night(t0, t0 + 7 * 3600, IntArray(10) { NightCurve.DEEP }, FloatArray(10) { 0.9f }); val s = DayRing.Arc(23 * 60, 420, DayRing.Kind.SLEEP)
+        fun ring(date: LocalDate, sleep: DayRing.Arc? = s) = health.athletedata.app.ui.DayRingData(sleep, emptyList(), emptyList(), 600, n, date, z)
+        assertTrue(ring(d.plusDays(1)).hasDepth); assertEquals(0.9f, ring(d.plusDays(1)).depth(23 * 60 + 30)); assertEquals(0.9f, ring(d.plusDays(1)).depth(120)); assertNull(ring(d.plusDays(1)).depth(900))
+        // Verlauf von gestern oder ganz ohne Schlafzeiten: alle Striche gleich lang
+        assertTrue(!ring(d.plusDays(2)).hasDepth); assertNull(ring(d.plusDays(2)).depth(120)); assertTrue(!ring(d, null).hasDepth)
+    }
 }

@@ -98,7 +98,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Alles für den Tagesring auf „Heute“. */
-class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open: List<DayRing.Open>, val now: Int, val night: NightCurve.Night? = null, val date: LocalDate = LocalDate.now())
+class DayRingData(val sleep: DayRing.Arc?, val done: List<DayRing.Arc>, val open: List<DayRing.Open>, val now: Int, night: NightCurve.Night? = null, val date: LocalDate = LocalDate.now(), private val zone: ZoneId = ZoneId.systemDefault()) {
+    private fun NightCurve.Night.at(m: Int): Float? { val s = sleep ?: return null
+        val day = if (m >= s.from && s.from > s.to) date.minusDays(1) else date
+        return depthAt(day.atStartOfDay(zone).toEpochSecond() + m * 60L)
+    }
+    /** Garmins Verlauf – aber nur, wenn er zu dieser Nacht gehört. Sonst wären alle Striche gleich kurz statt gleich lang. */
+    private val curve = night?.takeIf { n -> sleep != null && (0 until sleep.minutes step 10).any { n.at((sleep.from + it) % DayRing.DAY) != null } }
+    val hasDepth get() = curve != null
+    /** Schlaftiefe 0..1 zur Minute [m] des Tages; null = dazu ist nichts aufgezeichnet. */
+    fun depth(m: Int): Float? = curve?.at(m)
+}
 
 /** Kleiner Knopf in der Ecke: wechselt zwischen Kugeln und Tagesring. */
 @Composable
@@ -153,7 +163,7 @@ fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingDa
                         }) { a ->
                             Box(Modifier.width(inner).height(inner), contentAlignment = Alignment.Center) {
                                 if (a == null) Readiness(score, verdict, inner, grow) { info = Info.READINESS }
-                                else ArcCenter(a, asleep, d.night != null, inner) { picked = null }
+                                else ArcCenter(a, asleep, d.hasDepth, inner) { picked = null }
                             }
                         }
                     }
@@ -282,7 +292,7 @@ private fun Ring(d: DayRingData, open: List<DayRing.Arc>, outer: Dp, first: Int,
     val measurer = rememberTextMeasurer()
     val hour = TextStyle(color = TextSecondary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold)
     val nowStyle = TextStyle(color = TextPrimary, fontSize = 14.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-    val quiet = Track; val past = if (ThemeState.light) Color(0xFFA9AFBC) else Color(0xFF565C69); val ink = TextPrimary; val zone = ZoneId.systemDefault()
+    val quiet = Track; val past = if (ThemeState.light) Color(0xFFA9AFBC) else Color(0xFF565C69); val ink = TextPrimary
     val night = StageLight; val deep = StageDeep
     val arcs = listOfNotNull(d.sleep) + d.done + open
     val colors = (d.done + open).associateWith { sport(it.sport.orEmpty()).color }
@@ -313,9 +323,8 @@ private fun Ring(d: DayRingData, open: List<DayRing.Arc>, outer: Dp, first: Int,
                 }
                 asleep -> {
                     // Mit Garmins Verlauf zeigt die Länge die Schlaftiefe, sonst sind alle Striche gleich lang
-                    val s = d.sleep!!; val day = if (m >= s.from && s.from > s.to) d.date.minusDays(1) else d.date
-                    val z = d.night?.depthAt(day.atStartOfDay(zone).toEpochSecond() + m * 60L)
-                    len = if (d.night == null) 0.74f else 0.30f + 0.70f * (z ?: 0.17f); c = lerp(night, deep, (((z ?: 0f) - 0.72f) / 0.28f).coerceIn(0f, 1f) * 0.55f); arc = s
+                    val s = d.sleep!!; val z = d.depth(m)
+                    len = if (!d.hasDepth) 0.74f else 0.30f + 0.70f * (z ?: 0.17f); c = lerp(night, deep, (((z ?: 0f) - 0.72f) / 0.28f).coerceIn(0f, 1f) * 0.55f); arc = s
                 }
             }
             val g = DayRing.grown(b, m, first)

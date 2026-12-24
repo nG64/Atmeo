@@ -8,6 +8,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 - Tagesring: Tippst du auf einen Bogen oder sein Schild, zeigt die Mitte, was dahinter steckt: Dauer, Uhrzeiten und Name der Einheit. Der Rest tritt so lange zurück
 - Tagesring: Der Ring baut sich beim Öffnen auf, vom Einschlafen durch den Tag bis zum Vorschlag, und die Bereitschaft zählt mit hoch. Sind Animationen auf dem Handy ausgeschaltet, steht er sofort da
 - Tagesring: Ein Zeiger markiert „jetzt“, und unter dem Ring bleibt kein leerer Platz mehr
+- Tagesring: Hat Garmin den Schlafverlauf der letzten Nacht noch nicht geliefert, sind die Schlafstriche alle gleich lang. Vorher wurden sie dann winzig
 
 ## 3.48.2 – Neue Beispieldaten
 

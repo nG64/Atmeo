@@ -144,7 +144,11 @@ class LandingShots {
     @Composable private fun TabText(t: String) = health.athletedata.app.ui.FitText(t,
         androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp), androidx.compose.material3.LocalContentColor.current)
 
-    private fun todayPlan() = JSONObject(res("plan.json").replace("TODAY", LocalDate.now().toString()).replace("TOMORROW", LocalDate.now().plusDays(1).toString()))
+    /** true: ein laufender Tag für den Tagesring – Radfahrt am Morgen, der Lauf steht heute noch aus. */
+    private var running = false
+    private fun todayPlan() = JSONObject(res("plan.json").replace("Dauerlauf – 30", t("Dauerlauf – 30", "Endurance run – 30")).replace("TODAY", LocalDate.now().toString()).replace("TOMORROW", LocalDate.now().plusDays(1).toString())).apply {
+        if (running) getJSONArray("sessions").objects().firstOrNull { it.optString("sport") == "Run" }?.put("date", LocalDate.now().toString())
+    }
 
     private fun season(): Season {
         val rows = json("history.json").getJSONArray("rows").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
@@ -191,9 +195,10 @@ class LandingShots {
         r.put("as_of", today)
         val sleep = json("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today)
         val acts = JSONObject(res("activities.json").replace("TODAY", today))
+        if (ring) acts.getJSONObject("activity").put("startTimeSec", LocalDate.now().atTime(7, 5).atZone(java.time.ZoneId.systemDefault()).toEpochSecond())
         val se = season(); val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), se.raceDate)
         health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, todayPlan())), Modifier, onRetry = {}) {
-            health.athletedata.app.ui.TodayContent(it, name = "Alex", hour = 7, minute = 30, greeting = false, onCustomize = {}, ring = ring, onRing = {}, layout = if (ring) TodayLayout.move(TodayLayout.DEFAULT, 1, 0) else TodayLayout.DEFAULT, night = if (ring) nightRecord() else null,
+            health.athletedata.app.ui.TodayContent(it, name = "Alex", hour = if (ring) 9 else 7, minute = if (ring) 40 else 30, greeting = false, onCustomize = {}, ring = ring, onRing = {}, layout = if (ring) TodayLayout.move(TodayLayout.DEFAULT, 1, 0) else TodayLayout.DEFAULT, night = if (ring) call("garmin_get_sleep", "start_date" to today).getJSONArray("records").getJSONObject(0) else null,
                 season = se, milestones = listOf(Milestone("a", "⏳", t("Noch $days Tage bis Langdistanz Musterstadt", "$days days to Langdistanz Musterstadt"), t("Jede Einheit bringt dich näher ran.", "Every session brings you closer."))))
         }
     }
@@ -245,7 +250,7 @@ class LandingShots {
     }
 
     // Ring als erste Karte, so wie man ihn sich unter „Heute anpassen“ nach oben zieht
-    @Test fun tagesring() = phone("24_tagesring", 0) { m -> androidx.compose.foundation.layout.Column(m) { TodayPage(ring = true) } }
+    @Test fun tagesring() { running = true; try { phone("24_tagesring", 0) { m -> androidx.compose.foundation.layout.Column(m) { TodayPage(ring = true) } } } finally { running = false } }
 
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletHeute() = tablet("21_tablet_heute", 0) { TodayPage() }
