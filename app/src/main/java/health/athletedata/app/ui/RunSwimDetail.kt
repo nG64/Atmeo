@@ -75,7 +75,7 @@ fun rememberStreamUi(vm: AppViewModel, json: JSONObject, id: String?, source: St
     LaunchedEffect(json, id) {
         if (id == null) return@LaunchedEffect
         if (sport == "ride") vm.loadPerf()
-        vm.loadIntervalStream(id, source ?: act?.str("source"), act?.num("elapsedSec"))
+        vm.loadIntervalStream(id, source ?: act?.str("source"), health.athletedata.app.Units.seconds(act))
     }
     val streams by vm.intervalStreams.collectAsState()
     val perf by vm.perf.collectAsState()
@@ -165,7 +165,7 @@ fun RunCharts(a: JSONObject, json: JSONObject, ui: StreamUi, shared: androidx.co
 
     if (d.has(d.speed) && paceAxis != null) {
         val speed = remember(d) { RideStream.buckets(d, d.speed, n) }
-        val avg = a.num("distanceMeters")?.let { m -> a.num("elapsedSec")?.takeIf { it > 0 }?.let { m / it * 3.6 } }
+        val avg = a.num("distanceMeters")?.let { m -> health.athletedata.app.Units.seconds(a)?.let { m / it * 3.6 } }
         val footer = listOfNotNull(paceText(a, false)?.let { t("Durchschn.", "Average") to it },
             splits.filter { it.full }.minByOrNull { it.pace }?.let { t("Schnellster km", "Fastest km") to RideStream.clock(it.pace) + " /km" })
         StreamCard(t("Pace", "Pace"), footer = footer) {

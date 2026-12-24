@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -74,6 +75,7 @@ private fun iconOf(c: TodayLayout.Card): Pair<ImageVector, Color> = when (c) {
     TodayLayout.Card.RECOVERY -> Icons.Filled.Favorite to RecRed
     TodayLayout.Card.SESSIONS -> Icons.Filled.FitnessCenter to LoadBlue
     TodayLayout.Card.DAY -> Icons.Filled.Schedule to Teal
+    TodayLayout.Card.WEATHER -> Icons.Filled.Cloud to LoadBlue
     TodayLayout.Card.NUTRITION -> Icons.Filled.Restaurant to RecYellow
     TodayLayout.Card.NOTES -> Icons.Filled.SentimentSatisfied to RecGreen
     TodayLayout.Card.MILESTONES -> Icons.Filled.MilitaryTech to RecYellow

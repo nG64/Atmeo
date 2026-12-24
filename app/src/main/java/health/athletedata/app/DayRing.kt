@@ -18,7 +18,7 @@ object DayRing {
         fun covers(m: Int) = Math.floorMod(m - from, DAY) < minutes
     }
     /** Offene Einheit; [start] = vorgeschlagener Beginn, null = heute passt kein Fenster mehr. */
-    data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?)
+    data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?, val id: String = "")
 
     fun clock(min: Int): String { val m = Math.floorMod(min, DAY); return "${m / 60}:${"%02d".format(m % 60)}" }
 
@@ -42,7 +42,8 @@ object DayRing {
             val sec = a.optDouble("startTimeSec").takeIf { !it.isNaN() && it > 0 } ?: return@mapNotNull null
             val at = Instant.ofEpochSecond(sec.toLong()).atZone(zone); val name = a.optString("name")
             if (at.toLocalDate() != date || hidden(a.optString("sourceActivityId").takeIf { it.isNotBlank() }, name)) return@mapNotNull null
-            val min = a.optDouble("elapsedSec").takeIf { !it.isNaN() && it > 0 }?.div(60) ?: 30.0
+            // Ohne bekannte Dauer nur ein Strich, keine erfundene Länge
+            val min = Units.seconds(a)?.div(60) ?: 1.0
             Arc(at.hour * 60 + at.minute, min.toInt().coerceIn(1, 1080), Kind.DONE, a.optString("sportType"), name)
         }.sortedBy { it.from }
     }
@@ -66,7 +67,7 @@ object DayRing {
                 if (b < a) null else wish.coerceIn(a, b).let { x -> if (x == a) x else x / 5 * 5 }.coerceAtLeast(a)
             }.minByOrNull { Math.abs(it - wish) }
             if (start != null) busy += DayCheck.Event("", time(start - 45), time(start + min + 45), false)
-            Open(s.optString("title"), sport, min, start)
+            Open(s.optString("title"), sport, min, start, s.optString("session_id"))
         }
     }
 

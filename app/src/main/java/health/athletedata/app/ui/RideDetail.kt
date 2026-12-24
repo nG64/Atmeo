@@ -434,7 +434,7 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: StreamUi
     }
     if (d != null && d.has(d.speed) && (d.speed.filterNotNull().maxOrNull() ?: 0.0) > 3) {
         val speed = remember(d) { RideStream.buckets(d, d.speed, n) }
-        val avgV = a.num("distanceMeters")?.let { m -> a.num("elapsedSec")?.takeIf { it > 0 }?.let { s -> m / s * 3.6 } }
+        val avgV = a.num("distanceMeters")?.let { m -> health.athletedata.app.Units.seconds(a)?.let { s -> m / s * 3.6 } }
         val footer = listOfNotNull(avgV?.let { t("Durchschn.", "Average") to "${it.fmt(1)} km/h" },
             RideStream.peak(d.speed)?.let { t("Max.", "Max") to "${it.fmt(1)} km/h" })
         StreamCard(t("Geschwindigkeit", "Speed"), footer = footer) {

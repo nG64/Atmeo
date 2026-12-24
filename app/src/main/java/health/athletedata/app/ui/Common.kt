@@ -352,11 +352,11 @@ fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Colo
 fun IconLine(
     icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color,
     modifier: Modifier = Modifier, fontSize: androidx.compose.ui.unit.TextUnit = TextSize.Footnote,
-    iconColor: Color = color, fontWeight: FontWeight? = null,
+    iconColor: Color = color, fontWeight: FontWeight? = null, lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
 ) {
     Row(modifier, verticalAlignment = Alignment.Top) {
         Icon(icon, null, tint = iconColor, modifier = Modifier.padding(top = 1.dp, end = 6.dp).size((fontSize.value + 3).dp))
-        Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight)
+        Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight)
     }
 }
 

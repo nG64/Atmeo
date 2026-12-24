@@ -47,7 +47,7 @@ object SameRoute {
         a ?: return null
         val date = runCatching { LocalDate.parse(a.optString("date").take(10)) }.getOrNull() ?: return null
         val km = (a.d("distanceMeters") ?: return null) / 1000
-        val min = (a.d("elapsedSec") ?: return null) / 60
+        val min = (Units.seconds(a) ?: return null) / 60
         if (km < 3 || min < 5) return null
         return Ride(date, a.optString("name"), km, min, a.d("avgHr"), a.d("avgPower"), a.d("startLat"), a.d("startLng"))
     }

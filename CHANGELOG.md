@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.48.1 – Plan nur für Training
+
+- Das Pendel-Wetter steht nicht mehr mitten im Plan, sondern als eigene Karte auf „Heute“. Unter „Heute anpassen“ kannst du sie verschieben oder ausschalten
+- Pendel-Wetter kürzer: gleiche Temperaturen stehen nur noch einmal da (13 °C statt 13…13 °C), und der Kleidungstipp wiederholt sich nicht
+- Tagesring: Die Zeile unter dem Ring ist weg, sie wiederholte nur „Einheiten heute“. Dort steht jetzt auch die Uhrzeit, die der Ring für eine geplante Einheit vorschlägt
+- Rouvy- und Hevy-Einheiten haben überall ihre richtige Dauer. Der Tagesring zeigte sie immer als 30 Minuten, und bei langen Rouvy-Fahrten fehlte die Verpflegungs-Auswertung
+- Plan: Die Striche zeigen jetzt auch Stufen innerhalb einer Zone und Läufe mit Pace-Vorgabe. Vorher sahen solche Einheiten ganz gleichmäßig aus
+- Plan: „Bisher“ nennt auch offen gebliebene und verschobene Einheiten, statt des kleinen Pfeils steht dort, für welchen Tag die Kohlenhydrate sind, und die übernächste Woche heißt auch so
+
 ## 3.48.0 – Strich für Strich
 
 - Einheit mit Strecke: Deine Route liegt oben auf der Seite, gefärbt nach Leistung, Pace oder Puls, darunter das Höhenprofil. Fährst du mit dem Finger darüber, läuft der Punkt auf der Strecke mit

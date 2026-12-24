@@ -6,8 +6,11 @@ import org.json.JSONObject
 /** Übersetzt strukturierte Einheiten (workoutBlocks) in Grafik-Abschnitte und lesbare Schritte. */
 object Workout {
 
-    /** Ein Abschnitt der Intervall-Grafik: Dauer (geschätzt) und Intensität 0 (Pause) … 5 (maximal). */
-    data class Segment(val seconds: Double, val intensity: Int)
+    /**
+     * Ein Abschnitt der Intervall-Grafik: Dauer (geschätzt) und Intensität 0 (Pause) … 5 (maximal).
+     * [level] ist die Höhe im Bild: feiner als die ganze Stufe, damit auch Wechsel innerhalb einer Zone sichtbar sind.
+     */
+    data class Segment(val seconds: Double, val intensity: Int, val level: Double = intensity.toDouble())
 
     /** Eine Zeile der Schrittliste. [indent] = innerhalb einer Wiederholung. */
     data class Step(val text: String, val intensity: Int, val indent: Boolean = false)
@@ -41,6 +44,38 @@ object Workout {
         return when (kind) { "warmup", "cooldown" -> 1; else -> 2 }
     }
 
+    private fun between(v: Double, vararg p: Pair<Double, Double>): Double {
+        if (v <= p.first().first) return p.first().second
+        val i = p.indexOfFirst { v <= it.first }.takeIf { it > 0 } ?: return p.last().second
+        val (x0, y0) = p[i - 1]; val (x1, y1) = p[i]
+        return y0 + (y1 - y0) * (v - x0) / (x1 - x0)
+    }
+
+    /** Wie [intensity], aber ohne auf ganze Stufen zu runden. */
+    private fun fine(b: JSONObject): Double {
+        if (b.optString("kind") == "rest") return 0.0
+        fun mid(k: String) = b.band(k)?.let { (lo, hi) -> (lo + hi) / 2 }
+        mid("targetFtpPct")?.let { return between(it, 40.0 to 0.7, 56.0 to 1.5, 76.0 to 2.5, 91.0 to 3.5, 106.0 to 4.5, 125.0 to 5.0) }
+        b.d("targetHrZone")?.let { return it.coerceIn(1.0, 5.0) }
+        mid("targetRpe")?.let { return between(it, 1.0 to 0.6, 3.0 to 1.3, 4.5 to 2.2, 6.0 to 3.2, 7.5 to 4.2, 10.0 to 5.0) }
+        mid("targetHrPctMax")?.let { return between(it, 55.0 to 0.7, 68.0 to 1.5, 78.0 to 2.5, 85.0 to 3.5, 92.0 to 4.5, 100.0 to 5.0) }
+        return intensity(b).toDouble()
+    }
+
+    /** Höhen fürs Bild: Pace- und Watt-Ziele im Verhältnis zueinander, kleine Unterschiede werden sichtbar gemacht. */
+    private fun levels(steps: List<JSONObject>, seconds: List<Double>): List<Double> {
+        fun speed(b: JSONObject): Double? = if (b.optString("kind") == "rest") null else
+            (b.band("targetPaceSecPerKm")?.let { (lo, hi) -> ((lo + hi) / 2).takeIf { it > 0 }?.let { 1000 / it } } ?: b.band("targetPowerWatts")?.let { (lo, hi) -> ((lo + hi) / 2).takeIf { it > 0 } })
+        val slowest = steps.mapNotNull { speed(it) }.minOrNull()
+        val raw = steps.map { b -> speed(b)?.let { (2 + 7 * (it / slowest!! - 1)).coerceIn(0.0, 5.0) } ?: fine(b) }
+        val range = (raw.maxOrNull() ?: 0.0) - (raw.minOrNull() ?: 0.0)
+        if (range < 0.05) return raw
+        val stretch = (1.4 / range).coerceIn(1.0, 3.0)
+        val total = seconds.sum().takeIf { it > 0 } ?: return raw
+        val mean = raw.indices.sumOf { raw[it] * seconds[it] } / total
+        return raw.map { (mean + (it - mean) * stretch).coerceIn(0.0, 5.0) }
+    }
+
     /** Dauer eines Schritts in Sekunden; Distanzen werden je nach Sportart geschätzt. */
     fun seconds(b: JSONObject, sport: String): Double {
         b.d("durationSec")?.let { return it }
@@ -61,7 +96,7 @@ object Workout {
 
     fun segments(session: JSONObject): List<Segment> {
         val sport = session.optString("sport")
-        val out = mutableListOf<Segment>()
+        val out = mutableListOf<JSONObject>()
         blocks(session).forEach { b ->
             when (b.optString("kind")) {
                 "strength" -> {}
@@ -69,14 +104,15 @@ object Workout {
                     val work = b.optJSONObject("work") ?: JSONObject()
                     val rest = b.optJSONObject("rest")
                     repeat(b.optInt("repeats", 1).coerceIn(0, 200)) {
-                        out += Segment(seconds(work, sport), intensity(work))
-                        if (rest != null) out += Segment(seconds(rest, sport), intensity(rest))
+                        out += work
+                        if (rest != null) out += rest
                     }
                 }
-                else -> out += Segment(seconds(b, sport), intensity(b))
+                else -> out += b
             }
         }
-        return out
+        val secs = out.map { seconds(it, sport) }; val levels = levels(out, secs)
+        return out.mapIndexed { i, b -> Segment(secs[i], intensity(b), levels[i]) }
     }
 
     private fun dur(sec: Double): String {

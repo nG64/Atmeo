@@ -85,7 +85,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val streams by vm.intervalStreams.collectAsState()
             val perf by vm.perf.collectAsState()
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
-            val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), act?.num("elapsedSec")) } }
+            val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), health.athletedata.app.Units.seconds(act)) } }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
             ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, route = rememberRouteUi(vm, it, id, source), onCompare = { comparing = true }) { rpe, feel ->
@@ -860,9 +860,9 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                 val sportKey = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType"))
                 // Strecke und Verlauf (Leistung, Pace, Puls, Höhe) für die Karte holen; die FTP gilt nur fürs Rad
                 fun open() {
-                    if (gps) vm.loadRoute(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                    if (gps) vm.loadRoute(id, source ?: a?.str("source"), health.athletedata.app.Units.seconds(a))
                     if (sportKey == "ride") vm.loadPerf()
-                    if (sportKey != "strength") vm.loadIntervalStream(id, source ?: a?.str("source"), a?.num("elapsedSec"))
+                    if (sportKey != "strength") vm.loadIntervalStream(id, source ?: a?.str("source"), health.athletedata.app.Units.seconds(a))
                     sharing = true
                 }
                 IconButton(onClick = { open() }) {

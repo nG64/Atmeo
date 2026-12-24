@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 object TodayLayout {
     /** Verschiebbare Karten in der Standard-Reihenfolge; [key] steht in den Einstellungen und darf sich nicht ändern. */
     enum class Card(val key: String) {
-        RACE("race"), ORBS("orbs"), RECOVERY("recovery"), SESSIONS("sessions"), DAY("day"),
+        RACE("race"), ORBS("orbs"), RECOVERY("recovery"), SESSIONS("sessions"), DAY("day"), WEATHER("weather"),
         NUTRITION("nutrition"), NOTES("notes"), MILESTONES("milestones"), STATUS("status"), ZONES("zones");
 
         val title get() = when (this) {
@@ -20,6 +20,7 @@ object TodayLayout {
             RECOVERY -> t("Deine Erholung", "Your recovery")
             SESSIONS -> t("Einheiten heute", "Sessions today")
             DAY -> t("Dein Tag", "Your day")
+            WEATHER -> t("Pendel-Wetter", "Commute weather")
             NUTRITION -> t("Ernährung", "Nutrition")
             NOTES -> t("Befinden", "How you feel")
             MILESTONES -> t("Meilensteine", "Milestones")

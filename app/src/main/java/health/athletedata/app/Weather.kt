@@ -19,6 +19,14 @@ object Weather {
         return Place(city, c?.groupValues?.get(1)?.toDoubleOrNull(), c?.groupValues?.get(2)?.toDoubleOrNull())
     }
 
+    /** Temperaturspanne: „11–12 °C“, gleiche Werte nur einmal, unter null mit „bis“ statt Strich. */
+    fun temps(min: Double, max: Double): String {
+        val a = Math.round(min); val b = Math.round(max)
+        return if (a == b) "$a °C" else if (a < 0 || b < 0) t("$a bis $b °C", "$a to $b °C") else "$a–$b °C"
+    }
+
+    val rainHint get() = t("Regenjacke einpacken", "Pack a rain jacket")
+
     data class Window(
         val label: String, val tempMin: Double, val tempMax: Double, val feelsMin: Double,
         val rainProb: Int, val rainMm: Double, val windMax: Double, val gustMax: Double,
@@ -30,6 +38,13 @@ object Weather {
     ) {
         /** Kleidungstipp je Fenster (t("Morgens", "Morning") → "Winterjacke, …"). */
         val clothing: List<Pair<String, String>> get() = windows.map { it.label to clothing(it) }
+        /** Kleidungstipp ohne Wiederholung: erst was den ganzen Tag gilt, dann was je Fenster dazukommt. */
+        val wear: List<String> get() {
+            val sets = clothing.map { (l, c) -> l to c.split(", ") }
+            val same = sets.firstOrNull()?.second.orEmpty().filter { x -> sets.all { x in it.second } }
+            if (same.isEmpty()) return clothing.map { (l, c) -> "$l: $c" }
+            return listOf(same.joinToString(", ")) + sets.mapNotNull { (l, c) -> (c - same.toSet()).takeIf { it.isNotEmpty() }?.let { t("$l dazu: ", "$l also: ") + it.joinToString(", ") } }
+        }
         /** Hinweis aufs Licht, wenn ein Pendelfenster im Dunkeln liegt. */
         val lightHint: String? get() {
             val rise = sunrise?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
@@ -86,7 +101,7 @@ object Weather {
         if (ws.isEmpty()) return null
         val hints = mutableListOf<String>()
         if (ws.any { it.tempMin <= 1 }) hints += t("Glätte möglich – vorsichtig in Kurven", "Possible ice – careful in corners")
-        if (ws.any { it.rainProb >= 50 }) hints += t("Regenjacke einpacken", "Pack a rain jacket")
+        if (ws.any { it.rainProb >= 50 }) hints += rainHint
         if (ws.any { it.gustMax >= 40 }) hints += t("Kräftige Böen", "Strong gusts")
         val daily = forecast.optJSONObject("daily")
         val di = daily?.optJSONArray("time")?.let { t -> (0 until t.length()).firstOrNull { t.optString(it) == date } }

@@ -294,7 +294,7 @@ fun IntervalCard(r: Intervals.Result) {
 // ---------- Kohlenhydrate nach Plan ----------
 
 @Composable
-fun CarbPill(level: Nutrition.CarbLevel, gkg: Int, forTomorrow: Boolean, plain: Boolean = false) {
+fun CarbPill(level: Nutrition.CarbLevel, gkg: Int, forTomorrow: Boolean, plain: Boolean = false, next: String? = null) {
     val (dot, txt) = when (level) {
         Nutrition.CarbLevel.LOW -> RecGreen to t("wenig KH", "low carb")
         Nutrition.CarbLevel.MID -> RecYellow to t("mittel KH", "mid carb")
@@ -304,7 +304,7 @@ fun CarbPill(level: Nutrition.CarbLevel, gkg: Int, forTomorrow: Boolean, plain: 
         .semantics { contentDescription = "$txt $gkg g/kg" + if (forTomorrow) t(", wegen morgen", ", because of tomorrow") else "" },
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(if (plain) 6.dp else 8.dp).clip(RoundedCornerShape(Corner.Bar)).background(dot))
-        Text(" $txt · $gkg g/kg" + if (forTomorrow) " ⤴" else "", color = if (plain) TextSecondary else TextPrimary, fontSize = TextSize.Label)
+        Text(" $txt · $gkg g/kg" + if (forTomorrow && next != null) t(" · für $next", " · for $next") else "", color = if (plain) TextSecondary else TextPrimary, fontSize = TextSize.Label)
     }
 }
 

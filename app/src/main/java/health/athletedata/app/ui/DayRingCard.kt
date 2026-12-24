@@ -2,7 +2,6 @@ package health.athletedata.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import health.athletedata.app.DayRing
@@ -102,22 +100,6 @@ fun DayRingCard(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, d: DayRingDa
             value("Form", tsb?.let { (if (it > 0) "+" else "") + it.fmt() } ?: "–", null, null, 0.9f) { info = Info.FORM }
             value("HRV", ctx.num("hrv")?.fmt() ?: "–", "ms", null, 1f) { onMetric(KeyMetric.HRV) }
             value(t("Ruhepuls", "Resting HR"), ctx.num("resting_hr")?.fmt() ?: "–", null, null, 1f) { onMetric(KeyMetric.RHR) }
-        }
-        val rows = d.done.map { Triple(it.sport.orEmpty(), DayRing.clock(it.from) + t(" Uhr", ""), it.title.ifBlank { sport(it.sport.orEmpty()).name } + " · " + prettyDuration(it.minutes.toDouble())) to false } +
-            d.open.map { Triple(it.sport, it.start?.let { s -> DayRing.clock(s) + t(" Uhr", "") } ?: t("offen", "open"), it.title.ifBlank { sport(it.sport).name } + " · " + prettyDuration(it.minutes.toDouble())) to true }
-        if (rows.isNotEmpty()) {
-            Hairline(Modifier.padding(top = 10.dp, bottom = 8.dp))
-            rows.take(4).forEach { (x, open) ->
-                val c = sport(x.first).color
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).then(if (open) Modifier.border(1.6.dp, c, CircleShape) else Modifier.background(c)))
-                    Spacer(Modifier.width(9.dp))
-                    Text(x.second, color = if (open) TextSecondary else TextPrimary, fontSize = 16.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    Spacer(Modifier.width(9.dp))
-                    Text(x.third, color = TextPrimary, fontSize = TextSize.Footnote, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (open) Text(if (x.second == t("offen", "open")) t("kein Fenster frei", "no free slot") else t("Vorschlag", "Suggestion"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
-                }
-            }
         }
         if (provisional) Text(t("Die Nacht ist noch nicht komplett übertragen. Die Werte können sich in der nächsten Stunde noch ändern.",
             "Last night hasn't fully synced yet. The values may still change within the next hour."), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))

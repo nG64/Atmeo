@@ -1045,7 +1045,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val id = a.optString("sourceActivityId")
                 val done = MiniArt.of(detail, null).takeIf { sport == "strength" || sport == "swim" && it.kind == MiniArt.Kind.DIAL }
                 val stream = if (done != null || id.isBlank()) null else {
-                    val sec = a.optDouble("elapsedSec").takeIf { !it.isNaN() }
+                    val sec = Units.seconds(a)
                     client.callTool("get_activity_stream", JSONObject().put("source_activity_id", id).put("channels", "lat,lng,watts,hr,velocity,distance")
                         .put("sample_seconds", ((sec ?: 3600.0) / 260).toInt().coerceIn(4, 90)).apply { a.optString("source").takeIf { it.isNotBlank() }?.let { put("source", it) } })
                 }
@@ -1175,7 +1175,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (stale("season", 60)) loadSeason(force = true)
                 loadDataCheck()
             }
-            TAB_PLAN -> { val f = stale("plan", 10); loadPlan(force = f); loadWeather(force = f) }
+            TAB_PLAN -> loadPlan(force = stale("plan", 10))
             TAB_NUTRITION -> { if (_today.value is Load.Idle) loadToday() else loadNutrition() }
             TAB_SLEEP -> loadSleep(force = stale("sleep", 10))
             TAB_PROGRESS -> loadProgress(force = stale("progress_${progressSection.value}", 15))
@@ -1348,7 +1348,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val d = fetch("sweat_act_$day", "get_activity_detail", JSONObject().put("date", day.toString()))
                         val a = d.optJSONObject("activity") ?: return@runCatching null
                         val start = a.optLong("startTimeSec").takeIf { it > 0 } ?: return@runCatching null
-                        val dur = a.optLong("elapsedSec").takeIf { it >= 1800 } ?: return@runCatching null
+                        val dur = Units.seconds(a)?.toLong()?.takeIf { it >= 1800 } ?: return@runCatching null
                         val (before, after) = RaceFuel.match(weigh, start, dur) ?: return@runCatching null
                         val h = dur / 3600.0
                         val kcal = d.optDouble("energy_kcal").takeIf { !it.isNaN() && it > 0 }?.div(h)

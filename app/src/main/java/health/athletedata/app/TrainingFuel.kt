@@ -41,7 +41,7 @@ object TrainingFuel {
         val a = activity ?: return null
         val sport = a.optString("sportType")
         if (sport.lowercase().let { it.contains("strength") || it.contains("swim") }) return null
-        val sec = a.d("elapsedSec") ?: return null
+        val sec = Units.seconds(a) ?: return null
         val minutes = sec / 60
         if (minutes < 90) return null
         val start = a.d("startTimeSec")?.toLong()

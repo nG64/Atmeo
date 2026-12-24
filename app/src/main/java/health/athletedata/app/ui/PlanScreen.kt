@@ -71,7 +71,7 @@ private fun statusPill(s: JSONObject, today: LocalDate): Pair<String, Color>? {
     }
 }
 
-private fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
+internal fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
     today -> t("Heute", "Today")
     today.plusDays(1) -> t("Morgen", "Tomorrow")
     else -> prettyDate(d.toString())
@@ -80,12 +80,10 @@ private fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
 @Composable
 fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.plan.collectAsState()
-    val weather by vm.weather.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadWeather() }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Aufgezeichnete Einheit zu einer erledigten geplanten (ID, Plan-Titel, gleich teilen?)
     var openActivity by androidx.compose.runtime.remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
-    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true); vm.loadWeather(force = true) }) { data -> SlideNav(open to openActivity, open = open != null || openActivity != null) { (nav, act) ->
+    LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true) }) { data -> SlideNav(open to openActivity, open = open != null || openActivity != null) { (nav, act) ->
         val sel = nav?.let { id -> data.sessions.firstOrNull { it.optString("session_id") == id } }
         if (act != null) {
             androidx.compose.runtime.LaunchedEffect(act) { if (act.third) vm.autoShare.value = health.athletedata.app.OverlayStyle.CARD }
@@ -99,7 +97,7 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
                 SwapUi(swaps[health.athletedata.app.WatchPush.key(sel)], onSwap = vm::swapSession),
                 onActivity = { id, share -> openActivity = Triple(id, sel.optString("title"), share) }) { open = null }
         }
-        else PlanContent(data, weather = weather) { open = it.optString("session_id") }
+        else PlanContent(data) { open = it.optString("session_id") }
     } }
 }
 
@@ -107,7 +105,6 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
 fun PlanContent(
     data: PlanData,
     today: LocalDate = LocalDate.now(),
-    weather: health.athletedata.app.Weather.Commute? = null,
     onOpen: (JSONObject) -> Unit = {},
 ) {
     val start = Season.monday(today)
@@ -118,7 +115,6 @@ fun PlanContent(
     val longest = days.flatMap { byDay[it.toString()].orEmpty() }.maxOfOrNull { it.optDouble("targetDurationMin").takeIf { v -> !v.isNaN() } ?: 0.0 } ?: 60.0
     // Vergangene Tage der Woche eingeklappt: der Plan beginnt bei heute
     var showPast by rememberSaveable { mutableStateOf(false) }
-    val weatherDay = weather?.let { w -> runCatching { LocalDate.parse(w.date) }.getOrNull() }?.takeIf { it in upcoming } ?: today
     if (twoColumns()) {
         CardScroll(spacing = 12.dp) {
             Box(Modifier.fullSpan()) { WeekSheet(data, start, today) }
@@ -128,7 +124,6 @@ fun PlanContent(
             }
             upcoming.forEach { d ->
                 PlanDay(d, start, today, byDay, data, longest, onOpen)
-                if (weather != null && d == weatherDay) WeatherCard(weather, today)
             }
             Spacer(Modifier.fullSpan().height(12.dp))
         }
@@ -145,7 +140,6 @@ fun PlanContent(
         }
         upcoming.forEach { d ->
             item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) }
-            if (weather != null && d == weatherDay) item(key = "weather") { Box(Modifier.padding(vertical = 12.dp)) { WeatherCard(weather, today) } }
         }
     }
 }
@@ -156,10 +150,13 @@ private fun PastDays(sessions: List<JSONObject>, open: Boolean, onToggle: () -> 
     val training = sessions.filter { it.optString("sport") != "Rest" }
     val done = training.count { it.optString("status") == "completed" }
     val skipped = training.count { it.optString("status") == "skipped" }
+    val moved = training.count { it.optString("status") == "moved" }
+    val left = training.size - done - skipped - moved
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(t("Bisher", "So far"), color = TextPrimary, fontSize = TextSize.Body, maxLines = 1, softWrap = false)
-            Text(t("$done von ${training.size} erledigt", "$done of ${training.size} done") + (if (skipped > 0) t(" · $skipped ausgelassen", " · $skipped skipped") else ""),
+            Text(t("$done von ${training.size} erledigt", "$done of ${training.size} done") + (if (skipped > 0) t(" · $skipped ausgelassen", " · $skipped skipped") else "") +
+                (if (moved > 0) t(" · $moved verschoben", " · $moved moved") else "") + (if (left > 0) t(" · $left offen", " · $left open") else ""),
                 color = TextSecondary, fontSize = TextSize.Caption, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
             Text(if (open) t("Ausblenden", "Hide") else t("Anzeigen", "Show"), color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
@@ -178,8 +175,10 @@ private fun PlanDay(d: LocalDate, start: LocalDate, today: LocalDate, byDay: Map
         if (d.dayOfWeek.value == 1 && d != start) {
             val wk = (0 until 7).flatMap { byDay[d.plusDays(it.toLong()).toString()].orEmpty() }
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
-                Text(t("Nächste Woche", "Next week"), color = TextPrimary, fontSize = 24.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(prettyDuration(minutesOf(wk)), color = TextSecondary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold)
+                val next = d == start.plusDays(7)
+                Text(if (next) t("Nächste Woche", "Next week") else t("Übernächste Woche", "In two weeks"), color = TextPrimary, fontSize = 24.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                // Die übernächste Woche ist nur teilweise zu sehen, ihre Summe wäre zu klein
+                if (next) Text(prettyDuration(minutesOf(wk)), color = TextSecondary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold)
             }
             Hairline()
         }
@@ -200,7 +199,7 @@ private fun PlanDay(d: LocalDate, start: LocalDate, today: LocalDate, byDay: Map
                     // Hart: mindestens 10 Minuten im Schwellen- oder VO2max-Bereich
                     val hard = next.any { s -> Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
                     val (lv, g, why) = health.athletedata.app.Nutrition.carbLevel(minutesOf(list), minutesOf(next), hard)
-                    CarbPill(lv, g, why, plain = true)
+                    CarbPill(lv, g, why, plain = true, next = shortWeekday(d.plusDays(1).toString()))
                 }
             }
         }
@@ -268,7 +267,7 @@ private fun WeekSheet(data: PlanData, monday: LocalDate, today: LocalDate) {
             { m -> Metric(t("Geplant", "Planned"), prettyDuration(minutesOf(week)), m, size = 21) },
             { m -> Metric(t("Erledigt", "Done"), if (doneList.isEmpty()) "–" else prettyDuration(minutesOf(doneList)), m, size = 21,
                 sub = t("${doneList.size} von ${week.size} Einheiten", "${doneList.size} of ${week.size} sessions")) },
-            { m -> Metric(t("Belastung", "Load"), week.sumOf { it.optDouble("targetLoad").takeIf { v -> !v.isNaN() } ?: 0.0 }.fmt(), m, size = 21) },
+            { m -> Metric(t("Belastung", "Load"), week.sumOf { it.optDouble("targetLoad").takeIf { v -> !v.isNaN() } ?: 0.0 }.fmt(), m, size = 21, sub = t("geplant", "planned")) },
         )
         Spacer(Modifier.height(16.dp))
     }
@@ -296,7 +295,7 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, longe
             }
         }
         Spacer(Modifier.height(7.dp))
-        WorkoutStrokes(s, longest, Modifier.fillMaxWidth().height(if (Workout.segments(s).size > 1 || Workout.setCounts(s).isNotEmpty()) 30.dp else 14.dp))
+        WorkoutStrokes(s, longest)
         if (pill != null) Text(pill.first, color = pill.second, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp))
         SwimHint(s, today, Modifier.padding(top = 5.dp))
     }
@@ -307,30 +306,36 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, longe
  * Höhe und Helligkeit = Intensität, bei Kraft ein Strich je Satz. Ohne bekannten Aufbau gleich hohe Striche.
  */
 @Composable
-fun WorkoutStrokes(s: JSONObject, longest: Double, modifier: Modifier) {
+fun WorkoutStrokes(s: JSONObject, longest: Double, modifier: Modifier = Modifier) {
     val key = s.optString("sport").lowercase()
     val ramp = health.athletedata.app.Ramps.of(key, ThemeState.light)
     val base = sport(key).color
     val segs = Workout.segments(s); val total = segs.sumOf { it.seconds }
     val sets = Workout.setCounts(s)
     val minutes = s.optDouble("targetDurationMin").takeIf { !it.isNaN() } ?: 30.0
-    Canvas(modifier) {
+    val byParts = segs.size > 1 && total > 0
+    val bySets = !byParts && sets.isNotEmpty()
+    // Das Bild ist so hoch wie sein höchster Strich: Lockeres bleibt niedrig, ohne Leerraum darüber
+    fun tall(level: Double) = 0.16f + 0.84f * (level / 5).toFloat()
+    val top = if (byParts) tall(segs.maxOf { it.level }) else 1f
+    Canvas(modifier.fillMaxWidth().height(if (byParts) (30 * top).dp else if (bySets) 22.dp else 14.dp)) {
         val pitch = 5.dp.toPx(); val w = 3.dp.toPx(); val r = CornerRadius(w / 2)
         fun stroke(x: Float, f: Float, c: Color) { val h = size.height * f; drawRoundRect(c, Offset(x, size.height - h), Size(w, h), r) }
-        if (sets.isNotEmpty() && segs.size <= 1) {
+        if (bySets) {
             var x = 0f
-            sets.forEachIndexed { i, n -> repeat(n) { if (x < size.width - w) stroke(x, 0.62f + 0.12f * ((i * 2) % 4) / 3f * 2f, base); x += pitch }; x += pitch * 1.4f }
+            sets.forEachIndexed { i, n -> repeat(n) { if (x < size.width - w) stroke(x, if (i % 2 == 0) 0.8f else 1f, base); x += pitch }; x += pitch * 1.4f }
             return@Canvas
         }
         val n = (size.width * (minutes / longest.coerceAtLeast(1.0)).coerceIn(0.22, 1.0) / pitch).toInt().coerceAtLeast(6)
-        if (segs.size <= 1 || total <= 0) { repeat(n) { stroke(it * pitch, 1f, base.copy(alpha = 0.75f)) }; return@Canvas }
-        // Stärkste Intensität im Bereich des Strichs, damit kurze Intervalle nicht verschwinden
+        if (!byParts) { repeat(n) { stroke(it * pitch, 1f, base.copy(alpha = 0.75f)) }; return@Canvas }
         val ends = segs.runningFold(0.0) { a, g -> a + g.seconds }
         repeat(n) { i ->
             val a = total * i / n; val b = total * (i + 1) / n
-            val mid = segs.indices.firstOrNull { ends[it + 1] > (a + b) / 2 } ?: segs.lastIndex
-            val lv = segs[mid].intensity.coerceIn(0, 5) / 5f
-            stroke(i * pitch, 0.16f + 0.84f * lv, Color(health.athletedata.app.Ramps.tone(ramp, 0.12f + 0.88f * lv)))
+            val mid = segs[segs.indices.firstOrNull { ends[it + 1] > (a + b) / 2 } ?: segs.lastIndex]
+            // Liegt ein härterer Abschnitt ganz im Strich, zählt er, damit kurze Intervalle nicht verschwinden
+            val inside = segs.indices.filter { ends[it] >= a && ends[it + 1] <= b }.map { segs[it] }.maxByOrNull { it.level }
+            val g = if (inside != null && inside.level > mid.level) inside else mid
+            stroke(i * pitch, tall(g.level) / top, Color(health.athletedata.app.Ramps.tone(ramp, 0.12f + 0.88f * (g.level / 5).toFloat())))
         }
     }
 }
@@ -344,7 +349,7 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
         val gap = if (segs.size > 30) 0.5f else 1.5f
         segs.forEach { s ->
             val w = (s.seconds / total * size.width).toFloat()
-            val h = size.height * (0.22f + 0.78f * (s.intensity / 5f))
+            val h = size.height * (0.22f + 0.78f * (s.level / 5).toFloat())
             drawRoundRect(ZoneColors[s.intensity.coerceIn(0, 5)], Offset(x, size.height - h), Size((w - gap).coerceAtLeast(1f), h),
                 CornerRadius(2.dp.toPx()))
             x += w
@@ -494,40 +499,6 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
             }
         }
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun WeatherCard(w: health.athletedata.app.Weather.Commute, today: LocalDate) {
-    val d = runCatching { LocalDate.parse(w.date) }.getOrNull()
-    DarkCard {
-        Caps(t("Pendel-Wetter · ", "Commute weather · ") + (d?.let { dayLabel(it, today) } ?: w.date) + (w.location?.let { " · $it" } ?: ""), info = Info.WEATHER)
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            w.windows.forEach { x ->
-                Column(Modifier.weight(1f)) {
-                    Text(x.label, color = TextSecondary, fontSize = TextSize.Caption)
-                    Text("${x.tempMin.fmt()}…${x.tempMax.fmt()} °C", color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold)
-                    Text(t("gefühlt ${x.feelsMin.fmt()} °C", "feels like ${x.feelsMin.fmt()} °C"), color = TextSecondary, fontSize = TextSize.Caption)
-                    Spacer(Modifier.height(4.dp))
-                    IconLine(Sym.Drop, "${x.rainProb} %" + (if (x.rainMm >= 0.1) " · ${x.rainMm.fmt(1)} mm" else ""),
-                        color = if (x.rainProb >= 50) LoadBlue else TextPrimary, iconColor = LoadBlue)
-                    IconLine(Sym.Wind, t("${x.windMax.fmt()} km/h · Böen ${x.gustMax.fmt()}", "${x.windMax.fmt()} km/h · gusts ${x.gustMax.fmt()}"), TextPrimary, iconColor = TextSecondary)
-                }
-            }
-        }
-        if (w.hints.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(w.hints.joinToString(" · "), color = RecYellow, fontSize = TextSize.Caption)
-        }
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = Track, thickness = 0.5.dp)
-        Spacer(Modifier.height(8.dp))
-        IconLine(Sym.Clothes, t("Anziehen", "What to wear"), TextSecondary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
-        val cl = w.clothing
-        if (cl.map { it.second }.distinct().size == 1) Text(cl.first().second, color = TextPrimary, fontSize = TextSize.Footnote)
-        else cl.forEach { (l, c) -> Text("$l: $c", color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.padding(top = 2.dp)) }
-        w.lightHint?.let { Text(it.removePrefix("🔦 "), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 6.dp)) }
     }
 }
 

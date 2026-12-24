@@ -2,6 +2,10 @@ package health.athletedata.app
 
 /** Distanzen anzeigen: Schwimmen in Metern (1.850 m), alles andere in Kilometern. */
 object Units {
+    /** Dauer einer Einheit in Sekunden. Rouvy und Hevy liefern „elapsedSec“ leer, dort steht sie nur als Text („2h18m20s“). */
+    fun seconds(a: org.json.JSONObject?): Double? =
+        a?.optDouble("elapsedSec")?.takeIf { !it.isNaN() && it > 0 } ?: health.athletedata.app.ui.durationToMin(a?.optString("durationDisplay"))?.times(60)?.takeIf { it > 0 }
+
     /** Schwimm-Sportart? Erkennt die Sport-Keys der App ("swim") und Server-Typen wie "lap_swimming" oder "Open Water Swimming". */
     fun isSwim(sport: String?): Boolean {
         val s = sport?.lowercase() ?: return false

@@ -199,7 +199,7 @@ object NotificationPlanner {
     /** Wetter für die Arbeitswege morgen. */
     fun weather(c: health.athletedata.app.Weather.Commute): Message {
         val lines = c.windows.map { w ->
-            t("${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h", "${w.label}: ${r(w.tempMin)}…${r(w.tempMax)} °C (feels ${r(w.feelsMin)}), rain ${w.rainProb} %, wind ${r(w.windMax)} km/h")
+            t("${w.label}: ${health.athletedata.app.Weather.temps(w.tempMin, w.tempMax)} (gefühlt ${r(w.feelsMin)}), Regen ${w.rainProb} %, Wind ${r(w.windMax)} km/h", "${w.label}: ${health.athletedata.app.Weather.temps(w.tempMin, w.tempMax)} (feels ${r(w.feelsMin)}), rain ${w.rainProb} %, wind ${r(w.windMax)} km/h")
         } + listOfNotNull(
             c.hints.takeIf { it.isNotEmpty() }?.joinToString(" · "),
             c.clothing.map { it.second }.distinct().let { cl ->

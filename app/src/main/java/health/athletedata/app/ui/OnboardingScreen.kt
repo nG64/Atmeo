@@ -673,7 +673,7 @@ private fun NotifyStep(vm: AppViewModel, reduce: Boolean, onToast: (Triple<Strin
             Triple("📊", t("Dein Wochenrückblick", "Your weekly recap"), t("Stunden, Einheiten und dein Highlight der Woche.", "Hours, sessions and your highlight of the week.")))
         row(t("Pendel-Wetter und Frühwarnung", "Commute weather and early warning"), t("Mit Kleidungstipp", "With a clothing tip"), ns.weather && ns.warning,
             { vm.notifySettings.value = ns.copy(weather = it, warning = it) },
-            Triple("🧥", t("Pendel-Wetter", "Commute weather"), t("Morgen 2…3 °C – Regenjacke einpacken.", "Tomorrow 2…3 °C – pack a rain jacket."))) {
+            Triple("🧥", t("Pendel-Wetter", "Commute weather"), t("Morgen 2–3 °C – Regenjacke einpacken.", "Tomorrow 2–3 °C – pack a rain jacket."))) {
             timeChips(t("Um", "At"), listOf("19:00", "20:00", "21:00"), "${ns.weatherHour}:00") { o ->
                 vm.notifySettings.value = ns.copy(weatherHour = o.substringBefore(':').toInt())
                 onToast(Triple("🧥", t("Pendel-Wetter", "Commute weather"), t("Kommt jeden Abend um $o für den nächsten Morgen.", "Arrives every evening at $o for the next morning.")))
