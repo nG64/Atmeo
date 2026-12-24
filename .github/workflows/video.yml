@@ -1,11 +1,14 @@
-name: Video
+name: Emulator
 
-# Erstellt die Teilen-Videos im Android-Emulator und liest sie wieder ein. Den Video-Baustein gibt es in den normalen Tests nicht.
+# Was es in den normalen Tests nicht gibt: der Video-Baustein von Android und ein Bildschirm mit Statusleiste, Kamera-Aussparung und Gestenleiste.
 on:
   push:
     paths:
       - app/src/main/java/health/athletedata/app/VideoMaker.kt
       - app/src/main/java/health/athletedata/app/Play.kt
+      - app/src/main/java/health/athletedata/app/ui/FullWindow.kt
+      - app/src/main/java/health/athletedata/app/ui/FilmDialog.kt
+      - app/src/main/java/health/athletedata/app/ui/ShareStudioUi.kt
       - app/src/androidTest/**
       - .github/workflows/video.yml
   workflow_dispatch:
@@ -24,7 +27,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [28, 34]
+        include:
+          - { api: 28, image: default }
+          - { api: 34, image: default }
+          - { api: 36, image: google_apis }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -42,7 +48,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};default;x86_64"
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
           (yes || true) | "$T/sdkmanager" --licenses > /dev/null || true
           "$T/sdkmanager" emulator platform-tools "$I" > /dev/null
           # avdmanager und Emulator suchen sonst in verschiedenen Ordnern
@@ -51,19 +57,25 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd video -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
           sleep 5; kill -0 $! || { cat emulator.log; exit 1; }
           timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
-      - name: Videos erstellen und prüfen
+      - name: Fenster und Videos prüfen
         run: |
           A="$ANDROID_HOME/platform-tools/adb"
-          "$A" install -r app/build/outputs/apk/github/debug/app-github-debug.apk
-          "$A" install -r app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
+          timeout 180 "$A" install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+          timeout 180 "$A" install -r app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
           # Wie auf einem echten Handy: übersetzter Code statt Interpreter
           "$A" shell cmd package compile -m speed -f app.atmeo || true
+          # Wie auf heutigen Handys: Kamera-Aussparung, Gestenleiste und Bildschirmtastatur
+          "$A" shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || "$A" shell cmd overlay enable com.android.internal.display.cutout.emulation.tall || true
+          "$A" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural || true
+          "$A" shell settings put secure show_ime_with_hard_keyboard 1
+          sleep 8
           "$A" logcat -c
-          "$A" logcat -v time -s atmeo-video:V ACodec:E MediaCodec:E AndroidRuntime:E &
+          "$A" logcat -v time -s atmeo-video:V atmeo-fenster:V ACodec:E MediaCodec:E AndroidRuntime:E &
           rot=0
-          for t in storyInFullSize feedOnPaper turningReliefAsSquare smallerSizeAfterAFailure cancelLeavesNoFile; do
+          for t in FullWindowDeviceTest#studioShowsAllButtons FullWindowDeviceTest#videoFromStudio FullWindowDeviceTest#foodSheets FullWindowDeviceTest#mealSheet FullWindowDeviceTest#before \
+            VideoMakerDeviceTest#storyInFullSize VideoMakerDeviceTest#feedOnPaper VideoMakerDeviceTest#turningReliefAsSquare VideoMakerDeviceTest#smallerSizeAfterAFailure VideoMakerDeviceTest#cancelLeavesNoFile; do
             echo "== $t $(date -u +%T)"
-            timeout 420 "$A" shell am instrument -w -e class "health.athletedata.app.VideoMakerDeviceTest#$t" app.atmeo.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt
+            timeout 420 "$A" shell am instrument -w -e class "health.athletedata.app.$t" app.atmeo.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt
             grep -q "^OK (1 test)" ergebnis.txt || { echo "== FEHLER: $t"; rot=1; }
           done
           exit $rot

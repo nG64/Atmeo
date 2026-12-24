@@ -36,8 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
@@ -69,8 +68,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import health.athletedata.app.OverlayData
 import health.athletedata.app.OverlayStyle
 import health.athletedata.app.Placement
@@ -152,16 +149,7 @@ fun ShareStudioDialog(
     notice: @Composable () -> Unit = {},
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // Fenster genau bildschirmgroß: sonst wird es auf neueren Android-Versionen höher als sichtbar
-        // und die Leiste mit „Teilen“ verschwindet unten aus dem Bild.
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect {
-            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-                ?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-        }
-        ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra)
-    }
+    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -286,9 +274,8 @@ fun ShareStudio(
         }
     }
 
-    // Abstand zu Status- und Navigationsleiste: Das Vollbild-Fenster reicht bis unter die Gestenleiste,
-    // sonst verschwindet die Leiste mit „Teilen“ darunter. Mit Tastatur rutscht sie darüber.
-    Column(Modifier.fillMaxSize().background(Bg).systemBarsPadding().imePadding().readable()) {
+    // Abstand zu Statusleiste, Gestenleiste und Kamera-Aussparung: Das Fenster reicht bis unter sie. Mit Tastatur rutscht die Leiste darüber.
+    Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().readable()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
             Text(content.dialogTitle, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)

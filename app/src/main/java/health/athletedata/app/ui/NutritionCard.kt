@@ -5,13 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -450,10 +447,8 @@ private fun MacroChip(label: String, grams: Double?, color: Color) {
 
 @Composable
 fun FoodSheet(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), onClose: () -> Unit) {
-    // Abstände der Systemleisten aus dem App-Fenster lesen – im Dialogfenster selbst kommen sie nicht zuverlässig an
-    val bars = androidx.compose.foundation.layout.WindowInsets.systemBars.asPaddingValues()
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).padding(bars).imePadding()) {
+    FullWindow(onClose) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg).safeDrawingPadding()) {
             FoodSheetContent(ui, today, onClose)
         }
     }
@@ -551,9 +546,8 @@ fun FoodSheetContent(ui: NutritionUi, today: java.time.LocalDate = java.time.Loc
 /** Mahlzeit nochmal eintragen oder die Menge des Eintrags ändern – in Portionen. */
 @Composable
 fun MealSheet(m: Nutrition.Meal, ui: NutritionUi, onClose: () -> Unit) {
-    val bars = androidx.compose.foundation.layout.WindowInsets.systemBars.asPaddingValues()
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.6f)).padding(bars).clickable(onClick = onClose),
+    FullWindow(onClose) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.6f)).clickable(onClick = onClose).safeDrawingPadding(),
             contentAlignment = Alignment.BottomCenter) {
             // Tipps ins Blatt selbst schlucken – sonst schließt ein Tipp auf eine leere Stelle das Fenster
             Box(Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}) {

@@ -81,8 +81,9 @@ internal fun FilmDialog(film: ShareFilm, format: ShareFormat, onDismiss: () -> U
 
 @Composable
 internal fun FilmContent(state: FilmState, img: ImageBitmap?, format: ShareFormat, onDismiss: () -> Unit, onReady: (Boolean) -> Unit) {
-    Column(Modifier.padding(horizontal = 28.dp).clip(RoundedCornerShape(Corner.Card)).background(CardBg).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.heightIn(max = 420.dp).aspectRatio(format.ratio, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)) {
+    Column(Modifier.padding(horizontal = 28.dp, vertical = 24.dp).clip(RoundedCornerShape(Corner.Card)).background(CardBg).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Das Bild gibt nach, wenn wenig Platz ist (quer): Die Knöpfe bleiben immer sichtbar
+        Box(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).aspectRatio(format.ratio, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2)) {
             img?.let { Image(it, t("Vorschau", "Preview"), Modifier.fillMaxSize()) }
         }
         val pct = ((state as? FilmState.Working)?.part ?: 1f).coerceIn(0f, 1f)

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Merkt sich Eingaben im Vollbild-Fenster getrennt von der App dahinter -->
+    <item name="full_window" type="id" />
+</resources>
