@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.50.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Video-Knopf und vollständige Listen",
+   "changes": [
+    "Teilen-Studio: Auf manchen Handys war die untere Leiste mit „Speichern“, „Video“ und „Teilen“ abgeschnitten. Jetzt ist sie immer ganz zu sehen",
+    "Mahlzeit eintragen und ändern: Auch diese Fenster nutzen jetzt den ganzen Bildschirm, ohne dass unten etwas fehlt",
+    "Alle Strecken: Es fehlten viele Fahrten und Läufe, weil athletedata lange Listen kürzt. atmeo lädt den Rest jetzt nach, auch bei „Alle Einheiten“, Lieblingsstrecken, Schlaf über 30 Nächte und Plan",
+    "Alle Strecken: Unter dem Bild steht, warum eine Einheit fehlt. Gibt es Aufzeichnungen erst seit dem Herbst, heißt das Bild zum Beispiel „Unterwegs seit September“ statt „Mein Jahr“"
+   ],
+   "title_en": "Video button and complete lists",
+   "changes_en": [
+    "Share studio: on some phones the bottom bar with “Save”, “Video” and “Share” was cut off. It is now always fully visible",
+    "Adding and editing a meal: these windows now use the whole screen too, with nothing missing at the bottom",
+    "All routes: many rides and runs were missing because athletedata shortens long lists. atmeo now loads the rest, also for “All sessions”, favourite routes, sleep over 30 nights and the plan",
+    "All routes: below the picture you can see why a session is missing. If recordings only start in autumn, the picture says for example “On the move since September” instead of “My year”"
+   ]
+  },
+  {
    "version": "3.50.0",
    "name": "atmeo",
    "commit": null,
