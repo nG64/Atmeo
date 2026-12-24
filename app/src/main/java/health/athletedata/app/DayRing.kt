@@ -71,5 +71,32 @@ object DayRing {
         }
     }
 
+    /** Rückt Schilder auf der Uhr auseinander, bis zwischen Nachbarn mindestens [gap] Minuten liegen; die Reihenfolge bleibt. */
+    fun spread(at: List<Int>, gap: Int): List<Int> {
+        if (at.size < 2) return at
+        val g = minOf(gap, DAY / at.size).toDouble(); val order = at.indices.sortedBy { at[it] }; val pos = DoubleArray(at.size) { at[order[it]].toDouble() }
+        repeat(300) {
+            for (i in pos.indices) {
+                val j = (i + 1) % pos.size; val d = pos[j] - pos[i] + if (j == 0) DAY else 0
+                if (d < g) { pos[i] -= (g - d) / 2; pos[j] += (g - d) / 2 }
+            }
+        }
+        val out = IntArray(at.size); order.forEachIndexed { i, k -> out[k] = Math.floorMod(Math.round(pos[i]).toInt(), DAY) }
+        return out.toList()
+    }
+
+    /**
+     * Welcher Bogen liegt unter dem Finger? Kurze Einheiten sind mit [slack] Minuten Spielraum zu treffen. Training geht vor Schlaf,
+     * weil sich ein Mittagsschlaf oder eine frühe Einheit überschneiden kann.
+     */
+    fun at(min: Int, arcs: List<Arc>, slack: Int = 25): Arc? {
+        fun away(a: Arc) = if (a.covers(min)) 0 else minOf(Math.floorMod(min - a.to, DAY), Math.floorMod(a.from - min, DAY))
+        return arcs.map { it to away(it) }.filter { it.second <= slack }.minWithOrNull(compareBy({ it.second }, { it.first.kind == Kind.SLEEP }))?.first
+    }
+
+    /** Beim Aufbau ist erst [build] (0..1) des Tages gezeichnet, ab Minute [start] im Uhrzeigersinn. Ergibt 0..1 für den Strich bei [min]. */
+    fun grown(build: Float, min: Int, start: Int, soft: Float = 0.16f): Float =
+        ((build * (1 + soft) - Math.floorMod(min - start, DAY) / DAY.toFloat()) / soft).coerceIn(0f, 1f)
+
     private fun time(min: Int): LocalTime = LocalTime.ofSecondOfDay(min.coerceIn(0, DAY - 1) * 60L)
 }

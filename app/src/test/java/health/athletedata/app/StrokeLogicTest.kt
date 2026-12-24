@@ -160,4 +160,20 @@ class StrokeLogicTest {
         }
         val r = Ramps.of("run", false); assertEquals(r[0], Ramps.tone(r, -1f)); assertEquals(r[3], Ramps.tone(r, 2f)); assertNotNull(Ramps.base("ride", true)); assertNull(Ramps.base("unbekannt", true))
     }
+
+    @Test fun ringLabelsKeepTheirDistance() {
+        assertEquals(listOf(600), DayRing.spread(listOf(600), 70)); assertEquals(listOf(100, 600), DayRing.spread(listOf(100, 600), 70))
+        // zu nah beieinander: beide weichen gleich weit aus, die Reihenfolge der Eingabe bleibt
+        assertEquals(listOf(645, 575), DayRing.spread(listOf(620, 600), 70))
+        // auch über Mitternacht hinweg
+        assertEquals(listOf(1400, 30), DayRing.spread(listOf(1430, 0), 70))
+        val many = DayRing.spread(List(8) { 600 + it }, 70).sorted(); assertTrue(many.zipWithNext().all { (a, b) -> b - a >= 69 })
+        assertEquals("mehr Schilder als Platz", 30, DayRing.spread(List(30) { 5 }, 70).size)
+    }
+    @Test fun ringArcUnderTheFinger() {
+        val sleep = DayRing.Arc(23 * 60, 480, DayRing.Kind.SLEEP); val run = DayRing.Arc(420, 5, DayRing.Kind.DONE, "Run"); val all = listOf(sleep, run)
+        assertEquals(sleep, DayRing.at(10, all)); assertEquals(run, DayRing.at(422, all)); assertEquals("kurze Einheit mit Spielraum", run, DayRing.at(440, all))
+        assertEquals("Spielraum über Mitternacht", sleep, DayRing.at(22 * 60 + 50, all)); assertNull(DayRing.at(900, all))
+        assertEquals(1f, DayRing.grown(1f, 1379, 1380)); assertEquals(0f, DayRing.grown(0f, 1380, 1380)); assertTrue(DayRing.grown(0.5f, 0, 1380) > DayRing.grown(0.5f, 900, 1380))
+    }
 }

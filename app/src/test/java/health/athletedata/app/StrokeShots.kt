@@ -5,13 +5,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -145,6 +151,48 @@ class StrokeShots {
     }
     @Test fun dayRingEvening() { ring(18, 20, night = null); shot("184b_tagesring_abend") }
     @Test fun dayRingLight() { health.athletedata.app.ui.ThemeState.mode = "light"; ring(); shot("184c_tagesring_hell") }
+    private fun label(text: String) = rule.onNodeWithContentDescription(text, substring = true)
+    @Test fun dayRingTap() {
+        ring()
+        label("Schlaf 22:").performClick(); rule.waitForIdle(); rule.onNodeWithText("Lange Striche", substring = true).assertExists(); shot("184f_tagesring_schlaf")
+        // ein anderer Bogen löst den ersten ab, ein zweiter Tipp führt zurück zur Bereitschaft
+        label("Vorschlag 17:00: Lockerer Dauerlauf").performClick(); rule.waitForIdle(); rule.onAllNodesWithText("Vorschlag").assertCountEquals(1); shot("184g_tagesring_vorschlag")
+        label("Vorschlag 17:00: Lockerer Dauerlauf").performClick(); rule.waitForIdle(); rule.onAllNodesWithText("Vorschlag").assertCountEquals(0)
+        // auch der Bogen selbst reagiert: Radfahrt ab 7:05, also rechts unten
+        rule.onNodeWithContentDescription("Dein Tag als Ring", substring = true).performTouchInput { click(center + Offset(kotlin.math.cos(0.43f), kotlin.math.sin(0.43f)) * (width / 2f * 0.68f)) }
+        rule.waitForIdle(); rule.onNodeWithText("7:05 – ", substring = true).assertExists(); shot("184h_tagesring_rad")
+    }
+    /** Voller Tag auf einem schmalen Handy mit großer Schrift, auf Englisch: Die Schilder dürfen sich nicht überdecken. */
+    @Test fun dayRingCrowded() {
+        fun done(h: Int, m: Int, min: Int, sport: String, title: String) = DayRing.Arc(h * 60 + m, min, DayRing.Kind.DONE, sport, title)
+        val d = health.athletedata.app.ui.DayRingData(DayRing.Arc(23 * 60 + 40, 400, DayRing.Kind.SLEEP), listOf(done(6, 45, 40, "Swim", "Technique"), done(7, 40, 70, "Ride", "Commute"), done(12, 5, 1, "Strength", "Core")),
+            listOf(DayRing.Open("Easy run", "Run", 45, 17 * 60, "a"), DayRing.Open("Stretching", "Yoga", 20, 18 * 60 + 30, "b")), 16 * 60 + 40)
+        try {
+            I18n.lang = "en"
+            large = true; page { Box(Modifier.testTag("ring").background(Bg).width(360.dp).padding(16.dp)) { health.athletedata.app.ui.DayRingCard(call("get_readiness_today"), call("get_pmc_status"), null, d, true, true, {}, {}) } }
+            rule.onNodeWithTag("ring").captureRoboImage("build/screenshots/184j_tagesring_voll.png")
+            val box = listOf("Sleep 23:40", "Done 6:45", "Done 7:40", "Done 12:05", "Suggested 17:00", "Suggested 18:30").map { label(it).fetchSemanticsNode().boundsInRoot }
+            box.forEachIndexed { i, x -> box.drop(i + 1).forEach { y -> val o = x.intersect(y); assertTrue("Schilder überdecken sich: $x $y", o.width < x.width * 0.25f || o.height < x.height * 0.25f) } }
+        } finally { I18n.lang = "de"; large = false }
+    }
+    /** Der Aufbau mit echter Uhr: erst leer, dann Nacht, Training und Vorschlag. Mit ATMEO_FRAMES entstehen die Einzelbilder für ein Video. */
+    @Test fun dayRingMotion() {
+        health.athletedata.app.ui.Motion.enabled = true; rule.mainClock.autoAdvance = false
+        try {
+            val all = System.getenv("ATMEO_FRAMES"); val r = call("get_readiness_today"); val night = nights(1).getJSONArray("nights").getJSONObject(0)
+            if (all == null) ring() else {
+                val d = health.athletedata.app.ui.DayRingData(DayRing.sleep(night), listOf(DayRing.Arc(425, 72, DayRing.Kind.DONE, "Ride", "Morgenrunde")), listOf(DayRing.Open("Lockerer Dauerlauf", "Run", 50, 17 * 60)), 580, NightCurve.parse(nightRec, 160), today)
+                page { Box(Modifier.testTag("ring").background(Bg).padding(16.dp)) { health.athletedata.app.ui.DayRingCard(r, call("get_pmc_status"), night, d, true, false, {}, {}) } }
+            }
+            rule.mainClock.advanceTimeByFrame(); rule.onAllNodesWithText("84").assertCountEquals(0)
+            if (all == null) { rule.mainClock.advanceTimeBy(900); shot("184i_tagesring_aufbau"); rule.mainClock.advanceTimeBy(1600) }
+            else repeat(230) { i ->
+                if (i == 105) label("Schlaf 22:").performClick(); if (i == 150) label("Vorschlag 17:00").performClick(); if (i == 195) label("Vorschlag 17:00").performClick()
+                rule.onNodeWithTag("ring").captureRoboImage("$all/f%03d.png".format(i)); rule.mainClock.advanceTimeBy(32)
+            }
+            rule.onNodeWithText("84").assertExists()
+        } finally { health.athletedata.app.ui.Motion.enabled = false; rule.mainClock.autoAdvance = true }
+    }
     @Test fun dayRingOff() { ring(on = false); shot("184d_kugeln_umschalter"); rule.onNodeWithContentDescription("Zum Tagesring wechseln").performClick() }
     @Test fun dayRingSwitch() { page { health.athletedata.app.ui.TodayLayoutScreen(TodayLayout.DEFAULT, {}, true, {}) {} }; shot("184e_heute_anpassen") }
 
