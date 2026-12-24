@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.48.2",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Neue Beispieldaten",
+   "changes": [
+    "Demo-Modus: Alex, der Sportler aus den Beispieldaten, ist komplett neu erfunden. Training, Schlaf, Bestwerte, Plan und Rennen sind frei ausgedacht und passen jetzt zueinander",
+    "Demo-Modus: „Heute“, der Tagesring und der Schlaf-Tab zeigen dieselbe letzte Nacht. Vorher waren es verschiedene",
+    "Demo-Modus: „Vor einem Jahr“ vergleicht jetzt mit einer eigenen Woche. Vorher stand dort zweimal derselbe Wert",
+    "Die Bilder in der Anleitung auf GitHub sind mit den neuen Beispieldaten neu aufgenommen"
+   ],
+   "title_en": "New sample data",
+   "changes_en": [
+    "Demo mode: Alex, the athlete in the sample data, has been invented from scratch. Training, sleep, personal bests, plan and races are all made up and now fit together",
+    "Demo mode: “Today”, the day ring and the Sleep tab show the same last night. Before, they showed different ones",
+    "Demo mode: “A year ago” now compares with a week of its own. Before, it showed the same value twice",
+    "The images in the GitHub readme were retaken with the new sample data"
+   ]
+  },
+  {
    "version": "3.48.1",
    "name": "atmeo",
    "commit": null,
