@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.47.0 – Deine Daten als Poster
+
+- Zwei neue Teilen-Stile, „Poster“ (dunkel) und „Papier“ (hell): Deine Messwerte sind selbst das Bild, dazu eine große Zahl und wenige Werte. Für Einheit, Woche, Jahr, Rennergebnis und Countdown, in Story, Feed und Quadrat
+- Einheiten mit Strecke: Die Linie ist nach Anstrengung gefärbt (Leistung, Pace oder Puls), darunter das Höhenprofil in denselben Farben. Mit „Karte im Hintergrund“ liegt die Karte über die ganze Breite dahinter
+- Ohne Strecke wird die Einheit zum Zifferblatt: ein Strich je Bahn beim Schwimmen, der Verlauf im Kreis beim Indoor-Training. Kraft zeigt jeden Satz als Balken mit Wiederholungen
+- Woche als sieben Bögen, Jahr als Ring aus zwölf Monaten, Rennergebnis als Ring nach Disziplinen, Countdown mit einem Punkt für jeden Tag bis zum Rennen
+- Die Stil-Leiste im Teilen-Studio läuft beim Wischen mit, damit der gewählte Stil sichtbar bleibt. „Hell“ und „Dunkel“ gibt es weiterhin als ausführlichen Bericht
+
 ## 3.46.0 – Neue Teilen-Karten
 
 - Teilen-Karten neu gestaltet: ruhig und übersichtlich wie ein Trainingsbericht, in „Hell“ und „Dunkel“, mit einer gedeckten Farbe je Sportart. Sie ersetzen die bunten Karten für Einheit, Woche, Jahr, Rennergebnis und Countdown
