@@ -1,0 +1,392 @@
+{
+ "sessions": [
+  {
+   "session_id": "2026-11-23-Mobility",
+   "date": "2026-11-23",
+   "sport": "Mobility",
+   "title": "Mobilität – Hüfte",
+   "targetDurationMin": 12,
+   "targetLoad": 4,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": null
+  },
+  {
+   "session_id": "2026-11-23-Run",
+   "date": "2026-11-23",
+   "sport": "Run",
+   "title": "Lockerer Dauerlauf – 45 min",
+   "targetDurationMin": 45,
+   "targetLoad": 42,
+   "status": "completed",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "steady",
+      "durationSec": 2700,
+      "targetHrZone": 2
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-24-Ride",
+   "date": "2026-11-24",
+   "sport": "Ride",
+   "title": "Schwelle – 4×6 min",
+   "targetDurationMin": 70,
+   "targetLoad": 68,
+   "status": "completed",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "warmup",
+      "durationSec": 900,
+      "targetFtpPct": [
+       50,
+       60
+      ]
+     },
+     {
+      "kind": "interval",
+      "repeats": 4,
+      "work": {
+       "kind": "steady",
+       "durationSec": 360,
+       "targetFtpPct": [
+        95,
+        102
+       ]
+      },
+      "rest": {
+       "kind": "rest",
+       "durationSec": 240,
+       "targetFtpPct": [
+        48,
+        55
+       ]
+      }
+     },
+     {
+      "kind": "cooldown",
+      "durationSec": 900,
+      "targetFtpPct": [
+       50,
+       58
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-25-Strength",
+   "date": "2026-11-25",
+   "sport": "Strength",
+   "title": "Kraft A – Oberkörper",
+   "targetDurationMin": 30,
+   "targetLoad": 30,
+   "status": "skipped",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "strength",
+      "exerciseName": "Rudern",
+      "sets": 3,
+      "reps": 10
+     },
+     {
+      "kind": "strength",
+      "exerciseName": "Liegestütz",
+      "sets": 3,
+      "reps": 10
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-26-Ride",
+   "date": "2026-11-26",
+   "sport": "Ride",
+   "title": "Grundlage in Stufen – 2:00 h",
+   "targetDurationMin": 120,
+   "targetLoad": 85,
+   "status": "completed",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "warmup",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       50,
+       58
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       60,
+       64
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       68,
+       74
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       60,
+       64
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       68,
+       74
+      ]
+     },
+     {
+      "kind": "cooldown",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       50,
+       58
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-27-Run",
+   "date": "2026-11-27",
+   "sport": "Run",
+   "title": "Lauf mit Endspurt – 40 min",
+   "targetDurationMin": 40,
+   "targetLoad": 44,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "steady",
+      "durationSec": 1680,
+      "targetPaceSecPerKm": [
+       370,
+       390
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 720,
+      "targetPaceSecPerKm": [
+       345,
+       360
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-28-Ride",
+   "date": "2026-11-28",
+   "sport": "Ride",
+   "title": "Lange Ausfahrt – 3:30 h mit Trittfrequenz",
+   "targetDurationMin": 210,
+   "targetLoad": 150,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "warmup",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       50,
+       58
+      ]
+     },
+     {
+      "kind": "steady",
+      "durationSec": 3600,
+      "targetFtpPct": [
+       62,
+       68
+      ]
+     },
+     {
+      "kind": "interval",
+      "repeats": 5,
+      "work": {
+       "kind": "steady",
+       "durationSec": 240,
+       "targetFtpPct": [
+        68,
+        74
+       ]
+      },
+      "rest": {
+       "kind": "steady",
+       "durationSec": 240,
+       "targetFtpPct": [
+        58,
+        62
+       ]
+      }
+     },
+     {
+      "kind": "steady",
+      "durationSec": 4200,
+      "targetFtpPct": [
+       62,
+       68
+      ]
+     },
+     {
+      "kind": "cooldown",
+      "durationSec": 1200,
+      "targetFtpPct": [
+       50,
+       58
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-11-29-Strength",
+   "date": "2026-11-29",
+   "sport": "Strength",
+   "title": "Kraft – Beine & Rumpf",
+   "targetDurationMin": 45,
+   "targetLoad": 33,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "strength",
+      "exerciseName": "Beinpresse",
+      "sets": 3,
+      "reps": 10
+     },
+     {
+      "kind": "strength",
+      "exerciseName": "Kreuzheben",
+      "sets": 3,
+      "reps": 10
+     },
+     {
+      "kind": "strength",
+      "exerciseName": "Ausfallschritt",
+      "sets": 4,
+      "reps": 10
+     },
+     {
+      "kind": "strength",
+      "exerciseName": "Wadenheben",
+      "sets": 3,
+      "reps": 10
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-12-01-Run",
+   "date": "2026-12-01",
+   "sport": "Run",
+   "title": "Tempo – 6×800 m",
+   "targetDurationMin": 55,
+   "targetLoad": 62,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "warmup",
+      "durationSec": 900,
+      "targetPaceSecPerKm": [
+       380,
+       400
+      ]
+     },
+     {
+      "kind": "interval",
+      "repeats": 6,
+      "work": {
+       "kind": "steady",
+       "distanceMeters": 800,
+       "targetPaceSecPerKm": [
+        285,
+        295
+       ]
+      },
+      "rest": {
+       "kind": "rest",
+       "durationSec": 120
+      }
+     },
+     {
+      "kind": "cooldown",
+      "durationSec": 600,
+      "targetPaceSecPerKm": [
+       380,
+       400
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "session_id": "2026-12-02-Run",
+   "date": "2026-12-02",
+   "sport": "Run",
+   "title": "Dauerlauf mit 6×20 s Steigerungen",
+   "targetDurationMin": 40,
+   "targetLoad": 40,
+   "status": "planned",
+   "linkedActivityId": null,
+   "workoutBlocks": {
+    "blocks": [
+     {
+      "kind": "steady",
+      "durationSec": 1800,
+      "targetHrZone": 2
+     },
+     {
+      "kind": "interval",
+      "repeats": 6,
+      "work": {
+       "kind": "steady",
+       "durationSec": 20,
+       "targetRpe": [
+        7,
+        8
+       ]
+      },
+      "rest": {
+       "kind": "rest",
+       "durationSec": 60
+      }
+     },
+     {
+      "kind": "cooldown",
+      "durationSec": 120,
+      "targetHrZone": 2
+     }
+    ]
+   }
+  }
+ ]
+}

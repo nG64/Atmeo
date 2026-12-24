@@ -1,0 +1,1 @@
+{"sessions": [{"date": "TODAY", "sport": "Ride", "title": "Grundlage auf der Rolle – 1:15 h", "targetDurationMin": 75, "status": "completed", "linkedActivityId": "demo-ride-0001", "execution": "DONE"}, {"date": "TOMORROW", "sport": "Run", "title": "Dauerlauf – 30 min", "targetDurationMin": 30, "status": "planned", "linkedActivityId": null}]}
