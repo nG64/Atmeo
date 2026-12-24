@@ -187,6 +187,17 @@ class LandingShots {
         }
     }
 
+    /** Die sechs Tage vor heute aus den Demo-Daten, so wie die App sie unter dem Ring zeigt. */
+    private fun ringDays(): List<health.athletedata.app.ui.PastDay> {
+        val today = LocalDate.now(); val d = Demo({ java.io.File("src/main/assets/demo/$it").readText() }, { today })
+        fun ask(n: String, vararg a: Pair<String, Any>) = JSONObject(d.respond(n, JSONObject().apply { a.forEach { (k, v) -> put(k, v) } }))
+        val items = (1L..6L).map { today.minusDays(it) }.associateWith { day ->
+            val main = ask("get_activity_detail", "date" to day.toString()); val more = main.optJSONArray("other_activities_on_date") ?: org.json.JSONArray()
+            RingDays.items(main, (0 until more.length()).map { more.getJSONObject(it).optString("source_activity_id") }.associateWith { ask("get_activity_detail", "source_activity_id" to it) }, day)
+        }
+        return health.athletedata.app.ui.pastDays(today, items, ask("get_sleep", "days" to 14), emptyList())
+    }
+
     @Composable private fun TodayPage(ring: Boolean = false) {
         val r = SampleMorning.readiness(json("readiness.json"))
         val p = json("pmc.json")
@@ -198,7 +209,7 @@ class LandingShots {
         if (ring) acts.getJSONObject("activity").put("startTimeSec", LocalDate.now().atTime(7, 5).atZone(java.time.ZoneId.systemDefault()).toEpochSecond())
         val se = season(); val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), se.raceDate)
         health.athletedata.app.ui.LoadContent(Load.Ok(TodayData(r, p, sleep, emptyList(), acts, todayPlan())), Modifier, onRetry = {}) {
-            health.athletedata.app.ui.TodayContent(it, name = "Alex", hour = if (ring) 9 else 7, minute = if (ring) 40 else 30, greeting = false, onCustomize = {}, ring = ring, onRing = {}, layout = if (ring) TodayLayout.move(TodayLayout.DEFAULT, 1, 0) else TodayLayout.DEFAULT, night = if (ring) call("garmin_get_sleep", "start_date" to today).getJSONArray("records").getJSONObject(0) else null,
+            health.athletedata.app.ui.TodayContent(it, name = "Alex", hour = if (ring) 9 else 7, minute = if (ring) 40 else 30, greeting = false, onCustomize = {}, ring = ring, onRing = {}, ringDays = if (ring) androidx.compose.runtime.remember { ringDays() } else emptyList(), layout = if (ring) TodayLayout.move(TodayLayout.DEFAULT, 1, 0) else TodayLayout.DEFAULT, night = if (ring) call("garmin_get_sleep", "start_date" to today).getJSONArray("records").getJSONObject(0) else null,
                 season = se, milestones = listOf(Milestone("a", "⏳", t("Noch $days Tage bis Langdistanz Musterstadt", "$days days to Langdistanz Musterstadt"), t("Jede Einheit bringt dich näher ran.", "Every session brings you closer."))))
         }
     }
