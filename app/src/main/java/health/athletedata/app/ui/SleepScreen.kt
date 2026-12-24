@@ -46,10 +46,10 @@ import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
-private val DeepC = Color(0xFF5B4BDB)
-private val LightC = Color(0xFF9D92FF)
-private val RemC = Color(0xFF3FC1E8)
-private val AwakeC = Color(0xFF6B7280)
+private val DeepC get() = StageDeep
+private val LightC get() = StageLight
+private val RemC get() = StageRem
+private val AwakeC get() = StageAwake
 
 private fun scoreColor(s: Double?) = when {
     s == null -> TextSecondary
@@ -88,7 +88,11 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
             if (night != null) NightScreen(vm, night) { open = null }
             else {
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSleepRegularity() }
-                SleepContent(data, need, vm.sleepRegularity.collectAsState().value) { open = it }
+                // Den genauen Verlauf gibt es nur von Garmin; ohne ihn zeigt die Seite die Phasen als Balken
+                val last = nightsOf(data).firstOrNull(); val lastDate = last.str("date")?.takeIf { last.str("source") == "garmin" }
+                androidx.compose.runtime.LaunchedEffect(lastDate) { lastDate?.let { vm.loadLastNight(it, final = last?.optBoolean("still_syncing") != true) } }
+                val timelines by vm.lastNights.collectAsState()
+                SleepContent(data, need, vm.sleepRegularity.collectAsState().value, timeline = lastDate?.let { timelines[it] ?: health.athletedata.app.Load.Loading }) { open = it }
             }
         } }
     }
@@ -111,17 +115,17 @@ fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
 }
 
 @Composable
-fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: health.athletedata.app.SleepRegularity.Result? = null, onOpen: (String) -> Unit = {}) {
+fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: health.athletedata.app.SleepRegularity.Result? = null,
+    timeline: health.athletedata.app.Load<JSONObject>? = null, onOpen: (String) -> Unit = {}) {
             val nights = data.optJSONArray("nights")
             val list = nights.objects()
             CardScroll {
                 if (list.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, t("Keine Nächte im Zeitraum", "No nights in this period"), t("Trag deine Uhr nachts und synchronisiere sie – oder wähle oben einen längeren Zeitraum.", "Wear your watch at night and sync it – or pick a longer period above."))
                 else {
-                    LastNight(list.first()) { list.first().str("date")?.let(onOpen) }
-                    Stages(list.first())
+                    Box(Modifier.fullSpan()) { LastNight(list.first(), timeline) { list.first().str("date")?.let(onOpen) } }
+                    regularity?.let { r -> Box(Modifier.fullSpan().padding(bottom = 8.dp)) { SleepRhythm(r) } }
                     SleepChart(list.reversed())
                     SleepDebtCard(list.reversed(), sleepNeedMin)
-                    regularity?.let { r -> SleepRegularityCard(r) }
                     Averages(list)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp))
@@ -137,60 +141,49 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
             }
 }
 
+/** Die letzte Nacht als Bild: Dauer groß, der Verlauf in hängenden Strichen, darunter die Phasen. */
 @Composable
-private fun LastNight(n: JSONObject, onClick: () -> Unit) {
-    val score = n.num("score")
-    DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), Modifier.weight(1f), area = Area.RECOVERY)
-            Caps("Details", color = SleepPurple)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SleepPurple, modifier = Modifier.size(16.dp))
+private fun LastNight(n: JSONObject, timeline: health.athletedata.app.Load<JSONObject>?, onClick: () -> Unit) {
+    val rec = (timeline as? health.athletedata.app.Load.Ok)?.value
+    val curve = remember(rec) { health.athletedata.app.NightCurve.parse(rec) != null }
+    val stages = listOf("deep_min" to DeepC, "light_min" to LightC, "rem_min" to RemC, "awake_min" to AwakeC).map { (k, c) -> (n.num(k) ?: 0.0).toFloat() to c }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Bar)).clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Letzte Nacht · ${prettyDate(n.str("date"))}", "Last night · ${prettyDate(n.str("date"))}"), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+            Text("Details", color = SleepPurple, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SleepPurple, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DialStat(t("Schlaf", "Sleep"), score.fmt(), "%", ((score ?: 0.0) / 100).toFloat(), SleepPurple, 118.dp, info = Info.SLEEP_SCORE, orb = true)
-            Spacer(Modifier.width(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric(t("Geschlafen", "Asleep"), minutesToHm(n.num("asleep_min")) + " h")
-                Metric(t("Im Bett", "In bed"), "${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Text(minutesToHm(n.num("asleep_min")), color = TextPrimary, fontSize = 68.sp, lineHeight = 68.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(" h", color = TextSecondary, fontSize = 28.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 7.dp))
+            }
+            n.num("score")?.let { s ->
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(s.fmt(), color = TextPrimary, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+                        Text(" %", color = TextSecondary, fontSize = 18.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Schlafwert", "Sleep score"), color = TextSecondary, fontSize = TextSize.Caption); InfoIcon(Info.SLEEP_SCORE)
+                    }
+                }
             }
         }
+        if (curve || timeline is health.athletedata.app.Load.Loading) { Spacer(Modifier.height(6.dp)); NightStrokes(rec) }
+        else {
+            Text(t("Im Bett ${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}", "In bed ${n.str("bedtime") ?: "?"} – ${n.str("wake_time") ?: "?"}"), color = TextSecondary, fontSize = TextSize.Footnote)
+            if (stages.any { it.first > 0 }) { Spacer(Modifier.height(16.dp)); StackedBar(stages, height = 22.dp) }
+        }
         Spacer(Modifier.height(14.dp))
+        StageValues(n)
+        Hairline(Modifier.padding(vertical = 14.dp))
         MetricRow(
-            { m -> Metric("HRV", "${n.num("hrv_ms").fmt()} ms", m) },
+            { m -> Metric("HRV", n.num("hrv_ms")?.let { "${it.fmt()} ms" } ?: "–", m) },
             { m -> Metric(t("Ruhepuls", "Resting HR"), n.num("resting_hr").fmt(), m) },
             { m -> Metric("SpO₂", n.num("spo2_avg")?.let { "${it.fmt()} %" } ?: "–", m) },
         )
-        if (n.optBoolean("still_syncing")) {
-            Spacer(Modifier.height(8.dp)); Pill(t("wird noch synchronisiert", "still syncing"), RecYellow)
-        }
-    }
-}
-
-@Composable
-private fun Stages(n: JSONObject) {
-    val stages = listOf(
-        Triple(t("Tiefschlaf", "Deep"), n.num("deep_min") ?: 0.0, DeepC),
-        Triple(t("Leichtschlaf", "Light"), n.num("light_min") ?: 0.0, LightC),
-        Triple("REM", n.num("rem_min") ?: 0.0, RemC),
-        Triple(t("Wach", "Awake"), n.num("awake_min") ?: 0.0, AwakeC),
-    )
-    val total = stages.sumOf { it.second }
-    if (total <= 0) return
-    DarkCard {
-        Caps(t("Schlafphasen", "Sleep stages"), info = Info.STAGES, area = Area.RECOVERY)
-        Spacer(Modifier.height(12.dp))
-        StackedBar(stages.map { it.second.toFloat() to it.third }, height = 14.dp)
-        Spacer(Modifier.height(12.dp))
-        stages.forEach { (label, min, color) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-                Spacer(Modifier.width(10.dp))
-                Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
-                Text(minutesToHm(min) + " h", color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
-                Text("${(min / total * 100).fmt()} %", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.width(52.dp).padding(start = 8.dp))
-            }
-        }
+        if (n.optBoolean("still_syncing")) { Spacer(Modifier.height(8.dp)); Pill(t("wird noch synchronisiert", "still syncing"), RecYellow) }
     }
 }
 

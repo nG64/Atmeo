@@ -150,10 +150,10 @@ fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableSt
         Column(Modifier.padding(horizontal = 4.dp)) {
             val start = a.num("startTimeSec")?.let { java.time.Instant.ofEpochSecond(it.toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalTime() }
                 ?.let { x -> t("%02d:%02d Uhr", "%02d:%02d").format(x.hour, x.minute) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caps(st.name, color = st.color)
-                Text(listOfNotNull(prettyDate(a.str("date")), start, sourceLabel(a.str("source"))).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
-            }
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = st.color, fontWeight = FontWeight.SemiBold)); append(st.name); pop()
+                listOfNotNull(prettyDate(a.str("date")), start, sourceLabel(a.str("source"))).forEach { append(" · "); append(it) }
+            }, color = TextSecondary, fontSize = TextSize.Footnote)
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
                 Text(a.str("name") ?: st.name, color = TextPrimary, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = NumberFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 health.athletedata.app.Units.display(a.str("distanceDisplay"), a.str("sportType"))?.let { v ->

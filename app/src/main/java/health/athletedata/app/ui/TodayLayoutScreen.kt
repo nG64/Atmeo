@@ -95,19 +95,19 @@ fun CustomizeRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 /** Karten auf „Heute“ sortieren (am Griff ziehen) und ausblenden (Schalter). Jede Änderung gilt sofort. */
 @Composable
-fun TodayLayoutScreen(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, onBack: () -> Unit) {
+fun TodayLayoutScreen(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     Column(Modifier.fillMaxSize().readable()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Heute anpassen", "Customise Today"), Modifier.weight(1f))
         }
-        TodayLayoutList(items, onChange)
+        TodayLayoutList(items, onChange, ring, onRing)
     }
 }
 
 @Composable
-fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit) {
+fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null) {
     val haptic = LocalHapticFeedback.current
     val report by rememberUpdatedState(onChange)
     // Eigener Stand: beim Ziehen kommen Bewegungen schneller an, als die Seite neu aufgebaut wird
@@ -118,6 +118,10 @@ fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.I
     var dragged by remember { mutableStateOf<TodayLayout.Card?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        onRing?.let { set ->
+            Text(t("Schlaf, Bereitschaft und Form zeigen als", "Show sleep, readiness and form as"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+            SegmentedTabs(listOf(t("Kugeln", "Orbs"), t("Tagesring", "Day ring")), if (ring) 1 else 0, { set(it == 1) })
+        }
         Text(t("Zieh die Karten am Griff in deine Reihenfolge. Ausgeschaltete Karten erscheinen nicht mehr auf „Heute“.",
             "Drag cards by the handle into your order. Cards you switch off no longer appear on Today."),
             color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 4.dp))

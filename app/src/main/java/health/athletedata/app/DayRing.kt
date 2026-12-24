@@ -1,0 +1,74 @@
+package health.athletedata.app
+
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Der Tag als Ring: 24 Stunden mit Schlaf, erledigtem und geplantem Training. */
+object DayRing {
+    const val DAY = 1440
+    enum class Kind { SLEEP, DONE, PLANNED }
+
+    /** Bogen ab Minute [from] des Tages; er darf über Mitternacht laufen. */
+    data class Arc(val from: Int, val minutes: Int, val kind: Kind, val sport: String? = null, val title: String = "") {
+        val to get() = (from + minutes) % DAY
+        fun covers(m: Int) = Math.floorMod(m - from, DAY) < minutes
+    }
+    /** Offene Einheit; [start] = vorgeschlagener Beginn, null = heute passt kein Fenster mehr. */
+    data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?)
+
+    fun clock(min: Int): String { val m = Math.floorMod(min, DAY); return "${m / 60}:${"%02d".format(m % 60)}" }
+
+    private fun minuteOf(hhmm: String?): Int? {
+        val p = hhmm?.split(":")?.map { it.trim().toIntOrNull() ?: return null } ?: return null
+        return if (p.size >= 2 && p[0] in 0..23 && p[1] in 0..59) p[0] * 60 + p[1] else null
+    }
+
+    fun sleep(night: JSONObject?): Arc? {
+        val bed = minuteOf(night?.optString("bedtime")) ?: return null; val wake = minuteOf(night?.optString("wake_time")) ?: return null
+        val len = Math.floorMod(wake - bed, DAY)
+        return Arc(bed, len, Kind.SLEEP).takeIf { len in 20..1080 }
+    }
+
+    /** Erledigte Einheiten von [date]. Startzeiten stehen nur in den Einzelheiten, deshalb kommen weitere Einheiten aus [details]. */
+    fun done(activities: JSONObject?, details: Map<String, JSONObject>, date: LocalDate, hidden: (String?, String) -> Boolean = { _, _ -> false }, zone: ZoneId = ZoneId.systemDefault()): List<Arc> {
+        val main = activities?.optJSONObject("activity") ?: return emptyList()
+        if (main.optString("date").take(10).let { it.isNotBlank() && it != date.toString() }) return emptyList()
+        val rest = activities.optJSONArray("other_activities_on_date").objects().mapNotNull { details[it.optString("source_activity_id")]?.optJSONObject("activity") }
+        return (listOf(main) + rest).mapNotNull { a ->
+            val sec = a.optDouble("startTimeSec").takeIf { !it.isNaN() && it > 0 } ?: return@mapNotNull null
+            val at = Instant.ofEpochSecond(sec.toLong()).atZone(zone); val name = a.optString("name")
+            if (at.toLocalDate() != date || hidden(a.optString("sourceActivityId").takeIf { it.isNotBlank() }, name)) return@mapNotNull null
+            val min = a.optDouble("elapsedSec").takeIf { !it.isNaN() && it > 0 }?.div(60) ?: 30.0
+            Arc(at.hour * 60 + at.minute, min.toInt().coerceIn(1, 1080), Kind.DONE, a.optString("sportType"), name)
+        }.sortedBy { it.from }
+    }
+
+    /**
+     * Offene Einheiten von [date] mit einem Vorschlag, wann sie passen: ein freies Fenster zwischen den Terminen, beim Schwimmen
+     * nur zu den Bad-Zeiten, möglichst nah an 17 Uhr (am Wochenende an 10 Uhr) und mit Abstand zur nächsten Einheit.
+     */
+    fun open(plan: JSONObject?, calendar: JSONObject?, pool: Map<Int, Pool.Day>, date: LocalDate, now: Int): List<Open> {
+        val list = plan?.optJSONArray("sessions").objects().filter { it.optString("date") == date.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
+        if (list.isEmpty()) return emptyList()
+        val busy = DayCheck.events(calendar, date).filterNot { it.plan }.toMutableList()
+        val wish = if (date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY) 10 * 60 else 17 * 60
+        val after = time(((now + 14) / 15) * 15)
+        return list.map { s ->
+            val sport = s.optString("sport"); val min = s.optDouble("targetDurationMin").takeIf { !it.isNaN() && it > 0 }?.toInt()?.coerceIn(10, 900) ?: 45
+            var free = DayCheck.free(busy, min.toLong(), after = after)
+            if (Units.isSwim(sport) && pool.values.any { it.on }) free = DayCheck.intersect(free, Pool.slotsOn(pool, date), min.toLong())
+            val start = free.mapNotNull { w ->
+                val a = w.from.toSecondOfDay() / 60; val b = w.to.toSecondOfDay() / 60 - min
+                if (b < a) null else wish.coerceIn(a, b).let { x -> if (x == a) x else x / 5 * 5 }.coerceAtLeast(a)
+            }.minByOrNull { Math.abs(it - wish) }
+            if (start != null) busy += DayCheck.Event("", time(start - 45), time(start + min + 45), false)
+            Open(s.optString("title"), sport, min, start)
+        }
+    }
+
+    private fun time(min: Int): LocalTime = LocalTime.ofSecondOfDay(min.coerceIn(0, DAY - 1) * 60L)
+}

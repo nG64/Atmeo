@@ -42,11 +42,6 @@ import health.athletedata.app.AppViewModel
 import health.athletedata.app.Load
 import org.json.JSONObject
 
-val StageDeep = Color(0xFF5B4BDB)
-val StageLight = Color(0xFF9D92FF)
-val StageRem = Color(0xFF3FC1E8)
-val StageAwake = Color(0xFFFF8A65)
-
 @Composable
 fun NightScreen(vm: AppViewModel, night: JSONObject, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
@@ -103,7 +98,8 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
                 Caps(t("Schlafverlauf", "Sleep timeline"), info = Info.HYPNOGRAM)
                 Spacer(Modifier.height(12.dp))
                 when (timeline) {
-                    is Load.Ok -> Hypnogram(timeline.value)
+                    is Load.Ok -> if (health.athletedata.app.NightCurve.parse(timeline.value) != null) NightStrokes(timeline.value)
+                        else Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = TextSize.Footnote)
                     is Load.Error -> Text(t("Verlauf nicht verfügbar.", "History not available."), color = TextSecondary, fontSize = TextSize.Footnote)
                     else -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         LoadingBar(Modifier.fillMaxWidth(0.5f))
@@ -183,57 +179,5 @@ fun NightContent(n: JSONObject, timeline: Load<JSONObject>?) {
             }
         }
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-/** Phasenverlauf über die Nacht aus Garmins sleepLevelsMap. */
-@Composable
-private fun Hypnogram(rec: JSONObject) {
-    val map = rec.optJSONObject("sleepLevelsMap") ?: run {
-        Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = TextSize.Footnote); return
-    }
-    data class Seg(val level: Int, val start: Long, val end: Long)
-    val levels = listOf("awake" to 0, "rem" to 1, "light" to 2, "deep" to 3)
-    val colors = listOf(StageAwake, StageRem, StageLight, StageDeep)
-    val segs = levels.flatMap { (k, lvl) ->
-        val arr = map.optJSONArray(k) ?: return@flatMap emptyList()
-        (0 until arr.length()).mapNotNull { i ->
-            val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            Seg(lvl, o.optLong("startTimeInSeconds"), o.optLong("endTimeInSeconds"))
-        }
-    }.sortedBy { it.start }
-    if (segs.isEmpty()) { Text(t("Kein Verlauf gespeichert.", "No history stored."), color = TextSecondary, fontSize = TextSize.Footnote); return }
-    val t0 = segs.minOf { it.start }; val t1 = segs.maxOf { it.end }
-    val span = (t1 - t0).coerceAtLeast(1).toFloat()
-    val zone = java.time.ZoneId.systemDefault()
-    fun clock(t: Long) = java.time.Instant.ofEpochSecond(t).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
-
-    Row {
-        Column(Modifier.width(62.dp).height(160.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-            listOf(t("Wach", "Awake"), "REM", t("Leicht", "Light"), t("Tief", "Deep")).forEachIndexed { i, l -> Text(l, color = colors[i], fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold) }
-        }
-        Canvas(Modifier.weight(1f).height(160.dp)) {
-            val rowH = size.height / 4
-            for (k in 0..4) drawLine(Track, Offset(0f, rowH * k), Offset(size.width, rowH * k), strokeWidth = 1f)
-            var prev: Seg? = null
-            segs.forEach { s ->
-                val x0 = (s.start - t0) / span * size.width
-                val x1 = ((s.end - t0) / span * size.width).coerceAtLeast(x0 + 2f)
-                val y = rowH * s.level + rowH * 0.18f
-                // senkrechte Verbindung zur vorherigen Phase
-                prev?.let { p ->
-                    drawLine(TextSecondary.copy(alpha = 0.35f), Offset(x0, rowH * p.level + rowH / 2), Offset(x0, rowH * s.level + rowH / 2), strokeWidth = 2f)
-                }
-                drawRoundRect(colors[s.level], Offset(x0, y), Size(x1 - x0, rowH * 0.64f), CornerRadius(4.dp.toPx()))
-                prev = s
-            }
-        }
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth().padding(start = 62.dp)) {
-        val mid = t0 + (t1 - t0) / 2
-        Text(clock(t0), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
-        Text(clock(mid), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        Text(clock(t1), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
     }
 }

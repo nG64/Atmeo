@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import org.json.JSONObject
 
-private fun verdictLabel(v: String?) = when (v) {
+internal fun verdictLabel(v: String?) = when (v) {
     "go_hard" -> t("Bereit für hartes Training", "Ready for hard training")
     "steady" -> t("Normales Training", "Normal training")
     "easy" -> t("Heute eher locker", "Take it easy today")
@@ -60,7 +60,7 @@ private fun verdictLabel(v: String?) = when (v) {
     else -> "–"
 }
 
-private fun verdictColor(v: String?) = when (v) {
+internal fun verdictColor(v: String?) = when (v) {
     "go_hard", "steady" -> RecGreen
     "easy" -> RecYellow
     "rest" -> RecRed
@@ -141,7 +141,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
         } else if (nav == "layout") {
             val ctxL = androidx.compose.ui.platform.LocalContext.current
             val items by TodayLayout.items.collectAsState()
-            TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
+            TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.ring.collectAsState().value, { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
         } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
@@ -156,8 +156,15 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val dc by vm.dataCheck.collectAsState(); val dcHidden by vm.dataCheckHidden.collectAsState()
             var showSources by rememberSaveable { mutableStateOf(false) }
             if (showSources) DataSourcesDialog(dc) { showSources = false }
+            // Tagesring: den Verlauf der Nacht (nur Garmin) einmal am Tag dazuholen
+            val ring by TodayLayout.ring.collectAsState()
+            val lastNights by vm.lastNights.collectAsState()
+            val nightDate = data.sleep.str("date")?.takeIf { ring && data.sleep.str("source") == "garmin" }
+            androidx.compose.runtime.LaunchedEffect(nightDate) { nightDate?.let { vm.loadLastNight(it, final = data.sleep?.optBoolean("still_syncing") != true) } }
             TodayContent(
                 data, refreshing,
+                ring = ring, onRing = { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxW), it) },
+                night = (nightDate?.let { lastNights[it] } as? health.athletedata.app.Load.Ok)?.value,
                 layout = TodayLayout.items.collectAsState().value,
                 onCustomize = { open = "layout" },
                 greeting = false,
@@ -249,6 +256,11 @@ fun TodayContent(
     greeting: Boolean = true,
     layout: List<TodayLayout.Item> = TodayLayout.DEFAULT,
     onCustomize: (() -> Unit)? = null,
+    /** Tagesring statt Kugeln; [onRing] zeigt den Umschalter in der Ecke, [night] ist Garmins Verlauf der letzten Nacht. */
+    ring: Boolean = false,
+    onRing: ((Boolean) -> Unit)? = null,
+    night: JSONObject? = null,
+    minute: Int = java.time.LocalTime.now().minute,
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString(), hour)
         val noNight = morning == health.athletedata.app.MorningData.State.NO_NIGHT
@@ -284,8 +296,19 @@ fun TodayContent(
                 when (card) {
                     TodayLayout.Card.RACE -> season?.let { Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
                     TodayLayout.Card.ORBS -> if (!missing) Box(Modifier.tourTarget("orbs")) {
-                        Dials(data.readiness, data.pmc, health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString()), sessionsOf(data.activities).isNotEmpty(),
-                            provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL)
+                        val sleep = health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString())
+                        val provisional = morning == health.athletedata.app.MorningData.State.PROVISIONAL
+                        val trained = sessionsOf(data.activities).isNotEmpty()
+                        if (ring) {
+                            val hidden by health.athletedata.app.Hidden.entries.collectAsState(); val now = hour * 60 + minute
+                            val curve = androidx.compose.runtime.remember(night) { health.athletedata.app.NightCurve.parse(night, 160) }
+                            val d = androidx.compose.runtime.remember(sleep, data.activities, sessionDetails, data.plan, calendar, pool, today, now, hidden, curve) {
+                                DayRingData(health.athletedata.app.DayRing.sleep(sleep),
+                                    health.athletedata.app.DayRing.done(data.activities, sessionDetails, today, { id, n -> health.athletedata.app.Hidden.isHidden(id, today.toString(), n, hidden) }),
+                                    health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, now), now, curve, today)
+                            }
+                            DayRingCard(data.readiness, data.pmc, sleep, d, trained, provisional, onRing, onMetric)
+                        } else Dials(data.readiness, data.pmc, sleep, trained, provisional, onRing)
                     }
                     TodayLayout.Card.RECOVERY -> if (!missing && (data.readiness != null || data.sleep != null)) Box(Modifier.tourTarget("info")) {
                         RecoveryDetailCard(data.readiness, data.sleep, notes?.let { n -> health.athletedata.app.Notes.advice(n.notes, today) }, brief = answer != null, onMetric = onMetric)
@@ -319,14 +342,15 @@ fun TodayContent(
 }
 
 @Composable
-private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedToday: Boolean = false, provisional: Boolean = false) {
+private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedToday: Boolean = false, provisional: Boolean = false, onRing: ((Boolean) -> Unit)? = null) {
     val readiness = r.num("readiness_score")
     val sleepScore = sleep.num("score")
     val tsb = p.num("tsb")
     var why by androidx.compose.runtime.remember { mutableStateOf(false) }
+    Box {
     DarkCard(padding = 16.dp) {
         if (provisional) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp, end = if (onRing != null) 26.dp else 0.dp), horizontalArrangement = Arrangement.End) {
                 Pill(t("VORLÄUFIG", "PROVISIONAL"), RecYellow, Modifier.clickable { why = !why })
             }
         }
@@ -354,6 +378,8 @@ private fun Dials(r: JSONObject?, p: JSONObject?, sleep: JSONObject?, trainedTod
                 "Last night hasn't fully synced yet. The values may still change within the next hour."),
                 color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp)
         }
+    }
+    onRing?.let { RingSwitch(false, Modifier.align(Alignment.TopEnd), it) }
     }
 }
 

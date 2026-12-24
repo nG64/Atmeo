@@ -15,6 +15,8 @@ object SleepRegularity {
     data class Result(val nights: List<Night>, val bedDev: Int, val wakeDev: Int, val bedShiftWeekend: Int?, val wakeShiftWeekend: Int?) {
         /** Bis etwa 30 min gilt als regelmäßig. */
         val bedOk get() = bedDev <= 30
+        /** Übliche Bettzeit (Median), Minuten ab 18:00. */
+        val bedMid get() = median(nights.map { it.bedMin })
         val wakeOk get() = wakeDev <= 30
     }
 

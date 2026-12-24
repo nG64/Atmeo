@@ -58,34 +58,3 @@ fun InfectionCard(w: Infection.Warning, onNote: (() -> Unit)? = null, noted: Boo
     }
 }
 
-/** Schlaf-Regelmäßigkeit, kompakt: zwei Zahlen, ein schmales Band je Nacht, ein Satz. */
-@Composable
-fun SleepRegularityCard(r: SleepRegularity.Result) {
-    DarkCard {
-        Caps(t("Regelmäßigkeit · ${r.nights.size} Nächte", "Regularity · ${r.nights.size} nights"), info = Info.SLEEP_REGULARITY)
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            @Composable fun num(v: Int, ok: Boolean, label: String) = Column(Modifier.padding(end = 18.dp)) {
-                Text("± $v min", color = if (ok) RecGreen else RecYellow, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(label, color = TextSecondary, fontSize = TextSize.Label)
-            }
-            num(r.bedDev, r.bedOk, t("Einschlafen", "Bedtime"))
-            num(r.wakeDev, r.wakeOk, t("Aufstehen", "Wake-up"))
-            Spacer(Modifier.weight(1f))
-            // Schmales Band je Nacht: von Einschlaf- bis Aufstehzeit, Wochenende gelb
-            val lo = r.nights.minOf { it.bedMin } - 15; val hi = r.nights.maxOf { it.wakeMin } + 15
-            Canvas(Modifier.width(120.dp).height(44.dp).semantics { contentDescription = t("Schlafzeiten der letzten Nächte", "Sleep times of recent nights") }) {
-                val cw = size.width / r.nights.size
-                r.nights.forEachIndexed { i, n ->
-                    val y1 = (n.bedMin - lo).toFloat() / (hi - lo) * size.height
-                    val y2 = (n.wakeMin - lo).toFloat() / (hi - lo) * size.height
-                    drawRoundRect((if (n.weekend) RecYellow else SleepPurple).copy(alpha = 0.85f), Offset(i * cw + cw * 0.2f, y1), Size(cw * 0.6f, (y2 - y1).coerceAtLeast(2f)), CornerRadius(4f, 4f))
-                }
-            }
-        }
-        val first = r.nights.minOf { it.bedMin }; val last = r.nights.maxOf { it.wakeMin }
-        Text(t("Zwischen ${SleepRegularity.clock(first)} und ${SleepRegularity.clock(last)} · gelb = Wochenende", "Between ${SleepRegularity.clock(first)} and ${SleepRegularity.clock(last)} · yellow = weekend"),
-            color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
-        SleepRegularity.hint(r)?.let { Text(it, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)) }
-    }
-}

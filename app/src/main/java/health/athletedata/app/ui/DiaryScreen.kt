@@ -178,16 +178,16 @@ private fun MonthSheet(m: Diary.Month, long: Double, today: LocalDate, picked: S
             Row(Modifier.fillMaxWidth()) {
                 (0 until 7).forEach { c ->
                     val n = w * 7 + c - m.lead + 1
-                    if (n !in 1..m.ym.lengthOfMonth()) { Spacer(Modifier.weight(1f).height(50.dp)); return@forEach }
+                    if (n !in 1..m.ym.lengthOfMonth()) { Spacer(Modifier.weight(1f).height(54.dp)); return@forEach }
                     val d = m.ym.atDay(n); val day = m.days[n]; val sel = picked == d.toString()
                     val parts = day?.parts.orEmpty().map { (k, f) -> partColor(k) to f }
                     val words = prettyDate(d.toString()) + ": " + (day?.let { x -> x.sessions.joinToString { it.name.ifBlank { sport(it.sport ?: "").name } } + ", " + prettyDuration(x.minutes) } ?: t("kein Training", "no training"))
-                    Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(if (sel) CardBg2 else androidx.compose.ui.graphics.Color.Transparent)
+                    Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(if (sel) CardBg2 else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (day != null) Modifier.clickable { onPick(d.toString()) } else Modifier).semantics(mergeDescendants = true) { contentDescription = words }) {
                         Text("$n", color = if (d == today) ink else TextSecondary, fontSize = TextSize.Label, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 5.dp, top = 1.dp))
-                        Canvas(Modifier.fillMaxSize().padding(top = 9.dp)) {
+                        Canvas(Modifier.fillMaxSize().padding(top = 13.dp)) {
                             if (day == null) { if (!d.isAfter(today)) drawCircle(quiet, 2.dp.toPx(), center); return@Canvas }
-                            val r = Diary.size(day.minutes, long) * minOf(size.minDimension / 2 - 1.dp.toPx(), 17.dp.toPx())
+                            val r = Diary.size(day.minutes, long) * minOf(size.minDimension / 2 - 1.dp.toPx(), 16.5.dp.toPx())
                             if (parts.size == 1) drawCircle(parts[0].first, r, center)
                             else { var a = -90f; parts.forEach { (col, f) -> drawArc(col, a, 360f * f, true, center - Offset(r, r), Size(2 * r, 2 * r)); a += 360f * f } }
                             if (d == today) drawCircle(ink, r + 3.dp.toPx(), center, style = Stroke(1.4.dp.toPx()))

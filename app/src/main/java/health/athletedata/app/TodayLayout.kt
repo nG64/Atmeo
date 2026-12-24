@@ -36,7 +36,14 @@ object TodayLayout {
     private val state = MutableStateFlow(DEFAULT)
     val items: StateFlow<List<Item>> = state
 
-    fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)) }
+    private const val RING_KEY = "today_ring"
+    private val ringState = MutableStateFlow(false)
+    /** true: oben auf „Heute“ steht der Tagesring statt der drei Kugeln. */
+    val ring: StateFlow<Boolean> = ringState
+
+    fun setRing(p: SharedPreferences, on: Boolean) { ringState.value = on; p.edit().putBoolean(RING_KEY, on).apply() }
+
+    fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)); ringState.value = p.getBoolean(RING_KEY, false) }
 
     fun save(p: SharedPreferences, list: List<Item>) {
         state.value = list

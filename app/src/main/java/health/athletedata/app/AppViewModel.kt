@@ -163,6 +163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _tools.value = Load.Idle
         _allSessions.value = AllSessions.State()
         _minis.value = emptyMap()
+        _lastNights.value = emptyMap(); nightKeys.clear()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -929,19 +930,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadNight(date: String) {
         nightCache[date]?.let { _night.value = Load.Ok(it); return }
         _night.value = Load.Loading
+        viewModelScope.launch { _night.value = runCatching { nightRecord(date) }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) }) }
+    }
+
+    private suspend fun nightRecord(date: String): JSONObject {
+        val res = client.callTool("garmin_get_sleep", JSONObject().put("start_date", date).put("end_date", date).put("include_stage_timeline", true))
+        val rec = res.optJSONArray("records").objects().firstOrNull { it.optString("calendarDate") == date }
+            ?: throw McpException(t("Kein Garmin-Schlafverlauf für diese Nacht", "No Garmin sleep timeline for this night"))
+        return rec.also { nightCache[date] = it }
+    }
+
+    private val _lastNights = MutableStateFlow<Map<String, Load<JSONObject>>>(emptyMap())
+    /** Verlauf der letzten Nacht je Datum, für das Nachtbild und den Tagesring. */
+    val lastNights: StateFlow<Map<String, Load<JSONObject>>> = _lastNights
+
+    /** Holt den Verlauf einer Nacht einmal; [final] = Nacht ist fertig übertragen und darf gespeichert werden. */
+    fun loadLastNight(date: String, final: Boolean) {
+        val key = if (final) date else "$date*"
+        if (!nightKeys.add(key)) return
         viewModelScope.launch {
-            _night.value = runCatching {
-                val res = client.callTool(
-                    "garmin_get_sleep",
-                    JSONObject().put("start_date", date).put("end_date", date).put("include_stage_timeline", true),
-                )
-                val rec = res.optJSONArray("records")?.let { arr ->
-                    arr.objects().firstOrNull { it.optString("calendarDate") == date }
-                } ?: throw McpException(t("Kein Garmin-Schlafverlauf für diese Nacht", "No Garmin sleep timeline for this night"))
-                rec.also { nightCache[date] = it }
-            }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+            val saved = cached("last_night")?.first?.takeIf { it.optString("calendarDate") == date }
+            val r: Load<JSONObject> = if (saved != null) Load.Ok(saved) else runCatching {
+                nightRecord(date).also { if (final && !demo.value) withContext(Dispatchers.IO) { cache.put("last_night", it.toString()) } }
+            }.fold({ Load.Ok(it) }, { nightKeys.remove(key); Load.Error(errMsg(it)) })
+            _lastNights.value = _lastNights.value + (date to r)
         }
     }
+    private val nightKeys = mutableSetOf<String>()
 
     // ---------- Einheit bewerten ----------
 
