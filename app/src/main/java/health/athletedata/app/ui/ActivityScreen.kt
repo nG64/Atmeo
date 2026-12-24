@@ -548,7 +548,7 @@ fun ActivityContent(
     }
 }
 
-/** "45m30s" → "45:39" */
+/** "45m30s" → "45:30" */
 private fun prettyZoneTime(t: String): String {
     val m = durationToMin(t) ?: return t
     return secToHms(m * 60)

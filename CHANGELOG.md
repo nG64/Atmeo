@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.48.2 – Neue Beispieldaten
+
+- Demo-Modus: Alex, der Sportler aus den Beispieldaten, ist komplett neu erfunden. Training, Schlaf, Bestwerte, Plan und Rennen sind frei ausgedacht und passen jetzt zueinander
+- Demo-Modus: „Heute“, der Tagesring und der Schlaf-Tab zeigen dieselbe letzte Nacht. Vorher waren es verschiedene
+- Die Bilder in der Anleitung auf GitHub sind mit den neuen Beispieldaten neu aufgenommen
+
 ## 3.48.1 – Plan nur für Training
 
 - Das Pendel-Wetter steht nicht mehr mitten im Plan, sondern als eigene Karte auf „Heute“. Unter „Heute anpassen“ kannst du sie verschieben oder ausschalten

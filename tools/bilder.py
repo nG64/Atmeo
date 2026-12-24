@@ -111,6 +111,8 @@ def main():
         im = hero(lang)
         im.save(out / "hero.webp", quality=88, method=6)
         im.resize((1280, 640), Image.LANCZOS).save(out / "vorschau.png", optimize=True)
+        if lang == "de":  # Banner im Store-Format 1024 × 500
+            im.resize((1024, 512), Image.LANCZOS).crop((0, 6, 1024, 506)).save(ROOT / "screenshots/store/feature_graphic.png", optimize=True)
     logo(512).save(OUT / "logo.png", optimize=True)
 
 

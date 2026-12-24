@@ -9,7 +9,8 @@ deshalb bitte zuerst in einem Issue ab, bevor du Zeit in einen Pull Request stec
 Für Änderungen gilt:
 
 - Alle Texte gibt es auf Deutsch und Englisch (`t("…", "…")`), ein Test prüft das.
-- Keine echten Trainings- oder Gesundheitsdaten in Code, Tests und Bildern – nur erfundene.
+- Keine echten Trainings- oder Gesundheitsdaten in Code, Tests und Bildern – nur erfundene. Die Beispieldaten für Demo
+  und Tests schreibt `python3 tools/beispieldaten.py`, bitte dort ändern und nicht in den JSON-Dateien.
 - `./gradlew testGithubReleaseUnitTest lintGithubRelease` läuft ohne Fehler.
 
 ---

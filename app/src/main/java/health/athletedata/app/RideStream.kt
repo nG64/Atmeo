@@ -278,17 +278,17 @@ object RideStream {
         val raw = (0..durationSec / step).map { i ->
             val t = i * step; val m = t / 60.0
             val target = when {
-                m < 12 -> 120 + m * 4
-                m < 54 && ((m - 12) % 14) < 8 -> 232.0
-                m < 54 -> 140.0
-                m < 62 -> if (((m - 54) * 60).toInt() % 120 < 12) 560.0 else 150.0
-                else -> (155 - (m - 62) * 1.6).coerceAtLeast(120.0)
+                m < 12 -> 130 + m * 4.5
+                m < 54 && ((m - 12) % 14) < 8 -> 246.0
+                m < 54 -> 158.0
+                m < 62 -> if (((m - 54) * 60).toInt() % 120 < 12) 620.0 else 168.0
+                else -> (166 - (m - 62) * 2.4).coerceAtLeast(130.0)
             }
             val coast = rnd.nextDouble() < 0.04
             val w = if (coast) 0.0 else (target + rnd.nextGaussian() * target * 0.14).coerceAtLeast(0.0)
             val alt = 120 + 18 * kotlin.math.sin(m / 9) + 9 * kotlin.math.sin(m / 3.1 + 1)
-            val v = (km / (durationSec / 3600.0)) * (0.82 + 0.25 * (w / 200).coerceAtMost(1.6) * 0.6) + rnd.nextGaussian() * 0.8 - 3 * kotlin.math.cos(m / 9)
-            val hrTarget = 95 + w.coerceAtMost(320.0) * 0.27
+            val v = (km / (durationSec / 3600.0)) * (0.82 + 0.25 * (w / 230).coerceAtMost(1.6) * 0.6) + rnd.nextGaussian() * 0.8 - 3 * kotlin.math.cos(m / 9)
+            val hrTarget = 96 + w.coerceAtMost(350.0) * 0.28
             hr += (hrTarget - hr) * 0.12
             val cad = if (coast) 0 else (86 + rnd.nextGaussian() * 4 + (if (target > 400) 14 else 0)).toInt()
             P(t, w, hr, cad, v.coerceAtLeast(0.0), alt)
@@ -319,7 +319,7 @@ object RideStream {
             val v = (v0 * k).coerceAtLeast(0.0)
             if (i > 0) dist += v / 3600 * step
             val x = i.toDouble() / n
-            hr += ((if (v < 3) 118.0 else 88 + v * 4.9 + x * 7) - hr) * 0.05
+            hr += ((if (v < 3) 124.0 else 92 + v * 5.0 + x * 8) - hr) * 0.05
             val cad = if (v < 3) 0 else (164 + (v - base) * 3.4 + rnd.nextGaussian() * 1.6).toInt()
             val alt = 62 + 11 * kotlin.math.sin(x * 9) + 5 * kotlin.math.sin(x * 23 + 1)
             "t=${i * step} hr${hr.toInt()} cad$cad ${"%.1f".format(java.util.Locale.ROOT, v)}km/h " +

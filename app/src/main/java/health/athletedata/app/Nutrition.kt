@@ -332,7 +332,7 @@ object Nutrition {
     private val portionPrefix = Regex("""^(\d+(?:[.,]\d+)?|\d*[¼½¾])×\s*""")
     private val fractions = mapOf('¼' to 0.25, '½' to 0.5, '¾' to 0.75)
 
-    /** „1½× Donauwelle“ → (1.5, „Donauwelle“); ohne Präfix (1.0, Beschreibung). */
+    /** „1½× Apfelkuchen“ → (1.5, „Apfelkuchen“); ohne Präfix (1.0, Beschreibung). */
     fun portionOf(desc: String): Pair<Double, String> {
         val m = portionPrefix.find(desc) ?: return 1.0 to desc
         val raw = m.groupValues[1]
