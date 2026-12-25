@@ -450,7 +450,7 @@ class ScreenshotTest {
         val c = android.graphics.Canvas(b)
         val clip = android.graphics.Path().apply { addCircle(216f, 216f, 216f, android.graphics.Path.Direction.CW) }
         c.clipPath(clip)
-        listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground).forEach {
+        listOf(R.drawable.ic_launcher_glass_background, R.drawable.ic_launcher_glass_foreground).forEach {
             ctx.getDrawable(it)!!.apply { setBounds(0, 0, 432, 432); draw(c) }
         }
         saveBitmap("34_icon", b)

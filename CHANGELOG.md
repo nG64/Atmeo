@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.53.1 – Neues App-Icon
+
+- Das App-Icon ist jetzt aus Glas: dasselbe Zeichen, plastisch und mit Lichtreflex. Einfarbige Themen-Icons bleiben, wie sie sind
+
 ## 3.53.0 – Teilen-Studio neu
 
 - Das Teilen-Studio ist aufgeräumt: große Vorschau, darunter Stil, Format, Inhalt und Foto. Alle Stile siehst du als kleine Bilder mit deinen eigenen Werten
