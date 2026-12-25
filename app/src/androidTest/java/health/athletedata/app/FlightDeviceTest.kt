@@ -69,7 +69,8 @@ class FlightDeviceTest {
         ShareFormat.entries.forEach { s -> val b = FlightCard.still(ctx, session(), s.h, true); assertEquals(s.h, b.height); photo("bild_${s.name.lowercase()}", b); assertTrue("${s.name}: ${colours(b)}", colours(b) >= 60); assertFalse(FlightTiles.failed.value) }
         // Oben Himmel oder Ferne, unten Land: Das Bild steht nicht auf dem Kopf
         val f = Flight(land.route, 1080, 1920, 610f); val b = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); FlightGl(f, emptyList()) { null }.use { it.draw(f.cam(4.0), b) }
-        fun light(y: Int) = b.getPixel(540, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) }; assertTrue("${light(5)} ${light(1900)}", light(1900) > light(5))
+        fun light(y: Int) = b.getPixel(540, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) }
+        assertTrue("${light(5)} ${light(1900)}", light(1900) > light(5))
     }
 
     @Test fun cancelAndOutage() {
