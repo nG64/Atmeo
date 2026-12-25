@@ -58,7 +58,7 @@ class FlightDeviceTest {
         return ActivityShare(sport, "", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "46 min", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route, trace = d, ftp = 250.0, startSec = 1_000_000, film = opts)
     }
 
-    @Before fun prepare() { I18n.lang = "de"; FlightTiles.test = land }
+    @Before fun prepare() { I18n.save(appPrefs(ctx), "de"); FlightTiles.test = land }
     @After fun done() { FlightTiles.test = null }
 
     private fun photo(name: String, b: Bitmap) { val o = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, 540, 540 * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 72, o)

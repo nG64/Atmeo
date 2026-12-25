@@ -31,7 +31,8 @@ class VideoMakerDeviceTest {
     private val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val out get() = File(ctx.cacheDir, "share/test.mp4").apply { parentFile!!.mkdirs(); delete() }
 
-    @Before fun de() { I18n.lang = "de" }
+    /** Gespeichert, weil Hintergrundaufgaben der App die Sprache mitten im Test neu laden. */
+    @Before fun de() = I18n.save(appPrefs(ctx), "de")
 
     private fun film(title: String, f: ShareFormat): ShareFilm {
         val demo = Demo({ n -> ctx.assets.open("demo/$n").bufferedReader().use { it.readText() } }, { LocalDate.now() }, {})

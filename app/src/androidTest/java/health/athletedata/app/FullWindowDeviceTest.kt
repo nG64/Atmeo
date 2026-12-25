@@ -45,7 +45,8 @@ class FullWindowDeviceTest {
     private lateinit var act: ComponentActivity
     private val open = mutableStateOf(true)
 
-    @Before fun de() { I18n.lang = "de" }
+    /** Gespeichert, weil Hintergrundaufgaben der App die Sprache mitten im Test neu laden. */
+    @Before fun de() = I18n.save(appPrefs(ins.targetContext), "de")
     @After fun close() { if (::act.isInitialized) ins.runOnMainSync { act.finish() } }
 
     private fun show(content: @Composable () -> Unit) {
@@ -138,7 +139,7 @@ class FullWindowDeviceTest {
         var service = false; val end = System.currentTimeMillis() + 120_000
         while (nm.activeNotifications.none { it.id == FilmService.DONE } && System.currentTimeMillis() < end) { service = service || nm.activeNotifications.any { it.id == 7301 }; Thread.sleep(200) }
         val done = nm.activeNotifications.firstOrNull { it.id == FilmService.DONE }; Log.i(TAG, "hintergrund: dienst=$service fertig nach ${System.currentTimeMillis() - started} ms, ${FilmJob.now.value?.state}")
-        assertEquals("Dein Video ist fertig", done?.notification?.extras?.getCharSequence("android.title")?.toString()); assertTrue(Share.videoFile(ctx).length() > 50_000)
+        assertEquals("Dein Video ist fertig", done?.notification?.extras?.getCharSequence("android.title")?.toString()); assertTrue(((FilmJob.now.value?.state as? health.athletedata.app.ui.FilmState.Ready)?.file?.length() ?: 0) > 50_000)
         nm.cancelAll(); FilmJob.stop()
     }
 
