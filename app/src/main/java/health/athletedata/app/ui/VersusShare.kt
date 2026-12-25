@@ -63,7 +63,11 @@ internal fun lapCards(last: Pair<JSONObject, health.athletedata.app.RideStream.D
 
 /** „Duell“: beide Einheiten starten zugleich auf derselben Strecke; als Video läuft der Abstand live mit. */
 internal fun duelCards(last: Pair<JSONObject, health.athletedata.app.RideStream.Data>?, now: JSONObject, share: (ShareSel) -> health.athletedata.app.ActivityShare): List<StudioCard> {
-    if (last == null) return emptyList(); val name = t("Duell", "Duel"); fun set(sel: ShareSel) = versusOf(last.first, last.second, now, share(sel), true)
+    if (last == null) return emptyList(); val name = t("Duell", "Duel")
+    // Nur ein ehrliches Duell: Bei einer deutlich längeren oder kürzeren Runde sagt der Unterschied in der Gesamtzeit nichts
+    val new = share(ShareSel(null, emptyList(), emptyList())).trace?.let { health.athletedata.app.SessionCompare.totalKm(it) } ?: return emptyList(); val old = health.athletedata.app.SessionCompare.totalKm(last.second)
+    if (new <= 0 || Math.abs(old - new) / new > 0.03) return emptyList()
+    fun set(sel: ShareSel) = versusOf(last.first, last.second, now, share(sel), true)
     if (health.athletedata.app.DuelCard.duel(set(ShareSel(null, emptyList(), emptyList()))) == null) return emptyList()
     return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Zwei Punkte auf derselben Strecke, der Abstand läuft als Video live mit", "Two dots on the same route, the gap runs live as a video"), if (paper) "duel_light" else "duel", map = false, group = StudioGroup.ROUTE,
         film = { c, sel, f -> checkNotNull(health.athletedata.app.DuelCard.film(c, set(sel), paper, f.h)) }) { c, sel, f -> health.athletedata.app.DuelCard.card(c, set(sel), paper, f.h) } }

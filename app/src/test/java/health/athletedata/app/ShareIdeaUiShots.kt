@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
@@ -208,6 +209,34 @@ class ShareIdeaUiShots {
         listOf(7, 14, 20).forEach { h -> page = {}; shot("160h_heute_$h") { androidx.compose.runtime.key(h) { health.athletedata.app.ui.TodayContent(TodayData(res("readiness.json").put("as_of", today.toString()), res("pmc.json"), res("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today.toString()), emptyList(), if (h == 7) null else acts, null), name = "Alex", hour = h, minute = 10, greeting = false, auto = true,
             bedtime = if (h >= 18) Bedtime.tip(today.plusDays(1), null, null, emptyMap(), 480.0, null) else null, lines = line, gear = if (h == 14) gear.take(1) else emptyList()) } } }
         act?.let { a -> page = {}; shot("160i_satz") { health.athletedata.app.ui.ActivityContent(acts, line = line.values.first(), onRate = null) } }
+    }
+
+    /** Während im Hintergrund geladen wird, springt nichts: erst leere Felder, dann drei Vorschläge am selben Platz, und die bleiben. */
+    @Test fun suggestionsStandStill() {
+        fresh(); val full = content(); val early = full.with(full.tips.filter { it.key != "duel" } + full.cards.first { it.key == "series" }.let { health.athletedata.app.ui.StudioTip("series", it.title, "Mehrere Bilder zum Wischen", false) })
+        var c by mutableStateOf(early); var ready by mutableStateOf(false); rule.mainClock.autoAdvance = false
+        rule.setContent { AthleteTheme { health.athletedata.app.ui.ShareStudio(c, tips = true, settled = ready) } }
+        fun wait(ms: Long) { repeat((ms / 100).toInt()) { rule.mainClock.advanceTimeBy(100); Thread.sleep(10) } }
+        fun texts(s: String) = rule.onAllNodesWithText(s).fetchSemanticsNodes().map { it.boundsInRoot }
+        wait(1000); org.junit.Assert.assertTrue("noch nichts gewählt", texts("Poster").isEmpty() && texts("Komplett").isEmpty()); rule.onRoot().captureRoboImage("build/screenshots/161a_vorschlaege_warten.png")
+        c = full; ready = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); wait(1000); val names = listOf("Duell", "Poster", "Komplett"); val first = names.map { texts(it) }
+        org.junit.Assert.assertTrue("$first", first.any { it.isNotEmpty() } && full.tips.all { texts(it.title).size == 1 }); rule.onRoot().captureRoboImage("build/screenshots/161b_vorschlaege_da.png")
+        // Später kommt noch etwas dazu oder fällt weg: gleiche Auswahl, gleicher Platz
+        c = full.with(early.tips); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); wait(5000); org.junit.Assert.assertEquals(first, names.map { texts(it) })
+    }
+
+    /** Lädt etwas gar nicht, geht es nach vier Sekunden mit dem weiter, was da ist. */
+    @Test fun suggestionsDoNotWaitForever() {
+        fresh(); val c = content(); rule.mainClock.autoAdvance = false; rule.setContent { AthleteTheme { health.athletedata.app.ui.ShareStudio(c, tips = true, settled = false) } }
+        fun count() = rule.onAllNodesWithText(c.tips[0].title).fetchSemanticsNodes().size
+        repeat(30) { rule.mainClock.advanceTimeBy(100) }; org.junit.Assert.assertEquals(0, count()); repeat(20) { rule.mainClock.advanceTimeBy(100) }; org.junit.Assert.assertEquals(1, count())
+    }
+
+    /** Eine deutlich längere oder kürzere Runde ist kein Duell. */
+    @Test fun duelNeedsTheSameLength() {
+        fun of(f: Double): Boolean { val id = book(0).items.first { it.sport == "ride" }.id; val now = detail(id); val a = trace(id)!!; val b = a.copy(km = a.km.map { it?.times(f) })
+            return health.athletedata.app.ui.activityShareContent(now, loop(), trace = a, last = now to b).cards.any { it.key == "duel" } }
+        org.junit.Assert.assertTrue(of(1.0) && of(0.98) && of(1.02)); org.junit.Assert.assertFalse(of(0.905) || of(1.08))
     }
 
     /** Vorschläge, Bilderreihe und eigener Look. */

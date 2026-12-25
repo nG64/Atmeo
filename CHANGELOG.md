@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.54.1 – Vorschläge beim Teilen bleiben ruhig stehen
+
+- Teilen: Die drei Vorschläge erscheinen erst, wenn alles Wichtige geladen ist (höchstens 4 Sekunden), und tauschen danach nicht mehr die Plätze
+- Teilen: Lädt später noch etwas nach, bleiben die Bilder stehen, bis das neue fertig ist
+- Duell: Nur noch zwischen gleich langen Runden (höchstens 3 % Unterschied), damit der Zeitvorsprung ehrlich ist
+
 ## 3.54.0 – Zwölf Ideen für Teilen, Übersicht und Training
 
 - Teilen: Drei fertige Vorschläge passend zur Einheit, ein Tipp reicht. Das Studio bleibt dahinter

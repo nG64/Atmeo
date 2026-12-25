@@ -1163,9 +1163,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
 
+    /** Schon gefundene letzte Male, damit das Teilen beim zweiten Öffnen sofort fertig ist. */
+    private val lastWays = java.util.concurrent.ConcurrentHashMap<String, Pair<JSONObject, RideStream.Data>>()
+
     /** Die letzte Einheit auf derselben Strecke wie [detail], mit Verlauf, für die Teilen-Karte „Vergleich“. null = keine gefunden. */
     suspend fun lastSameWay(detail: JSONObject, route: List<RouteShape.Point>): Pair<JSONObject, RideStream.Data>? {
         val a = detail.optJSONObject("activity") ?: return null; val now = SameRoute.current(a) ?: return null; val own = a.optString("sourceActivityId")
+        lastWays[own]?.takeIf { own.isNotBlank() && !Hidden.isHidden(it.first.optJSONObject("activity")?.optString("sourceActivityId").orEmpty(), it.first.optJSONObject("activity")?.optString("date").orEmpty().take(10), "", Hidden.entries.value) }?.let { return it }
         return try {
             var checked = 0
             // Erst das letzte Vierteljahr, dann weiter zurück bis zu einem Jahr
@@ -1179,7 +1183,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val old = detailById(b.id, "garmin"); if (old.optJSONObject("activity") == null) continue
                     val res = _intervalStreams.value[b.id] ?: client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
                         .put("sample_seconds", (b.seconds / 900).toInt().coerceIn(2, 10))).also { r -> _intervalStreams.update { m -> m + (b.id to r) } }
-                    RideStream.parse(res)?.let { return old to it }
+                    RideStream.parse(res)?.let { d -> return (old to d).also { lastWays[own] = it } }
                 }
             }
             null

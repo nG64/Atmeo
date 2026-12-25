@@ -103,7 +103,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
     initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false,
     trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null, brick: BrickUi? = null,
-    last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, onDismiss: () -> Unit) {
+    last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, /** Ist alles geladen, wonach sich die Vorschläge richten? */ settled: Boolean = true, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { health.athletedata.app.appPrefs(ctx) }
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(SHOW_ROUTE, true)) }
@@ -120,7 +120,7 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air, last) {
         activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air, last, taste) { fly(true) }
     }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss,
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss, settled = settled,
         notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) }) {
         RouteOptions(route, show, trimM, map, map && mapFailed, { show = it; prefs.edit().putBoolean(SHOW_ROUTE, it).apply() }, { trimM = it }, ::choose)
         if (show && content.cards.any { it.key == "flight" }) {
@@ -982,8 +982,9 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     val ftp = remember(json, perf) { if (sportKey == "ride") json.optJSONObject("derived_metrics")?.optJSONObject("basis")?.num("ftp_watts") ?: vm.ftp() else null }
                     // Koppeltag: folgt direkt eine Einheit einer anderen Sportart, gibt es beide auch auf einer Karte
                     var chain by remember(id) { androidx.compose.runtime.mutableStateOf<List<health.athletedata.app.Bricks.Part>>(emptyList()) }
+                    var chained by remember(id) { androidx.compose.runtime.mutableStateOf(false) }
                     LaunchedEffect(id) {
-                        chain = vm.brickChain(json)
+                        chain = vm.brickChain(json); chained = true
                         chain.filter { it.id != id }.forEach { p -> val x = p.json.optJSONObject("activity")
                             if (x?.num("startLat") != null) vm.loadRoute(p.id, x.str("source"), p.minutes * 60)
                             vm.loadIntervalStream(p.id, x?.str("source"), p.minutes * 60) }
@@ -996,8 +997,13 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     // Das letzte Mal auf derselben Strecke, erst gesucht, wenn die eigene Strecke da ist
                     val way = if (gps) routes[id] else null
                     var last by remember(id) { androidx.compose.runtime.mutableStateOf<Pair<JSONObject, health.athletedata.app.RideStream.Data>?>(null) }
-                    LaunchedEffect(id, way) { if (last == null && !way.isNullOrEmpty() && (sportKey == "ride" || sportKey == "run")) last = vm.lastSameWay(json, way) }
-                    if (sharing) ActivityShareDialog(json, if (gps) way else emptyList(), initial, badges, tri, trace, ftp, brick, last) { sharing = false; initial = null }
+                    var searched by remember(id) { androidx.compose.runtime.mutableStateOf(false) }
+                    LaunchedEffect(id, way) {
+                        if (last == null && !way.isNullOrEmpty() && (sportKey == "ride" || sportKey == "run")) last = vm.lastSameWay(json, way)
+                        if (!gps || way != null) searched = true
+                    }
+                    val settled = searched && chained && (chain.size < 2 || brick != null) && (sportKey == "strength" || streams.containsKey(id))
+                    if (sharing) ActivityShareDialog(json, if (gps) way else emptyList(), initial, badges, tri, trace, ftp, brick, last, settled) { sharing = false; initial = null }
                     if (quick) {
                         val ready = (!gps || routes.containsKey(id)) && (sportKey == "strength" || streams.containsKey(id))
                         var late by remember { androidx.compose.runtime.mutableStateOf(false) }

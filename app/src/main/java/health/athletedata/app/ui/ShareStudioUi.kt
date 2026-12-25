@@ -217,9 +217,11 @@ fun ShareStudioDialog(
     extraKey: Any? = null,
     onDismiss: () -> Unit,
     notice: @Composable () -> Unit = {},
+    /** Ist alles geladen, wonach sich die Vorschläge richten? */
+    settled: Boolean = true,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra, tips = true) }
+    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra, tips = true, settled = settled) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -238,6 +240,7 @@ fun ShareStudio(
     previewTool: Int = -1,
     /** Zuerst die Vorschläge zeigen, falls es welche gibt. */
     tips: Boolean = false,
+    settled: Boolean = true,
 ) {
     val ctx = LocalContext.current
     val prefs = remember { appPrefs(ctx) }
@@ -281,6 +284,11 @@ fun ShareStudio(
     var filmSlot by remember { mutableStateOf<Slot?>(null) }
     var gate by remember { mutableStateOf<StudioGate?>(null) }
     var picking by remember { mutableStateOf(tips && initialStyle == null && content.tips.isNotEmpty()) }
+    // Einmal gewählt, bleiben die Vorschläge stehen: Was später noch lädt, ändert nur die Bilder, nie die Anordnung
+    var fixed by remember { mutableStateOf<List<StudioTip>?>(null) }
+    var late by remember { mutableStateOf(false) }
+    if (picking) LaunchedEffect(Unit) { kotlinx.coroutines.delay(TIPS_WAIT); late = true }
+    LaunchedEffect(settled, late, content.tips) { if (fixed == null && (settled || late) && content.tips.isNotEmpty()) fixed = content.tips }
     var look by remember { mutableStateOf(health.athletedata.app.MyLook.tone to health.athletedata.app.MyLook.name) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
@@ -534,7 +542,7 @@ fun ShareStudio(
     } }
 
     if (picking) {
-        SharePicks(content.dialogTitle, content.tips.mapNotNull { x -> slots.firstOrNull { it.card?.key == x.key }?.let { x to it } }, format, busy, listOf(sel, format, extraKey, look),
+        SharePicks(content.dialogTitle, fixed?.mapNotNull { x -> slots.firstOrNull { it.card?.key == x.key }?.let { x to it } }, format, busy, listOf(sel, format, extraKey, look),
             { c, sl -> if (sl.card?.sheet != null) base(c, sl) else draw(c, content, sl, sel, format, false, true) }, onDismiss, notice = notice, onMore = { picking = false }) { x, sl ->
             val m = sl.card?.film?.takeIf { x.film }; if (m != null) ask(sl, m) else finish(false, sl)
         }
@@ -559,28 +567,32 @@ fun ShareStudio(
     }
 }
 
+/** So lange (ms) wartet die Auswahl höchstens auf Strecke, Verlauf und das letzte Mal. */
+private const val TIPS_WAIT = 4_000L
+
 /** Drei fertige Vorschläge: Antippen teilt sofort, das Studio liegt dahinter. */
 @Composable
-private fun SharePicks(title: String, tips: List<Pair<StudioTip, Slot>>, format: ShareFormat, busy: Boolean, key: Any, draw: (Context, Slot) -> Bitmap, onDismiss: () -> Unit, notice: @Composable () -> Unit, onMore: () -> Unit, onPick: (StudioTip, Slot) -> Unit) {
+private fun SharePicks(title: String, /** null = wird noch ausgewählt: leere Felder am selben Platz. */ tips: List<Pair<StudioTip, Slot>>?, format: ShareFormat, busy: Boolean, key: Any, draw: (Context, Slot) -> Bitmap, onDismiss: () -> Unit, notice: @Composable () -> Unit, onMore: () -> Unit, onPick: (StudioTip, Slot) -> Unit) {
     val ctx = LocalContext.current
     var chosen by remember { mutableStateOf<String?>(null) }
-    val done = remember(key) { mutableStateMapOf<String, ImageBitmap>() }
-    val ids = tips.map { it.second.title }
-    LaunchedEffect(key, ids) { tips.forEach { (_, sl) -> if (sl.title !in done) withContext(Dispatchers.Default) { runCatching { scaled(draw(ctx, sl), 540) }.getOrNull() }?.let { done[sl.title] = it } } }
-    val tile: @Composable (Pair<StudioTip, Slot>, Modifier, Boolean) -> Unit = { (x, sl), m, big ->
-        Column(m.clip(RoundedCornerShape(Corner.Tile)).clickable(enabled = !busy, onClickLabel = if (x.film) t("Video erstellen", "Create video") else t("Teilen", "Share")) { chosen = x.key; onPick(x, sl) }) {
+    val done = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val ids = tips?.map { it.second.title }.orEmpty()
+    LaunchedEffect(key, ids) { tips?.forEach { (_, sl) -> withContext(Dispatchers.Default) { runCatching { scaled(draw(ctx, sl), 540) }.getOrNull() }?.let { done[sl.title] = it } } }
+    val tile: @Composable (Pair<StudioTip, Slot>?, Modifier, Boolean) -> Unit = { p, m, big -> val x = p?.first; val sl = p?.second
+        Column(m.clip(RoundedCornerShape(Corner.Tile)).clickable(enabled = !busy && p != null, onClickLabel = if (x?.film == true) t("Video erstellen", "Create video") else t("Teilen", "Share")) { if (x != null && sl != null) { chosen = x.key; onPick(x, sl) } }) {
             Box(Modifier.weight(1f, fill = false).aspectRatio(format.ratio).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2), contentAlignment = Alignment.Center) {
-                done[sl.title]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
-                if (busy && chosen == x.key) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = RecGreen, strokeWidth = 3.dp)
+                sl?.let { done[it.title] }?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
+                if (busy && x != null && chosen == x.key) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = RecGreen, strokeWidth = 3.dp)
             }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (x.film) Icon(Icons.Filled.PlayArrow, "Video", tint = RecGreen, modifier = Modifier.size(20.dp).padding(end = 2.dp))
-                Text(x.title, color = TextPrimary, fontSize = if (big) TextSize.Headline else TextSize.Body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (x?.film == true) Icon(Icons.Filled.PlayArrow, "Video", tint = RecGreen, modifier = Modifier.size(20.dp).padding(end = 2.dp))
+                Text(x?.title.orEmpty(), color = TextPrimary, fontSize = if (big) TextSize.Headline else TextSize.Body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            Text(x.why, color = TextSecondary, fontSize = if (big) TextSize.Footnote else TextSize.Label, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp))
+            Text(x?.why.orEmpty(), color = TextSecondary, fontSize = if (big) TextSize.Footnote else TextSize.Label, lineHeight = 16.sp, minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
     val screen = androidx.compose.ui.platform.LocalConfiguration.current; val wide = screen.screenWidthDp > screen.screenHeightDp
+    val places = tips ?: listOf(null, null, null)
     Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().readable()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
@@ -590,13 +602,13 @@ private fun SharePicks(title: String, tips: List<Pair<StudioTip, Slot>>, format:
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-            if (wide || tips.size < 3) Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { tips.forEach { tile(it, Modifier.weight(1f, fill = false).width(androidx.compose.foundation.layout.IntrinsicSize.Min), true) } }
+            if (wide || places.size < 3) Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { places.forEach { tile(it, Modifier.weight(1f, fill = false).width(androidx.compose.foundation.layout.IntrinsicSize.Min), true) } }
             else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                tile(tips[0], Modifier.weight(1.5f), true)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { tips.drop(1).forEach { tile(it, Modifier, false) } }
+                tile(places[0], Modifier.weight(1.5f), true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { places.drop(1).forEach { tile(it, Modifier, false) } }
             }
         }
-        Box(Modifier.padding(horizontal = 16.dp)) { notice() }
+        if (tips != null) Box(Modifier.padding(horizontal = 16.dp)) { notice() }
         AppOutlinedButton(onClick = onMore, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Icon(Icons.Filled.Tune, null, tint = TextPrimary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Alle Stile, Foto und Anpassen", "All styles, photo and editing"), color = TextPrimary, maxLines = 1) }
     }
