@@ -95,6 +95,23 @@ class FlightDeviceTest {
         assertTrue("${light(5)} ${light(1900)}", light(1900) > light(5))
     }
 
+    /** Erfundene Tour von 150 km mit einer Lücke: Das Land reicht bis zum Ziel. */
+    @Test fun longTourReachesItsEnd() {
+        var x = 0.0; var y = 0.0; val way = (0..480).map { i -> val a = 5.2 + 0.9 * Math.sin(i / 31.0) + 0.5 * Math.sin(i / 7.0); val d = if (i == 456) 12.0 else 150.0 / 480; x += d * Math.sin(a); y += d * Math.cos(a); RouteShape.Point(50.2 + y / 111.2, 9.5 + x / 111.2 / Math.cos(50.2 * Math.PI / 180)) }
+        // Felder in wechselnden Grüntönen, sanfte Hügel
+        FlightTiles.test = object : FlightTiles.Source {
+            override fun photo(t: MapTiles.Tile): FlightTiles.Photo { val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(b); val p = Paint(); val r = java.util.Random(t.x * 31L + t.y)
+                for (i in 0 until 16) for (j in 0 until 16) { p.color = android.graphics.Color.HSVToColor(floatArrayOf(70f + r.nextInt(60), 0.35f + r.nextFloat() * 0.2f, 0.28f + r.nextFloat() * 0.25f)); c.drawRect(i * 32f, j * 32f, i * 32f + 32, j * 32f + 32, p) }; return FlightTiles.Photo(b, 0f) }
+            override fun height(t: MapTiles.Tile) = FloatArray(65536) { q -> val b = Merc.box(t); val u = b[0] + (b[2] - b[0]) * (q % 256) / 256; val v = b[3] - (b[3] - b[1]) * (q / 256) / 256; (250 + 120 * Math.sin(u / 9000) + 90 * Math.sin(v / 7000)).toFloat() } }
+        val km = 150.0; val n = 600; val none = List<Double?>(n) { null }; val d = RideStream.Data(t = List(n) { it * 40 }, watts = List(n) { 150 + 60 * Math.sin(it / 20.0) }, hr = none, cad = none, speed = none, km = List(n) { it * km / (n - 1) }, alt = List(n) { 250 + 100 * Math.sin(it / 50.0) })
+        val a = ActivityShare("ride", "", "Von Tal zu Tal", "150", "km", listOf("Zeit" to "6:40 h", "Schnitt" to "22,5"), emptyList(), emptyList(), null, "", route = way, trace = d, ftp = 250.0, film = FilmOpts())
+        for (h in listOf(1920, 1080)) photo("weit_$h", FlightCard.still(ctx, a, h, true))
+        // Neben dem Ziel liegt Land, kein Dunst
+        val f = Flight(way, 1080, 1920, 610f); val b = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); val c = f.cam(f.seconds); f.ground(null, null); val src = FlightTiles.test!!
+        FlightGl(f, f.tiles(listOf(c), 90)) { src.photo(it)?.bmp }.use { it.draw(c, b) }
+        for (i in listOf(0, 600, 1199)) { val s = c.at(f.px[i], f.py[i], f.pz[i]); val v = b.getPixel(s[0].toInt(), s[1].toInt()); assertTrue("Punkt $i im Dunst: ${Integer.toHexString(v)}", (v and 255) < (v shr 8 and 255)) }
+    }
+
     @Test fun cancelAndOutage() {
         val file = File(ctx.cacheDir, "share/flug.mp4")
         try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file) { i, _ -> i < 5 }; fail() } catch (_: VideoMaker.Stopped) {}

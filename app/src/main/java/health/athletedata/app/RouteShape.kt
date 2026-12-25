@@ -32,6 +32,16 @@ object RouteShape {
         return 2 * r * asin(sqrt(h))
     }
 
+    /**
+     * Wo die Aufzeichnung springt: true an Stelle i heißt, zwischen Punkt i-1 und i fehlt ein Stück (Uhr pausiert, Bahnfahrt, kein GPS).
+     * Gemessen am üblichen Abstand der Punkte, damit grob abgetastete lange Touren nicht als lückenhaft gelten.
+     */
+    fun gaps(points: List<Point>): BooleanArray {
+        val d = DoubleArray(points.size) { if (it == 0) 0.0 else meters(points[it - 1], points[it]) }; val moved = d.filter { it > 1 }.sorted()
+        if (moved.size < 20) return BooleanArray(points.size)
+        val limit = maxOf(800.0, moved[moved.size / 2] * 10); return BooleanArray(points.size) { d[it] > limit }
+    }
+
     /** Ohne die ersten und letzten [m] Meter (entlang der Strecke). Zu kurze Strecken ergeben eine leere Liste. */
     fun trim(points: List<Point>, m: Double = 500.0): List<Point> {
         if (points.size < 3) return emptyList()

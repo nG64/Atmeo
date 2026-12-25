@@ -66,6 +66,28 @@ class FlightTest {
         }
     }
 
+    /** Lange Tour von A nach B; [hole] lässt die Aufzeichnung kurz vor Schluss um etwa 12 km springen. */
+    private fun oneWay(km: Double, hole: Boolean, turn: Double = 0.4, n: Int = 480): List<RouteShape.Point> { var x = 0.0; var y = 0.0; val lat = 50.6; val lng = 7.2
+        return (0..n).map { i -> val a = turn + 0.9 * sin(i / 31.0) + 0.5 * sin(i / 7.0); val d = if (hole && i == n * 19 / 20) 12.0 else km / n; x += d * sin(a); y += d * cos(a); RouteShape.Point(lat + y / 111.2, lng + x / 111.2 / cos(lat * PI / 180)) } }
+
+    @Test fun longToursShowLandUpToTheirEnd() {
+        for (km in listOf(5.0, 60.0, 150.0, 260.0)) for (turn in listOf(0.0, 1.6, 3.1, 4.7)) { val f = Flight(oneWay(km, true, turn), 1080, 1920, 610f).let { if (turn == 0.0) hills(it) else it }; val c = f.cam(f.seconds)
+            val far = (0 until Flight.N).maxOf { c.at(f.px[it], f.py[it], f.pz[it])[2] }
+            assertTrue("$km km $turn: Dunst ab ${c.fogNear}, Strecke bis $far", c.fogNear >= far && c.fogFar > c.fogNear * 1.05)
+            val boxes = f.tiles(f.cams(), 300).also { assertTrue("${it.size}", it.size <= 300) }.map { f.world(it) }
+            for (i in 0 until Flight.N step 40) assertTrue("$km km $turn: Punkt $i ohne Land", boxes.any { f.px[i] >= it[0] && f.px[i] < it[2] && f.py[i] >= it[1] && f.py[i] < it[3] }) }
+    }
+
+    @Test fun gapsAreNotRidden() {
+        assertFalse(RouteShape.gaps(oneWay(150.0, false)).any { it }); assertFalse(RouteShape.gaps(loop(30.0)).any { it }); assertEquals(1, RouteShape.gaps(oneWay(150.0, true)).count { it })
+        // Ohne Lücke bleibt alles, wie es war
+        val e = Flight(oneWay(150.0, false), 1080, 1920, 610f); assertEquals(e.length, e.ridden, 1e-6); assertFalse(e.skipped.any { it }); listOf(0f, 0.3f, 0.77f, 1f).forEach { assertEquals(it, e.real(it), 1e-3f); assertEquals(it, e.spot(it), 1e-3f) }
+        // Mit Lücke: Kilometer und Farben stehen über der Brücke still und passen davor und danach
+        val f = Flight(oneWay(150.0, true), 1080, 1920, 610f); assertEquals(f.length - f.ridden, 12_000.0, 150.0); val a = f.skipped.indexOfFirst { it }; val b = f.skipped.indexOfLast { it }
+        assertEquals(0.074f, (b - a) / Flight.N.toFloat(), 0.004f); assertTrue((a..b).all { f.skipped[it] }); val n = Flight.N - 1f; assertEquals(f.real(a / n), f.real(b / n), 1e-3f); assertEquals(0.95f, f.real((a + b) / 2 / n), 0.01f)
+        assertTrue(f.spot(0.94f) < a / n && f.spot(0.96f) > b / n); listOf(0f, 0.2f, 0.94f, 0.96f, 1f).forEach { assertEquals(it, f.real(f.spot(it)), 1e-3f) }
+    }
+
     @Test fun matrixAndPointsAgree() {
         val f = hills(Flight(loop(20.0), 1080, 1350, 420f)); val c = f.cam(5.0); val m = c.matrix()
         for (i in 0 until Flight.N step 90) { val v = floatArrayOf(f.px[i], f.py[i], f.pz[i], 1f); val o = FloatArray(4) { r -> (0..3).map { m[it * 4 + r] * v[it] }.sum() }; if (o[3] < 50) continue

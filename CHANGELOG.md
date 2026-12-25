@@ -16,6 +16,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 - Streckenbuch: Lieblingsrunden mit Bestzeit, Anzahl und Verlauf über zwölf Monate
 - Material: Kilometer für Schuhe, Kette und Rad, mit Erinnerung vor dem Wechsel
 - Formkurve zum Renntag: So entwickeln sich Fitness und Form, wenn du deinen Plan einhältst
+- Überflug: Bei langen Touren beginnt der Horizont jetzt erst hinter der Strecke, das Land reicht bis zum Ziel
 
 ## 3.53.2 – Vergleich mit dem letzten Mal
 

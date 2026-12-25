@@ -73,16 +73,29 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     private val mx = route.map { Merc.x(it.lng) }; private val my = route.map { Merc.y(it.lat) }
     val cx = (mx.min() + mx.max()) / 2; val cy = (my.min() + my.max()) / 2
     val px = FloatArray(N); val py = FloatArray(N); val pz = FloatArray(N)
-    /** Länge der gezeigten Strecke in Metern. */
+    /** Länge der gezeigten Strecke in Metern, mit Lücken in der Aufzeichnung. */
     val length: Double
+    /** Länge ohne die Lücken: das, was wirklich gefahren oder gelaufen und aufgezeichnet wurde. */
+    val ridden: Double
+    /** Liegt der Punkt in einer Lücke? Dort ist die Strecke nur überbrückt. */
+    val skipped = BooleanArray(N)
+    private val done = FloatArray(N)
 
     init {
         val cum = DoubleArray(route.size); for (i in 1 until route.size) cum[i] = cum[i - 1] + hypot(mx[i] - mx[i - 1], my[i] - my[i - 1]) * k
-        length = cum.last(); var j = 0
+        length = cum.last(); var j = 0; val gap = RouteShape.gaps(route); val real = DoubleArray(route.size)
+        for (i in 1 until route.size) real[i] = real[i - 1] + if (gap[i]) 0.0 else cum[i] - cum[i - 1]
+        ridden = real.last()
         for (q in 0 until N) { val m = length * q / (N - 1); while (j < cum.size - 2 && cum[j + 1] < m) j++
             val f = ((m - cum[j]) / (cum[j + 1] - cum[j]).coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+            skipped[q] = gap[j + 1] && f > 0 && f < 1; done[q] = ((real[j] + (real[j + 1] - real[j]) * f) / ridden.coerceAtLeast(1e-6)).toFloat()
             px[q] = ((mx[j] + (mx[j + 1] - mx[j]) * f - cx) * k).toFloat(); py[q] = ((my[j] + (my[j + 1] - my[j]) * f - cy) * k).toFloat() }
     }
+
+    /** Anteil des Wegs auf dem Bild (0..1, mit Lücken) → Anteil der aufgezeichneten Strecke. */
+    fun real(way: Float): Float { if (way >= 1f) return 1f; val i = way.coerceAtLeast(0f) * (N - 1); val a = i.toInt().coerceAtMost(N - 2); return done[a] + (done[a + 1] - done[a]) * (i - a) }
+    /** Umgekehrt: Anteil der aufgezeichneten Strecke → Stelle auf dem Bild. */
+    fun spot(part: Float): Float { if (part >= 1f) return 1f; val b = done.indexOfFirst { it >= part }.coerceAtLeast(1); val s = done[b] - done[b - 1]; return (b - 1 + if (s > 0) ((part - done[b - 1]) / s).coerceIn(0f, 1f) else 1f) / (N - 1) }
 
     /** Flugzeit entlang der Strecke: lange Touren fliegen länger und höher. */
     val run = (9.7 + 2.4 * log2(length / 14_400)).coerceIn(7.0, 17.0) * stretch
@@ -116,6 +129,8 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     /** Endblick: Richtung, Neigung und Abstand, in dem die ganze Strecke unter die Werte passt. */
     private val endHead = head[N - 1] - 1.15; private val endTilt = 0.72
     private var end = 0.0; private var mz = 0f
+    /** Entferntester Streckenpunkt im Endblick: Bis dorthin muss das Land klar zu sehen sein. */
+    private var last = 0.0
 
     init { ground(null, null) }
 
@@ -128,6 +143,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
         tz = blur(pz, this.near * 0.2); mz = (pz.min() + pz.max()) / 2
         end = this.near
         while (end < 400_000) { if (fits(place(0f, 0f, mz, endHead, endTilt, end))) break; end *= 1.03 }
+        val c = place(0f, 0f, mz, endHead, endTilt, end); val p = FloatArray(3); last = (0 until N step 4).maxOf { c.at(px[it], py[it], pz[it], p)[2] }.toDouble()
     }
 
     /** Rechteck um die Strecke in Mercator-Metern mit [margin] echten Metern Rand. */
@@ -135,7 +151,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     val nearArea get() = box(MARGIN * near)
     val farArea get() = box(reach)
     /** So weit reicht der Blick. */
-    val reach get() = 16_000 + near * 2 + end * 0.9
+    val reach get() = maxOf(16_000 + near * 2 + end * 0.9, last * 1.35)
 
     /** Geländehöhe an einem Weltpunkt, überhöht und bezogen auf den tiefsten Punkt der Strecke. */
     fun height(x: Double, y: Double): Float {
@@ -164,7 +180,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
             val hi = (1 + SHIFT) / fy; val lo = (1 - SHIFT) / fy
             return t < d * hi + rad * sqrt(1 + hi * hi) && t > -d * lo - rad * sqrt(1 + lo * lo)
         }
-        val fogNear get() = 6_000 + near * 1.2 + dist * 0.9
+        val fogNear get() = (6_000 + near * 1.2).let { it + dist * maxOf(0.9, (last * 1.04 - it) / end) }
         val fogFar get() = reach
         /** Spaltenweise 4×4-Matrix für die Grafikeinheit; das Bild steht darin auf dem Kopf, weil sie von unten nach oben ausliest. */
         fun matrix(): FloatArray {

@@ -16,7 +16,7 @@ object FlightCard {
     /** Spielt nach zurückgelegter Strecke: Die Werte oben passen immer zu dem Punkt, über dem die Kamera gerade fliegt. */
     private class Move(d: RideStream.Data?, val f: Flight) : Play(d) {
         var t = 0.0; private set
-        override fun seek(s: Double) { t = s; now = s; val w = f.way(s); at = if (w >= 1f) 1f else moment(w); rest = if (w >= 1f) 1f else 0f; whole = (s / f.seconds).toFloat().coerceIn(0f, 1f) }
+        override fun seek(s: Double) { t = s; now = s; val w = f.way(s); at = if (w >= 1f) 1f else moment(f.real(w)); rest = if (w >= 1f) 1f else 0f; whole = (s / f.seconds).toFloat().coerceIn(0f, 1f) }
     }
 
     private fun scale(h: Int) = if (h >= 1600) 1f else if (h >= 1200) 0.85f else 0.74f
@@ -30,7 +30,7 @@ object FlightCard {
         /** Ohne Messwerte einfarbig in der Farbe der Sportart. */
         val base = vivid(Ramps.base(a.sport, false) ?: look.ramp[2])
         val line = effort.let { e -> val known = (a.trace?.km?.count { it != null } ?: 0) >= 20
-            IntArray(Flight.N) { i -> val x = i / (Flight.N - 1.0); if (e == null) base else at(if (known) e.byKm((a.routeFromM + x * f.length) / 1000) else e.at(x)) } }
+            IntArray(Flight.N) { i -> val x = f.real(i / (Flight.N - 1f)).toDouble(); if (e == null) base else at(if (known) e.byKm((a.routeFromM + x * f.ridden) / 1000) else e.at(x)) } }
     }
     /** Auf Luftbildern gehen gedeckte Töne unter: heller und kräftiger, der Farbton bleibt. */
     internal fun vivid(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); v[1] = (v[1] * 1.25f).coerceAtMost(0.85f); v[2] = maxOf(v[2] * 1.1f, 0.86f).coerceAtMost(1f); return android.graphics.Color.HSVToColor(v) }
@@ -40,9 +40,9 @@ object FlightCard {
     private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h), a.film.length.f, if (a.film.marks && a.trace?.let { it.has(it.alt) } == true) h - 196f - profileH(h) else h * 0.9f)
     /** Was außer der Strecke im Bild steht. */
     internal class Extras(a: ActivityShare, f: Flight) {
-        val marks = if (a.film.marks) FlightMarks.of(a, f.length) else emptyList()
-        val profile = if (a.film.marks) FlightMarks.profile(a, f.length, 160) else null
-        val shots = FlightMarks.shots(a, a.film.photos, f.length)
+        val marks = if (a.film.marks) FlightMarks.of(a, f.ridden).map { it.copy(at = f.spot(it.at)) } else emptyList()
+        val profile = if (a.film.marks) FlightMarks.profile(a, f.ridden, 160) else null
+        val shots = FlightMarks.shots(a, a.film.photos, f.ridden).map { it.copy(at = f.spot(it.at)) }
     }
 
     // ---------- Laden ----------
@@ -79,7 +79,7 @@ object FlightCard {
     /** Wie viele der gewählten Fotos an ihrer echten Stelle liegen; null ohne Fotos. */
     fun placed(a: ActivityShare): String? {
         if (a.film.photos.isEmpty() || a.route.isNullOrEmpty()) return null
-        val n = a.film.photos.size; val sure = FlightMarks.shots(a, a.film.photos, flight(a, Share.H).length).count { it.sure }
+        val n = a.film.photos.size; val sure = FlightMarks.shots(a, a.film.photos, flight(a, Share.H).ridden).count { it.sure }
         return when (sure) {
             n -> if (n == 1) t("Das Foto liegt dort, wo du es aufgenommen hast.", "The photo sits where you took it.") else t("Alle Fotos liegen dort, wo du sie aufgenommen hast.", "All photos sit where you took them.")
             0 -> t("Die Aufnahmezeit passt nicht zu dieser Einheit oder fehlt. Die Fotos sind gleichmäßig verteilt.", "The time the photos were taken is missing or doesn't match this session. The photos are spread evenly.")
@@ -176,7 +176,7 @@ object FlightCard {
             val left = over(26f); val x = if (left > 0 && over(W - 26f - wide) < left) W - 26f - wide else 26f
             g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
             val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at, SOFT) }
-        more.profile?.let { v -> profile(g, v, way, h - 52f - 22f * credits.size.coerceAtLeast(1) - (if (tint.effort != null) 60f else -10f), profileH(h), tint.base) }
+        more.profile?.let { v -> profile(g, v, f.real(way), h - 52f - 22f * credits.size.coerceAtLeast(1) - (if (tint.effort != null) 60f else -10f), profileH(h), tint.base) }
         credits.asReversed().forEachIndexed { i, l -> g.text(l, W - 26f, h - 22f - i * 22f, 17f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT) }
     }
 
