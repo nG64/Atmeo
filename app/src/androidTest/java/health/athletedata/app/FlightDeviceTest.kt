@@ -45,7 +45,12 @@ class FlightDeviceTest {
                 (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g } }
     }
     private val land by lazy { Land() }
-    private fun session() = ActivityShare("ride", "RADFAHREN", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "45:42", "Höhenm." to "663", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route)
+    /** Erfundener Verlauf: wellig, zum Ende hin härter. */
+    private fun session(sport: String = "ride"): ActivityShare {
+        val n = 550; val km = Flight(land.route, 1080, 1920, 610f).length / 1000; val none = List<Double?>(n) { null }; fun hard(i: Int) = 0.5 + 0.28 * Math.sin(i / 23.0) + 0.2 * Math.sin(i / 61.0) + 0.15 * (i.toDouble() / n - 0.5)
+        val d = RideStream.Data(t = List(n) { it * 5 }, watts = if (sport == "ride") List(n) { 90 + 230 * hard(it) } else none, hr = List(n) { 115 + 55 * hard(it) }, cad = none, speed = if (sport == "run") List(n) { 9 + 6 * hard(it) } else none, km = List(n) { it * km / (n - 1) }, alt = none)
+        return ActivityShare(sport, "", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "46 min", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route, trace = d, ftp = 250.0)
+    }
 
     @Before fun prepare() { I18n.lang = "de"; FlightTiles.test = land }
     @After fun done() { FlightTiles.test = null }
@@ -67,6 +72,7 @@ class FlightDeviceTest {
 
     @Test fun picturesInAllFormats() {
         ShareFormat.entries.forEach { s -> val b = FlightCard.still(ctx, session(), s.h, true); assertEquals(s.h, b.height); photo("bild_${s.name.lowercase()}", b); assertTrue("${s.name}: ${colours(b)}", colours(b) >= 60); assertFalse(FlightTiles.failed.value) }
+        for (s in listOf("run", "swim")) photo("bild_$s", FlightCard.still(ctx, session(s), 1350, true))
         // Oben Himmel oder Ferne, unten Land: Das Bild steht nicht auf dem Kopf
         val f = Flight(land.route, 1080, 1920, 610f); val b = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); FlightGl(f, emptyList()) { null }.use { it.draw(f.cam(4.0), b) }
         fun light(y: Int) = b.getPixel(540, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) }

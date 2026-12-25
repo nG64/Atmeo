@@ -11,7 +11,6 @@ import android.graphics.Shader
 /** Teilen-Stil „Überflug“: als Film der Flug über die Strecke, als Bild der Blick auf die ganze Strecke. */
 object FlightCard {
     private const val W = Share.W
-    private const val LINE = 0xFF21C874.toInt()
     private const val EDGE = 0xFF06140D.toInt()
 
     /** Spielt nach zurückgelegter Strecke: Die Werte oben passen immer zu dem Punkt, über dem die Kamera gerade fliegt. */
@@ -23,6 +22,19 @@ object FlightCard {
     private fun scale(h: Int) = if (h >= 1600) 1f else if (h >= 1200) 0.85f else 0.74f
     private fun top(h: Int) = if (h >= 1600) 190f else if (h >= 1200) 60f else 42f
     private fun headEnd(h: Int) = top(h) + 425f * scale(h)
+    /** Farben der Strecke: je Sportart eine Farbwelt, darin von locker nach hart (Rad mit FTP: Leistungszonen), für jeden Punkt des Flugs. */
+    internal class Tint(a: ActivityShare, f: Flight) {
+        val effort = Effort.of(a.sport, a.trace); val look = SharePoster.Look(false, a.sport, Ramps.zones(a.sport, false))
+        private val paint = SharePoster.painter(a, effort, look)
+        fun at(x: Float) = vivid(SharePoster.paintF(effort, look, paint, x))
+        /** Ohne Messwerte einfarbig in der Farbe der Sportart. */
+        val base = vivid(Ramps.base(a.sport, false) ?: look.ramp[2])
+        val line = effort.let { e -> val known = (a.trace?.km?.count { it != null } ?: 0) >= 20
+            IntArray(Flight.N) { i -> val x = i / (Flight.N - 1.0); if (e == null) base else at(if (known) e.byKm((a.routeFromM + x * f.length) / 1000) else e.at(x)) } }
+    }
+    /** Auf Luftbildern gehen gedeckte Töne unter: heller und kräftiger, der Farbton bleibt. */
+    internal fun vivid(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); v[1] = (v[1] * 1.25f).coerceAtMost(0.85f); v[2] = maxOf(v[2] * 1.1f, 0.86f).coerceAtMost(1f); return android.graphics.Color.HSVToColor(v) }
+
     private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h))
 
     // ---------- Laden ----------
@@ -46,12 +58,12 @@ object FlightCard {
 
     /** Der Film; Bilder werden erst beim Erstellen geladen. */
     fun film(ctx: Context, a: ActivityShare, height: Int): ShareFilm {
-        val f = flight(a, height); val src = FlightTiles.source(ctx); var gl: FlightGl? = null
+        val f = flight(a, height); val tint = Tint(a, f); val src = FlightTiles.source(ctx); var gl: FlightGl? = null
         return ShareFilm(Move(a.trace, f), f.seconds, steady = false,
             prepare = { step -> if (gl == null) { val tiles = load(src, f, f::cams, 300, step); gl = gl(src, f, tiles) } },
             close = { gl?.close(); gl = null }) { p ->
             p as Move; val bmp = p.sheet ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { p.sheet = it }
-            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, c, f.way(p.t), f.out(p.t).toFloat(), p, true); bmp
+            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, tint, c, f.way(p.t), f.out(p.t).toFloat(), p, true); bmp
         }
     }
 
@@ -70,7 +82,7 @@ object FlightCard {
             } catch (e: Exception) { android.util.Log.w("atmeo", "aerial", e); FlightTiles.failed.value = true; null }
         } else null
         val f = back?.f ?: flight(a, height); val bmp = back?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { plain(it, f) }
-        front(ctx, a, bmp, f, f.cam(f.seconds), 1f, 1f, null, back != null)
+        front(ctx, a, bmp, f, Tint(a, f), f.cam(f.seconds), 1f, 1f, null, back != null)
         return bmp
     }
 
@@ -88,22 +100,31 @@ object FlightCard {
 
     // ---------- Strecke, Werte und Quellen darüber ----------
 
-    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, cam: Flight.Cam, way: Float, out: Float, play: Play?, air: Boolean) {
-        val g = SharePoster.Kit(ctx, bmp, SharePoster.Look(false, a.sport), bmp.height, play); val c = g.c; val h = bmp.height; val q = scale(h)
+    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, tint: Tint, cam: Flight.Cam, way: Float, out: Float, play: Play?, air: Boolean) {
+        val g = SharePoster.Kit(ctx, bmp, tint.look, bmp.height, play); val c = g.c; val h = bmp.height; val q = scale(h)
         // Bis zum Punkt; hinter Bergen nur angedeutet
         val end = (way * (Flight.N - 1)).toInt(); val p = FloatArray(3); val open = Path(); val hidden = Path(); var ox = 0f; var oy = 0f; var had = false; var clear = true
-        fun add(x: Float, y: Float) { val t = if (clear) open else hidden; if (!had) { open.moveTo(x, y); hidden.moveTo(x, y) } else t.lineTo(x, y); ox = x; oy = y; had = true }
+        // Sichtbare Stücke gleicher Farbe hintereinander
+        val runs = ArrayList<Pair<Int, Path>>(); var tone = tint.line[0]
+        fun add(x: Float, y: Float) {
+            if (!had) { open.moveTo(x, y); hidden.moveTo(x, y); runs += tone to Path().apply { moveTo(x, y) } } else {
+                (if (clear) open else hidden).lineTo(x, y)
+                if (clear) { if (runs.lastOrNull()?.first != tone) runs += tone to Path().apply { moveTo(ox, oy) }; runs.last().second.lineTo(x, y) }
+            }
+            ox = x; oy = y; had = true
+        }
         for (i in 0..end) {
             cam.at(f.px[i], f.py[i], f.pz[i], p)
             // Hinter der Kamera gibt es keinen Bildpunkt
             if (p[2] < cam.dist * 0.05) { had = false; continue }
-            if (i % 6 == 0) { val now = f.clear(cam, i); if (now != clear) { clear = now; (if (now) open else hidden).moveTo(ox, oy) } }
+            tone = tint.line[i]
+            if (i % 6 == 0) { val now = f.clear(cam, i); if (now != clear) { clear = now; if (now) runs += tone to Path().apply { moveTo(ox, oy) }; (if (now) open else hidden).moveTo(ox, oy) } }
             add(p[0], p[1])
         }
         val head = cam.let { val e = f.point(way); it.at(e[0], e[1], e[2]) }
         if (had) add(head[0], head[1])
         fun line(path: Path, wd: Float, color: Int, alpha: Int) { g.stroke(color, wd * q); g.p.alpha = alpha; c.drawPath(path, g.p) }
-        line(hidden, 17f, EDGE, 70); line(hidden, 10f, LINE, 90); line(open, 19f, EDGE, 150); line(open, 12f, LINE, 255)
+        line(hidden, 17f, EDGE, 70); line(hidden, 10f, tint.base, 90); line(open, 19f, EDGE, 150); runs.forEach { (color, path) -> line(path, 12f, color, 255) }
 
         // Oben dunkler, damit die Werte auf jedem Bild lesbar bleiben
         val e = headEnd(h) + 230f * q
@@ -111,7 +132,7 @@ object FlightCard {
 
         fun dot(x: Float, y: Float, r: Float, color: Int, alpha: Int) { for ((o, w) in listOf(r + 6f to 0x000000, r to 0xFFFFFF, r * 0.62f to color)) { g.fill(w or (0xFF shl 24)); g.p.alpha = if (w == 0) alpha / 4 else alpha; c.drawCircle(x, y, o * q, g.p) } }
         if (out > 0.02f) { cam.at(f.px[0], f.py[0], f.pz[0], p); dot(p[0], p[1], 15f, 0x0B0F0D, (out * 255).toInt()) }
-        dot(head[0], head[1], 22f, LINE, 255)
+        dot(head[0], head[1], 22f, tint.line[end], 255)
 
         val y = top(h); val mid = W / 2f; val name = 56f * q; val nw = g.width("atmeo", name, g.semi); val sign = 60f * q
         g.logo(mid - (nw + sign) / 2 - 4f * q, y + 4f * q, sign, -1); g.text("atmeo", mid - (nw + sign) / 2 + sign + 2f * q, y + 54f * q, name, -1, g.semi)
@@ -122,6 +143,11 @@ object FlightCard {
             // Lange Werte schrumpfen, gemessen am fertigen Wert, damit beim Zählen nichts springt
             val size = (112f * q).let { z -> val wide = g.width(s.value, z, g.num); if (wide > 310f) z * 310f / wide else z }
             g.text(g.shown(s), x, y + 326f * q, size, -1, g.num, Paint.Align.CENTER); g.text(s.unit, x, y + 374f * q, 32f * q, SOFT, g.semi, Paint.Align.CENTER) }
+        // Was die Farben bedeuten, unten links über der Quelle
+        tint.effort?.let { e -> val x = 26f; val ly = h - 74f;
+            val wide = 20f + g.capsWidth(e.label, 21f) + 20f + g.capsWidth(e.lo, 20f) + 144f + g.capsWidth(e.hi, 20f) + 20f
+            g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
+            val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at) }
         if (air) g.text(FlightTiles.credit, W - 26f, h - 24f, 19f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT, maxW = W - 52f)
     }
     private const val SOFT = 0xFFDDE5F0.toInt()

@@ -93,6 +93,20 @@ class FlightTest {
         listOf(0f, 0.3f, 1f).forEach { assertEquals(it, Play(null).moment(it), 1e-3f) }
     }
 
+    @Test fun lineShowsSportAndEffort() {
+        val f = Flight(loop(10.0), 1080, 1350, 420f); val none = List<Double?>(401) { null }; val km = List<Double?>(401) { it * f.length / 400_000 }
+        fun share(sport: String, d: RideStream.Data?, ftp: Double? = null) = ActivityShare(sport, "", "Runde", "10", "km", emptyList(), emptyList(), emptyList(), null, "", route = loop(10.0), trace = d, ftp = ftp)
+        // Rad mit FTP: erste Hälfte locker (Z1), zweite hart (Z5)
+        val ride = RideStream.Data(t = List(401) { it * 5 }, watts = List(401) { if (it < 200) 100.0 else 280.0 }, hr = none, cad = none, speed = none, alt = none, km = km)
+        val zones = Ramps.zones("ride", false).map(FlightCard::vivid); val r = FlightCard.Tint(share("ride", ride, 250.0), f).line
+        assertEquals(zones[0], r[200]); assertEquals(zones[4], r[1000])
+        // Laufen: schneller = wärmer; andere Farbwelt als Rad
+        val run = RideStream.Data(t = List(401) { it * 5 }, watts = none, hr = none, cad = none, speed = List(401) { if (it < 200) 10.0 else 14.0 }, alt = none, km = km)
+        val l = FlightCard.Tint(share("run", run), f).line; assertTrue(l[200] != l[1000]); assertTrue(l[1000] != r[1000])
+        // Ohne Messwerte einfarbig je Sportart
+        val plain = listOf("ride", "run", "swim").map { FlightCard.Tint(share(it, null), f).line.toSet() }; assertTrue(plain.all { it.size == 1 }); assertEquals(3, plain.toSet().size)
+    }
+
     @Test fun missingImagesBecomeLand() {
         val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(-1); c.drawRect(0f, 0f, 256f, 512f, Paint().apply { color = 0xFF304020.toInt() })
         assertEquals(0.5f, FlightTiles.cover(b), 0.01f); assertEquals(FlightTiles.LAND, b.getPixel(450, 300)); assertEquals(0xFF304020.toInt(), b.getPixel(100, 300))

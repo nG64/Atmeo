@@ -261,10 +261,7 @@ object SharePoster {
         val lift = a.exercises.isNotEmpty() && route == null; val ring = route == null && !lift
         // Ein einzelner Wert rückt mit in die große Zeile, statt allein darunter zu stehen
         val lead = heroes.drop(1) + rest.take(if (ring) (if (rest.size == 2) 2 else 1) else if (rest.size == 1) 1 else 0); val facts = heroes.drop(1).plus(rest).drop(lead.size).take(4)
-        // Rad mit bekannter FTP: echte Leistungszonen, sonst fließend von locker nach hart
-        val ftp = a.ftp?.takeIf { it > 0 && a.sport == "ride" && a.trace?.has(a.trace.watts) == true }
-        fun paint(v: Double): Int = if (ftp != null) k.zone(Share.powerZone(v, ftp), 7) else if (e == null) Ramps.tone(k.ramp, 0.66f) else k.tone(((v - e.from) / (e.to - e.from)).toFloat())
-        fun paintF(f: Float): Int = if (e == null) Ramps.tone(k.ramp, 0.66f) else paint(e.from + f * (e.to - e.from))
+        val paint = painter(a, e, k); fun paintF(f: Float): Int = paintF(e, k, paint, f)
 
         // Kopfmaße
         val top = if (g.small) 88f else 104f; val big = if (g.story) 92f else if (g.small) 68f else 78f
@@ -281,7 +278,7 @@ object SharePoster {
             if (trace != null && (g.story || !ring)) 1 to Part(62f, 240f) { course(g, trace, e!!, it, ::paintF) } else null,
             if (facts.isNotEmpty()) 0 to Part(0f, 100f) { columns(g, facts, M, r, it + 100f, 52f, emptyList()) } else null,
             if (zones != null) 2 to Part(50f, 103f) { strip(g, zones, a.sport == "ride" && a.powerZones.sum() > 0, it + 14f) } else null,
-            last(g, a, ::paint)?.let { 3 to it },
+            last(g, a, paint)?.let { 3 to it },
         )
         val room = height - 78f - 34f - over - artTop - (if (g.story) 420f else if (ring) 400f else if (g.small) 270f else 330f)
         var used = 0f; val shown = parts.takeWhile { (_, p) -> used += p.gap + p.height; used <= room }.sortedBy { it.first }.map { it.second }
@@ -309,6 +306,14 @@ object SharePoster {
         var y = base + 34f; shown.forEach { it.draw(y + it.gap); y += it.gap + it.height }
         return bmp
     }
+
+    /** Messwert → Farbe. Rad mit bekannter FTP: echte Leistungszonen, sonst fließend von locker nach hart. */
+    internal fun painter(a: ActivityShare, e: Effort?, k: Look): (Double) -> Int {
+        val ftp = a.ftp?.takeIf { it > 0 && a.sport == "ride" && a.trace?.has(a.trace.watts) == true }
+        return { v -> if (ftp != null) k.zone(Share.powerZone(v, ftp), 7) else if (e == null) Ramps.tone(k.ramp, 0.66f) else k.tone(((v - e.from) / (e.to - e.from)).toFloat()) }
+    }
+    /** Dasselbe für die Anstrengung [f] von 0 bis 1; ohne Messwerte die Farbe der Sportart. */
+    internal fun paintF(e: Effort?, k: Look, paint: (Double) -> Int, f: Float): Int = if (e == null) Ramps.tone(k.ramp, 0.66f) else paint(e.from + f * (e.to - e.from))
 
     /** Verlauf: Striche für die Anstrengung, darüber der Puls als Linie. */
     private fun course(g: Kit, d: RideStream.Data, e: Effort, y0: Float, paint: (Float) -> Int) {
@@ -394,7 +399,7 @@ object SharePoster {
         g.c.drawLine(x, y, x, b, g.p); g.p.shader = null
     }
 
-    private fun legendAt(g: Kit, e: Effort, x: Float, y: Float, paint: (Float) -> Int) {
+    internal fun legendAt(g: Kit, e: Effort, x: Float, y: Float, paint: (Float) -> Int) {
         val lw = g.caps(e.lo, x, y, 20f); val x0 = x + lw + 12f
         for (i in 0 until 24) { g.fill(paint(i / 23f)); g.c.drawRect(x0 + i * 5f, y - 13f, x0 + i * 5f + 3f, y - 1f, g.p) }
         g.caps(e.hi, x0 + 132f, y, 20f)
