@@ -122,7 +122,8 @@ object FlightTiles {
                 if (!(empty || sealed && got is Got.Down) || t.z > 15) return got
                 if (!sealed) h.lacks(t.z); (got as? Got.Image)?.bmp?.recycle()
             }
-            if (t.z !in 14..15 || deep >= 2) return Got.Refused
+            // Nur eine Stufe tiefer: Sonst wären es für lange Strecken Hunderte Bilder. Gröberes übernimmt das Satellitenbild
+            if (t.z !in 14..15 || deep >= 1) return Got.Refused
             val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(-1); val q = SIZE / 2; var n = 0; var down = false
             for (i in 0..1) for (j in 0..1) when (val g = official(s, MapTiles.Tile(t.z + 1, t.x * 2 + i, t.y * 2 + j), 1f, deep + 1)) {
                 is Got.Image -> { c.drawBitmap(g.bmp, null, Rect(i * q, j * q, i * q + q, j * q + q), Paint(Paint.FILTER_BITMAP_FLAG)); g.bmp.recycle(); n++ }
@@ -148,13 +149,13 @@ object FlightTiles {
                 val own = holes(b, !inland || shares.size > 1); if ((own?.second ?: 0f) > 0.98f) { b.recycle(); continue }
                 seen += s; val w = white; val old = top; top = if (old == null || w == null) b else fill(old, w, b)
                 val rest = holes(top, !inland || shares.size > 1); white = rest?.first; gap = rest?.second ?: 0f; if (rest == null) break }
-            if (gap > 0f) satellite(t)?.let { b -> val old = top; val w = white; top = if (old == null || w == null) b else fill(old, w, b); if (t.z <= SATZ) gap = 0f; white = null }
+            if (gap > 0f) satellite(t)?.let { b -> val old = top; val w = white; top = if (old == null || w == null) b else fill(old, w, b); if (t.z <= SATZ + 1) gap = 0f; white = null }
             val out = top ?: return null
             val w = white; return Photo(if (w == null) out else fill(out, w, Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).apply { eraseColor(LAND) }), gap, down)
         }
     }
     private const val SAT = "Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0"
-    /** Feinste Stufe, in der das Satellitenbild noch scharf ist. */
+    /** Feinste Stufe, in der das Satellitenbild noch scharf ist; eine darüber geht es noch durch. */
     private const val SATZ = 13
     internal fun satUrl(z: Int, x: Int, y: Int) = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/$z/$y/$x.jpg"
 

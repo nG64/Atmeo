@@ -164,6 +164,9 @@ class FlightTest {
             m.photo(tile(15, 50.62, 9.05))
             // Danach fragt die App dort nicht mehr nach groben Stufen
             asked.clear(); m.photo(tile(13, 50.62, 9.02)); assertTrue("$asked", asked.none { it.startsWith("HE") }) }
+        // Hessen in echt: Stufe 14 bleibt weiß. Dann Satellit statt vieler kleiner Bilder
+        asked.clear(); val far = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else paint(if (z >= 16) red else -1) }.photo(tile(14, 50.6, 9.0))!!
+        assertEquals(green, far.bmp.getPixel(100, 100)); assertEquals(0f, far.blank, 0f); assertTrue("${asked.size}", asked.count { it.startsWith("HE") } <= 5)
         // Eine einzelne Absage stempelt den Dienst nicht ab
         var no = true; val o = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else if (z == 15 && no) { no = false; FlightTiles.Got.Refused } else paint(red) }
         o.photo(tile(15, 50.6, 9.0)); asked.clear(); o.photo(tile(13, 50.6, 9.0)); assertTrue("$asked", asked.any { it.startsWith("HE0_13") })

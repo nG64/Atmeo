@@ -6,7 +6,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
 - Den Überflug gibt es jetzt für Strecken in allen 16 Bundesländern, mit den amtlichen Luftbildern des jeweiligen Landes. An Landesgrenzen setzt atmeo die Bilder beider Länder zusammen
 - Wo ein Land kein Bild liefert, etwa jenseits der Grenze, füllt ein Satellitenbild die Lücke
-- Manche Dienste sind langsam oder zeigen nur nahe Ausschnitte. Klappt ein Überflug nicht, sagt die App das; mit echten Bildern geprüft ist bisher nur NRW
+- Manche Dienste sind langsam oder zeigen nur nahe Ausschnitte. In Hessen etwa ist das Bild deshalb aus der Ferne unschärfer. Klappt ein Überflug nicht, sagt die App das
 - Weil neue Server dazukommen, fragt atmeo noch einmal, ob es Luftbilder laden darf. Welche das sind, steht in der Datenschutzerklärung; die Quellen stehen im Bild
 
 ## 3.51.0 – Überflug über deine Strecke

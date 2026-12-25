@@ -107,7 +107,7 @@ class ShareReportTest {
     /** Die Karte füllt das Format selbst: das Studio verkleinert sie nicht mehr und legt keinen Rand an. */
     @Test fun studioKeepsNativeFormat() {
         val c = health.athletedata.app.ui.activityShareContent(json("ride_detail.json"), RouteShapeTest.loop())
-        assertEquals(listOf("Komplett", "Komplett hell", "Poster", "Papier", "Hell", "Dunkel"), c.cards.map { it.title }); assertEquals(6, c.cards.mapNotNull { it.key }.toSet().size)
+        assertEquals(listOf("Komplett", "Komplett hell", "Überflug", "Poster", "Papier", "Hell", "Dunkel"), c.cards.map { it.title }); assertEquals(7, c.cards.mapNotNull { it.key }.toSet().size)
         val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats, emptyList())
         ShareFormat.entries.forEach { f -> c.cards.forEach { card ->
             val b = card.render(ctx, sel, f)
