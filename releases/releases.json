@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.51.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Überflug über deine Strecke",
+   "changes": [
+    "Neuer Teilen-Stil „Überflug“: ein Video, in dem die Kamera deiner Strecke über Luftbild und Gelände folgt und am Ende herauszoomt, bis die ganze Strecke zu sehen ist. Distanz, Zeit und Tempo laufen oben mit. Als Story, Feed oder Quadrat",
+    "Den Überflug gibt es zuerst für Strecken in Nordrhein-Westfalen, mit den amtlichen Luftbildern des Landes. Weitere Bundesländer sollen folgen",
+    "Luftbilder lädt atmeo erst, wenn du es erlaubst. Die Server vom Land NRW und von Amazon sehen dabei deine IP-Adresse und die ungefähre Gegend, aber keine Trainingsdaten. Das Video entsteht auf deinem Handy. Ein Video lädt etwa 10 bis 30 MB"
+   ],
+   "title_en": "Fly over your route",
+   "changes_en": [
+    "New share style “Flyover”: a video in which the camera follows your route over aerial images and terrain and zooms out at the end until the whole route is visible. Distance, time and pace count along at the top. As story, feed or square",
+    "The flyover starts with routes in North Rhine-Westphalia (Germany), using the state's official aerial images. More German states are planned",
+    "atmeo only loads aerial images once you allow it. The servers of the state of North Rhine-Westphalia and Amazon see your IP address and the rough area, but no training data. The video is made on your phone. One video loads about 10 to 30 MB"
+   ]
+  },
+  {
    "version": "3.50.1",
    "name": "atmeo",
    "commit": null,

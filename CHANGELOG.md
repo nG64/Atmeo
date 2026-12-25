@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.51.0 – Überflug über deine Strecke
+
+- Neuer Teilen-Stil „Überflug“: ein Video, in dem die Kamera deiner Strecke über Luftbild und Gelände folgt und am Ende herauszoomt, bis die ganze Strecke zu sehen ist. Distanz, Zeit und Tempo laufen oben mit. Als Story, Feed oder Quadrat
+- Den Überflug gibt es zuerst für Strecken in Nordrhein-Westfalen, mit den amtlichen Luftbildern des Landes. Weitere Bundesländer sollen folgen
+- Luftbilder lädt atmeo erst, wenn du es erlaubst. Die Server vom Land NRW und von Amazon sehen dabei deine IP-Adresse und die ungefähre Gegend, aber keine Trainingsdaten. Das Video entsteht auf deinem Handy. Ein Video lädt etwa 10 bis 30 MB
+
 ## 3.50.1 – Video-Knopf und vollständige Listen
 
 - Teilen-Studio: Auf manchen Handys war die untere Leiste mit „Speichern“, „Video“ und „Teilen“ abgeschnitten. Jetzt ist sie immer ganz zu sehen
