@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.53.2 – Vergleich mit dem letzten Mal
+
+- Teilen: Die Karte „Vergleich“ erscheint jetzt bei Fahrten und Läufen, die du auf derselben Strecke schon einmal gemacht hast. Bisher hat die App gleiche Strecken nicht erkannt
+- Auch Einheiten, die älter als 30 Tage sind, werden gefunden. Der Rückweg zählt nicht als dieselbe Strecke wie der Hinweg
+
 ## 3.53.1 – Neues App-Icon
 
 - Das App-Icon ist jetzt aus Glas: dasselbe Zeichen, plastisch und mit Lichtreflex. Einfarbige Themen-Icons bleiben, wie sie sind
