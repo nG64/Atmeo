@@ -238,7 +238,7 @@ class ShareIdeaUiShots {
     @Test fun raceFilm() {
         val items = book(0).items; val ride = detail(items.first { it.sport == "ride" }.id); val run = detail(items.first { it.sport == "run" }.id); val swim = JSONObject(run.toString())
         val t0 = ride.getJSONObject("activity").getLong("startTimeSec"); val ro = Bricks.part(ride)!!
-        swim.getJSONObject("activity").put("sourceActivityId", "schwimmen-1").put("sportType", "Swim").put("name", "Schwimmen").put("distanceMeters", 1500).put("elapsedSec", 1710).put("durationSec", 1710).put("durationDisplay", "28:30").put("startTimeSec", t0 - 1710 - 154)
+        swim.getJSONObject("activity").put("sourceActivityId", "schwimmen-1").put("sportType", "Swim").put("name", "Schwimmen").put("distanceMeters", 1500).put("distanceDisplay", "1500m").put("elapsedSec", 1710).put("durationSec", 1710).put("durationDisplay", "28:30").put("startTimeSec", t0 - 1710 - 154)
         run.getJSONObject("activity").put("startTimeSec", t0 + 60 * ro.minutes.toLong() + 98)
         val parts = listOf(swim, ride, run).mapNotNull { Bricks.part(it) }; org.junit.Assert.assertEquals(3, parts.size); val chain = Bricks.chain(parts, ro.id); org.junit.Assert.assertEquals(3, chain.size)
         val brick = health.athletedata.app.ui.BrickUi(chain, listOf(null, loop(), way(chain[2].id)), listOf(null, trace(chain[1].id), trace(chain[2].id)), "Langdistanz Musterstadt")
