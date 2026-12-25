@@ -147,7 +147,7 @@ object FlightCard {
         tint.effort?.let { e -> val x = 26f; val ly = h - 74f;
             val wide = 20f + g.capsWidth(e.label, 21f) + 20f + g.capsWidth(e.lo, 20f) + 144f + g.capsWidth(e.hi, 20f) + 20f
             g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
-            val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at) }
+            val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at, SOFT) }
         if (air) g.text(FlightTiles.credit, W - 26f, h - 24f, 19f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT, maxW = W - 52f)
     }
     private const val SOFT = 0xFFDDE5F0.toInt()

@@ -399,10 +399,10 @@ object SharePoster {
         g.c.drawLine(x, y, x, b, g.p); g.p.shader = null
     }
 
-    internal fun legendAt(g: Kit, e: Effort, x: Float, y: Float, paint: (Float) -> Int) {
-        val lw = g.caps(e.lo, x, y, 20f); val x0 = x + lw + 12f
+    internal fun legendAt(g: Kit, e: Effort, x: Float, y: Float, paint: (Float) -> Int, color: Int = g.k.sub) {
+        val lw = g.caps(e.lo, x, y, 20f, color); val x0 = x + lw + 12f
         for (i in 0 until 24) { g.fill(paint(i / 23f)); g.c.drawRect(x0 + i * 5f, y - 13f, x0 + i * 5f + 3f, y - 1f, g.p) }
-        g.caps(e.hi, x0 + 132f, y, 20f)
+        g.caps(e.hi, x0 + 132f, y, 20f, color)
     }
 
     internal fun contours(g: Kit, xy: List<Pair<Float, Float>>, t: Float, b: Float) = Contours.of(xy, W, t, b).forEach { l ->
