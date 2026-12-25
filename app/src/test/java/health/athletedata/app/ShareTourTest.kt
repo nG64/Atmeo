@@ -99,7 +99,7 @@ class ShareTourTest {
     @Test fun quickShareUsesTheFavourite() {
         val c = health.athletedata.app.ui.activityShareContent(JSONObject(java.io.File("src/main/assets/demo/ride_detail.json").readText()), RouteShapeTest.loop()); val p = appPrefs(ctx); p.edit().clear().commit()
         assertFalse(health.athletedata.app.ui.canShareQuick(p, c)); assertNull(health.athletedata.app.ui.quickShare(ctx, c))
-        ShareStudio.saveTaste(p, c.key, OverlayStyle.CARD, "paper", ShareFormat.SQUARE, FilmLength.NORMAL); val (b, text) = health.athletedata.app.ui.quickShare(ctx, c)!!
+        ShareStudio.saveTaste(p, c.key, OverlayStyle.CARD, "poster_light", ShareFormat.SQUARE, FilmLength.NORMAL); val (b, text) = health.athletedata.app.ui.quickShare(ctx, c)!!
         assertEquals(1080 to 1080, b.width to b.height); assertTrue(text.isNotBlank())
         ShareStudio.saveTaste(p, c.key, OverlayStyle.CARD, "gibtsnicht", ShareFormat.STORY, FilmLength.NORMAL); assertNull(health.athletedata.app.ui.quickShare(ctx, c))
         ShareStudio.saveTaste(p, c.key, OverlayStyle.STICKER, null, ShareFormat.STORY, FilmLength.NORMAL); assertTrue(Share.hasAlpha(health.athletedata.app.ui.quickShare(ctx, c)!!.first))
