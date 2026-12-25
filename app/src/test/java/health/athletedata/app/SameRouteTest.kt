@@ -15,7 +15,7 @@ class SameRouteTest {
     companion object {
         fun now() = JSONObject().put("date", "2026-11-28").put("sportType", "Ride").put("name", "Morgenrunde")
             .put("distanceMeters", 28412.6).put("elapsedSec", 4320).put("avgHr", 146).put("avgPower", 168)
-            .put("startLat", 50.0).put("startLng", 8.0)
+            .put("startLat", 50.0).put("startLon", 8.0)
 
         fun row(date: String, km: Double, sec: Int, lat: Double?, lng: Double?, name: String = "Runde", type: String = "ROAD_BIKING") =
             JSONObject().put("local_date", date).put("activityType", type).put("activityName", name)

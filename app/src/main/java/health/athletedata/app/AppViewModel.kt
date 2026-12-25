@@ -1143,9 +1143,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val end = now.date.minusDays(q * 91); val list = client.callTool("garmin_get_activities", JSONObject().put("start_date", end.minusDays(90).toString()).put("end_date", end.toString()).put("limit", 300))
                 for (b in SameRoute.before(a, list, own)) {
                     if (Hidden.isHidden(b.id, b.date.toString(), "", Hidden.entries.value)) continue
-                    if (checked++ >= 4) return null
-                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds))))
-                    if (!SameRoute.sameWay(route, way)) continue
+                    if (checked++ >= 10) return null
+                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds)))).also { w -> if (w.isNotEmpty()) _routeShapes.update { m -> m + (b.id to w) } }
+                    if (!SameRoute.sameLap(route, way)) continue
                     val old = detailById(b.id, "garmin"); if (old.optJSONObject("activity") == null) continue
                     val res = _intervalStreams.value[b.id] ?: client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
                         .put("sample_seconds", (b.seconds / 900).toInt().coerceIn(2, 10))).also { r -> _intervalStreams.update { m -> m + (b.id to r) } }

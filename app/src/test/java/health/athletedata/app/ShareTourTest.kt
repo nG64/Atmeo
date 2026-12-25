@@ -74,13 +74,22 @@ class ShareTourTest {
         assertTrue(SameRoute.sameWay(loop(3.0), loop(3.05, 1.0))); assertFalse(SameRoute.sameWay(loop(3.0), loop(3.6))); assertFalse(SameRoute.sameWay(loop(3.0), loop(3.0).take(150))); assertFalse(SameRoute.sameWay(loop(3.0), emptyList()))
     }
 
+    @Test fun theWayBackIsNotTheSameLap() {
+        val there = (0..200).map { RouteShape.Point(50.0 + it * 0.0005, 8.0 + 0.004 * sin(it / 20.0)) }
+        assertTrue(SameRoute.sameWay(there, there.reversed())); assertFalse(SameRoute.sameLap(there, there.reversed())); assertTrue(SameRoute.sameLap(there, there.filterIndexed { i, _ -> i % 3 == 0 } + there.last()))
+        assertTrue(SameRoute.sameLap(loop(3.0), loop(3.03))); assertFalse("andersherum", SameRoute.sameLap(loop(3.0), loop(3.0).reversed()))
+        val out = there + there.reversed(); assertTrue("Wendestrecke", SameRoute.sameLap(out, out.map { it.copy(lng = it.lng + 0.0004) }))
+    }
+
     @Test fun lastTimeIsTheNewestEarlierRide() {
         fun g(id: String, day: String, start: Long, km: Double, type: String = "ROAD_BIKING", lat: Double = 50.0) = JSONObject().put("summaryId", id).put("activityId", id).put("activityType", type).put("local_date", day).put("startTimeInSeconds", start)
             .put("distanceInMeters", km * 1000).put("durationInSeconds", 3600).put("startingLatitudeInDegree", lat).put("startingLongitudeInDegree", 8.0)
-        val now = JSONObject("""{"date":"2026-12-20","sportType":"Ride","name":"x","distanceMeters":30000,"elapsedSec":3600,"startLat":50.0,"startLng":8.0,"startTimeSec":9000000}""")
+        val now = JSONObject("""{"date":"2026-12-20","sportType":"Ride","name":"x","distanceMeters":30000,"elapsedSec":3600,"startLat":50.0,"startLon":8.0,"startTimeSec":9000000}""")
         val list = JSONObject().put("activities", JSONArray(listOf(g("alt", "2026-11-01", 100, 30.0), g("neu", "2026-12-12", 200, 31.0), g("spaeter", "2026-12-21", 9999999, 30.0), g("abends", "2026-12-20", 9100000, 30.0), g("ich", "2026-12-20", 9000000, 30.0),
-            g("kurz", "2026-12-15", 300, 20.0), g("lauf", "2026-12-16", 300, 30.0, "RUNNING"), g("woanders", "2026-12-17", 300, 30.0, lat = 50.1))))
-        assertEquals(listOf("neu", "alt"), SameRoute.before(now, list, "ich").map { it.id }); assertTrue(SameRoute.before(now, null, null).isEmpty())
+            g("kurz", "2026-12-15", 300, 20.0), g("lauf", "2026-12-16", 300, 30.0, "RUNNING"), g("woanders", "2026-12-17", 300, 30.0, lat = 50.1),
+            // Archiv ohne Startpunkt: bleibt im Rennen, die Strecke entscheidet
+            g("archiv", "2026-10-01", 50, 30.0).apply { remove("startingLatitudeInDegree"); remove("startingLongitudeInDegree") })))
+        assertEquals(8.0, SameRoute.current(now)!!.lng!!, 0.0); assertEquals(listOf("neu", "alt", "archiv"), SameRoute.before(now, list, "ich").map { it.id }); assertTrue(SameRoute.before(now, null, null).isEmpty())
     }
 
     @Test fun lapHeadlineIsTheTimeDifference() {

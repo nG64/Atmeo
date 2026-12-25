@@ -311,7 +311,7 @@ class Demo(
             }
             val a = base.getJSONObject("activity")
             // Draußen-Fahrten mit GPS (erfundene Runde aus stream()), damit „Strecke zeigen“ beim Teilen etwas hat
-            if (a.optString("sportType").contains("Ride", true) && id != "demo-ride-0001" && !a.has("startLat")) a.put("startLat", 50.0).put("startLng", 8.0)
+            if (a.optString("sportType").contains("Ride", true) && id != "demo-ride-0001" && !a.has("startLat")) a.put("startLat", 50.0).put("startLon", 8.0)
             when (id) {
                 "10000000002" -> a.put("name", "Feierabendrunde").put("sourceActivityId", id).put("distanceMeters", 26930).put("elapsedSec", 4160).put("trainingLoad", 64)
                 "demo-ride-0001" -> a.put("name", "Indoor-Intervalle").put("source", "rouvy").put("sourceActivityId", id).put("distanceMeters", 38600).put("elapsedSec", 4500).put("trainingLoad", 81)
@@ -321,7 +321,7 @@ class Demo(
         val date = args.optString("date").takeIf { it.isNotBlank() }?.let { LocalDate.parse(it.take(10)) } ?: today()
         val ride = obj("ride_detail.json")
         if (ride.getJSONObject("activity").date("date") == date) {
-            ride.getJSONObject("activity").let { if (!it.has("startLat")) it.put("startLat", 50.0).put("startLng", 8.0) }
+            ride.getJSONObject("activity").let { if (!it.has("startLat")) it.put("startLat", 50.0).put("startLon", 8.0) }
             val others = JSONObject(read("activities.json")).optJSONArray("other_activities_on_date")
             return ride.put("other_activities_on_date", others ?: JSONArray())
         }
@@ -395,7 +395,7 @@ class Demo(
         a.put("startTimeSec", startOf(date, s)); a.remove("avgPaceDisplay")
         if (sport == "ride" || sport == "run") {
             // Startpunkt der erfundenen Runde: Ohne ihn gilt eine Einheit als drinnen und zeigt keine Strecke
-            if (listOf("Schwelle", "Sweet", "VO2", "Rolle", "Indoor").none { it in s.optString("name") }) a.put("startLat", 50.0).put("startLng", 8.0) else { a.remove("startLat"); a.remove("startLng") }
+            if (listOf("Schwelle", "Sweet", "VO2", "Rolle", "Indoor").none { it in s.optString("name") }) a.put("startLat", 50.0).put("startLon", 8.0) else { a.remove("startLat"); a.remove("startLon") }
             km?.let { a.put("distanceMeters", Math.round(it * 1000)).put("distanceDisplay", "%.2fkm".format(java.util.Locale.ROOT, it)) }
             val d = RideStream.parse(trace(id)) ?: return base
             d.hr.filterNotNull().let { a.put("avgHr", Math.round(it.average())).put("maxHr", Math.round(it.max())) }
