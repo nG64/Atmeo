@@ -2,6 +2,21 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.54.0 – Zwölf Ideen für Teilen, Übersicht und Training
+
+- Teilen: Drei fertige Vorschläge passend zur Einheit, ein Tipp reicht. Das Studio bleibt dahinter
+- Teilen: Bilderreihe aus Karte, Strecke, Zonen und eigenem Foto zum Durchwischen
+- Rennfilm: Schwimmen, Rad und Lauf in einem Video, mit Wechseln und Gesamtzeit
+- Duell: Zwei Punkte auf derselben Strecke, heute gegen letztes Mal, der Abstand läuft mit
+- Dein Look: Eigene Akzentfarbe und dein Name oder Verein auf jeder Karte
+- Videos entstehen weiter, wenn du die App verlässt. Eine Nachricht meldet, wenn sie fertig sind
+- Ein Satz pro Einheit sagt, was sie von den letzten acht Wochen unterscheidet
+- „Heute“ sortiert sich nach Tageszeit: morgens Erholung, nach dem Training die Einheit, abends Essen und Schlaf. Abschaltbar unter „Heute anpassen“
+- Suche über alles: Einheiten, Werte, Einstellungen, Erklärungen und Seiten, über die Lupe oben
+- Streckenbuch: Lieblingsrunden mit Bestzeit, Anzahl und Verlauf über zwölf Monate
+- Material: Kilometer für Schuhe, Kette und Rad, mit Erinnerung vor dem Wechsel
+- Formkurve zum Renntag: So entwickeln sich Fitness und Form, wenn du deinen Plan einhältst
+
 ## 3.53.2 – Vergleich mit dem letzten Mal
 
 - Teilen: Die Karte „Vergleich“ erscheint jetzt bei Fahrten und Läufen, die du auf derselben Strecke schon einmal gemacht hast. Bisher hat die App gleiche Strecken nicht erkannt

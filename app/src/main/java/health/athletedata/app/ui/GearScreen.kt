@@ -55,7 +55,7 @@ fun GearScreen(vm: AppViewModel) {
     val items by Gear.items.collectAsState(); val st by vm.gear.collectAsState(); val ctx = LocalContext.current
     LaunchedEffect(items) { vm.loadGear() }
     val use = remember(items, st.trips) { Gear.use(items, st.trips, LocalDate.now()) }
-    GearContent(use, st.loading && st.trips.isEmpty(), st.error, onSave = { Gear.save(appPrefs(ctx), it) }, onRemove = { Gear.remove(appPrefs(ctx), it) })
+    GearContent(use, st.from == null && st.trips.isEmpty() && st.error == null && items.isNotEmpty(), st.error, onSave = { Gear.save(appPrefs(ctx), it) }, onRemove = { Gear.remove(appPrefs(ctx), it) })
 }
 
 /** Teile, die bald fällig sind, für „Heute“. Ohne Material wird nichts geladen. */
@@ -88,7 +88,7 @@ fun GearContent(use: List<Gear.Use>, loading: Boolean = false, error: String? = 
         }
         if (loading) LoadingBar(Modifier.fillMaxWidth())
         error?.let { Text(it, color = RecYellow, fontSize = TextSize.Footnote, modifier = Modifier.padding(horizontal = 4.dp)) }
-        use.filter { it.item.until == null }.sortedByDescending { it.part }.forEach { GearCard(it) { edit = it } }
+        use.filter { it.item.until == null }.sortedByDescending { it.part }.forEach { GearCard(it, loading) { edit = it } }
         val old = use.filter { it.item.until != null }
         if (old.isNotEmpty()) DarkCard(padding = 6.dp) {
             Caps(t("Nicht mehr im Einsatz", "Retired"), Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp))
@@ -99,7 +99,7 @@ fun GearContent(use: List<Gear.Use>, loading: Boolean = false, error: String? = 
 }
 
 @Composable
-private fun GearCard(u: Gear.Use, onClick: () -> Unit) {
+private fun GearCard(u: Gear.Use, loading: Boolean, onClick: () -> Unit) {
     val c = tint(u)
     DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -109,13 +109,14 @@ private fun GearCard(u: Gear.Use, onClick: () -> Unit) {
                 Text(t("${u.item.kind.title} · seit ${monthYear(u.item.from)}", "${u.item.kind.title} · since ${monthYear(u.item.from)}"), color = TextSecondary, fontSize = TextSize.Caption)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${ShareReport.int(u.km)} km", color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
+                Text(if (loading) "… km" else "${ShareReport.int(u.km)} km", color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
                 Text(t("von ${ShareReport.int(u.item.limit.toDouble())}", "of ${ShareReport.int(u.item.limit.toDouble())}"), color = TextSecondary, fontSize = TextSize.Caption)
             }
         }
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Track)) { Box(Modifier.fillMaxWidth(u.part.toFloat().coerceIn(0.01f, 1f)).height(8.dp).clip(CircleShape).background(c)) }
         Text(when {
+            loading -> t("Kilometer werden gezählt", "Counting kilometres")
             u.over -> Gear.hint(u).substringAfter("km, ").replaceFirstChar { it.uppercase() }
             u.weeks == null -> t("Noch ${ShareReport.int(u.left)} km", "${ShareReport.int(u.left)} km left")
             u.weeks!! < 1 -> t("Noch ${ShareReport.int(u.left)} km, weniger als eine Woche", "${ShareReport.int(u.left)} km left, less than a week")

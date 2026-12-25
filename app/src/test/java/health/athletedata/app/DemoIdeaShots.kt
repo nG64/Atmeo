@@ -116,15 +116,15 @@ class DemoIdeaShots {
 
     /** Suche findet Einheiten, Seiten und Einstellungen und führt hin; Streckenbuch, Material und Formkurve sind gefüllt. */
     @Test fun searchLeadsEverywhere() = app {
-        fun find(q: String) { tap(desc("Suchen")); await("Suchfeld", hasSetTextAction()); compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(q); settle(4) }
+        fun find(q: String) { tap(desc("Suchen")); await("Suchfeld", hasSetTextAction()); compose.onAllNodes(hasSetTextAction()).onLast().performTextInput(q); settle(4) }
         // Die Seite unter der Suche kann denselben Text enthalten: Der Treffer liegt obenauf, also zuletzt
         fun hit(title: String) { val m = hasText(title) and hasClickAction(); await(title, m); compose.onAllNodes(m).onLast().performClick(); settle(6) }
         find("ausfahrt"); await("Einheit gefunden", hasText("Lange Ausfahrt")); shot("11_suche"); tap(hasText("Lange Ausfahrt") and hasClickAction()); await("Einheit offen", desc("Teilen"))
         await("Ein Satz", androidx.compose.ui.test.hasTestTag("satz")); compose.onNode(androidx.compose.ui.test.hasTestTag("satz")).performScrollTo(); settle(); shot("12_ein_satz"); tap(desc("Zurück")); await("wieder in der Suche", hasSetTextAction()); tap(desc("Zurück"))
-        find("material"); hit("Schuhe, Kette und Rad"); await("Knopf", hasText("hinzufügen", substring = true)); Gear.save(appPrefs(RuntimeEnvironment.getApplication()), Gear.Item("x", Gear.Kind.SHOE, "Rote Trainingsschuhe", 0.0, 700, java.time.LocalDate.now().minusDays(90))); await("Schuhe angelegt", hasText("von 700")); shot("13_material")
+        find("material"); hit("Schuhe, Kette und Rad"); await("Knopf", hasText("hinzufügen", substring = true)); Gear.save(appPrefs(RuntimeEnvironment.getApplication()), Gear.Item("x", Gear.Kind.SHOE, "Rote Trainingsschuhe", 0.0, 700, java.time.LocalDate.now().minusDays(90))); await("Kilometer gezählt", hasText("Wochen bei deinem", substring = true)); shot("13_material")
         find("streckenbuch"); hit("Strecken"); await("Runde", hasText("Arbeitsweg")); shot("14_streckenbuch"); tap(hasText("Arbeitsweg")); await("Verlauf", hasText("MONAT FÜR MONAT", substring = true)); shot("15_runde")
         find("saison"); hit("Zielrennen und Saison"); await("Formkurve", hasText("FORM ZUM RENNTAG", substring = true)); compose.onAllNodes(hasText("Am Renntag:", substring = true)).onFirst().performScrollTo(); settle(); shot("16_form")
-        find("dunkel"); hit("Design"); settle(8); shot("17_einstellung"); assertTrue("Einstellungsseite offen", count(hasSetTextAction()) == 0)
+        find("dunkel"); hit("Design"); settle(8); shot("17_einstellung"); await("Designseite", hasText("Dunkel"))
         Gear.items.value.forEach { Gear.remove(appPrefs(RuntimeEnvironment.getApplication()), it.id) }
     }
 }

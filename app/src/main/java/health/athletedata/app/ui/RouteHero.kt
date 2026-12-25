@@ -102,7 +102,7 @@ private fun routeFraction(d: RideStream.Data?, km: Double?, f: Float): Double {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableState<Float?>, planTitle: String? = null, bleed: Boolean = true) {
+fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableState<Float?>, planTitle: String? = null, bleed: Boolean = true, line: String? = null) {
     val kind = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")); val st = sport(a.str("sportType") ?: "")
     val light = ThemeState.light; val ramp = remember(kind, light) { Ramps.of(kind, light) }
     val effort = remember(d, kind) { Effort.of(kind, d) }
@@ -166,6 +166,7 @@ fun RouteHero(a: JSONObject, route: RouteUi, d: RideStream.Data?, sel: MutableSt
                 }
             }
             if (planTitle != null) { Spacer(Modifier.height(8.dp)); Pill(t("✓ Geplant: $planTitle", "✓ Planned: $planTitle"), st.color) }
+            line?.let { Spacer(Modifier.height(10.dp)); OneLineCard(it, st.color) }
             Spacer(Modifier.height(12.dp)); Hairline(); Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric(t("Zeit", "Time"), prettyDuration(durationToMin(a.str("durationDisplay")) ?: a.num("elapsedSec")?.div(60)), Modifier.weight(1f), size = 18)

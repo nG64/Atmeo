@@ -460,7 +460,7 @@ fun ActivityContent(
     CardScroll {
         // Kopf
         if (hero != null) {
-            Box(Modifier.fullSpan()) { RouteHero(a, hero, stream, sel, planTitle, bleed = !wide) }
+            Box(Modifier.fullSpan()) { RouteHero(a, hero, stream, sel, planTitle, bleed = !wide, line = line) }
             if (blocks.isNotEmpty() && stream != null && ftp != null) DarkCard { Caps(t("Leistungszonen", "Power zones"), info = Info.POWER_ZONES); Spacer(Modifier.height(12.dp)); ZoneBars(blocks, stream.duration, ftp) }
             if (isRun && stream != null && stream.has(stream.speed)) DarkCard { Caps(t("Pace und Pulszone", "Pace and HR zone")); RunHeadBars(stream, trace.hrBounds) }
         } else DarkCard {
@@ -506,7 +506,7 @@ fun ActivityContent(
             }
         }
 
-        line?.let { OneLineCard(it, st.color) }
+        if (hero == null) line?.let { OneLineCard(it, st.color) }
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
         if (onCompare != null && (isRide || isRun || isSwim)) CompareRow { onCompare("") }
         intervals?.let { IntervalCard(it) }
