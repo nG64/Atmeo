@@ -134,7 +134,13 @@ class RouteSet internal constructor(val sport: String, val title: String, val pe
 }
 
 /** Mehrere Einheiten eines Tages hintereinander, z. B. Rad und Lauf. */
-class Brick(val title: String, val date: String, val legs: List<Leg>, /** Minuten zwischen den Einheiten, nur bei echtem Koppeltraining. */ val pause: Int?) {
+class Brick(val title: String, val date: String, val legs: List<Leg>, /** Minuten zwischen den Einheiten, nur bei echtem Koppeltraining. */ val pause: Int?,
+    /** Sekunden zwischen je zwei Einheiten. */ val gaps: List<Int> = emptyList(), /** Name des Rennens an diesem Tag; null = Training. */ val event: String? = null) {
+    private val kinds get() = legs.map { it.share.sport }
+    val race get() = event != null || legs.size >= 3
+    val kicker get() = if (!race) t("Koppeltag", "Brick day") else if (kinds == listOf("swim", "ride", "run")) "Triathlon" else if (kinds == listOf("run", "ride", "run")) "Duathlon" else t("Rennen", "Race")
+    /** Gesamtzeit; im Rennen zählen die Wechsel mit. */
+    val total get() = minutes + if (race) gaps.sum() / 60.0 else 0.0
     class Leg(val share: ActivityShare, val minutes: Double, val start: String, val end: String, val pace: Pair<String, String>?)
     val minutes get() = legs.sumOf { it.minutes }
 }

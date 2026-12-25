@@ -70,16 +70,7 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
         a.objects().sortedByDescending { it.optString("date") }
             .firstNotNullOfOrNull { it.num("sleepNeedMin") }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan(); vm.ensureCalendar() }
-    val planState by vm.plan.collectAsState()
-    val cal by vm.calendar.collectAsState()
-    val pool by vm.pool.collectAsState()
-    val wake by vm.wake.collectAsState()
-    val tip = androidx.compose.runtime.remember(planState, cal, pool, wake, daily) {
-        val plan = (planState as? health.athletedata.app.Load.Ok)?.value?.let { JSONObject().put("sessions", org.json.JSONArray(it.sessions)) }
-        val (n, d) = health.athletedata.app.Bedtime.needAndDebt((daily as? health.athletedata.app.Load.Ok)?.value)
-        health.athletedata.app.Bedtime.tip(java.time.LocalDate.now().plusDays(1), plan, cal, pool, n, d, wake)
-    }
+    val tip = bedtimeTip(vm)
     Column(modifier.fillMaxSize()) {
         BedtimeCard(tip)
         ChipRow(listOf(7 to t("7 Nächte", "7 nights"), 14 to t("14 Nächte", "14 nights"), 30 to t("30 Nächte", "30 nights")), days, { vm.loadSleep(it) })
@@ -98,10 +89,27 @@ fun SleepScreen(vm: AppViewModel, modifier: Modifier) {
     }
 }
 
+/** Schlafenszeit für heute Abend aus Plan, Kalender, Schwimmzeiten und Schlafbedarf. */
+@Composable
+internal fun bedtimeTip(vm: AppViewModel): health.athletedata.app.Bedtime.Tip {
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDaily() }
+    val daily by vm.daily.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadPlan(); vm.ensureCalendar() }
+    val planState by vm.plan.collectAsState()
+    val cal by vm.calendar.collectAsState()
+    val pool by vm.pool.collectAsState()
+    val wake by vm.wake.collectAsState()
+    return androidx.compose.runtime.remember(planState, cal, pool, wake, daily) {
+        val plan = (planState as? health.athletedata.app.Load.Ok)?.value?.let { JSONObject().put("sessions", org.json.JSONArray(it.sessions)) }
+        val (n, d) = health.athletedata.app.Bedtime.needAndDebt((daily as? health.athletedata.app.Load.Ok)?.value)
+        health.athletedata.app.Bedtime.tip(java.time.LocalDate.now().plusDays(1), plan, cal, pool, n, d, wake)
+    }
+}
+
 /** Schlafenszeit für heute Abend – kompakt über der Liste. */
 @Composable
-fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(Corner.Card))
+fun BedtimeCard(tip: health.athletedata.app.Bedtime.Tip, /** In einer Liste mit eigenem Rand. */ inList: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = if (inList) 0.dp else 16.dp, vertical = if (inList) 0.dp else 6.dp).clip(RoundedCornerShape(Corner.Card))
         .background(SleepPurple.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBadge(Sym.Night, SleepPurple)
         Spacer(Modifier.width(12.dp))

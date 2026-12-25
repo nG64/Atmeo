@@ -43,15 +43,15 @@ object Bricks {
     }
 
     /** [shares] = die Karten der einzelnen Einheiten (mit gekürzter Strecke und Verlauf), in der Reihenfolge der Kette. */
-    fun build(chain: List<Part>, shares: List<ActivityShare>, title: String = title(chain), zone: ZoneId = ZoneId.systemDefault()): Brick {
+    fun build(chain: List<Part>, shares: List<ActivityShare>, title: String = title(chain), zone: ZoneId = ZoneId.systemDefault(), /** Rennen an diesem Tag. */ event: String? = null): Brick {
         fun clock(sec: Long) = Instant.ofEpochSecond(sec).atZone(zone).let { DayRing.clock(it.hour * 60 + it.minute) }
-        return Brick(title, shares.first().dateLine, chain.zip(shares).map { (p, a) ->
+        return Brick(event ?: title, shares.first().dateLine, chain.zip(shares).map { (p, a) ->
             val m = p.json.optJSONObject("activity")?.optDouble("distanceMeters")?.takeIf { !it.isNaN() && it > 0 }; val sec = p.minutes * 60
             val pace = m?.let { when (p.sport) {
                 "ride" -> ShareReport.f1(it / sec * 3.6) to "km/h"
                 "run" -> RideStream.clock(sec / it * 1000) to "/km"
                 else -> RideStream.clock(sec / it * 100) to "/100 m" } }
             Brick.Leg(a, p.minutes, clock(p.start), clock(p.end), pace)
-        }, pause(chain))
+        }, pause(chain), chain.zipWithNext { a, b -> (b.start - a.end).coerceAtLeast(0).toInt() }, event)
     }
 }

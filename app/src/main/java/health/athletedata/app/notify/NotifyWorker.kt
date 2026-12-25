@@ -28,7 +28,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     private suspend fun check(): Result {
         val prefs = appPrefs(applicationContext)
         prefs.edit().putLong("n_last_run", System.currentTimeMillis()).apply()
-        health.athletedata.app.I18n.load(prefs)
+        health.athletedata.app.I18n.load(prefs); health.athletedata.app.MyLook.load(prefs)
         val key = health.athletedata.app.ApiKey.load(prefs)
         if (key.isBlank()) return Result.success()
         val s = NotifySettings.load(prefs)

@@ -61,6 +61,14 @@ internal fun lapCards(last: Pair<JSONObject, health.athletedata.app.RideStream.D
         PosterCards.versus(c, versusOf(last.first, last.second, now, share(sel), true), paper, f.h) } }
 }
 
+/** „Duell“: beide Einheiten starten zugleich auf derselben Strecke; als Video läuft der Abstand live mit. */
+internal fun duelCards(last: Pair<JSONObject, health.athletedata.app.RideStream.Data>?, now: JSONObject, share: (ShareSel) -> health.athletedata.app.ActivityShare): List<StudioCard> {
+    if (last == null) return emptyList(); val name = t("Duell", "Duel"); fun set(sel: ShareSel) = versusOf(last.first, last.second, now, share(sel), true)
+    if (health.athletedata.app.DuelCard.duel(set(ShareSel(null, emptyList(), emptyList()))) == null) return emptyList()
+    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Zwei Punkte auf derselben Strecke, der Abstand läuft als Video live mit", "Two dots on the same route, the gap runs live as a video"), if (paper) "duel_light" else "duel", map = false, group = StudioGroup.ROUTE,
+        film = { c, sel, f -> checkNotNull(health.athletedata.app.DuelCard.film(c, set(sel), paper, f.h)) }) { c, sel, f -> health.athletedata.app.DuelCard.card(c, set(sel), paper, f.h) } }
+}
+
 fun versusShareContent(old: JSONObject, oldTrace: health.athletedata.app.RideStream.Data, now: JSONObject, nowTrace: health.athletedata.app.RideStream.Data,
     route: List<RouteShape.Point>?, show: Boolean = true, trimM: Int = 500): ShareContent {
     val then = Versus.labels(old.day() ?: LocalDate.now(), now.day() ?: old.day() ?: LocalDate.now()).first; val today = Versus.labels(old.day() ?: LocalDate.now(), now.day() ?: old.day() ?: LocalDate.now()).second

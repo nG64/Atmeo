@@ -650,8 +650,8 @@ object Share {
         ctx.startActivity(Intent.createChooser(send, t("Teilen", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Ziel für das fertige Video; alte Teilen-Dateien werden dabei weggeräumt. */
-    fun videoFile(ctx: Context): File = File(ctx.cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }.let { File(it, "atmeo.mp4") }
+    /** Ziel für das fertige Video; ein eigener Ordner, damit geteilte Bilder es nicht wegräumen. */
+    fun videoFile(ctx: Context): File = File(ctx.cacheDir, "share/film").apply { mkdirs(); listFiles()?.forEach { it.delete() } }.let { File(it, "atmeo.mp4") }
 
     fun shareVideo(ctx: Context, f: File, text: String? = null) {
         val send = Intent(Intent.ACTION_SEND).setType("video/mp4")

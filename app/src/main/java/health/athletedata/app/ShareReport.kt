@@ -38,7 +38,7 @@ object ShareReport {
         private val sports = if (dark) mapOf("ride" to 0xFF4DB58A, "run" to 0xFFE58A5A, "swim" to 0xFF5BA8CF, "strength" to 0xFFA08BD8)
             else mapOf("ride" to 0xFF1F7A58, "run" to 0xFFC4561F, "swim" to 0xFF1F6F9C, "strength" to 0xFF5F4B9E)
         fun sport(key: String) = sports[key]?.toInt() ?: sub
-        val accent = sport(sport)
+        val accent = MyLook.accent(!dark) ?: sport(sport)
         val hr = if (dark) 0xFFD9727A.toInt() else 0xFFB23A48.toInt()
         val alt = if (dark) 0xFF7C8899.toInt() else 0xFF8C97A8.toInt()
 
@@ -140,7 +140,7 @@ object ShareReport {
     // ---------- Werte ----------
 
     /** [was] = früherer Wert für Vergleichskarten. */
-    internal class Stat(val label: String, val value: String, val unit: String, val was: String? = null)
+    internal data class Stat(val label: String, val value: String, val unit: String, val was: String? = null)
 
     /** Kurze Beschriftung und Einheit zu einem Wert der Einheit („Ø Watt“ 187 → „Ø Leistung“ 187 W). */
     internal fun stat(label: String, value: String): Stat = when (label) {
@@ -233,7 +233,7 @@ object ShareReport {
 
     private fun footer(g: Kit, source: String, height: Int, note: String? = null) {
         val y = height - 58f; val w = g.width("atmeo", 46f, g.num)
-        (note ?: source.takeIf { it.isNotBlank() }?.let { t("Daten: $it", "Data: $it") })?.let { g.text(it, L, y, 26f, g.k.sub, g.sans, maxW = R - L - w - 100f) }
+        listOfNotNull(MyLook.name.takeIf { it.isNotBlank() }, note ?: source.takeIf { it.isNotBlank() }?.let { t("Daten: $it", "Data: $it") }).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { g.text(it, L, y, 26f, g.k.sub, g.sans, maxW = R - L - w - 100f) }
         g.text("atmeo", R - w, y + 2f, 46f, g.k.ink, g.num)
         g.logo(R - w - 58f, y - 39f, 50f)
     }

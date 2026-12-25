@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.async
@@ -751,10 +752,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             5 -> loadTrends(force)
             6 -> { loadTrends(force); loadPatterns(force) }
             4 -> loadCachedOnce(_routes, "routes", force) {
-                val today = java.time.LocalDate.now()
-                fetch("routes", "garmin_get_activities",
-                    JSONObject().put("start_date", today.minusDays(120).toString()).put("end_date", today.toString()).put("limit", 400))
+                // Zwölf Monate in Stücken: Eine Antwort enthält höchstens 500 Einheiten
+                val today = java.time.LocalDate.now(); val all = JSONArray()
+                val parts = coroutineScope { RouteBook.chunks(today.minusYears(1).plusDays(1), today).map { (a, b) -> async { a to runCatching {
+                    client.callTool("garmin_get_activities", JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500)) } } }.awaitAll() }
+                // Ohne die letzten Monate lohnt es nicht; ältere Lücken fallen nur im Verlauf auf
+                parts.first().second.getOrThrow()
+                parts.forEach { (_, r) -> r.getOrNull()?.optJSONArray("activities").objects().forEach { all.put(it) } }
+                JSONObject().put("activities", all).also { if (!demo.value) withContext(Dispatchers.IO) { cache.put("routes", it.toString()) } }
             }
+            7 -> loadGear(force)
+        }
+    }
+
+    // ---------- Material ----------
+
+    data class GearState(val trips: List<Gear.Trip> = emptyList(), val loading: Boolean = false, val error: String? = null, /** Ab hier sind die Fahrten geladen. */ val from: java.time.LocalDate? = null, val at: Long = 0)
+    private val _gear = MutableStateFlow(GearState())
+    val gear: StateFlow<GearState> = _gear
+
+    /** Fahrten und Läufe seit dem ältesten Teil im Einsatz; ohne Material wird nichts geladen. */
+    fun loadGear(force: Boolean = false) {
+        val from = Gear.items.value.minOfOrNull { it.from }?.let { maxOf(it, java.time.LocalDate.now().minusYears(3)) } ?: return
+        val cur = _gear.value; if (cur.loading || !force && cur.error == null && cur.from != null && cur.from <= from && System.currentTimeMillis() - cur.at < 30 * 60_000) return
+        _gear.value = cur.copy(loading = true, error = null)
+        viewModelScope.launch {
+            try {
+                if (cur.from == null) cached("gear_sessions")?.first?.let { c -> _gear.update { it.copy(trips = Gear.trips(Progress.sessions(c))) } }
+                val all = JSONArray()
+                for ((a, b) in RouteBook.chunks(from, java.time.LocalDate.now())) client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", a.toString()).put("end", b.toString()))
+                    .optJSONArray("sessions").objects().forEach { all.put(it) }
+                val o = JSONObject().put("sessions", all); if (!demo.value) withContext(Dispatchers.IO) { cache.put("gear_sessions", o.toString()) }
+                _gear.value = GearState(Gear.trips(Progress.sessions(o)), from = from, at = System.currentTimeMillis())
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { _gear.update { it.copy(loading = false, error = errMsg(e)) } }
         }
     }
 
@@ -859,7 +889,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return Season(name, g.type, date, target, start, startCtl, points, Season.plannedWeekly(plan),
             g.others.filter { it.date.isBefore(date) && !it.date.isBefore(today) }, g.goalHours,
             (g.others + Race(name, date, "A", g.type, target)).filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(30)) },
-            (g.others + Race(name, date, "A", g.type, target)).filter { !it.date.isBefore(today) }.distinctBy { it.name to it.date }.sortedBy { it.date })
+            (g.others + Race(name, date, "A", g.type, target)).filter { !it.date.isBefore(today) }.distinctBy { it.name to it.date }.sortedBy { it.date }, Season.plannedDaily(plan))
     }
 
     private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {
@@ -1143,9 +1173,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val end = now.date.minusDays(q * 91); val list = client.callTool("garmin_get_activities", JSONObject().put("start_date", end.minusDays(90).toString()).put("end_date", end.toString()).put("limit", 300))
                 for (b in SameRoute.before(a, list, own)) {
                     if (Hidden.isHidden(b.id, b.date.toString(), "", Hidden.entries.value)) continue
-                    if (checked++ >= 4) return null
-                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds))))
-                    if (!SameRoute.sameWay(route, way)) continue
+                    if (checked++ >= 10) return null
+                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds)))).also { w -> if (w.isNotEmpty()) _routeShapes.update { m -> m + (b.id to w) } }
+                    if (!SameRoute.sameLap(route, way)) continue
                     val old = detailById(b.id, "garmin"); if (old.optJSONObject("activity") == null) continue
                     val res = _intervalStreams.value[b.id] ?: client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
                         .put("sample_seconds", (b.seconds / 900).toInt().coerceIn(2, 10))).also { r -> _intervalStreams.update { m -> m + (b.id to r) } }
@@ -1205,6 +1235,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (source != null) args.put("source", source)
                 client.callTool("get_activity_detail", args).also { activityCache[id] = it }
             }.fold({ Load.Ok(it) }, { Load.Error(errMsg(it)) })
+        }
+    }
+
+    private val _oneLines = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Ein Satz je Einheit (Kennung der Quelle). */
+    val oneLines: StateFlow<Map<String, String>> = _oneLines
+    private val lineAsked = mutableSetOf<String>()
+    private var lineList: Pair<String, JSONObject>? = null
+    private val lineLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Vergleicht die Einheit mit den acht Wochen davor; einmal je Einheit. */
+    fun loadOneLine(json: JSONObject) {
+        val a = json.optJSONObject("activity") ?: return; val id = a.optString("sourceActivityId").ifBlank { return }
+        val day = runCatching { java.time.LocalDate.parse(a.optString("date").take(10)) }.getOrNull() ?: return
+        if (WeekShareBuilder.sportKey(a.optString("sportType")) !in setOf("ride", "run") || !lineAsked.add(id)) return
+        viewModelScope.launch {
+            try {
+                // Zwei Einheiten desselben Tages teilen sich die Liste
+                val list = lineLock.withLock { lineList?.takeIf { it.first == day.toString() }?.second ?: client.callTool("garmin_get_activities", JSONObject().put("start_date", day.minusWeeks(OneLine.WEEKS).toString())
+                    .put("end_date", day.minusDays(1).toString()).put("limit", 500)).also { lineList = day.toString() to it } }
+                val line = withContext(Dispatchers.Default) { OneLine.of(json, OneLine.past(list)) }
+                if (line != null) _oneLines.update { it + (id to line) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { lineAsked.remove(id) }
         }
     }
 
@@ -1831,6 +1884,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val foodOpen = MutableStateFlow(false)
     /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
     val todayNav = MutableStateFlow<String?>(null)
+    /** Wunsch einer Seite, zu einem anderen Reiter zu wechseln. */
+    val tabNav = MutableStateFlow<Int?>(null)
     /** Vom Teilen-Widget: Teilen-Dialog der geöffneten Einheit gleich mit dem Sticker öffnen. */
     /** Teilen-Dialog beim Öffnen der Einheit sofort zeigen, in diesem Stil (null = nicht). */
     val autoShare = MutableStateFlow<OverlayStyle?>(null)

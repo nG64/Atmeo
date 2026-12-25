@@ -1,5 +1,6 @@
 package health.athletedata.app.ui
 
+import androidx.compose.ui.platform.testTag
 import health.athletedata.app.objects
 import health.athletedata.app.strings
 import health.athletedata.app.range
@@ -90,7 +91,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), health.athletedata.app.Units.seconds(act)) } }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, route = rememberRouteUi(vm, it, id, source), onCompare = { comparing = it }) { rpe, feel ->
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it), onCompare = { comparing = it }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
@@ -115,8 +116,9 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     var air by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.FlightTiles.enabled(prefs)) }
     fun fly(on: Boolean) { air = on; health.athletedata.app.FlightTiles.setEnabled(prefs, on) }
     val airFailed by health.athletedata.app.FlightTiles.failed.collectAsState()
+    val taste = remember { health.athletedata.app.ShareStudio.taste(prefs, health.athletedata.app.WeekShareBuilder.sportKey(json.optJSONObject("activity")?.str("sportType"))).card }
     val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air, last) {
-        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air, last) { fly(true) }
+        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air, last, taste) { fly(true) }
     }
     ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss,
         notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) }) {
@@ -137,7 +139,7 @@ private val airNote get() = t("Die Bilder kommen von den Vermessungsämtern der 
     "The images come from the survey offices of the German states your route runs through or that are next to it, gaps are filled by a satellite image from EOX (Austria). The elevation comes from Amazon Web Services (USA). These servers see your IP address and the rough area. A video loads about 10 to 30 MB, rarely more.")
 
 /** Koppeltag: die Einheiten der Kette mit Strecke und Verlauf in derselben Reihenfolge. */
-data class BrickUi(val chain: List<health.athletedata.app.Bricks.Part>, val routes: List<List<health.athletedata.app.RouteShape.Point>?>, val traces: List<health.athletedata.app.RideStream.Data?>)
+data class BrickUi(val chain: List<health.athletedata.app.Bricks.Part>, val routes: List<List<health.athletedata.app.RouteShape.Point>?>, val traces: List<health.athletedata.app.RideStream.Data?>, /** Name des Rennens an diesem Tag. */ val event: String? = null)
 
 /** Karte einer Einheit mit gekürzter Strecke und Verlauf. */
 internal fun sharedActivity(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, trace: health.athletedata.app.RideStream.Data?): health.athletedata.app.ActivityShare {
@@ -150,7 +152,7 @@ internal fun sharedActivity(json: JSONObject, route: List<health.athletedata.app
 fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
     badges: List<String> = emptyList(), triathlete: Boolean = false, trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null,
     tiles: health.athletedata.app.MapTiles.Source? = null, brick: BrickUi? = null, /** Luftbilder laden erlaubt? */ air: Boolean = false,
-    /** Das letzte Mal auf derselben Strecke, für die Karte „Vergleich“. */ last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, onAir: () -> Unit = {}): ShareContent {
+    /** Das letzte Mal auf derselben Strecke, für die Karte „Vergleich“. */ last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, /** Zuletzt geteilte Karte, für die Vorschläge. */ taste: String? = null, onAir: () -> Unit = {}): ShareContent {
     val card = sharedActivity(json, route, show, trimM, trace).copy(badges = badges, ftp = ftp, reps = health.athletedata.app.LapReps.find(json, trace))
     fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges,
         ownOrder = sel.stats != card.stats.filter { it in sel.stats }, film = sel.film)
@@ -167,21 +169,27 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
             filmCards("Poster", t("Deine Daten als Bild", "Your data as artwork"), "poster", trace, light = t("Papier", "Paper")) { c, sel, paper, h, play -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles, play) } +
             (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false, group = StudioGroup.ROUTE) { c, sel, paper, h, play ->
                 health.athletedata.app.PosterCards.relief(c, with(sel), paper, h, play) } else emptyList()) +
-            (if (trace != null) lapCards(last, json, ::with) else emptyList()) +
+            (if (trace != null) lapCards(last, json, ::with) + duelCards(last, json, ::with) else emptyList()) +
             brickCards(brick, show, trimM) +
+            (if (trace != null) listOf(StudioCard(t("Bilderreihe", "Image series"), t("Mehrere Bilder zum Wischen, das letzte mit deinem Foto", "Several images to swipe, the last with your photo"), "series", map = false,
+                pages = { c, sel, f, photo -> health.athletedata.app.SeriesCards.pages(c, with(sel), f.h, photo) }, sheet = { c, sel, f, photo -> health.athletedata.app.SeriesCards.sheet(c, with(sel), f, photo) }) { c, sel, f -> health.athletedata.app.SeriesCards.sheet(c, with(sel), f, null) }) else emptyList()) +
             reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
         overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
         trace = trace, quick = true,
-    )
+    ).let { c -> val a = json.optJSONObject("activity"); val sec = health.athletedata.app.Units.seconds(a); val old = last?.first?.optJSONObject("activity")
+        val facts = health.athletedata.app.ShareTips.Facts(card.sport, a?.num("distanceMeters")?.div(1000), a?.num("elevationGainM"), card.reps?.label, badges.firstOrNull(),
+            gain = if (last != null && trace != null) last.second.duration - trace.duration else null, lastDay = old?.str("date")?.let { prettyDate(it.take(10)).substringAfter(", ") }, legs = brick?.chain?.size ?: 1, taste = taste)
+        val keys = c.cards.mapNotNull { it.key }.toSet(); if (sec == null) c else c.with(health.athletedata.app.ShareTips.of(facts, keys).map { x -> val k = c.cards.first { it.key == x.key }; StudioTip(x.key, k.title, x.why, x.film && k.film != null) }) }
 }
 
 /** Karte „Koppeltag“ dunkel und hell; leer, wenn die Einheit allein stand. */
 private fun brickCards(b: BrickUi?, show: Boolean, trimM: Int): List<StudioCard> {
     if (b == null || b.chain.size < 2) return emptyList()
-    val day = health.athletedata.app.Bricks.build(b.chain, b.chain.indices.map { sharedActivity(b.chain[it].json, b.routes[it], show, trimM, b.traces[it]) })
-    val name = t("Koppeltag", "Brick day")
-    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Beide Einheiten des Tages auf einer Karte", "Both sessions of the day on one card"), if (paper) "brick_light" else "brick", map = false, fixed = true) { c, _, f ->
+    val day = health.athletedata.app.Bricks.build(b.chain, b.chain.indices.map { sharedActivity(b.chain[it].json, b.routes[it], show, trimM, b.traces[it]) }, event = b.event)
+    val name = day.kicker
+    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, if (day.race) t("Dein ganzes Rennen, als Video mit Wechseln und Gesamtzeit", "Your whole race, as a video with transitions and total time") else t("Beide Einheiten des Tages, als Bild oder Video", "Both sessions of the day, as an image or video"), if (paper) "brick_light" else "brick", map = false, fixed = true,
+        film = { c, sel, f -> health.athletedata.app.RaceFilm.film(c, day, paper, f.h, sel.film.length) }) { c, _, f ->
         health.athletedata.app.PosterCards.brick(c, day, paper, f.h) } }
 }
 
@@ -389,6 +397,31 @@ private fun secToHms(sec: Double): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+/** Lädt den Satz zur Einheit; null, solange er fehlt oder es nichts zu sagen gibt. */
+@Composable
+internal fun oneLine(vm: AppViewModel, json: JSONObject): String? {
+    LaunchedEffect(json) { vm.loadOneLine(json) }
+    val lines by vm.oneLines.collectAsState()
+    return lines[json.optJSONObject("activity")?.str("sourceActivityId")]
+}
+
+/** Die Sätze zu allen Einheiten von heute. */
+@Composable
+internal fun oneLines(vm: AppViewModel, day: JSONObject?): Map<String, String> {
+    val more by vm.sessionDetails.collectAsState()
+    LaunchedEffect(day, more) { day?.takeIf { it.optJSONObject("activity") != null }?.let(vm::loadOneLine); more.values.forEach(vm::loadOneLine) }
+    return vm.oneLines.collectAsState().value
+}
+
+/** Ein Satz, groß und ohne Drumherum; der Strich trägt die Farbe der Sportart. */
+@Composable
+internal fun OneLineCard(line: String, color: Color) {
+    Row(Modifier.fullSpan().testTag("satz").padding(horizontal = 4.dp, vertical = 2.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(CircleShape).background(color))
+        Text(line, color = TextPrimary, fontSize = TextSize.Headline, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp))
+    }
+}
+
 @Composable
 fun ActivityContent(
     json: JSONObject,
@@ -406,6 +439,8 @@ fun ActivityContent(
     route: RouteUi? = null,
     /** Vergleichen: „“ = erst auswählen, „datum|name“ = direkt mit dieser Einheit. */
     onCompare: ((String) -> Unit)? = null,
+    /** Das Wichtigste in einem Satz. */
+    line: String? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -471,6 +506,7 @@ fun ActivityContent(
             }
         }
 
+        line?.let { OneLineCard(it, st.color) }
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
         if (onCompare != null && (isRide || isRun || isSwim)) CompareRow { onCompare("") }
         intervals?.let { IntervalCard(it) }
@@ -952,10 +988,10 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                             if (x?.num("startLat") != null) vm.loadRoute(p.id, x.str("source"), p.minutes * 60)
                             vm.loadIntervalStream(p.id, x?.str("source"), p.minutes * 60) }
                     }
-                    val brick = remember(chain, routes, streams) {
+                    val brick = remember(chain, routes, streams, season) {
                         fun gpsOf(p: health.athletedata.app.Bricks.Part) = p.json.optJSONObject("activity")?.num("startLat") != null
                         chain.takeIf { c -> c.size >= 2 && c.all { streams.containsKey(it.id) && (!gpsOf(it) || routes.containsKey(it.id)) } }
-                            ?.let { c -> BrickUi(c, c.map { p -> if (gpsOf(p)) routes[p.id] else null }, c.map { health.athletedata.app.RideStream.parse(streams[it.id]) }) }
+                            ?.let { c -> BrickUi(c, c.map { p -> if (gpsOf(p)) routes[p.id] else null }, c.map { health.athletedata.app.RideStream.parse(streams[it.id]) }, races.firstOrNull { it.second == date }?.first) }
                     }
                     // Das letzte Mal auf derselben Strecke, erst gesucht, wenn die eigene Strecke da ist
                     val way = if (gps) routes[id] else null

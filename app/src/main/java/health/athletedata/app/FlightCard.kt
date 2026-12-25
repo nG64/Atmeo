@@ -159,7 +159,7 @@ object FlightCard {
         signs(g, f, cam, way, out, more, q, h)
         val y = top(h); val mid = W / 2f; val name = 56f * q; val nw = g.width("atmeo", name, g.semi); val sign = 60f * q
         g.logo(mid - (nw + sign) / 2 - 4f * q, y + 4f * q, sign, -1); g.text("atmeo", mid - (nw + sign) / 2 + sign + 2f * q, y + 54f * q, name, -1, g.semi)
-        g.text(a.title, mid, y + 122f * q, 38f * q, SOFT, g.semi, Paint.Align.CENTER, maxW = W - 120f)
+        g.text(listOf(MyLook.name, a.title).filter { it.isNotBlank() }.joinToString(" · "), mid, y + 122f * q, 38f * q, SOFT, g.semi, Paint.Align.CENTER, maxW = W - 120f)
         val (heroes, rest) = ShareReport.split(a); val stats = (heroes + rest).filter { it.label.isNotBlank() && it.value.isNotBlank() }.distinctBy { it.label }.take(3)
         stats.forEachIndexed { i, s -> val x = mid + (i - (stats.size - 1) / 2f) * 336f
             g.caps(s.label, x, y + 222f * q, 24f * q, SOFT, Paint.Align.CENTER, maxW = 320f)

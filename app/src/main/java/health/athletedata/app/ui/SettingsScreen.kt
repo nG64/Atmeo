@@ -92,6 +92,8 @@ fun SettingsDialog(
     dataCheck: health.athletedata.app.DataCheck.Result? = null,
     onCheckData: (() -> Unit)? = null,
     onToday: (() -> Unit)? = null,
+    /** Direkt eine Unterseite öffnen (aus der Suche). */
+    start: String? = null,
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
     // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
@@ -103,7 +105,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday, start)
     }
 }
 
@@ -133,6 +135,8 @@ fun SettingsContent(
     dataCheck: health.athletedata.app.DataCheck.Result? = null,
     onCheckData: (() -> Unit)? = null,
     onToday: (() -> Unit)? = null,
+    /** Direkt eine Unterseite öffnen (aus der Suche). */
+    start: String? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -144,14 +148,14 @@ fun SettingsContent(
     var lk by remember { mutableStateOf(lock) }
     val ctx = LocalContext.current
     // Unterseite der Einstellungen (null = Übersicht); Zurück führt zur Übersicht
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { if (start != null) onDismiss() else page = null }
     run {
         Column(Modifier.fillMaxSize().background(Bg)) {
             run {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (page != null) IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
+                        if (page != null) IconButton(onClick = { if (start != null) onDismiss() else page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
                         Text(if (page == null) t("Einstellungen", "Settings") else pageTitle(page),
                             color = TextPrimary, fontSize = if (page == null) TextSize.Display else TextSize.Title, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         if (current.isNotBlank() || demo) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextSecondary) }
@@ -415,6 +419,15 @@ private fun pageTitle(page: String?): String = when (page) {
     "support" -> t("Entwickler unterstützen", "Support the developer"); "hidden" -> t("Ausgeblendete Einheiten", "Hidden sessions")
     "feedback" -> t("Feedback", "Feedback"); "about" -> t("Über die App", "About the app"); else -> t("Einstellungen", "Settings")
 }
+
+/** Unterseiten für die Suche: Seite, Titel, Stichworte. Nur, was es in dieser Fassung gibt. */
+internal fun settingsPages(): List<Triple<String, String, String>> = listOf(
+    "lang" to "deutsch englisch english german sprache language", "design" to "hell dunkel dunkelmodus dark light mode farben material you theme aussehen",
+    "connect" to "key schlüssel api anmelden login konto account", "sources" to "garmin whoop withings strava quellen sources verbunden",
+    "notify" to "nachrichten erinnerung briefing morgen urlaub push reminder holiday", "season" to "rennen ziel zielzeit race goal", "pool" to "schwimmen bad öffnungszeiten swim",
+    "fuel" to "gel riegel kohlenhydrate getränk carbs drink", "privacy" to "fingerabdruck sperre datenschutz fingerprint lock privacy", "backup" to "sichern export wiederherstellen neues handy restore new phone",
+    "widget" to "startbildschirm home screen", "hidden" to "ausblenden löschen einheit hide delete", "feedback" to "fehler melden idee bug report", "about" to "version update lizenz datenschutz changelog neu license privacy",
+).map { (k, w) -> Triple(k, pageTitle(k), w) }
 
 /** Gruppe in der Einstellungs-Übersicht: kleine Überschrift, darunter Zeilen in einer Karte. */
 @Composable

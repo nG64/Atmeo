@@ -36,8 +36,8 @@ object SharePoster {
         val sub = if (paper) 0xFF7B7569.toInt() else 0xFF8792A2.toInt()
         val hair = if (paper) 0x2E1A212C else 0x2BFFFFFF
         /** Von locker nach hart: gleiche Farbfamilie, auf dunklem Grund heller, auf Papier dunkler werdend. */
-        val ramp: IntArray = Ramps.of(if (sport in MAIN) sport else "ride", paper)
-        val accent = if (paper) ramp[2] else ramp[2]
+        val ramp: IntArray = MyLook.ramp(paper) ?: Ramps.of(if (sport in MAIN) sport else "ride", paper)
+        val accent = MyLook.accent(paper) ?: ramp[2]
         fun sport(key: String) = Ramps.base(key.takeIf { it in MAIN } ?: "", paper) ?: if (paper) 0xFFA39C8E.toInt() else 0xFF6B7686.toInt()
         fun tone(f: Float): Int = if (zone == null) Ramps.tone(ramp, f) else Ramps.tone(zone.copyOf(6), f)
         /** Farbe der Zone [i] von [n]; mit fünf Pulszonen fallen Orange und Violett weg. */
@@ -98,6 +98,14 @@ object SharePoster {
     }
     private const val CAPS = 0.13f
 
+    /** Eigener Name oder Verein unten auf der Karte. */
+    internal fun sign(g: Kit) {
+        val s = MyLook.name; if (s.isBlank()) return
+        val y = g.height - if (g.small) 26f else 34f; val z = if (g.small) 19f else 22f
+        g.fill(g.k.accent); g.c.drawRoundRect(RectF(M, y - z * 0.74f, M + 7f, y + 1f), 3.5f, 3.5f, g.p)
+        g.caps(s, M + 20f, y, z, g.k.ink, maxW = W - 2 * M - 20f)
+    }
+
     /** Leeres Blatt; beim Abspielen immer dasselbe. */
     internal fun sheet(height: Int, play: Play?): Bitmap = play?.sheet?.takeIf { it.height == height } ?: Bitmap.createBitmap(Share.W, height, Bitmap.Config.ARGB_8888).also { play?.sheet = it }
 
@@ -157,6 +165,7 @@ object SharePoster {
             giant?.let { s -> val fit = min(gs, gs * (W - 2 * M) / (g.width(s.value, gs, g.num) + g.width(s.unit, gs * 0.3f, g.semi) + gs * 0.08f)); g.value(g.shown(s), s.unit, M - 6f, foot - row - 2f, fit, fit * 0.3f) }
             if (list.isNotEmpty()) { g.hair(foot - 104f); columns(g, list, M, W - M, foot, 60f, keys) }
         }
+        sign(g)
         return bmp
     }
 
@@ -304,6 +313,7 @@ object SharePoster {
         columns(g, lead, x, r, base, if (g.story) 88f else 76f, emptyList())
         if (shown.isNotEmpty()) g.hair(base + 34f)
         var y = base + 34f; shown.forEach { it.draw(y + it.gap); y += it.gap + it.height }
+        sign(g)
         return bmp
     }
 

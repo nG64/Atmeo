@@ -169,13 +169,13 @@ object Progress {
 
     data class Ride(
         val date: LocalDate, val name: String, val km: Double, val minutes: Double,
-        val speedKmh: Double, val avgHr: Double?, val avgWatts: Double?, val np: Double?,
+        val speedKmh: Double, val avgHr: Double?, val avgWatts: Double?, val np: Double?, val run: Boolean = false,
     ) {
         /** Effizienz: Watt pro Herzschlag – steigt, wenn du fitter wirst. */
         val wattsPerBeat get() = if (avgWatts != null && avgHr != null && avgHr > 0) avgWatts / avgHr else null
     }
 
-    data class Route(val name: String, val km: Double, val rides: List<Ride>)
+    data class Route(val name: String, val km: Double, val rides: List<Ride>, val run: Boolean = false)
 
     private val routeTypes = setOf("CYCLING", "ROAD_BIKING", "GRAVEL_CYCLING", "MOUNTAIN_BIKING", "RUNNING", "TRAIL_RUNNING", "RIDE", "RUN")
 
@@ -191,7 +191,7 @@ object Progress {
                 if (km < 3 || min < 5) return@mapNotNull null
                 val p = a.optJSONObject("power")
                 Ride(d, GarminRow.name(a), km, min, km / (min / 60), a.d("averageHeartRateInBeatsPerMinute"),
-                    p.d("avg_watts"), p.d("normalized_watts"))
+                    p.d("avg_watts"), p.d("normalized_watts"), "RUN" in GarminRow.type(a))
             }
         val groups = mutableListOf<MutableList<Ride>>()
         rides.sortedBy { it.date }.forEach { r ->
@@ -199,7 +199,7 @@ object Progress {
             if (g != null) g += r else groups += mutableListOf(r)
         }
         return groups.filter { it.size >= 3 }
-            .map { g -> Route(g[0].name, g.map { it.km }.sorted()[g.size / 2], g.sortedBy { it.date }) }
+            .map { g -> Route(g[0].name, g.map { it.km }.sorted()[g.size / 2], g.sortedBy { it.date }, g[0].run) }
             .sortedByDescending { it.rides.size }
     }
 }

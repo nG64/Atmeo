@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import health.athletedata.app.ui.AthleteTheme
@@ -113,6 +115,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
         TodayLayout.load(appPrefs(this))
+        Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
+        MyLook.load(appPrefs(this))
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -185,10 +189,18 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
     var recapShare by rememberSaveable { mutableStateOf(false) }
     var showYear by rememberSaveable { mutableStateOf(false) }
     var showTools by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    val wantTab by vm.tabNav.collectAsState()
+    LaunchedEffect(wantTab) { wantTab?.let { tab = it; vm.tabNav.value = null } }
+    // Unterseite der Einstellungen, die aus der Suche geöffnet wurde
+    var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFilm by androidx.compose.runtime.remember { mutableStateOf(false) }
+    if (showFilm) health.athletedata.app.ui.FilmDone { showFilm = false }
     val shareCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(openRequest) {
         if (openRequest == "recap") { showRecap = true; recapShare = false; tab = 0; onOpened() }
         if (openRequest == "recap_share") { showRecap = true; recapShare = true; tab = 0; onOpened() }
+        if (openRequest == "film") { showFilm = true; onOpened() }
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
         if (openRequest == "sleep") { tab = 3; onOpened() }
         if (openRequest == "plan") { tab = 1; onOpened() }
@@ -259,6 +271,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                 showLarge = showLarge,
                 windowInsets = if (demo) androidx.compose.foundation.layout.WindowInsets(0) else TopAppBarDefaults.windowInsets,
                 actions = {
+                    if (ready) IconButton(onClick = { showSearch = true }) { Icon(Icons.Filled.Search, t("Suchen", "Search")) }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, t("Einstellungen", "Settings")) }
                 },
                 large = if (tab == 0) {
@@ -351,6 +364,18 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    if (showSearch) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg)
+        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }.windowInsetsPadding(WindowInsets.systemBars)) {
+        health.athletedata.app.ui.SearchScreen(vm, onClose = { showSearch = false }, onSettings = { settingsPage = it; showSettings = true }) { key ->
+            showSearch = false; showTools = false; showRecap = key == "recap"; recapShare = false; showYear = key == "year"
+            when (key.substringBefore(":")) {
+                "tab" -> tab = key.substringAfter(":").toInt()
+                "progress" -> { vm.progressSection.value = key.substringAfter(":").toInt(); tab = 4 }
+                "today" -> { tab = 0; vm.todayNav.value = key.substringAfter(":") }
+                else -> tab = 0
+            }
+        }
+    }
     if (showSettings) {
         val ns by vm.notifySettings.collectAsState()
         val pool by vm.pool.collectAsState()
@@ -361,7 +386,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported),
             current = apiKey,
             notify = ns,
-            onDismiss = { if (ready) showSettings = false },
+            start = settingsPage,
+            onDismiss = { if (ready) { showSettings = false; settingsPage = null } },
             demo = demo,
             onEndDemo = { showSettings = false; endDemo() },
             onSave = { k, n ->

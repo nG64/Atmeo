@@ -232,7 +232,7 @@ class ShareIdeaLogicTest {
         val r = Progress.routes(JSONObject().put("activities", JSONArray().put(fresh("1", "2026-12-18", "ROAD_BIKING", 30.0)).put(archive("2", "2026-08-02", "Ride", 30.5)).put(archive("3", "2026-07-02", "Ride", 29.6))))
         assertEquals("Abendrunde", r.single().name); assertEquals(3, r.single().rides.size)
         // Gleiche Runde vor einem Jahr: Archiv ohne Startpunkt, gleicher Name
-        val now = JSONObject().put("date", "2026-12-18").put("sportType", "Ride").put("name", "Abendrunde").put("distanceMeters", 30_000).put("elapsedSec", 4500).put("startLat", 50.0).put("startLng", 8.0)
+        val now = JSONObject().put("date", "2026-12-18").put("sportType", "Ride").put("name", "Abendrunde").put("distanceMeters", 30_000).put("elapsedSec", 4500).put("startLat", 50.0).put("startLon", 8.0)
         assertEquals(LocalDate.parse("2025-12-14"), SameRoute.find(now, JSONObject().put("activities", JSONArray().put(archive("9", "2025-12-14", "Ride", 30.2))))?.then?.date)
         assertNull(SameRoute.find(now, JSONObject().put("activities", JSONArray().put(archive("9", "2025-12-14", "Run", 30.2)))))
     }

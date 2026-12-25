@@ -60,9 +60,13 @@ object InfoEn {
         Info.BODY to ("Body" to
             "Weekly averages of the last 13 weeks. Weight only comes from a connected scale, not from profile entries. A falling resting heart rate and a rising HRV over weeks are typical signs of growing endurance fitness."),
         Info.ROUTES to ("Routes" to
-            "Rides and runs with the same name and similar length (±10 %) are recognised as one route – e.g. your commute. That way you can see directly whether you are getting faster or more efficient on the same route. Wind and traffic lights affect the speed too, of course."),
+            "Rides and runs with the same name and similar length (±10 %) are recognised as one route – e.g. your commute. That way you can see directly whether you are getting faster or more efficient on the same route. The best time is the session with the highest average speed, because lengths differ slightly. Wind and traffic lights affect the speed too, of course."),
         Info.ROUTE_PICTURE to ("All routes" to
             "All your rides and runs with GPS from the chosen period, drawn on top of each other. The line gets brighter where you go often.\n\nThe first time, atmeo loads every route once and then stores it on your phone. Before that the app cuts off the start and end, by a different distance for every route. So your starting point is neither in the picture nor in this page's storage.\n\nHidden sessions, indoor rides and treadmill runs are left out."),
+        Info.GEAR to ("Gear" to
+            "atmeo counts kilometres from the day you add an item: runs for shoes, rides for chain and bike, including the turbo trainer. Several items of the same kind share the kilometres equally. You can adjust the count at any time.\n\nThe limits are common guide values: running shoes usually last 500 to 800 km, chains 2000 to 5000 km depending on care.\n\nEverything you enter stays on your phone."),
+        Info.FORM_CURVE to ("Form on race day" to
+            "Fitness is your average load over about six weeks, fatigue over one week. Form is the difference: on race day it should be between +5 and +25.\n\nUntil your plan ends atmeo uses the planned loads, after that the path to your target fitness and two easier weeks before the race. Illness, sleep and how you feel on the day are not part of the calculation."),
         Info.EFFICIENCY to ("Efficiency" to
             "Average power divided by average heart rate. If you push more watts at the same heart rate, the value rises – a good sign of growing aerobic endurance, largely independent of the wind."),
         Info.SLEEP_DEBT to ("Sleep debt" to

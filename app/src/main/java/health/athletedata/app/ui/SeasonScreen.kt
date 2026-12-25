@@ -390,6 +390,7 @@ fun SeasonContent(
             Spacer(Modifier.height(12.dp))
             Legend()
         }
+        androidx.compose.runtime.remember(s, today) { health.athletedata.app.FormCurve.of(s, today) }?.let { FormCurveCard(it, today) }
         DarkCard {
             Caps(t("Phasen", "Phases"), info = Info.PHASES)
             s.phases.forEach { p ->

@@ -42,9 +42,27 @@ object TodayLayout {
     /** true: oben auf „Heute“ steht der Tagesring statt der drei Kugeln. */
     val ring: StateFlow<Boolean> = ringState
 
+    private const val AUTO_KEY = "today_auto"
+    private val autoState = MutableStateFlow(true)
+    /** true: Was gerade zählt, rückt nach oben (morgens Erholung, nach dem Training die Einheit, abends Essen und Schlaf). */
+    val auto: StateFlow<Boolean> = autoState
+    fun setAuto(p: SharedPreferences, on: Boolean) { autoState.value = on; p.edit().putBoolean(AUTO_KEY, on).apply() }
+
+    /** Was um diese Zeit oben steht; [trained] = heute ist schon eine Einheit aufgezeichnet. */
+    internal fun first(hour: Int, trained: Boolean): List<Card> = when {
+        hour >= 18 || hour < 3 -> if (trained) listOf(Card.NUTRITION, Card.SESSIONS, Card.NOTES) else listOf(Card.SESSIONS, Card.NUTRITION, Card.NOTES)
+        trained -> listOf(Card.SESSIONS, Card.NUTRITION, Card.ORBS)
+        hour < 11 -> listOf(Card.ORBS, Card.RECOVERY, Card.SESSIONS, Card.WEATHER)
+        else -> listOf(Card.SESSIONS, Card.DAY, Card.ORBS)
+    }
+    /** Reihenfolge für jetzt: Ausgeblendetes bleibt weg, der Rest behält seine Reihenfolge. */
+    fun arrange(list: List<Item>, hour: Int, trained: Boolean): List<Item> { val f = first(hour, trained); return list.sortedBy { i -> f.indexOf(i.card).let { if (it < 0) f.size else it } } }
+
     fun setRing(p: SharedPreferences, on: Boolean) { ringState.value = on; p.edit().putBoolean(RING_KEY, on).apply() }
 
-    fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)); ringState.value = p.getBoolean(RING_KEY, false) }
+    fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)); ringState.value = p.getBoolean(RING_KEY, false)
+        // Wer seine Karten selbst sortiert hat, behält die eigene Reihenfolge
+        autoState.value = p.getBoolean(AUTO_KEY, state.value.map { it.card } == Card.entries.toList()) }
 
     fun save(p: SharedPreferences, list: List<Item>) {
         state.value = list

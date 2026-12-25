@@ -75,7 +75,7 @@ object NextSessionSource {
 
 class NextSessionWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        health.athletedata.app.I18n.load(appPrefs(context))
+        health.athletedata.app.I18n.load(appPrefs(context)); health.athletedata.app.MyLook.load(appPrefs(context))
         val n = NextSessionSource.read(context)
         provideContent { NextContent(n) }
     }
@@ -105,7 +105,7 @@ class NextSessionWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class MiniCountdownWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        health.athletedata.app.I18n.load(appPrefs(context))
+        health.athletedata.app.I18n.load(appPrefs(context)); health.athletedata.app.MyLook.load(appPrefs(context))
         val c = CountdownDataSource.read(context)
         provideContent { MiniContent(c) }
     }
@@ -162,7 +162,7 @@ data class LastActivity(val id: String, val source: String?, val name: String, v
 
 class LastActivityWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        health.athletedata.app.I18n.load(appPrefs(context))
+        health.athletedata.app.I18n.load(appPrefs(context)); health.athletedata.app.MyLook.load(appPrefs(context))
         val a = LastActivity.read(context)
         provideContent { LastContent(a) }
     }

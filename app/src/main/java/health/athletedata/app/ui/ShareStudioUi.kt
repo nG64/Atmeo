@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,6 +80,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import health.athletedata.app.OverlayData
 import health.athletedata.app.OverlayStyle
 import health.athletedata.app.Placement
@@ -102,7 +105,12 @@ class StudioCard(val title: String, val sub: String = "", val key: String? = nul
     val group: StudioGroup = StudioGroup.CARDS, /** Schilder, Höhenprofil und eigene Fotos an der Strecke sind möglich. */ val tour: Boolean = false,
     /** Wo die gewählten Fotos liegen, als Satz. */ val placed: ((ShareSel) -> String?)? = null,
     /** Kleines Bild für die Galerie, wenn das große erst aus dem Netz käme. */ val thumb: ((Context, ShareSel, ShareFormat) -> Bitmap)? = null,
+    /** Mehrere Seiten zum Wischen, mit eigenem Foto als letzter; [render] zeigt dann die Übersicht. */
+    val pages: ((Context, ShareSel, ShareFormat, Bitmap?) -> List<Bitmap>)? = null, /** Übersicht mit eigenem Foto. */ val sheet: ((Context, ShareSel, ShareFormat, Bitmap?) -> Bitmap)? = null,
     val render: (Context, ShareSel, ShareFormat) -> Bitmap)
+
+/** Ein fertiger Vorschlag: Karte [key] und warum sie gerade passt; [film] = als Video. */
+class StudioTip(val key: String, val title: String, val why: String, val film: Boolean = false)
 
 /** Gruppen der Stil-Galerie. */
 enum class StudioGroup { CARDS, ROUTE, PHOTO;
@@ -153,7 +161,11 @@ class ShareContent(
     /** Verlauf der Einheit: Danach zählen die Werte über einem eigenen Video hoch. */
     val trace: health.athletedata.app.RideStream.Data? = null,
     /** Der Lieblingsstil lässt sich ohne Studio teilen (langer Druck auf „Teilen“). */ val quick: Boolean = false,
-)
+    /** Passende Vorschläge für genau diese Einheit, bester zuerst. */ val tips: List<StudioTip> = emptyList(),
+) {
+    /** Dieselben Karten mit Vorschlägen. */
+    fun with(tips: List<StudioTip>) = ShareContent(key, dialogTitle, title, stats, badges, cardStats, cards, overlay, caption, series, trace, quick, tips)
+}
 
 /** Ein Platz zum Durchwischen im Studio: eine Karte oder ein durchsichtiger Stil. */
 private data class Slot(val title: String, val sub: String, val card: StudioCard?, val style: OverlayStyle) {
@@ -172,7 +184,7 @@ private fun favourite(slots: List<Slot>, taste: ShareStudio.Taste): Int = when (
 
 private fun draw(c: Context, content: ShareContent, sl: Slot, sel: ShareSel, format: ShareFormat, dark: Boolean, small: Boolean = false): Bitmap =
     sl.card?.let { k -> (if (small) k.thumb ?: k.render else k.render)(c, sel.copy(stats = sel.stats.take(content.cardStats)), format) }
-        ?: Share.overlay(c, content.overlay!!(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull()), sl.style, dark)
+        ?: Share.overlay(c, health.athletedata.app.MyLook.dress(content.overlay!!(sel.copy(stats = sel.stats.take(3))).copy(badge = sel.badges.firstOrNull())), sl.style, dark)
 
 /** Ist der Lieblingsstil für diesen Inhalt schon bekannt und hier möglich? */
 fun canShareQuick(p: android.content.SharedPreferences, content: ShareContent) = favourite(slots(content), ShareStudio.taste(p, content.key)) >= 0
@@ -207,7 +219,7 @@ fun ShareStudioDialog(
     notice: @Composable () -> Unit = {},
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra) }
+    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra, tips = true) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -224,6 +236,8 @@ fun ShareStudio(
     previewPhoto: Bitmap? = null,
     previewFormat: ShareFormat? = null,
     previewTool: Int = -1,
+    /** Zuerst die Vorschläge zeigen, falls es welche gibt. */
+    tips: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val prefs = remember { appPrefs(ctx) }
@@ -263,10 +277,14 @@ fun ShareStudio(
     var copyCaption by remember { mutableStateOf(ShareStudio.copyCaption(prefs)) }
     var busy by remember { mutableStateOf(false) }
     var filming by remember { mutableStateOf<ShareFilm?>(null) }
+    /** Karte, für die gerade ein Film entsteht oder gefragt wird. */
+    var filmSlot by remember { mutableStateOf<Slot?>(null) }
     var gate by remember { mutableStateOf<StudioGate?>(null) }
+    var picking by remember { mutableStateOf(tips && initialStyle == null && content.tips.isNotEmpty()) }
+    var look by remember { mutableStateOf(health.athletedata.app.MyLook.tone to health.athletedata.app.MyLook.name) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
-    fun base(c: Context, sl: Slot): Bitmap = draw(c, content, sl, sel, format, dark)
+    fun base(c: Context, sl: Slot): Bitmap = sl.card?.sheet?.invoke(c, sel, format, photo) ?: draw(c, content, sl, sel, format, dark)
     fun render(c: Context, sl: Slot): Bitmap = ShareStudio.compose(base(c, sl), sl.style.transparent, format, if (sl.style.transparent) photo else null, place(sl.style))
 
     fun keep(sl: Slot) = ShareStudio.saveTaste(prefs, content.key, sl.style, sl.card?.key, format, length)
@@ -280,7 +298,7 @@ fun ShareStudio(
             if (pic == null) note(if (film) t("Dieses Video lässt sich nicht lesen", "This video can't be read") else t("Dieses Foto lässt sich nicht lesen", "This photo can't be read")) else {
                 photo = pic; clip = video; places.clear()
                 // Eine Karte hat ihren eigenen Hintergrund: gleich zu einem Stil wechseln, der auf dem Foto liegt
-                if (!slot.style.transparent) slots.indexOfFirst { s -> s.style.transparent }.takeIf { i -> i >= 0 }?.let { i -> pager.scrollToPage(i) }
+                if (!slot.style.transparent && slot.card?.pages == null) slots.indexOfFirst { s -> s.style.transparent }.takeIf { i -> i >= 0 }?.let { i -> pager.scrollToPage(i) }
             }
         } }
     }
@@ -310,19 +328,20 @@ fun ShareStudio(
         }
     }
 
-    fun finish(save: Boolean) {
+    fun finish(save: Boolean, sl: Slot = slot) {
         if (busy) return
         busy = true
         scope.launch {
-            val bmp = withContext(Dispatchers.Default) { runCatching { render(ctx, slot) }.getOrNull() }
+            // Eine Reihe besteht aus mehreren Bildern, sonst ist es genau eines
+            val all = withContext(Dispatchers.Default) { runCatching { sl.card?.pages?.invoke(ctx, sel, format, photo) ?: listOf(render(ctx, sl)) }.onFailure { android.util.Log.w("atmeo", "share", it) }.getOrNull() }
             busy = false
-            if (bmp == null) { android.widget.Toast.makeText(ctx, t("Bild konnte nicht erstellt werden", "Couldn't create the image"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
-            keep(slot)
+            if (all.isNullOrEmpty()) { android.widget.Toast.makeText(ctx, t("Bild konnte nicht erstellt werden", "Couldn't create the image"), android.widget.Toast.LENGTH_SHORT).show(); return@launch }
+            keep(sl)
             if (copyCaption && caption.isNotBlank()) {
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
             }
             if (save) {
-                val ok = withContext(Dispatchers.IO) { runCatching { Share.saveToGallery(ctx, bmp) }.getOrDefault(false) }
+                val ok = withContext(Dispatchers.IO) { all.all { b -> runCatching { Share.saveToGallery(ctx, b) }.getOrDefault(false) } }
                 android.widget.Toast.makeText(ctx, when {
                     !ok -> t("Speichern fehlgeschlagen", "Saving failed")
                     copyCaption -> t("Gespeichert (Bilder/atmeo) · Bildtext kopiert", "Saved (Pictures/atmeo) · caption copied")
@@ -331,7 +350,7 @@ fun ShareStudio(
                 if (ok) onDismiss()
             } else {
                 if (copyCaption) android.widget.Toast.makeText(ctx, t("Bildtext kopiert – beim Posten einfügen", "Caption copied – paste it when posting"), android.widget.Toast.LENGTH_SHORT).show()
-                runCatching { Share.share(ctx, bmp, if (copyCaption) caption else null) }
+                runCatching { if (all.size == 1) Share.share(ctx, all[0], if (copyCaption) caption else null) else Share.shareMany(ctx, all, if (copyCaption) caption else null) }
                 onDismiss()
             }
         }
@@ -340,26 +359,25 @@ fun ShareStudio(
     fun copy() {
         if (copyCaption && caption.isNotBlank()) (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
     }
-    fun film(make: (Context, ShareSel, ShareFormat) -> ShareFilm) { filming = make(ctx, sel.copy(stats = sel.stats.take(content.cardStats), film = sel.film.copy(length = length)), format) }
+    fun film(make: (Context, ShareSel, ShareFormat) -> ShareFilm) { filming = make(ctx.applicationContext, sel.copy(stats = sel.stats.take(content.cardStats), film = sel.film.copy(length = length)), format) }
     /** Werte über dem eigenen Foto oder Video, bewegt. */
     val moving: ((Context, ShareSel, ShareFormat) -> ShareFilm)? = if (style.transparent && content.overlay != null && photo != null) ({ c, x, f ->
-        health.athletedata.app.OverlayFilm.of(c, content.overlay.invoke(x.copy(stats = x.stats.take(3))).copy(badge = x.badges.firstOrNull()), style, dark, content.trace, f, place(style), photo, clip, length, sound) }) else null
+        health.athletedata.app.OverlayFilm.of(c, health.athletedata.app.MyLook.dress(content.overlay.invoke(x.copy(stats = x.stats.take(3))).copy(badge = x.badges.firstOrNull())), style, dark, content.trace, f, place(style), photo, clip, length, sound) }) else null
     val make = slot.card?.film ?: moving
+    fun ask(sl: Slot, m: (Context, ShareSel, ShareFormat) -> ShareFilm) { filmSlot = sl; gate = sl.card?.gate; if (gate == null) film(m) }
     gate?.let { q ->
         androidx.compose.material3.AlertDialog(onDismissRequest = { gate = null }, containerColor = CardBg,
             title = { Text(q.title, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold) },
             text = { Text(q.text, color = TextSecondary, fontSize = TextSize.Body) },
-            confirmButton = { TextButton(onClick = { gate = null; q.onYes(); slot.card?.film?.let(::film) }) { Text(t("Laden", "Load"), color = RecGreen, fontWeight = FontWeight.Bold) } },
+            confirmButton = { TextButton(onClick = { gate = null; q.onYes(); (filmSlot ?: slot).card?.film?.let(::film) }) { Text(t("Laden", "Load"), color = RecGreen, fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton(onClick = { gate = null }) { Text(t("Nicht jetzt", "Not now"), color = TextSecondary) } })
     }
     filming?.let { film ->
-        FilmDialog(film, format, onDismiss = { filming = null }) { file, save ->
-            keep(slot)
+        FilmDialog(film, format, if (copyCaption) caption else null, onDismiss = { filming = null }) { file, save ->
+            keep(filmSlot ?: slot)
             copy()
-            if (save) scope.launch {
-                val ok = withContext(Dispatchers.IO) { runCatching { Share.saveVideo(ctx, file) }.getOrDefault(false) }
-                android.widget.Toast.makeText(ctx, if (ok) t("In der Galerie gespeichert (Filme/atmeo)", "Saved to gallery (Movies/atmeo)") else t("Speichern fehlgeschlagen", "Saving failed"), android.widget.Toast.LENGTH_SHORT).show()
-            } else { runCatching { Share.shareVideo(ctx, file, if (copyCaption) caption else null) }; filming = null }
+            if (save) scope.launch { saveFilm(ctx, file) }
+            else { runCatching { Share.shareVideo(ctx, file, if (copyCaption) caption else null) }; health.athletedata.app.FilmJob.keepFile(); filming = null }
         }
     }
 
@@ -381,7 +399,7 @@ fun ShareStudio(
             pageSpacing = 14.dp, userScrollEnabled = photo == null || !style.transparent) { i ->
             val sl = slots[i]; val s = sl.style
             Box(Modifier.fillMaxSize().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                StudioPreview(s, format, if (s.transparent) photo else null, place(s), listOf(sel, dark, format, extraKey, captionEdited == null, i),
+                StudioPreview(s, format, if (s.transparent) photo else null, place(s), listOf(sel, dark, format, extraKey, captionEdited == null, i, look, if (s.transparent || sl.card?.sheet != null) photo else null),
                     { c -> base(c, sl) }, { c -> render(c, sl) }) { places[s] = it }
             }
         }
@@ -419,7 +437,7 @@ fun ShareStudio(
                 contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Text(t("Als Serie", "As series"), color = TextPrimary, maxLines = 1)
             }
-            make?.let { m -> AppOutlinedButton(onClick = { gate = slot.card?.gate; if (gate == null) film(m) }, enabled = !busy, modifier = Modifier.weight(1f),
+            make?.let { m -> AppOutlinedButton(onClick = { ask(slot, m) }, enabled = !busy, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Icon(Icons.Filled.PlayArrow, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
@@ -433,8 +451,8 @@ fun ShareStudio(
     }
     val panel: @Composable (Modifier) -> Unit = { m -> tool?.let { x ->
         Column(m.fillMaxWidth().clip(RoundedCornerShape(topStart = Corner.Card, topEnd = Corner.Card)).background(CardBg)) {
-            if (x == Tool.STYLE) StudioGallery(slots, pager.currentPage, format, photo != null, listOf(sel, dark, format, extraKey, photo), content.quick,
-                { c, sl -> if (sl.style.transparent) ShareStudio.compose(draw(c, content, sl, sel, format, dark, true), true, format, photo, Placement.default(sl.style, format)) else draw(c, content, sl, sel, format, dark, true) }) { i -> scope.launch { pager.scrollToPage(i) } }
+            if (x == Tool.STYLE) StudioGallery(slots, pager.currentPage, format, photo != null, listOf(sel, dark, format, extraKey, photo, look), content.quick,
+                { c, sl -> if (sl.card?.sheet != null) base(c, sl) else if (sl.style.transparent) ShareStudio.compose(draw(c, content, sl, sel, format, dark, true), true, format, photo, Placement.default(sl.style, format)) else draw(c, content, sl, sel, format, dark, true) }) { i -> scope.launch { pager.scrollToPage(i) } }
             else Column(Modifier.verticalScroll(androidx.compose.runtime.key(x) { rememberScrollState() }).padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (x) {
                     Tool.FORMAT -> {
@@ -456,7 +474,7 @@ fun ShareStudio(
                                 if (photo != null) StudioChip(t("Entfernen", "Remove"), false) { photo = null; clip = null; places.clear() }
                                 if (photo != null && style.transparent) StudioChip(t("Zurücksetzen", "Reset"), false) { places.remove(style) }
                             }
-                            Text(if (clip != null) t("Mit „Video“ zählen die Werte über deinem Video hoch. Speichern und Teilen nehmen ein Standbild.", "“Video” counts the values up over your clip. Save and Share use a still image.")
+                            Text(if (slot.card?.pages != null) t("Das Foto wird die letzte Seite der Reihe. Alles bleibt auf deinem Handy.", "The photo becomes the last page of the series. Everything stays on your phone.") else if (clip != null) t("Mit „Video“ zählen die Werte über deinem Video hoch. Speichern und Teilen nehmen ein Standbild.", "“Video” counts the values up over your clip. Save and Share use a still image.")
                                 else t("Deine Werte liegen dann darüber, als Overlay, Leiste oder Sticker. Alles bleibt auf deinem Handy.", "Your values then sit on top as overlay, bar or sticker. Everything stays on your phone."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
                             if (clip?.sound == true) StudioSwitch(t("Ton behalten", "Keep sound"), t("Der Originalton deines Videos", "The original sound of your clip"), sound) { sound = it }
                             if (style.transparent && style != OverlayStyle.STICKER) StudioSwitch(t("Dunkle Schrift", "Dark text"), t("Für helle Fotos, z. B. Schnee oder Strand", "For bright photos, e.g. snow or beach"), dark) { dark = it }
@@ -499,6 +517,7 @@ fun ShareStudio(
                             }
                         }
                         extra()
+                        LookOptions(prefs) { look = health.athletedata.app.MyLook.tone to health.athletedata.app.MyLook.name }
 
                         StudioCaps(t("Bildtext", "Caption"))
                         OutlinedTextField(caption, { captionEdited = it }, minLines = 3, modifier = Modifier.fillMaxWidth(),
@@ -513,6 +532,14 @@ fun ShareStudio(
             }
         }
     } }
+
+    if (picking) {
+        SharePicks(content.dialogTitle, content.tips.mapNotNull { x -> slots.firstOrNull { it.card?.key == x.key }?.let { x to it } }, format, busy, listOf(sel, format, extraKey, look),
+            { c, sl -> if (sl.card?.sheet != null) base(c, sl) else draw(c, content, sl, sel, format, false, true) }, onDismiss, notice = notice, onMore = { picking = false }) { x, sl ->
+            val m = sl.card?.film?.takeIf { x.film }; if (m != null) ask(sl, m) else finish(false, sl)
+        }
+        return
+    }
 
     // Abstand zu Statusleiste, Gestenleiste und Kamera-Aussparung: Das Fenster reicht bis unter sie. Mit Tastatur rutscht die Leiste darüber.
     if (beside) Row(Modifier.fillMaxSize().background(Bg).safeDrawingPadding()) {
@@ -530,6 +557,69 @@ fun ShareStudio(
         panel(if (typing) Modifier.weight(1f) else Modifier.heightIn(max = (screen.screenHeightDp * if (tool == Tool.STYLE) 0.40f else 0.44f).dp))
         bars()
     }
+}
+
+/** Drei fertige Vorschläge: Antippen teilt sofort, das Studio liegt dahinter. */
+@Composable
+private fun SharePicks(title: String, tips: List<Pair<StudioTip, Slot>>, format: ShareFormat, busy: Boolean, key: Any, draw: (Context, Slot) -> Bitmap, onDismiss: () -> Unit, notice: @Composable () -> Unit, onMore: () -> Unit, onPick: (StudioTip, Slot) -> Unit) {
+    val ctx = LocalContext.current
+    var chosen by remember { mutableStateOf<String?>(null) }
+    val done = remember(key) { mutableStateMapOf<String, ImageBitmap>() }
+    val ids = tips.map { it.second.title }
+    LaunchedEffect(key, ids) { tips.forEach { (_, sl) -> if (sl.title !in done) withContext(Dispatchers.Default) { runCatching { scaled(draw(ctx, sl), 540) }.getOrNull() }?.let { done[sl.title] = it } } }
+    val tile: @Composable (Pair<StudioTip, Slot>, Modifier, Boolean) -> Unit = { (x, sl), m, big ->
+        Column(m.clip(RoundedCornerShape(Corner.Tile)).clickable(enabled = !busy, onClickLabel = if (x.film) t("Video erstellen", "Create video") else t("Teilen", "Share")) { chosen = x.key; onPick(x, sl) }) {
+            Box(Modifier.weight(1f, fill = false).aspectRatio(format.ratio).clip(RoundedCornerShape(Corner.Tile)).background(CardBg2), contentAlignment = Alignment.Center) {
+                done[sl.title]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: LoadingBar(Modifier.fillMaxWidth(0.4f))
+                if (busy && chosen == x.key) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = RecGreen, strokeWidth = 3.dp)
+            }
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (x.film) Icon(Icons.Filled.PlayArrow, "Video", tint = RecGreen, modifier = Modifier.size(20.dp).padding(end = 2.dp))
+                Text(x.title, color = TextPrimary, fontSize = if (big) TextSize.Headline else TextSize.Body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Text(x.why, color = TextSecondary, fontSize = if (big) TextSize.Footnote else TextSize.Label, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp))
+        }
+    }
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current; val wide = screen.screenWidthDp > screen.screenHeightDp
+    Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().readable()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(t("Passt zu dieser Einheit. Antippen und teilen.", "Made for this session. Tap to share."), color = TextSecondary, fontSize = TextSize.Footnote)
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            if (wide || tips.size < 3) Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { tips.forEach { tile(it, Modifier.weight(1f, fill = false).width(androidx.compose.foundation.layout.IntrinsicSize.Min), true) } }
+            else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                tile(tips[0], Modifier.weight(1.5f), true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { tips.drop(1).forEach { tile(it, Modifier, false) } }
+            }
+        }
+        Box(Modifier.padding(horizontal = 16.dp)) { notice() }
+        AppOutlinedButton(onClick = onMore, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Icon(Icons.Filled.Tune, null, tint = TextPrimary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Alle Stile, Foto und Anpassen", "All styles, photo and editing"), color = TextPrimary, maxLines = 1) }
+    }
+}
+
+/** „Dein Look“: eigene Farbe und Name oder Verein, gilt für alle Karten. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LookOptions(prefs: android.content.SharedPreferences, onChange: () -> Unit) {
+    val look = health.athletedata.app.MyLook
+    var tone by remember { mutableStateOf(look.tone) }; var name by remember { mutableStateOf(look.name) }
+    StudioCaps(t("Dein Look", "Your look"))
+    Text(t("Gilt für alle Karten. Farben für Sportarten und Zonen bleiben erkennbar.", "Applies to all cards. Sport and zone colours stay recognisable."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
+    FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        (listOf<health.athletedata.app.MyLook.Tone?>(null) + health.athletedata.app.MyLook.Tone.entries).forEach { x -> val on = x == tone; val label = x?.title ?: t("Farbe der Sportart", "Sport colour")
+            Box(Modifier.size(44.dp).clip(CircleShape).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { tone = x; look.setTone(prefs, x); onChange() }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+                if (on) Box(Modifier.size(36.dp).border(2.dp, TextPrimary, CircleShape))
+                if (x != null) Box(Modifier.size(26.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(x.dark)))
+                else Box(Modifier.size(26.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF56BD93), androidx.compose.ui.graphics.Color(0xFF5BA8CF), androidx.compose.ui.graphics.Color(0xFFE58A5A)))))
+            } }
+    }
+    OutlinedTextField(name, { name = it.take(health.athletedata.app.MyLook.MAX); look.setName(prefs, name); onChange() }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        label = { Text(t("Name oder Verein", "Name or club")) }, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardBg2, focusedContainerColor = CardBg2))
 }
 
 /** Alle Stile auf einen Blick, mit den eigenen Werten gezeichnet. */

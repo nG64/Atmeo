@@ -1,5 +1,7 @@
 package health.athletedata.app
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +112,7 @@ class ShareIdeaUiShots {
         val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList())
         c.cards.forEach { card -> ShareFormat.entries.forEach { f -> val b = card.render(ctx, sel, f); org.junit.Assert.assertEquals(card.title, f.h, b.height)
             // Der Überflug braucht Grafikkarte und Netz: eigener Test unten und auf dem Emulator
-            card.film?.takeIf { card.key != "flight" }?.let { make -> val film = make(ctx, sel, f); listOf(0.0, 3.0, Play.LENGTH).forEach { s -> film.play.seek(s); org.junit.Assert.assertEquals(f.h, film.draw(film.play).height) }
+            card.film?.takeIf { card.key != "flight" }?.let { make -> val film = make(ctx, sel, f); listOf(0.0, 3.0, film.seconds).forEach { s -> film.play.seek(s); org.junit.Assert.assertEquals(f.h, film.draw(film.play).height) }
                 if (f == ShareFormat.FEED) same(card.title, film.draw(film.play), b) } } }
         File("build/report").mkdirs()
         c.cards.filter { it.title in setOf("3D", "Koppeltag") }.forEach { card -> File("build/report/ui_${card.key}.png").outputStream().use { card.render(ctx, sel, ShareFormat.STORY).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
@@ -121,7 +123,7 @@ class ShareIdeaUiShots {
         val film = c.cards[0].film!!(ctx, health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList()), ShareFormat.STORY); film.play.seek(3.2); val mid = film.draw(film.play).let { it.copy(it.config!!, false) }.asImageBitmap()
         film.play.seek(8.0); val end = film.draw(film.play).asImageBitmap()
         listOf(Triple("152a_video_entsteht", health.athletedata.app.ui.FilmState.Working(0.42f), mid), Triple("152b_video_fertig", health.athletedata.app.ui.FilmState.Ready(File("x.mp4")), end), Triple("152c_video_fehler", health.athletedata.app.ui.FilmState.Failed(), null)).forEach { (n, s, i) ->
-            shot(n) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(s, i, ShareFormat.STORY, {}, {}) } } }
+            shot(n) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(s, i, ShareFormat.STORY, {}, {}, {}) } } }
     }
 
     /** Überflug vor der Zustimmung: gezeichneter Grund, nichts aus dem Netz. */
@@ -132,8 +134,8 @@ class ShareIdeaUiShots {
         ShareStudio.saveLastStyle(appPrefs(ctx), OverlayStyle.CARD); ShareStudio.saveLastCard(appPrefs(ctx), "flight")
         shot("154a_studio_ueberflug", "Vorschau") { health.athletedata.app.ui.ShareStudio(c, extra = { health.athletedata.app.ui.RouteOptions(way, true, 500, false, false, {}, {}, {}) }) }
         ShareFormat.entries.forEach { f -> card.render(ctx, health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList()), f).let { b -> File("build/screenshots/154b_ueberflug_${f.name.lowercase()}.png").outputStream().use { o -> b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, o) } } }
-        shot("154c_ueberflug_laden") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Working(0.37f, true), null, ShareFormat.STORY, {}, {}) } }
-        shot("154d_ueberflug_fehler") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Failed("Der Luftbild-Dienst ist gerade nicht erreichbar"), null, ShareFormat.STORY, {}, {}) } }
+        shot("154c_ueberflug_laden") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Working(0.37f, true), null, ShareFormat.STORY, {}, {}, {}) } }
+        shot("154d_ueberflug_fehler") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Failed("Der Luftbild-Dienst ist gerade nicht erreichbar"), null, ShareFormat.STORY, {}, {}, {}) } }
     }
 
     /** Galerie und die Bereiche unter der Vorschau; mit Fotos auf der Strecke und Vergleich mit dem letzten Mal. */
@@ -143,7 +145,7 @@ class ShareIdeaUiShots {
         return health.athletedata.app.ui.activityShareContent(detail(b[0].id), loop(), badges = listOf("Längste Radfahrt seit 4 Wochen"), trace = trace(b[0].id), last = before(b[0].id)) }
     /** Dieselbe Runde acht Tage früher, etwas langsamer und mit weniger Leistung (erfunden). */
     private fun before(id: String): Pair<JSONObject, RideStream.Data> { val o = JSONObject(detail(id).toString()); val a = o.getJSONObject("activity"); a.put("date", "2026-12-12").put("elapsedSec", 4632).put("durationDisplay", "1:17:12").put("avgPower", 176).put("avgHr", 151)
-        val d = trace(id)!!; return o to d.copy(watts = d.watts.mapIndexed { i, w -> w?.let { it * 0.94 + 9 * Math.sin(i / 19.0) } }, hr = d.hr.mapIndexed { i, h -> h?.let { it + 4 + 2 * Math.sin(i / 31.0) } }) }
+        val d = trace(id)!!; return o to d.copy(t = d.t.mapIndexed { i, s -> val x = i.toDouble() / d.t.lastIndex; s + (272 * x * x + 45 * Math.sin(x * 9) * x * (1 - x) * 3).toInt() }, watts = d.watts.mapIndexed { i, w -> w?.let { it * 0.94 + 9 * Math.sin(i / 19.0) } }, hr = d.hr.mapIndexed { i, h -> h?.let { it + 4 + 2 * Math.sin(i / 31.0) } }) }
     private fun studio(n: String, c: health.athletedata.app.ui.ShareContent, tool: Int = -1, photo: android.graphics.Bitmap? = null, style: OverlayStyle? = null) = shot(n, "Vorschau") {
         androidx.compose.runtime.key(n) { health.athletedata.app.ui.ShareStudio(c, style, previewTool = tool, previewPhoto = photo, extra = { health.athletedata.app.ui.RouteOptions(loop(), true, 500, false, false, {}, {}, {}) }) } }
     @Test fun studioPanels() { fresh(); val c = content(); studio("155a_studio_neu", c); studio("155b_studio_galerie", c, 0); Thread.sleep(4000); studio("155c_studio_galerie_fertig", c, 0)
@@ -174,5 +176,76 @@ class ShareIdeaUiShots {
         val rides = book(0).items.filter { it.sport == "ride" }; val a = rides[0]; val b = rides[8]
         val c = health.athletedata.app.ui.versusShareContent(detail(b.id), trace(b.id)!!, detail(a.id), trace(a.id)!!, way(a.id))
         shot("153_studio_vergleich", "Vorschau") { health.athletedata.app.ui.ShareStudio(c, OverlayStyle.CARD, extra = { health.athletedata.app.ui.RouteOptions(way(a.id), true, 500, false, false, {}, {}, null) }) }
+    }
+
+    private fun save(n: String, b: android.graphics.Bitmap) { File("build/screenshots").mkdirs(); File("build/screenshots/$n.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+
+    /** Suche, Streckenbuch, Material, Formkurve und „Heute“ nach Tageszeit. */
+    @Test fun overviewIdeas() {
+        I18n.lang = "de"; val today = LocalDate.now()
+        fun ses(d: Long, n: String, sp: String, km: Double, min: Double) = Progress.Session(today.minusDays(d).toString(), n, km, min, sp)
+        val list = listOf(ses(1, "Morgenrunde", "ride", 34.2, 74.0), ses(2, "Lockerer Dauerlauf", "run", 9.1, 52.0), ses(4, "Bahnen im Hallenbad", "swim", 2.4, 51.0), ses(6, "Lange Ausfahrt", "ride", 92.4, 198.0))
+        shot("160a_suche_leer") { health.athletedata.app.ui.SearchContent(list, focus = false) }
+        page = {}; shot("160b_suche_schlaf") { androidx.compose.runtime.key(1) { health.athletedata.app.ui.SearchContent(list, start = "schlaf", focus = false) } }
+        page = {}; shot("160c_suche_runde") { androidx.compose.runtime.key(2) { health.athletedata.app.ui.SearchContent(list, start = "lauf", focus = false) } }
+        val rides = (0..26).map { k -> val d = today.minusDays(330L - k * 12); Progress.Ride(d, "Seerunde", 32.0 + (k % 3) * 0.3, 76.0 - k * 0.28 + (k * 7 % 5), 0.0, 141.0 - k * 0.15, 172.0 + k * 0.5, null).let { it.copy(speedKmh = it.km / it.minutes * 60) } }
+        val runs = (0..9).map { k -> Progress.Ride(today.minusDays(200L - k * 20), "Parkrunde", 8.2, 47.0 - k * 0.3 + k % 2, 0.0, 150.0, null, null, true).let { it.copy(speedKmh = it.km / it.minutes * 60) } }
+        val routes = listOf(Progress.Route("Seerunde", 32.3, rides), Progress.Route("Parkrunde", 8.2, runs, true), Progress.Route("Weg zur Arbeit", 11.4, rides.take(12).map { it.copy(name = "Weg zur Arbeit", km = 11.4, minutes = 11.4 / it.speedKmh * 60) }))
+        val art = MiniArt.of(JSONObject().put("activity", JSONObject().put("sportType", "cycling")), call("get_activity_stream", "source_activity_id" to book(0).items.first { it.sport == "ride" }.id, "channels" to "lat,lng,watts,hr,velocity,distance"))
+        page = {}; shot("160d_streckenbuch") { health.athletedata.app.ui.RoutesContent(routes, favorites = setOf("8.20|Parkrunde"), onFavorite = {}) }
+        page = {}; shot("160e_strecke") { androidx.compose.runtime.key(3) { health.athletedata.app.ui.RoutesContent(routes, favorites = setOf("32.30|Seerunde"), onFavorite = {}, shape = { health.athletedata.app.ui.MiniPicture(art, "ride", 60.dp) }, start = 0) } }
+        val gear = listOf(Gear.Use(Gear.Item("1", Gear.Kind.SHOE, "Rote Trainingsschuhe", 0.0, 700, today.minusDays(190)), 652.0, 24.0, 60), Gear.Use(Gear.Item("2", Gear.Kind.CHAIN, "Kette Rennrad", 0.0, 3000, today.minusDays(120)), 1740.0, 105.0, 60),
+            Gear.Use(Gear.Item("3", Gear.Kind.BIKE, "Rennrad", 0.0, 5000, today.minusDays(300)), 5120.0, 105.0, 90), Gear.Use(Gear.Item("4", Gear.Kind.SHOE, "Blaue Laufschuhe", 0.0, 700, today.minusDays(500), today.minusDays(190)), 731.0, 0.0, 90))
+        page = {}; shot("160j_material_neu") { androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) { health.athletedata.app.ui.GearForm(null, Gear.Kind.SHOE, "Rote Trainingsschuhe", "120", "700", {}, {}, {}, {}) } }
+        page = {}; shot("160f_material") { health.athletedata.app.ui.GearContent(gear) }
+        val s = Season("Langdistanz Musterstadt", null, today.plusDays(218), 105.0, today.minusDays(30), 58.0, (91 downTo 0).map { k -> val v = 52 + (91 - k) * 0.1 + Math.sin(k / 6.0) * 1.5; DayPoint(today.minusDays(k.toLong()), v, if (k % 7 == 0) 0.0 else v + 12 + Math.sin(k * 1.7) * 30) }, emptyMap(),
+            plannedDaily = (1L..56L).associate { today.plusDays(it) to if (it % 7 == 0L) 0.0 else 72.0 + it * 0.35 + (it % 3) * 9 })
+        val curve = FormCurve.of(s, today)!!; println("KARTEN Form ${curve.race.fitness} ${curve.race.form}"); org.junit.Assert.assertTrue(curve.race.form in 0.0..40.0)
+        page = {}; shot("160g_form") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { health.athletedata.app.ui.FormCurveCard(curve, today) } }
+        fun res(f: String) = JSONObject(javaClass.classLoader!!.getResourceAsStream("demo/$f")?.bufferedReader()?.readText() ?: ctx.assets.open("demo/$f").bufferedReader().readText())
+        val acts = detail(book(0).items.first { it.sport == "ride" }.id); acts.getJSONObject("activity").put("date", today.toString()); val act = acts.optJSONObject("activity"); println("KARTEN Heute ${act?.optString("name")} ${act?.optString("date")} ${act?.optString("sourceActivityId")}")
+        val line = act?.optString("sourceActivityId")?.let { mapOf(it to "Ruhige Fahrt, Puls 5 Schläge niedriger als sonst bei gleicher Leistung") }.orEmpty()
+        listOf(7, 14, 20).forEach { h -> page = {}; shot("160h_heute_$h") { androidx.compose.runtime.key(h) { health.athletedata.app.ui.TodayContent(TodayData(res("readiness.json").put("as_of", today.toString()), res("pmc.json"), res("sleep.json").getJSONArray("nights").getJSONObject(0).put("date", today.toString()), emptyList(), if (h == 7) null else acts, null), name = "Alex", hour = h, minute = 10, greeting = false, auto = true,
+            bedtime = if (h >= 18) Bedtime.tip(today.plusDays(1), null, null, emptyMap(), 480.0, null) else null, lines = line, gear = if (h == 14) gear.take(1) else emptyList()) } } }
+        act?.let { a -> page = {}; shot("160i_satz") { health.athletedata.app.ui.ActivityContent(acts, line = line.values.first(), onRate = null) } }
+    }
+
+    /** Vorschläge, Bilderreihe und eigener Look. */
+    @Test fun picksSeriesAndLook() {
+        fresh(); MyLook.load(appPrefs(ctx)); val c = content(); println("KARTEN Tipps ${c.tips.map { it.key + ": " + it.why }}")
+        org.junit.Assert.assertEquals(3, c.tips.size); org.junit.Assert.assertEquals("duel", c.tips[0].key)
+        page = {}; shot("157a_vorschlaege") { health.athletedata.app.ui.ShareStudio(c, tips = true) }; Thread.sleep(5000); shot("157b_vorschlaege_fertig") { health.athletedata.app.ui.ShareStudio(c, tips = true) }
+        val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList()); val series = c.cards.first { it.key == "series" }
+        listOf(null, scene()).forEach { photo -> val pages = series.pages!!(ctx, sel, ShareFormat.FEED, photo); org.junit.Assert.assertEquals(if (photo == null) 3 else 4, pages.size)
+            pages.forEachIndexed { i, b -> org.junit.Assert.assertEquals(ShareFormat.FEED.h, b.height); if (photo != null) save("157c_reihe_$i", b) } }
+        save("157d_reihe_uebersicht", series.sheet!!(ctx, sel, ShareFormat.STORY, null))
+        try {
+            MyLook.setTone(appPrefs(ctx), MyLook.Tone.COPPER); MyLook.setName(appPrefs(ctx), "Alex · Tri Musterstadt")
+            listOf("full", "poster", "light", "duel").forEach { k -> save("157e_look_$k", c.cards.first { it.key == k }.render(ctx, sel, ShareFormat.STORY)) }
+            studio("157f_look_auswahl", c, 2)
+        } finally { MyLook.setTone(appPrefs(ctx), null); MyLook.setName(appPrefs(ctx), "") }
+    }
+
+    /** Duell-Film: Abstand läuft mit, das Schlussbild ist die fertige Karte. */
+    @Test fun duelFilm() {
+        val c = content(); val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList())
+        listOf("duel", "duel_light").forEach { k -> val card = c.cards.first { it.key == k }; ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, sel, f); film.play.seek(film.seconds); same("$k $f", film.draw(film.play), card.render(ctx, sel, f)) } }
+        val film = c.cards.first { it.key == "duel" }.film!!(ctx, sel, ShareFormat.STORY); listOf(0.0, 3.5, 7.5, film.seconds).forEachIndexed { i, s -> film.play.seek(s); save("158a_duell_$i", film.draw(film.play)) }
+        save("158b_duell_hell", c.cards.first { it.key == "duel_light" }.render(ctx, sel, ShareFormat.FEED))
+    }
+
+    /** Rennfilm eines erfundenen Triathlons: Schwimmen, Rad und Lauf mit Wechseln. */
+    @Test fun raceFilm() {
+        val items = book(0).items; val ride = detail(items.first { it.sport == "ride" }.id); val run = detail(items.first { it.sport == "run" }.id); val swim = JSONObject(run.toString())
+        val t0 = ride.getJSONObject("activity").getLong("startTimeSec"); val ro = Bricks.part(ride)!!
+        swim.getJSONObject("activity").put("sourceActivityId", "schwimmen-1").put("sportType", "Swim").put("name", "Schwimmen").put("distanceMeters", 1500).put("elapsedSec", 1710).put("durationSec", 1710).put("durationDisplay", "28:30").put("startTimeSec", t0 - 1710 - 154)
+        run.getJSONObject("activity").put("startTimeSec", t0 + 60 * ro.minutes.toLong() + 98)
+        val parts = listOf(swim, ride, run).mapNotNull { Bricks.part(it) }; org.junit.Assert.assertEquals(3, parts.size); val chain = Bricks.chain(parts, ro.id); org.junit.Assert.assertEquals(3, chain.size)
+        val brick = health.athletedata.app.ui.BrickUi(chain, listOf(null, loop(), way(chain[2].id)), listOf(null, trace(chain[1].id), trace(chain[2].id)), "Langdistanz Musterstadt")
+        val c = health.athletedata.app.ui.activityShareContent(ride, loop(), trace = trace(ro.id), brick = brick); val card = c.cards.first { it.key == "brick" }; org.junit.Assert.assertEquals("Triathlon", card.title)
+        org.junit.Assert.assertEquals("brick", c.tips[0].key)
+        val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList())
+        ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, sel, f); film.play.seek(film.seconds); same("brick $f", film.draw(film.play), card.render(ctx, sel, f)) }
+        val film = card.film!!(ctx, sel, ShareFormat.STORY); println("KARTEN Rennfilm ${film.seconds} s"); (0..7).forEach { i -> film.play.seek(film.seconds * i / 7.0); save("159_rennen_$i", film.draw(film.play)) }
     }
 }

@@ -180,7 +180,7 @@ class FoodReceiver : android.content.BroadcastReceiver() {
 class FoodWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val prefs = health.athletedata.app.appPrefs(applicationContext)
-        health.athletedata.app.I18n.load(prefs)
+        health.athletedata.app.I18n.load(prefs); health.athletedata.app.MyLook.load(prefs)
         val key = health.athletedata.app.ApiKey.load(prefs)
         val f = runCatching { health.athletedata.app.Nutrition.Favorite.from(org.json.JSONObject(inputData.getString("fav") ?: "")) }.getOrNull() ?: return Result.failure()
         val notif = inputData.getInt("notif", 0)

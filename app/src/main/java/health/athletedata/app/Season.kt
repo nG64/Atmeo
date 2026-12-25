@@ -51,6 +51,8 @@ data class Season(
     val recentRaces: List<Race> = emptyList(),
     /** Alle kommenden Rennen (auch nach dem Zielrennen), nach Datum. */
     val upcomingRaces: List<Race> = emptyList(),
+    /** Geplante Belastung pro Tag, für die Vorschau der Form. */
+    val plannedDaily: Map<LocalDate, Double> = emptyMap(),
 ) {
     val phases: List<PhaseRange> get() = Season.phases(raceDate, seasonStart)
     val peakEnd: LocalDate get() = raceDate.minusDays(14)
@@ -156,13 +158,15 @@ data class Season(
             DayPoint(d, n("ctl")?.takeIf { it in 0.0..400.0 }, n("dailyLoad")?.takeIf { it in 0.0..5000.0 }, w?.takeIf { it in 20.0..400.0 }, n("restingHr"), n("hrv"))
         }.distinctBy { it.date }.sortedBy { it.date }
 
-        fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> {
+        fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> = plannedDaily(plan).entries.groupBy({ monday(it.key) }, { it.value }).mapValues { it.value.sum() }
+
+        fun plannedDaily(plan: JSONObject?): Map<LocalDate, Double> {
             val arr = plan?.optJSONArray("sessions") ?: return emptyMap()
             return arr.objects()
                 .filter { it.optString("sport") != "Rest" && it.has("targetLoad") && !it.isNull("targetLoad") }
                 .mapNotNull { s -> runCatching { LocalDate.parse(s.optString("date")) }.getOrNull()?.let { it to s.optDouble("targetLoad") } }
                 .filter { it.second in 0.0..5000.0 }
-                .groupBy { monday(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
+                .groupBy { it.first }.mapValues { (_, v) -> v.sumOf { it.second } }
         }
     }
 }

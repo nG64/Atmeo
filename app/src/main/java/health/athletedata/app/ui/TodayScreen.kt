@@ -141,7 +141,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
         } else if (nav == "layout") {
             val ctxL = androidx.compose.ui.platform.LocalContext.current
             val items by TodayLayout.items.collectAsState()
-            TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.ring.collectAsState().value, { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
+            TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.ring.collectAsState().value, { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxL), it) },
+                TodayLayout.auto.collectAsState().value, { TodayLayout.setAuto(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
         } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
@@ -171,7 +172,10 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 data, refreshing, commute = vm.weather.collectAsState().value, ringDays = ringDays,
                 ring = ring, onRing = { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxW), it) },
                 night = (nightDate?.let { lastNights[it] } as? health.athletedata.app.Load.Ok)?.value,
-                layout = TodayLayout.items.collectAsState().value,
+                layout = TodayLayout.items.collectAsState().value, auto = TodayLayout.auto.collectAsState().value,
+                bedtime = if (java.time.LocalTime.now().hour >= 18) bedtimeTip(vm) else null,
+                lines = oneLines(vm, data.activities),
+                gear = gearDue(vm), onGear = { vm.progressSection.value = 7; vm.tabNav.value = AppViewModel.TAB_PROGRESS },
                 onCustomize = { open = "layout" },
                 greeting = false,
                 dataCheck = dc?.takeIf { vm.dataCheckKey(it) != dcHidden },
@@ -261,6 +265,12 @@ fun TodayContent(
     /** false: Die Begrüßung steht schon im großen Titel der Kopfleiste. */
     greeting: Boolean = true,
     layout: List<TodayLayout.Item> = TodayLayout.DEFAULT,
+    /** Nach Tageszeit sortieren; [bedtime] = Schlafenszeit für heute Abend, [lines] = ein Satz je Einheit. */
+    auto: Boolean = false,
+    bedtime: health.athletedata.app.Bedtime.Tip? = null,
+    lines: Map<String, String> = emptyMap(),
+    /** Schuhe, Kette oder Rad, die bald fällig sind. */
+    gear: List<health.athletedata.app.Gear.Use> = emptyList(), onGear: (() -> Unit)? = null,
     onCustomize: (() -> Unit)? = null,
     /** Tagesring statt Kugeln; [onRing] zeigt den Umschalter in der Ecke, [night] ist Garmins Verlauf der letzten Nacht. */
     ring: Boolean = false,
@@ -294,7 +304,10 @@ fun TodayContent(
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
             recovery?.let { RecoveryCard(it) }
 
-            val shown = layout.filter { it.visible }.map { it.card }
+            gear.forEach { GearHint(it, onGear) }
+            val trainedToday = sessionsOf(data.activities, today = today.toString()).isNotEmpty()
+            val shown = (if (auto) TodayLayout.arrange(layout, hour, trainedToday) else layout).filter { it.visible }.map { it.card }
+            if (auto) bedtime?.let { BedtimeCard(it, inList = true) }
             // Fehlt die Nacht, erklärt das eine eigene Karte – auch wenn nur die Kugeln ausgeblendet sind
             val missingAt = if (missing) shown.firstOrNull { it == TodayLayout.Card.ORBS } ?: shown.firstOrNull { it == TodayLayout.Card.RECOVERY } else null
             shown.forEach { card -> androidx.compose.runtime.key(card) {
@@ -335,7 +348,7 @@ fun TodayContent(
                         val suggest = if (!ring) emptyMap() else androidx.compose.runtime.remember(data.plan, calendar, pool, today, hour, minute) {
                             health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, hour * 60 + minute).mapNotNull { o -> o.start?.let { o.id to it } }.toMap()
                         }
-                        SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails, today, suggest)
+                        SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails, today, suggest, lines)
                     }
                     TodayLayout.Card.DAY -> DayPlanCard(calendar, data.plan, pool, today)
                     TodayLayout.Card.WEATHER -> commute?.takeIf { vacationUntil == null }?.let { CommuteCard(it, today) }
@@ -710,7 +723,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, suggest: Int? = nu
 private fun SessionsCard(
     activities: JSONObject?, plan: JSONObject?, refreshing: Boolean,
     onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {}, details: Map<String, JSONObject> = emptyMap(),
-    day: java.time.LocalDate = java.time.LocalDate.now(), suggest: Map<String, Int> = emptyMap(),
+    day: java.time.LocalDate = java.time.LocalDate.now(), suggest: Map<String, Int> = emptyMap(), lines: Map<String, String> = emptyMap(),
 ) {
     val today = day.toString()
     val hidden by health.athletedata.app.Hidden.entries.collectAsState()
@@ -748,6 +761,7 @@ private fun SessionsCard(
                 HorizontalDivider(color = Track, thickness = 0.5.dp)
                 val planTitle = s.id?.let { planByActivity[it] }
                 SessionRow(s, inPlan = planTitle != null) { if (s.id != null) onOpen(s, planTitle) }
+                lines[s.id]?.let { Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(start = 50.dp, bottom = 12.dp)) }
             }
         }
         if (todayPlan.isNotEmpty() || next != null) {

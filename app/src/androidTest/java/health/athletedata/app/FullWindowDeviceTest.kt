@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import health.athletedata.app.ui.AthleteTheme
 import health.athletedata.app.ui.FoodSheet
+import health.athletedata.app.ui.GearContent
 import health.athletedata.app.ui.MealSheet
 import health.athletedata.app.ui.NutritionUi
 import health.athletedata.app.ui.ShareContent
@@ -124,10 +125,30 @@ class FullWindowDeviceTest {
         assertTrue("Video fertig", await("Dein Video ist fertig", 90).isNotEmpty()); check("video", "Dein Video ist fertig", *save, "Teilen", "Schließen")
     }
 
+    /** App verlassen, während der Film entsteht: Er wird trotzdem fertig, und eine Nachricht meldet es. */
+    @Test fun videoGoesOnInBackground() {
+        val ctx = ins.targetContext; val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
+        if (android.os.Build.VERSION.SDK_INT >= 33) ins.uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val c = studio(ctx); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
+        tap("Video"); val started = System.currentTimeMillis(); while (!FilmJob.working && System.currentTimeMillis() - started < 15_000) Thread.sleep(50)
+        assertTrue("Film läuft", FilmJob.working); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+        var service = false; val end = System.currentTimeMillis() + 120_000
+        while (nm.activeNotifications.none { it.id == FilmService.DONE } && System.currentTimeMillis() < end) { service = service || nm.activeNotifications.any { it.id == 7301 }; Thread.sleep(200) }
+        val done = nm.activeNotifications.firstOrNull { it.id == FilmService.DONE }; Log.i(TAG, "hintergrund: dienst=$service fertig nach ${System.currentTimeMillis() - started} ms, ${FilmJob.now.value?.state}")
+        assertEquals("Dein Video ist fertig", done?.notification?.extras?.getCharSequence("android.title")?.toString()); assertTrue(Share.videoFile(ctx).length() > 50_000)
+        nm.cancelAll(); FilmJob.stop()
+    }
+
     @Test fun foodSheets() {
         val ui = NutritionUi(null); show { FoodSheet(ui) { open.value = false } }
         Thread.sleep(2500); photo("essen"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
         Log.i(TAG, "essen: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
+    }
+
+    @Test fun gearDialog() {
+        show { GearContent(emptyList(), editing = true) }
+        Thread.sleep(2500); photo("material"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Log.i(TAG, "material: $a $r"); assertTrue(r.any { "${it.first}" == "Speichern" } && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 
     @Test fun mealSheet() {

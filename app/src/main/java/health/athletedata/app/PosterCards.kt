@@ -175,8 +175,8 @@ object PosterCards {
 
     fun brick(ctx: Context, d: Brick, paper: Boolean = false, height: Int = Share.H): Bitmap {
         val legs = d.legs
-        return SharePoster.poster(ctx, legs.first().share.sport, paper, height, t("Koppeltag", "Brick day"), d.date, d.title, ShareReport.Stat("", Share.hm(d.minutes), "h"),
-            legs.map { ShareReport.Stat(Share.sportNames[it.share.sport] ?: "", Share.hm(it.minutes), "h") } + listOfNotNull(d.pause?.let { ShareReport.Stat(t("Wechsel", "Transition"), "$it", "min") }),
+        return SharePoster.poster(ctx, legs.first().share.sport, paper, height, d.kicker, d.date, d.title, ShareReport.Stat("", Share.hm(d.total), "h"),
+            legs.map { ShareReport.Stat(Share.sportNames[it.share.sport] ?: "", Share.hm(it.minutes), "h") } + (if (d.race && d.gaps.isNotEmpty()) listOf(ShareReport.Stat(t("Wechsel", "Transition"), RideStream.clock(d.gaps.sum().toDouble()), "")) else listOfNotNull(d.pause?.let { ShareReport.Stat(t("Wechsel", "Transition"), "$it", "min") })),
             legs.map { it.share.sport }) { g, t, b ->
             val k = g.k; val strip = if (g.small) 0f else if (g.story) 330f else 230f; val room = b - strip - t - (if (strip > 0) 50f else 0f); 
             // Im Feed ist zu wenig Höhe für zwei Reihen: dort stehen die Einheiten nebeneinander
