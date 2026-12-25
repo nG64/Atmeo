@@ -162,7 +162,7 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
             (if (health.athletedata.app.FlightTiles.covers(card.route)) listOf(StudioCard(t("Überflug", "Flyover"), t("Als Video: Flug über deine Strecke mit Luftbildern", "As a video: a flight over your route with aerial images"), "flight", map = false, group = StudioGroup.ROUTE, tour = true, placed = { sel -> health.athletedata.app.FlightCard.placed(with(sel)) },
                 thumb = { c, sel, f -> health.athletedata.app.FlightCard.still(c, with(sel), f.h, air, keptOnly = true) },
                 film = { c, sel, f -> health.athletedata.app.FlightCard.film(c, with(sel), f.h) },
-                gate = if (air) null else StudioGate(t("Luftbilder laden?", "Load aerial images?"), airNote + t(" Start und Ziel bleiben gekürzt, wenn du das unten eingestellt hast.", " Start and finish stay trimmed if you set that below."), onAir)) { c, sel, f ->
+                gate = if (air) null else StudioGate(t("Luftbilder laden?", "Load aerial images?"), airNote + t(" Start und Ziel bleiben gekürzt, wenn du das unter „Inhalt“ eingestellt hast.", " Start and finish stay trimmed if you set that under “Content”."), onAir)) { c, sel, f ->
                 health.athletedata.app.FlightCard.still(c, with(sel), f.h, air) }) else emptyList()) +
             filmCards("Poster", t("Deine Daten als Bild", "Your data as artwork"), "poster", trace, light = t("Papier", "Paper")) { c, sel, paper, h, play -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles, play) } +
             (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false, group = StudioGroup.ROUTE) { c, sel, paper, h, play ->
@@ -190,8 +190,8 @@ private fun brickCards(b: BrickUi?, show: Boolean, trimM: Int): List<StudioCard>
 internal fun MapQuestion(onChoose: (Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Tile)).background(CardBg2).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
         Text(t("Straßennetz hinter der Strecke?", "Street map behind the route?"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
-        Text(t("Es kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend. Start und Ziel bleiben gekürzt. Ändern kannst du das jederzeit weiter unten.",
-            "It comes from OpenStreetMap; its server sees your IP address and the rough area. Start and finish stay trimmed. You can change this any time further down."),
+        Text(t("Es kommt von OpenStreetMap; der Server sieht deine IP-Adresse und die ungefähre Gegend. Start und Ziel bleiben gekürzt. Ändern kannst du das jederzeit unter „Inhalt“.",
+            "It comes from OpenStreetMap; its server sees your IP address and the rough area. Start and finish stay trimmed. You can change this any time under “Content”."),
             color = TextSecondary, fontSize = TextSize.Caption)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             androidx.compose.material3.TextButton(onClick = { onChoose(false) }) { Text(t("Ohne Karte", "No map"), color = TextSecondary) }

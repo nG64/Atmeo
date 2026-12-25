@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.53.0 – Teilen-Studio neu
+
+- Das Teilen-Studio ist aufgeräumt: große Vorschau, darunter Stil, Format, Inhalt und Foto. Alle Stile siehst du als kleine Bilder mit deinen eigenen Werten
+- atmeo merkt sich Stil, Format und Videolänge je Sportart. Lange auf Teilen drücken teilt eine Einheit sofort in deinem letzten Stil
+- Der Überflug zeigt Höhepunkte wie den höchsten Punkt oder den schnellsten Kilometer und unten das Höhenprofil
+- Eigene Fotos erscheinen im Überflug dort, wo du sie aufgenommen hast. atmeo erkennt das an der Uhrzeit, den Aufnahmeort liest es nicht
+- Neu: Deine Werte zählen über einem eigenen Video oder Foto hoch, auf Wunsch mit Originalton
+- Videos gibt es kurz, normal und lang
+- Neue Karte Vergleich: gegen das letzte Mal auf derselben Strecke, mit Zeitunterschied. Dafür braucht es Garmin
+- Alle Strecken gibt es jetzt auch als Film, der sie der Reihe nach zeichnet und die Kilometer mitzählt
+
 ## 3.52.0 – Überflug in ganz Deutschland
 
 - Den Überflug gibt es jetzt für Strecken in allen 16 Bundesländern, mit den amtlichen Luftbildern des jeweiligen Landes. An Landesgrenzen setzt atmeo die Bilder beider Länder zusammen

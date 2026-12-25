@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -538,7 +539,7 @@ private fun StudioGallery(slots: List<Slot>, current: Int, format: ShareFormat, 
     val done = remember(key) { mutableStateMapOf<String, ImageBitmap>() }
     // Nur zwei auf einmal zeichnen, damit das Handy flüssig bleibt
     val gate = remember { kotlinx.coroutines.sync.Semaphore(2) }
-    LazyVerticalGrid(GridCells.Adaptive(92.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(92.dp), Modifier.testTag("stile"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         StudioGroup.entries.let { if (photo) it.sortedByDescending { g -> g == StudioGroup.PHOTO } else it }.forEach { g ->
             val list = slots.withIndex().filter { it.value.group == g }; if (list.isEmpty()) return@forEach
             item(key = g.name, span = { GridItemSpan(maxLineSpan) }) { StudioCaps(g.title) }

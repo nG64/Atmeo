@@ -61,6 +61,14 @@ class DemoIdeaShots {
     /** Lange Ausfahrt mit Koppellauf danach: gibt es in der Demo jede zweite Woche, außerhalb der festen Beispieltage. */
     private fun brickRide() = java.time.LocalDate.now().minusDays(15).let { d -> generateSequence(d) { it.minusDays(1) }.first { it.dayOfWeek.value == 6 && it.toEpochDay() / 7 % 2 == 0L } }
 
+    /** Stil in der Galerie des Studios wählen und sie wieder schließen. */
+    private fun style(name: String) {
+        press(hasText("Stil") and hasClickAction()); val grid = androidx.compose.ui.test.hasTestTag("stile"); await("Galerie", grid); val card = hasText(name) and hasClickAction()
+        var i = 0; while (runCatching { compose.onNode(grid).performScrollToNode(card) }.isFailure && i++ < 60) settle(2)
+        press(card); press(hasText("Stil") and hasClickAction())
+    }
+    private fun values(): Boolean { press(hasText("Inhalt") and hasClickAction()); val on = count(hasText("WERTE")) > 0; press(hasText("Inhalt") and hasClickAction()); return on }
+
     private fun app(block: () -> Unit) {
         val p = appPrefs(RuntimeEnvironment.getApplication())
         p.edit().clear().putString("lang", "de").putInt("tour_v", 99).putBoolean("today_ring", true).putBoolean("onboarded", true).putBoolean(Demo.PREF, true).commit()
@@ -82,16 +90,15 @@ class DemoIdeaShots {
 
     @Test fun weekHasRings() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Wochenrückblick"), scroll = true); await("Story", desc("Teilen")); tap(desc("Teilen"))
-        await("Karte Ringe", hasText("Ringe") and hasClickAction()); press(hasText("Ringe") and hasClickAction()); shot("5_woche_ringe")
+        style("Ringe"); await("Ringe gewählt", hasText("Ringe")); shot("5_woche_ringe")
     }
 
     @Test fun rideHasFilmAndRelief() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt") and hasText(health.athletedata.app.ui.prettyDate(brickRide().toString()))); await("Einheit", desc("Teilen")); tap(desc("Teilen"))
-        await("3D", hasText("3D") and hasClickAction()); await("Koppeltag", hasText("Koppeltag") and hasClickAction()); await("Video", hasText("Video"))
-        press(hasText("3D") and hasClickAction()); await("3D gewählt", hasText("Deine Strecke im Raum", substring = true)); assertTrue("3D ohne Frage nach dem Straßennetz", count(hasText("Straßennetz hinter", substring = true)) == 0); shot("6_3d")
-        press(hasText("Koppeltag") and hasClickAction()); await("Koppeltag gewählt", hasText("Beide Einheiten", substring = true)); assertTrue(count(hasText("WERTE")) == 0); shot("7_koppeltag")
+        await("Video", hasText("Video")); shot("6_studio"); style("3D"); await("3D gewählt", hasText("Deine Strecke im Raum", substring = true)); assertTrue("3D ohne Frage nach dem Straßennetz", count(hasText("Straßennetz hinter", substring = true)) == 0); shot("6_3d")
+        style("Koppeltag"); await("Koppeltag gewählt", hasText("Beide Einheiten", substring = true)); assertTrue(!values()); shot("7_koppeltag")
         // Den Video-Baustein gibt es hier nicht: Die App muss das sauber melden statt abzustürzen
-        press(hasText("Komplett") and hasClickAction()); await("Straßennetz-Frage", hasText("Straßennetz hinter", substring = true)); assertTrue(count(hasText("WERTE")) > 0); press(hasText("Video") and hasClickAction()); await("Hinweis", hasText("nicht erstellen", substring = true))
+        style("Komplett"); await("Straßennetz-Frage", hasText("Straßennetz hinter", substring = true)); assertTrue(values()); press(hasText("Video") and hasClickAction()); await("Hinweis", hasText("nicht erstellen", substring = true))
         press(hasText("Schließen")); assertTrue(count(hasText("nicht erstellen", substring = true)) == 0)
     }
 

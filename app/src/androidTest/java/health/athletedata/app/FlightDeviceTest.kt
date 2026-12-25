@@ -54,7 +54,7 @@ class FlightDeviceTest {
     /** Erfundener Verlauf: wellig, zum Ende hin härter. */
     private fun session(sport: String = "ride"): ActivityShare {
         val n = 550; val km = Flight(land.route, 1080, 1920, 610f).length / 1000; val none = List<Double?>(n) { null }; fun hard(i: Int) = 0.5 + 0.28 * Math.sin(i / 23.0) + 0.2 * Math.sin(i / 61.0) + 0.15 * (i.toDouble() / n - 0.5)
-        val d = RideStream.Data(t = List(n) { it * 5 }, watts = if (sport == "ride") List(n) { 90 + 230 * hard(it) } else none, hr = List(n) { 115 + 55 * hard(it) }, cad = none, speed = if (sport == "run") List(n) { 9 + 6 * hard(it) } else none, km = List(n) { it * km / (n - 1) }, alt = none)
+        val d = RideStream.Data(t = List(n) { it * 5 }, watts = if (sport == "ride") List(n) { 90 + 230 * hard(it) } else none, hr = List(n) { 115 + 55 * hard(it) }, cad = none, speed = if (sport == "run") List(n) { 9 + 6 * hard(it) } else none, km = List(n) { it * km / (n - 1) }, alt = List(n) { 380 + 260.0 * it / n + 45 * Math.sin(it / 37.0) })
         return ActivityShare(sport, "", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "46 min", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route, trace = d, ftp = 250.0, startSec = 1_000_000, film = opts)
     }
 
