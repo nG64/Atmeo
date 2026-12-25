@@ -35,9 +35,10 @@ class FlightDeviceTest {
         private val farImg = asset("fern.jpg") { BitmapFactory.decodeStream(it)!! }; private val nearImg = asset("nah.jpg") { BitmapFactory.decodeStream(it)!! }
         private val alt = asset("hoehen.png") { BitmapFactory.decodeStream(it)!! }.let { b -> IntArray(b.width * b.height).also { p -> b.getPixels(p, 0, b.width, 0, 0, b.width, b.height) } to b.width }
         val route = info.getJSONArray("route").let { a -> (0 until a.length()).map { a.getJSONArray(it).let { p -> RouteShape.Point(p.getDouble(0), p.getDouble(1)) } } }
-        override fun photo(t: MapTiles.Tile): Bitmap { val b = Merc.box(t); val k = 512 / (b[2] - b[0]); val out = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.drawColor(-1)
+        /* Lange Quellenzeile, wie sie an einer Landesgrenze vorkommt */ override val used = listOf("LINZ, CC BY 4.0", AirState.HH.credit, AirState.SH.credit)
+        override fun photo(t: MapTiles.Tile): FlightTiles.Photo { val b = Merc.box(t); val k = 512 / (b[2] - b[0]); val out = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.drawColor(-1)
             for ((r, i) in listOf(far to farImg, near to nearImg)) c.drawBitmap(i, null, RectF(((r[0] - b[0]) * k).toFloat(), ((b[3] - r[3]) * k).toFloat(), ((r[2] - b[0]) * k).toFloat(), ((b[3] - r[1]) * k).toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-            return out }
+            return FlightTiles.Photo(out, FlightTiles.cover(out)) }
         override fun height(t: MapTiles.Tile): FloatArray { val b = Merc.box(t); val (p, n) = alt
             fun at(x: Int, y: Int): Float { val c = p[y.coerceIn(0, n - 1) * n + x.coerceIn(0, n - 1)]; return ((c shr 16 and 255) * 256 + (c shr 8 and 255)) * 2f }
             return FloatArray(65536) { q -> val x = ((b[0] + (b[2] - b[0]) * (q % 256 + 0.5) / 256 - far[0]) / (far[2] - far[0]) * (n - 1)).toFloat(); val y = ((far[3] - (b[3] - (b[3] - b[1]) * (q / 256 + 0.5) / 256)) / (far[3] - far[1]) * (n - 1)).toFloat()
@@ -83,9 +84,9 @@ class FlightDeviceTest {
         val file = File(ctx.cacheDir, "share/flug.mp4")
         try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file) { i, _ -> i < 5 }; fail() } catch (_: VideoMaker.Stopped) {}
         assertFalse(file.exists())
-        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile): Bitmap? = null; override fun height(t: MapTiles.Tile): FloatArray? = null }
+        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile): FlightTiles.Photo? = null; override fun height(t: MapTiles.Tile): FloatArray? = null }
         try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file); fail() } catch (e: FlightTiles.Unavailable) { assertFalse(e.away) }
-        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile) = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }; override fun height(t: MapTiles.Tile): FloatArray? = null }
+        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile) = FlightTiles.Photo(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888), 1f); override fun height(t: MapTiles.Tile): FloatArray? = null }
         try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file); fail() } catch (e: FlightTiles.Unavailable) { assertTrue(e.away) }
     }
 

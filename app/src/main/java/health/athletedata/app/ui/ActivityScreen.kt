@@ -128,8 +128,8 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
 }
 
 /** Woher die Luftbilder kommen und was die Dienste dabei sehen. */
-private val airNote get() = t("Die Bilder kommen vom Land Nordrhein-Westfalen, die Höhen von Amazon Web Services (USA). Beide sehen deine IP-Adresse und die ungefähre Gegend. Ein Video lädt etwa 10 bis 30 MB.",
-    "The images come from the state of North Rhine-Westphalia, the elevation from Amazon Web Services (USA). Both see your IP address and the rough area. A video loads about 10 to 30 MB.")
+private val airNote get() = t("Die Bilder kommen von den Vermessungsämtern der Bundesländer, durch die deine Strecke führt oder die daneben liegen, Lücken füllt ein Satellitenbild von EOX (Österreich). Die Höhen kommen von Amazon Web Services (USA). Diese Server sehen deine IP-Adresse und die ungefähre Gegend. Ein Video lädt etwa 10 bis 30 MB, selten mehr.",
+    "The images come from the survey offices of the German states your route runs through or that are next to it, gaps are filled by a satellite image from EOX (Austria). The elevation comes from Amazon Web Services (USA). These servers see your IP address and the rough area. A video loads about 10 to 30 MB, rarely more.")
 
 /** Koppeltag: die Einheiten der Kette mit Strecke und Verlauf in derselben Reihenfolge. */
 data class BrickUi(val chain: List<health.athletedata.app.Bricks.Part>, val routes: List<List<health.athletedata.app.RouteShape.Point>?>, val traces: List<health.athletedata.app.RideStream.Data?>)

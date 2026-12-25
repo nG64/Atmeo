@@ -109,7 +109,8 @@ class ShareIdeaUiShots {
         // Jede Karte lässt sich in jedem Format zeichnen; das Schlussbild des Films ist die fertige Karte
         val sel = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList())
         c.cards.forEach { card -> ShareFormat.entries.forEach { f -> val b = card.render(ctx, sel, f); org.junit.Assert.assertEquals(card.title, f.h, b.height)
-            card.film?.let { make -> val film = make(ctx, sel, f); listOf(0.0, 3.0, Play.LENGTH).forEach { s -> film.play.seek(s); org.junit.Assert.assertEquals(f.h, film.draw(film.play).height) }
+            // Der Überflug braucht Grafikkarte und Netz: eigener Test unten und auf dem Emulator
+            card.film?.takeIf { card.key != "flight" }?.let { make -> val film = make(ctx, sel, f); listOf(0.0, 3.0, Play.LENGTH).forEach { s -> film.play.seek(s); org.junit.Assert.assertEquals(f.h, film.draw(film.play).height) }
                 if (f == ShareFormat.FEED) same(card.title, film.draw(film.play), b) } } }
         File("build/report").mkdirs()
         c.cards.filter { it.title in setOf("3D", "Koppeltag") }.forEach { card -> File("build/report/ui_${card.key}.png").outputStream().use { card.render(ctx, sel, ShareFormat.STORY).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }

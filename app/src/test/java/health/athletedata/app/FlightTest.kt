@@ -35,13 +35,15 @@ class FlightTest {
         val t = Merc.tile(16, Merc.x(6.958), Merc.y(50.941)); val b = Merc.box(t)
         assertTrue(Merc.x(6.958) in b[0]..b[2] && Merc.y(50.941) in b[1]..b[3]); assertEquals(50.941, Merc.lat(Merc.y(50.941)), 1e-9)
         assertEquals("https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=nw_dop_rgb&STYLES=&CRS=EPSG:3857&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg&BBOX=" +
-            "774154.222,6610274.206,774765.719,6610885.702", FlightTiles.photoUrl(t))
+            "774154.222,6610274.206,774765.719,6610885.702", AirState.NW.url(t))
         assertEquals("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${t.z}/${t.x}/${t.y}.png", FlightTiles.heightUrl(t))
     }
 
     @Test fun onlyRoutesWithImagesGetTheCard() {
         assertTrue(FlightTiles.covers(loop(30.0))); assertTrue(FlightTiles.covers(loop(20.0, 51.96, 7.63))); assertTrue(FlightTiles.covers(loop(10.0, 50.78, 6.12)))
-        listOf(52.52 to 13.40, 50.11 to 8.68, 52.37 to 9.73, 52.28 to 8.05, 50.36 to 7.59, 51.32 to 9.50, 51.98 to 5.91).forEach { (a, b) -> assertFalse("$a $b", FlightTiles.covers(loop(10.0, a, b))) }
+        listOf(52.52 to 13.40, 50.11 to 8.68, 52.37 to 9.73, 48.14 to 11.58, 48.78 to 9.18, 53.55 to 10.0, 53.08 to 8.81, 53.55 to 8.58, 54.32 to 10.13, 54.91 to 8.31, 53.63 to 11.41, 54.42 to 13.43, 51.05 to 13.74, 52.13 to 11.62, 50.98 to 11.03, 49.99 to 8.25, 49.23 to 6.99, 47.42 to 10.98)
+            .forEach { (a, b) -> assertTrue("$a $b", FlightTiles.covers(loop(5.0, a, b))) }
+        listOf(51.98 to 5.91, 47.37 to 8.54, 48.86 to 2.35, 50.08 to 14.43, 47.80 to 13.06, 48.58 to 7.72, 53.43 to 14.55).forEach { (a, b) -> assertFalse("$a $b", FlightTiles.covers(loop(10.0, a, b))) }
         assertFalse(FlightTiles.covers(null)); assertFalse(FlightTiles.covers(emptyList())); assertFalse("zu kurz", FlightTiles.covers(loop(0.5)))
     }
 
@@ -113,6 +115,69 @@ class FlightTest {
         // Ein weißes Dach bleibt weiß
         val r = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); Canvas(r).apply { drawColor(0xFF304020.toInt()); drawRect(100f, 100f, 140f, 150f, Paint().apply { color = -1 }) }
         assertEquals(0f, FlightTiles.cover(r), 0f); assertEquals(-1, r.getPixel(120, 120))
+    }
+
+    // ---------- Mehrere Länder ----------
+
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private fun paint(c: Int) = FlightTiles.Got.Image(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(c) })
+    /** Baut die Kachel; [answer] spielt den Dienst: Kürzel des Landes („S“ = Satellit) und Stufe. */
+    private fun mixer(home: List<AirState>, now: () -> Long = { 0L }, answer: (String, Int, String) -> FlightTiles.Got) = FlightTiles.Mixer(home, now) { name, url, net ->
+        if (!net) FlightTiles.Got.Down else { asked += name; val p = name.removeSuffix(".jpg").split("_"); answer(p[0].trimEnd('0', '1'), p[1].toInt(), url) } }
+    private fun tile(z: Int, lat: Double, lng: Double) = Merc.tile(z, Merc.x(lng), Merc.y(lat))
+    private val red = 0xFFAA2020.toInt(); private val blue = 0xFF2020AA.toInt(); private val green = 0xFF20AA20.toInt()
+
+    @Test fun everyStateHasServiceAndCredit() {
+        assertEquals(15, AirState.entries.size); val t = tile(16, 51.0, 10.0)
+        AirState.entries.forEach { s -> s.services.indices.forEach { i -> val u = s.url(t, i); assertTrue(u, u.startsWith("https://") && u.count { it == '?' } == 1 && "LAYERS=&" !in u && "|" !in u); java.net.URI(u) }; assertTrue(s.credit.length > 8)
+            assertTrue("${s.title} fehlt in der Datenschutzerklärung", java.net.URI(s.url(t)).host.let { it in AppInfo.PRIVACY && it in java.io.File("../PRIVACY.md").readText() }) }
+        assertTrue(AirState.HH.url(t).endsWith("&TIME=2025"))
+        assertEquals(listOf(AirState.HE), AirState.shares(tile(15, 50.6, 9.0)).map { it.first }); assertEquals(1f, AirState.shares(tile(15, 50.6, 9.0))[0].second, 0f)
+        assertEquals(AirState.BB, AirState.along(loop(5.0, 52.52, 13.40)).single())
+    }
+
+    @Test fun bordersMixNeighbours() {
+        // Mainz/Wiesbaden: links Rheinland-Pfalz, rechts Hessen; jeder Dienst liefert außerhalb seines Landes Weiß
+        val t = tile(13, 50.005, 8.27); assertEquals(setOf(AirState.RP, AirState.HE), AirState.shares(t).map { it.first }.toSet())
+        val m = mixer(listOf(AirState.RP)) { s, _, _ -> val left = s == "RP"; FlightTiles.Got.Image(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(-1); Canvas(this).drawRect(if (left) 0f else 256f, 0f, if (left) 256f else 512f, 512f, Paint().apply { color = if (left) red else blue }) }) }
+        val p = m.photo(t)!!; assertEquals(red, p.bmp.getPixel(100, 200)); assertEquals(blue, p.bmp.getPixel(400, 200)); assertEquals(0f, p.blank, 0f)
+        assertEquals(listOf(AirState.RP.credit, AirState.HE.credit), m.used); assertTrue(asked.none { it.startsWith("S_") })
+    }
+
+    @Test fun satelliteFillsWhatIsMissing() {
+        // Grenze zu den Niederlanden: rechts Luftbild, links Satellit
+        val t = tile(13, 51.40, 6.21)
+        fun half() = FlightTiles.Got.Image(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(-1); Canvas(this).drawRect(256f, 0f, 512f, 512f, Paint().apply { color = red }) })
+        val m = mixer(listOf(AirState.NW)) { s, _, _ -> if (s == "S") paint(green) else half() }; val p = m.photo(t)!!
+        assertEquals(green, p.bmp.getPixel(80, 80)); assertEquals(red, p.bmp.getPixel(400, 80)); assertEquals(0f, p.blank, 0f); assertEquals(2, m.used.size)
+        // Auch ohne Satellit kein weißes Loch
+        val q = mixer(listOf(AirState.NW)) { s, _, _ -> if (s == "S") FlightTiles.Got.Down else half() }.photo(t)!!; assertEquals(FlightTiles.LAND, q.bmp.getPixel(80, 80)); assertTrue(q.blank > 0.4f)
+        // Nah dran ist das Satellitenbild zu grob: zählt als leer
+        val n = mixer(listOf(AirState.HE)) { s, _, _ -> if (s == "S") paint(green) else FlightTiles.Got.Down }.photo(tile(16, 50.6, 9.0))!!; assertEquals(green, n.bmp.getPixel(200, 200)); assertEquals(1f, n.blank, 0f); assertTrue(n.down)
+    }
+
+    @Test fun servicesWithoutOverviewAreHandled() {
+        // Dienst zeigt erst ab Stufe 16 etwas (davor Weiß oder eine Absage)
+        for (refuse in listOf(false, true)) { asked.clear()
+            val m = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else if (z >= 16) paint(red) else if (refuse) FlightTiles.Got.Refused else paint(-1) }
+            assertEquals(green, m.photo(tile(12, 50.6, 9.0))!!.bmp.getPixel(9, 9)); val p = m.photo(tile(15, 50.6, 9.0))!!; assertEquals(red, p.bmp.getPixel(400, 100)); assertEquals(0f, p.blank, 0f)
+            m.photo(tile(15, 50.62, 9.05))
+            // Danach fragt die App dort nicht mehr nach groben Stufen
+            asked.clear(); m.photo(tile(13, 50.62, 9.02)); assertTrue("$asked", asked.none { it.startsWith("HE") }) }
+        // Eine einzelne Absage stempelt den Dienst nicht ab
+        var no = true; val o = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else if (z == 15 && no) { no = false; FlightTiles.Got.Refused } else paint(red) }
+        o.photo(tile(15, 50.6, 9.0)); asked.clear(); o.photo(tile(13, 50.6, 9.0)); assertTrue("$asked", asked.any { it.startsWith("HE0_13") })
+        // Ausweichadresse
+        val m = mixer(listOf(AirState.SL)) { _, _, u -> if ("truedop" in u) FlightTiles.Got.Refused else paint(blue) }; assertEquals(blue, m.photo(tile(16, 49.38, 6.95))!!.bmp.getPixel(5, 5))
+        // Grobe Übersicht: nur die Länder der Strecke werden gefragt
+        asked.clear(); mixer(listOf(AirState.TH)) { _, _, _ -> paint(red) }.photo(tile(9, 50.9, 11.0)); assertTrue("$asked", asked.all { it.startsWith("TH") || it.startsWith("S_") })
+    }
+
+    @Test fun deadServiceIsLeftAlone() {
+        var now = 0L; val m = mixer(listOf(AirState.BY), { now }) { s, _, _ -> if (s == "S") paint(green) else FlightTiles.Got.Down }
+        repeat(30) { m.photo(tile(16, 48.9, 11.3 + it * 0.02)) }; val n = asked.count { it.startsWith("BY") }; assertTrue("$n", n == 8)
+        now = 60_000; m.photo(tile(16, 48.9, 11.3)); assertEquals(9, asked.count { it.startsWith("BY") })
+        asked.clear(); m.sealed = true; m.photo(tile(16, 48.9, 11.3)); assertTrue(asked.isEmpty())
     }
 
     @Test fun loadingReportsAndStops() {

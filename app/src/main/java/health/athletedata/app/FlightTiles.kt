@@ -10,40 +10,33 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
  * Luftbilder und Höhen für den Überflug. Geladen wird nur, wenn der Schalter an ist, und nur, was im Bild vorkommt.
- * Luftbilder: Geobasis NRW (Digitale Orthophotos, Datenlizenz Deutschland Zero 2.0). Höhen: Terrain Tiles auf AWS.
+ * Luftbilder: amtliche Dienste der Bundesländer ([AirState]), wo sie nichts zeigen das Satellitenbild Sentinel-2 cloudless 2016 (EOX). Höhen: Terrain Tiles auf AWS.
  */
 object FlightTiles {
     /** Hier gibt es keine Luftbilder oder der Dienst antwortet nicht. [away] = Gegend ohne Bilder. */
     class Unavailable(val away: Boolean) : Exception(if (away) "no aerial images here" else "aerial service not reachable")
 
     /** Woher Bilder und Höhen kommen; Tests setzen hier etwas anderes ein. */
-    interface Source { fun photo(t: MapTiles.Tile): Bitmap?; fun height(t: MapTiles.Tile): FloatArray? }
+    interface Source { fun photo(t: MapTiles.Tile): Photo?; fun height(t: MapTiles.Tile): FloatArray?
+        /** Quellen der Bilder, die wirklich verwendet wurden. */ val used: List<String> get() = emptyList()
+        /** Ab jetzt nichts mehr aus dem Netz holen: Beim Zeichnen darf nichts warten. */ fun seal() {} }
+    /** Bild einer Kachel. [blank] = Anteil, für den es kein brauchbares Bild gibt; [down] = dabei hat ein Dienst nicht geantwortet. */
+    class Photo(val bmp: Bitmap, val blank: Float, val down: Boolean = false)
 
     const val SIZE = 512
-    val credit get() = t("Luftbild: Geobasis NRW · Höhen: Terrain Tiles (Copernicus, SRTM)", "Aerial images: Geobasis NRW · Elevation: Terrain Tiles (Copernicus, SRTM)")
+    fun credit(used: List<String>) = t("Luftbild (bearbeitet): ", "Aerial images (edited): ") + used.joinToString(" · ") + t(" · Höhen: ", " · Elevation: ") + "Terrain Tiles (Copernicus, SRTM)"
     /** Der letzte Versuch für die Vorschau ist gescheitert (Hinweis im Teilen-Studio). */
     val failed = MutableStateFlow(false)
 
     // ---------- Wo gibt es Bilder? ----------
 
-    /** Grober Umriss von Nordrhein-Westfalen (Länge, Breite). */
-    private val NRW = doubleArrayOf(5.95, 51.84, 6.17, 51.91, 6.40, 51.83, 6.73, 51.90, 6.83, 51.99, 6.70, 52.08, 7.07, 52.24, 7.32, 52.28, 7.56, 52.39, 7.75, 52.40, 7.95, 52.29, 8.02, 52.20, 8.30, 52.12,
-        8.47, 52.19, 8.30, 52.46, 8.65, 52.53, 9.00, 52.50, 9.13, 52.41, 9.05, 52.25, 9.02, 52.18, 9.28, 51.98, 9.46, 51.87, 9.44, 51.65, 9.21, 51.45, 8.95, 51.38, 8.72, 51.27, 8.76, 51.18, 8.55, 51.10, 8.50, 50.97, 8.30, 50.86,
-        8.13, 50.69, 7.85, 50.80, 7.75, 50.94, 7.44, 50.80, 7.30, 50.72, 7.23, 50.62, 6.90, 50.54, 6.80, 50.36, 6.42, 50.32, 6.20, 50.51, 6.25, 50.63, 6.02, 50.75, 6.08, 50.92, 5.87, 51.03, 6.17, 51.16, 6.07, 51.24, 6.22, 51.36, 6.21, 51.50, 6.09, 51.65, 5.95, 51.75)
-
-    internal fun inside(p: RouteShape.Point): Boolean {
-        var hit = false; var j = NRW.size - 2
-        for (i in NRW.indices step 2) { val x1 = NRW[i]; val y1 = NRW[i + 1]; val x2 = NRW[j]; val y2 = NRW[j + 1]
-            if ((y1 > p.lat) != (y2 > p.lat) && p.lng < (x2 - x1) * (p.lat - y1) / (y2 - y1) + x1) hit = !hit; j = i }
-        return hit
-    }
+    internal fun inside(p: RouteShape.Point) = AirState.entries.any { it.has(p.lat, p.lng) }
     /** Liegt die Strecke (fast) ganz im Gebiet mit Luftbildern und ist sie lang genug für einen Flug? */
     fun covers(route: List<RouteShape.Point>?): Boolean {
         if (route == null || route.size < 10) return false
@@ -53,9 +46,6 @@ object FlightTiles {
 
     // ---------- Laden ----------
 
-    internal fun photoUrl(t: MapTiles.Tile): String { val b = Merc.box(t)
-        return "https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=nw_dop_rgb&STYLES=&CRS=EPSG:3857&WIDTH=$SIZE&HEIGHT=$SIZE&FORMAT=image/jpeg&BBOX=" +
-            b.joinToString(",") { "%.3f".format(Locale.ROOT, it) } }
     internal fun heightUrl(t: MapTiles.Tile) = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${t.z}/${t.x}/${t.y}.png"
 
     /** Höhen stecken in den Farben: Rot · 256 + Grün + Blau / 256 − 32768 Meter. */
@@ -65,59 +55,146 @@ object FlightTiles {
     /** Ton für Flächen, für die es keine Bilder gibt (hinter der Landesgrenze). */
     internal const val LAND = 0xFF5F6550.toInt()
 
-    /** Anteil der Fläche ohne Bild; der Dienst liefert dort reines Weiß. Solche Stellen bekommen mit weichem Rand den Landschaftston. */
-    internal fun cover(b: Bitmap): Float {
-        val n = 64; val w = b.width; val cell = w / n; val row = IntArray(w * cell); val white = BooleanArray(n * n); var c = 0
+    private const val CELLS = 64
+    /** Felder ohne Bild: Die Dienste liefern dort reines Weiß, manche auch Schwarz ([black]). null = alles da. */
+    private fun holes(b: Bitmap, black: Boolean): Pair<BooleanArray, Float>? {
+        val n = CELLS; val w = b.width; val cell = w / n; val row = IntArray(w * cell); val white = BooleanArray(n * n); var c = 0
         for (y in 0 until n) { b.getPixels(row, 0, w, 0, y * cell, w, cell)
-            for (x in 0 until n) { var all = true
-                loop@ for (j in 0 until cell) for (i in 0 until cell) { val p = row[j * w + x * cell + i]; if ((p shr 16 and 255) < 250 || (p shr 8 and 255) < 250 || (p and 255) < 250) { all = false; break@loop } }
-                if (all) { white[y * n + x] = true; c++ } } }
+            for (x in 0 until n) { var hi = true; var lo = black
+                loop@ for (j in 0 until cell) for (i in 0 until cell) { val p = row[j * w + x * cell + i]; val r = p shr 16 and 255; val g = p shr 8 and 255; val u = p and 255
+                    if (r < 250 || g < 250 || u < 250) hi = false; if (r > 4 || g > 4 || u > 4) lo = false; if (!hi && !lo) break@loop }
+                if (hi || lo) { white[y * n + x] = true; c++ } } }
         // Einzelne helle Dächer sind kein fehlendes Bild
-        if (c < n * n / 50) return 0f
-        val mask = IntArray(n * n) { i -> val x = i % n; val y = i / n
-            if ((-2..2).any { j -> (-2..2).any { k -> val u = x + k; val v = y + j; u in 0 until n && v in 0 until n && white[v * n + u] } }) LAND else LAND and 0xFFFFFF }
-        val m = Bitmap.createBitmap(mask, n, n, Bitmap.Config.ARGB_8888)
-        Canvas(b).drawBitmap(m, null, Rect(0, 0, w, b.height), Paint(Paint.FILTER_BITMAP_FLAG)); m.recycle()
-        return c.toFloat() / (n * n)
+        return if (c < n * n / 50) null else white to c.toFloat() / (n * n)
     }
+    /** Maske der Löcher, eine Spur größer und mit weichem Rand. */
+    private fun mask(white: BooleanArray, color: Int): Bitmap { val n = CELLS
+        return Bitmap.createBitmap(IntArray(n * n) { i -> val x = i % n; val y = i / n
+            if ((-2..2).any { j -> (-2..2).any { k -> val u = x + k; val v = y + j; u in 0 until n && v in 0 until n && white[v * n + u] } }) color else color and 0xFFFFFF }, n, n, Bitmap.Config.ARGB_8888) }
+
+    /** Anteil der Fläche ohne Bild; solche Stellen bekommen mit weichem Rand den Landschaftston. */
+    internal fun cover(b: Bitmap): Float {
+        val (white, part) = holes(b, false) ?: return 0f; val m = mask(white, LAND)
+        Canvas(b).drawBitmap(m, null, Rect(0, 0, b.width, b.height), Paint(Paint.FILTER_BITMAP_FLAG)); m.recycle()
+        return part
+    }
+    /** Legt [under] unter die Löcher von [top]; [top] ist danach verbraucht. */
+    private fun fill(top: Bitmap, white: BooleanArray, under: Bitmap): Bitmap {
+        val m = mask(white, -1); top.setHasAlpha(true); val all = Rect(0, 0, top.width, top.height)
+        Canvas(top).drawBitmap(m, null, all, Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }); m.recycle()
+        val out = if (under.isMutable) under else under.copy(Bitmap.Config.ARGB_8888, true).also { under.recycle() }
+        Canvas(out).drawBitmap(top, null, all, null); top.recycle(); return out
+    }
+
+    /** Antwort eines Dienstes: Bild, eine Absage (Fehlertext statt Bild) oder gar nichts. */
+    internal sealed interface Got { class Image(val bmp: Bitmap) : Got; data object Refused : Got; data object Down : Got }
+
+    /** Was sich über einen Dienst herausgestellt hat; gilt für einen Flug. */
+    private class Health { @Volatile var from = 0; @Volatile var good = 0; private var fine = 99; private val miss = IntArray(32); private var bad = 0;
+        /** Stufe [z] zeigt etwas. */ @Synchronized fun shows(z: Int) { fine = minOf(fine, z) }
+        /** Stufe [z] blieb leer: Erst beim zweiten Mal gilt sie als nicht vorhanden, und nie, wenn schon eine so grobe etwas gezeigt hat. */
+        @Synchronized fun lacks(z: Int) { if (z < fine && ++miss[z] >= 2) from = maxOf(from, z + 1) } private var until = 0L
+        @Synchronized fun up() { bad = 0 }
+        @Synchronized fun fail(now: Long) { if (++bad >= 8) { until = now + 45_000; bad = 0 } }
+        @Synchronized fun out(now: Long) = now < until }
+
+    /**
+     * Setzt eine Kachel zusammen: zuerst das Land mit dem größten Anteil, dessen Lücken füllen die Nachbarländer und zuletzt das Satellitenbild.
+     * Grobe Übersichten kommen nur von den Ländern der Strecke ([home]), damit nicht halb Deutschland gefragt wird.
+     */
+    internal class Mixer(private val home: List<AirState>, private val now: () -> Long = System::currentTimeMillis, private val get: (name: String, url: String, net: Boolean) -> Got) {
+        /** Beim Zeichnen nur noch, was schon da ist. */ @Volatile var sealed = false
+        private val state = AirState.entries.associateWith { Health() }; private val space = Health(); private val seen = java.util.concurrent.ConcurrentHashMap.newKeySet<AirState>(); @Volatile private var sat = false
+        val used: List<String> get() = (home.filter { it in seen } + AirState.entries.filter { it in seen && it !in home }).map { it.credit } + if (sat) listOf(SAT) else emptyList()
+
+        /** Antwortet ein Dienst mehrmals nicht, bekommt er eine Pause; schon Geladenes gibt es trotzdem. */
+        private fun ask(h: Health, name: String, url: String): Got { val net = !sealed && !h.out(now())
+            return get(name, url, net).also { if (net) { if (it is Got.Down) h.fail(now()) else h.up() } } }
+
+        /** Bild vom Dienst des Landes. Zeigt er grobe Stufen nicht, merkt sich die App das und setzt sie aus feineren zusammen, wenn es wenige sind. */
+        private fun official(s: AirState, t: MapTiles.Tile, share: Float, deep: Int = 0): Got {
+            val h = state.getValue(s)
+            if (sealed || t.z >= h.from) {
+                var got: Got = Got.Refused; val first = h.good
+                for (n in s.services.indices) { val i = (first + n) % s.services.size; got = ask(h, "${s.name}${i}_${t.z}_${t.x}_${t.y}.jpg", s.url(t, i)); if (got is Got.Image) { h.good = i; break } }
+                val empty = got is Got.Refused || got is Got.Image && share >= 0.3f && (holes(got.bmp, true)?.second ?: 0f) > 0.98f
+                if (got is Got.Image && !empty) h.shows(t.z)
+                if (!(empty || sealed && got is Got.Down) || t.z > 15) return got
+                if (!sealed) h.lacks(t.z); (got as? Got.Image)?.bmp?.recycle()
+            }
+            if (t.z !in 14..15 || deep >= 2) return Got.Refused
+            val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(-1); val q = SIZE / 2; var n = 0; var down = false
+            for (i in 0..1) for (j in 0..1) when (val g = official(s, MapTiles.Tile(t.z + 1, t.x * 2 + i, t.y * 2 + j), 1f, deep + 1)) {
+                is Got.Image -> { c.drawBitmap(g.bmp, null, Rect(i * q, j * q, i * q + q, j * q + q), Paint(Paint.FILTER_BITMAP_FLAG)); g.bmp.recycle(); n++ }
+                Got.Down -> down = true; Got.Refused -> {} }
+            return if (n > 0) Got.Image(b) else { b.recycle(); if (down) Got.Down else Got.Refused }
+        }
+
+        /** Satellitenbild, 10 m je Punkt; feinere Kacheln sind ein vergrößerter Ausschnitt. */
+        private fun satellite(t: MapTiles.Tile): Bitmap? {
+            val up = (t.z - SATZ).coerceAtLeast(0); val p = MapTiles.Tile(t.z - up, t.x shr up, t.y shr up); val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); val c = Canvas(b); val q = SIZE / 2
+            for (i in 0..1) for (j in 0..1) { val x = p.x * 2 + i; val y = p.y * 2 + j; val g = ask(space, "S_${p.z + 1}_${x}_$y.jpg", satUrl(p.z + 1, x, y)) as? Got.Image ?: run { b.recycle(); return null }
+                c.drawBitmap(g.bmp, null, Rect(i * q, j * q, i * q + q, j * q + q), Paint(Paint.FILTER_BITMAP_FLAG)); g.bmp.recycle() }
+            sat = true; if (up == 0) return b
+            val n = 1 shl up; val s = SIZE.toFloat() / n; val x = (t.x and (n - 1)) * s; val y = (t.y and (n - 1)) * s; val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+            Canvas(out).apply { scale(n.toFloat(), n.toFloat()); translate(-x, -y); drawBitmap(b, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG)) }; b.recycle(); return out
+        }
+
+        fun photo(t: MapTiles.Tile): Photo? {
+            var top: Bitmap? = null; var gap = 1f; var down = false; var white: BooleanArray? = null
+            val shares = AirState.shares(t); val inland = shares.sumOf { it.second.toDouble() } >= 0.999
+            for ((s, share) in shares) { if (t.z <= 11 && s !in home) continue
+                val b = when (val g = official(s, t, share)) { is Got.Image -> g.bmp; Got.Down -> { down = true; continue }; Got.Refused -> continue }
+                val own = holes(b, !inland || shares.size > 1); if ((own?.second ?: 0f) > 0.98f) { b.recycle(); continue }
+                seen += s; val w = white; val old = top; top = if (old == null || w == null) b else fill(old, w, b)
+                val rest = holes(top, !inland || shares.size > 1); white = rest?.first; gap = rest?.second ?: 0f; if (rest == null) break }
+            if (gap > 0f) satellite(t)?.let { b -> val old = top; val w = white; top = if (old == null || w == null) b else fill(old, w, b); if (t.z <= SATZ) gap = 0f; white = null }
+            val out = top ?: return null
+            val w = white; return Photo(if (w == null) out else fill(out, w, Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).apply { eraseColor(LAND) }), gap, down)
+        }
+    }
+    private const val SAT = "Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0"
+    /** Feinste Stufe, in der das Satellitenbild noch scharf ist. */
+    private const val SATZ = 13
+    internal fun satUrl(z: Int, x: Int, y: Int) = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/$z/$y/$x.jpg"
 
     /** Lädt aus dem Netz und behält die Dateien auf dem Handy, höchstens [KEEP] Bytes. */
-    private class Online(val dir: File, val agent: String) : Source {
-        private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS).build()
-        private fun file(name: String, url: String): File? {
-            val f = File(dir, name); if (f.length() > 0) { f.setLastModified(System.currentTimeMillis()); return f }
-            repeat(2) { n -> if (Thread.currentThread().isInterrupted) return null
+    private class Online(val dir: File, val agent: String, route: List<RouteShape.Point>) : Source {
+        private val mixer = Mixer(AirState.along(route)) { name, url, net -> file(name, url, net) { f -> BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inMutable = true })?.takeIf { it.width == it.height && it.width >= 256 } } }
+        override val used get() = mixer.used
+        override fun seal() { mixer.sealed = true }
+        private fun file(name: String, url: String, net: Boolean, read: (File) -> Bitmap?): Got {
+            val f = File(dir, name); if (f.length() > 0) { read(f)?.let { f.setLastModified(System.currentTimeMillis()); return Got.Image(it) }; f.delete() }
+            if (!net) return Got.Down
+            var wait = 400L; var got: Got = Got.Down
+            for (n in 0..2) { if (Thread.currentThread().isInterrupted) return Got.Down
                 try {
-                    http.newCall(Request.Builder().url(url).header("User-Agent", agent).build()).execute().use { r ->
-                        val body = r.body; if (r.isSuccessful && body != null && body.contentType()?.type == "image") {
-                            val part = File(dir, "$name.${Thread.currentThread().id}"); part.outputStream().use { o -> body.byteStream().copyTo(o) }
-                            if (part.renameTo(f)) return f; part.delete() } }
-                } catch (_: java.io.IOException) { }
-                if (n == 0) try { Thread.sleep(400) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return null } }
-            return null
+                    HTTP.newCall(Request.Builder().url(url).header("User-Agent", agent).build()).execute().use { r ->
+                        val body = r.body; val image = body != null && body.contentType()?.type == "image"
+                        if (r.isSuccessful && image) { val part = File(dir, "$name.${Thread.currentThread().id}"); part.outputStream().use { o -> body!!.byteStream().copyTo(o) }
+                            if (part.renameTo(f)) read(f)?.let { return Got.Image(it) }; part.delete(); f.delete(); got = Got.Refused }
+                        // Zu viele Anfragen: kurz Luft lassen; Absagen brauchen keinen zweiten Versuch
+                        else if (r.code == 429 || r.code == 503) wait = 1500L
+                        else if (r.isSuccessful || r.code == 400 || r.code == 404) return Got.Refused }
+                } catch (_: java.io.IOException) { if (n == 1) return Got.Down }
+                if (n < 2) try { Thread.sleep(wait) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return Got.Down } }
+            return got
         }
-        override fun photo(t: MapTiles.Tile): Bitmap? {
-            file("p_${t.z}_${t.x}_${t.y}.jpg", photoUrl(t))?.let { f -> decode(f)?.let { return it }; f.delete() }
-            // Sehr grobe Übersichten setzt sich die App notfalls aus der nächsten Stufe zusammen
-            if (t.z >= 11) return null
-            val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(-1); val h = SIZE / 2; var n = 0
-            for (i in 0..1) for (j in 0..1) photo(MapTiles.Tile(t.z + 1, t.x * 2 + i, t.y * 2 + j))?.let { c.drawBitmap(it, null, Rect(i * h, j * h, i * h + h, j * h + h), Paint(Paint.FILTER_BITMAP_FLAG)); it.recycle(); n++ }
-            return if (n == 0) null else b
-        }
-        private fun decode(f: File) = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inMutable = true })?.takeIf { it.width == SIZE && it.height == SIZE }
-        override fun height(t: MapTiles.Tile): FloatArray? = file("h_${t.z}_${t.x}_${t.y}.png", heightUrl(t))?.let { f ->
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPremultiplied = false; inScaled = false })?.takeIf { it.width == Heights.SIZE && it.height == Heights.SIZE }?.let(::heights) ?: run { f.delete(); null } }
+        override fun photo(t: MapTiles.Tile) = mixer.photo(t)
+        override fun height(t: MapTiles.Tile): FloatArray? = (file("h_${t.z}_${t.x}_${t.y}.png", heightUrl(t), true) { f ->
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPremultiplied = false; inScaled = false })?.takeIf { it.width == Heights.SIZE && it.height == Heights.SIZE } } as? Got.Image)?.let { heights(it.bmp) }
     }
+    private val HTTP by lazy { OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS).build() }
     private const val KEEP = 150L * 1024 * 1024
-    @Volatile private var online: Source? = null
     internal var test: Source? = null
 
-    fun source(ctx: Context): Source = test ?: online ?: synchronized(this) { online ?: run {
+    /** Für jeden Flug eine eigene Quelle: Sie weiß, durch welche Länder [route] führt und welche Bilder verwendet wurden. */
+    fun source(ctx: Context, route: List<RouteShape.Point>): Source = test ?: run {
         val app = ctx.applicationContext; val dir = File(app.cacheDir, "luftbild").apply { mkdirs() }
         // Älteste Dateien zuerst weg
         var sum = 0L; dir.listFiles()?.sortedByDescending { it.lastModified() }?.forEach { sum += it.length(); if (sum > KEEP) it.delete() }
         val v = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
-        Online(dir, MapTiles.userAgent(v)).also { online = it } } }
+        Online(dir, MapTiles.userAgent(v), route) }
 
     /** Erledigt [work] für alle Teile auf mehreren Leitungen; [step] bekommt die Zahl der fertigen und bricht mit false ab. */
     fun <A, B> all(parts: List<A>, step: (Int) -> Boolean, work: (A) -> B): List<B> {
@@ -131,6 +208,8 @@ object FlightTiles {
 
     // ---------- Schalter ----------
 
-    fun enabled(p: android.content.SharedPreferences) = p.getBoolean("share_air", false)
-    fun setEnabled(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_air", on).apply() }
+    fun enabled(p: android.content.SharedPreferences) = p.getBoolean(ALLOW, false)
+    fun setEnabled(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean(ALLOW, on).apply() }
+    // Neuer Name seit 3.52.0: Mit den anderen Ländern kamen neue Server dazu, deshalb fragt die App noch einmal
+    private const val ALLOW = "share_air_de"
 }

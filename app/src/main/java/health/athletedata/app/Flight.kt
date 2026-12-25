@@ -22,6 +22,7 @@ object Merc {
     fun x(lng: Double) = lng / 180 * R
     fun y(lat: Double) = ln(tan(PI / 4 + lat.coerceIn(-85.0, 85.0) * PI / 360)) / PI * R
     fun lat(y: Double) = atan(sinh(y / R * PI)) * 180 / PI
+    fun lng(x: Double) = x / R * 180
     fun size(z: Int) = 2 * R / (1 shl z)
     /** Westen, Süden, Osten, Norden einer Kachel. */
     fun box(t: MapTiles.Tile): DoubleArray { val s = size(t.z); return doubleArrayOf(-R + t.x * s, R - (t.y + 1) * s, -R + (t.x + 1) * s, R - t.y * s) }

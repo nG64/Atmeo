@@ -46,43 +46,44 @@ object FlightCard {
         val near = heights(f.nearArea, 16, 13, 0f); val far = heights(f.farArea, 12, 11, 0.05f)
         f.ground(near, far)
         val tiles = f.tiles(cams(), max)
-        val state = FlightTiles.all(tiles, { step(0.1f + 0.9f * it / tiles.size) }) { t -> src.photo(t)?.let { b -> FlightTiles.cover(b).also { b.recycle() } } }
+        val state = FlightTiles.all(tiles, { step(0.1f + 0.9f * it / tiles.size) }) { t -> src.photo(t)?.let { p -> p.bmp.recycle(); p.blank to p.down } }
         if (state.count { it == null } > tiles.size * 0.3) throw FlightTiles.Unavailable(false)
         // Liegt die Strecke selbst zu einem guten Teil auf leeren Flächen, lohnt der Flug nicht
-        val empty = tiles.zip(state).filter { (_, s) -> s != null && s > 0.9f }.map { f.world(it.first) }
-        val lost = (0 until Flight.N step 10).count { i -> empty.any { b -> f.px[i] >= b[0] && f.px[i] < b[2] && f.py[i] >= b[1] && f.py[i] < b[3] } }
-        if (lost > Flight.N / 10 * 0.4) throw FlightTiles.Unavailable(true)
+        val empty = tiles.zip(state).filter { (_, s) -> s == null || s.first > 0.9f }.map { (t, s) -> f.world(t) to (s?.second ?: true) }
+        val lost = (0 until Flight.N step 10).mapNotNull { i -> empty.firstOrNull { (b, _) -> f.px[i] >= b[0] && f.px[i] < b[2] && f.py[i] >= b[1] && f.py[i] < b[3] } }
+        if (lost.size > Flight.N / 10 * 0.4) throw FlightTiles.Unavailable(away = lost.count { it.second } < lost.size / 2)
+        src.seal()
         return tiles
     }
-    private fun gl(src: FlightTiles.Source, f: Flight, tiles: List<MapTiles.Tile>) = FlightGl(f, tiles) { t -> src.photo(t)?.also { FlightTiles.cover(it) } }
+    private fun gl(src: FlightTiles.Source, f: Flight, tiles: List<MapTiles.Tile>) = FlightGl(f, tiles) { t -> src.photo(t)?.bmp }
 
     /** Der Film; Bilder werden erst beim Erstellen geladen. */
     fun film(ctx: Context, a: ActivityShare, height: Int): ShareFilm {
-        val f = flight(a, height); val tint = Tint(a, f); val src = FlightTiles.source(ctx); var gl: FlightGl? = null
+        val f = flight(a, height); val tint = Tint(a, f); val src = FlightTiles.source(ctx, a.route.orEmpty()); var gl: FlightGl? = null
         return ShareFilm(Move(a.trace, f), f.seconds, steady = false,
             prepare = { step -> if (gl == null) { val tiles = load(src, f, f::cams, 300, step); gl = gl(src, f, tiles) } },
             close = { gl?.close(); gl = null }) { p ->
             p as Move; val bmp = p.sheet ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { p.sheet = it }
-            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, tint, c, f.way(p.t), f.out(p.t).toFloat(), p, true); bmp
+            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, tint, c, f.way(p.t), f.out(p.t).toFloat(), p, src.used); bmp
         }
     }
 
     // ---------- Einzelbild ----------
 
-    private class Kept(val key: Any, val f: Flight, val bmp: Bitmap)
+    private class Kept(val key: Any, val f: Flight, val bmp: Bitmap, val used: List<String>)
     private var kept: Kept? = null
 
     /** Der Blick am Ende des Flugs; ohne [air] oder ohne Netz auf gezeichnetem Grund. */
     fun still(ctx: Context, a: ActivityShare, height: Int, air: Boolean): Bitmap {
         val back = if (air) synchronized(this) {
             val key = listOf(a.route, height); kept?.takeIf { it.key == key } ?: try {
-                val f = flight(a, height); val src = FlightTiles.source(ctx); val tiles = load(src, f, { listOf(f.cam(f.seconds)) }, 90) { true }
+                val f = flight(a, height); val src = FlightTiles.source(ctx, a.route.orEmpty()); val tiles = load(src, f, { listOf(f.cam(f.seconds)) }, 90) { true }
                 val b = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888); gl(src, f, tiles).use { it.draw(f.cam(f.seconds), b) }
-                FlightTiles.failed.value = false; Kept(key, f, b).also { kept = it }
+                FlightTiles.failed.value = false; Kept(key, f, b, src.used).also { kept = it }
             } catch (e: Exception) { android.util.Log.w("atmeo", "aerial", e); FlightTiles.failed.value = true; null }
         } else null
         val f = back?.f ?: flight(a, height); val bmp = back?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { plain(it, f) }
-        front(ctx, a, bmp, f, Tint(a, f), f.cam(f.seconds), 1f, 1f, null, back != null)
+        front(ctx, a, bmp, f, Tint(a, f), f.cam(f.seconds), 1f, 1f, null, back?.used)
         return bmp
     }
 
@@ -100,7 +101,7 @@ object FlightCard {
 
     // ---------- Strecke, Werte und Quellen darüber ----------
 
-    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, tint: Tint, cam: Flight.Cam, way: Float, out: Float, play: Play?, air: Boolean) {
+    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, tint: Tint, cam: Flight.Cam, way: Float, out: Float, play: Play?, /** Bildquellen; null = ohne Luftbild. */ used: List<String>?) {
         val g = SharePoster.Kit(ctx, bmp, tint.look, bmp.height, play); val c = g.c; val h = bmp.height; val q = scale(h)
         // Bis zum Punkt; hinter Bergen nur angedeutet
         val end = (way * (Flight.N - 1)).toInt(); val p = FloatArray(3); val open = Path(); val hidden = Path(); var ox = 0f; var oy = 0f; var had = false; var clear = true
@@ -143,12 +144,14 @@ object FlightCard {
             // Lange Werte schrumpfen, gemessen am fertigen Wert, damit beim Zählen nichts springt
             val size = (112f * q).let { z -> val wide = g.width(s.value, z, g.num); if (wide > 310f) z * 310f / wide else z }
             g.text(g.shown(s), x, y + 326f * q, size, -1, g.num, Paint.Align.CENTER); g.text(s.unit, x, y + 374f * q, 32f * q, SOFT, g.semi, Paint.Align.CENTER) }
+        // Quellen, an den Trennpunkten umbrochen
+        val credits = used?.let { u -> val out = mutableListOf(""); FlightTiles.credit(u).split(" · ").forEach { w -> val l = if (out.last().isEmpty()) w else out.last() + " · " + w; if (g.width(l, 17f, g.med) <= W - 52f) out[out.lastIndex] = l else out += w }; out.filter { it.isNotEmpty() } }.orEmpty()
         // Was die Farben bedeuten, unten links über der Quelle
-        tint.effort?.let { e -> val x = 26f; val ly = h - 74f;
+        tint.effort?.let { e -> val x = 26f; val ly = h - 52f - 22f * credits.size.coerceAtLeast(1);
             val wide = 20f + g.capsWidth(e.label, 21f) + 20f + g.capsWidth(e.lo, 20f) + 144f + g.capsWidth(e.hi, 20f) + 20f
             g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
             val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at, SOFT) }
-        if (air) g.text(FlightTiles.credit, W - 26f, h - 24f, 19f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT, maxW = W - 52f)
+        credits.asReversed().forEachIndexed { i, l -> g.text(l, W - 26f, h - 22f - i * 22f, 17f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT) }
     }
     private const val SOFT = 0xFFDDE5F0.toInt()
 }
