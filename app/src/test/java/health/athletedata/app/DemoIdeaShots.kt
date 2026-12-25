@@ -6,7 +6,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -50,6 +52,15 @@ class DemoIdeaShots {
     private fun press(m: androidx.compose.ui.test.SemanticsMatcher) { await("$m", m); compose.onAllNodes(m).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(20) }
     private fun desc(s: String) = hasContentDescription(s, substring = true)
 
+    /** Listen bauen nur sichtbare Zeilen auf; je nach Wochentag steht die gesuchte erst weiter unten. */
+    private fun tapRow(m: androidx.compose.ui.test.SemanticsMatcher) {
+        await("Liste", hasText("Morgenrunde")); var i = 0
+        while (count(m) == 0 && i++ < 10) { runCatching { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(m) }; settle(2) }
+        tap(m)
+    }
+    /** Lange Ausfahrt mit Koppellauf danach: gibt es in der Demo jede zweite Woche, außerhalb der festen Beispieltage. */
+    private fun brickRide() = java.time.LocalDate.now().minusDays(15).let { d -> generateSequence(d) { it.minusDays(1) }.first { it.dayOfWeek.value == 6 && it.toEpochDay() / 7 % 2 == 0L } }
+
     private fun app(block: () -> Unit) {
         val p = appPrefs(RuntimeEnvironment.getApplication())
         p.edit().clear().putString("lang", "de").putInt("tour_v", 99).putBoolean("today_ring", true).putBoolean("onboarded", true).putBoolean(Demo.PREF, true).commit()
@@ -75,7 +86,7 @@ class DemoIdeaShots {
     }
 
     @Test fun rideHasFilmAndRelief() = app {
-        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tap(hasText("Lange Ausfahrt")); await("Einheit", desc("Teilen")); tap(desc("Teilen"))
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt") and hasText(health.athletedata.app.ui.prettyDate(brickRide().toString()))); await("Einheit", desc("Teilen")); tap(desc("Teilen"))
         await("3D", hasText("3D") and hasClickAction()); await("Koppeltag", hasText("Koppeltag") and hasClickAction()); await("Video", hasText("Video"))
         press(hasText("3D") and hasClickAction()); await("3D gewählt", hasText("Deine Strecke im Raum", substring = true)); assertTrue("3D ohne Frage nach dem Straßennetz", count(hasText("Straßennetz hinter", substring = true)) == 0); shot("6_3d")
         press(hasText("Koppeltag") and hasClickAction()); await("Koppeltag gewählt", hasText("Beide Einheiten", substring = true)); assertTrue(count(hasText("WERTE")) == 0); shot("7_koppeltag")
@@ -85,7 +96,7 @@ class DemoIdeaShots {
     }
 
     @Test fun compareCanBeShared() = app {
-        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tap(hasText("Lange Ausfahrt")); tap(hasText("vergleichen", substring = true, ignoreCase = true), scroll = true); settle(10); shot("9_auswahl")
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt")); tap(hasText("vergleichen", substring = true, ignoreCase = true), scroll = true); settle(10); shot("9_auswahl")
         tap(hasText("Lange Ausfahrt") and hasClickAction()); await("Teilen", desc("Vergleich teilen")); settle(10); shot("10_vergleich")
         tap(desc("Vergleich teilen")); await("Studio", hasText("Vergleich teilen")); settle(20); shot("11_vergleich_teilen")
     }
