@@ -100,9 +100,12 @@ class FullWindowDeviceTest {
     /** In die Galerie speichern geht ab Android 10. */
     private val save = if (Share.canSave) arrayOf("Speichern") else emptyArray()
 
+    /** Zuerst stehen drei fertige Vorschläge da; ein Tipp darunter öffnet das ganze Studio. */
+    private fun toStudio() { assertTrue("Vorschläge", await("Alle Stile, Foto und Anpassen", 20).isNotEmpty()); Thread.sleep(1500); photo("vorschlaege"); tap("Alle Stile, Foto und Anpassen"); assertTrue("Studio", await("Format", 20).isNotEmpty()); Thread.sleep(800) }
+
     @Test fun studioShowsAllButtons() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        check("studio", "Einheit teilen", "Stil", "Format", "Inhalt", "Foto", *save, "Video", "Teilen")
+        toStudio(); check("studio", "Einheit teilen", "Stil", "Format", "Inhalt", "Foto", *save, "Video", "Teilen")
         // Jeder Bereich öffnet sich, die Knöpfe bleiben stehen; Zurück schließt erst den Bereich
         for (x in listOf("Format", "Foto", "Stil", "Inhalt")) { tap(x); check("studio_${x.lowercase()}", *save, "Video", "Teilen", if (x == "Stil") "Komplett hell" else x) }
         ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200); assertTrue("Zurück schließt nur den Bereich", open.value); tap("Inhalt")
@@ -121,7 +124,7 @@ class FullWindowDeviceTest {
 
     @Test fun videoFromStudio() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        tap("Video")
+        toStudio(); tap("Video")
         assertTrue("Video fertig", await("Dein Video ist fertig", 90).isNotEmpty()); check("video", "Dein Video ist fertig", *save, "Teilen", "Schließen")
     }
 
@@ -130,7 +133,7 @@ class FullWindowDeviceTest {
         val ctx = ins.targetContext; val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
         if (android.os.Build.VERSION.SDK_INT >= 33) ins.uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         val c = studio(ctx); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        tap("Video"); val started = System.currentTimeMillis(); while (!FilmJob.working && System.currentTimeMillis() - started < 15_000) Thread.sleep(50)
+        toStudio(); tap("Video"); val started = System.currentTimeMillis(); while (!FilmJob.working && System.currentTimeMillis() - started < 15_000) Thread.sleep(50)
         assertTrue("Film läuft", FilmJob.working); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         var service = false; val end = System.currentTimeMillis() + 120_000
         while (nm.activeNotifications.none { it.id == FilmService.DONE } && System.currentTimeMillis() < end) { service = service || nm.activeNotifications.any { it.id == 7301 }; Thread.sleep(200) }

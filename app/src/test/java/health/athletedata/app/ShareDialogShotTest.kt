@@ -50,6 +50,7 @@ class ShareDialogShotTest {
         rule.mainClock.autoAdvance = false   // Ladeanimation läuft endlos – Zeit selbst vorspulen
         rule.setContent { AthleteTheme { ActivityShareDialog(json("ride_detail.json"), RouteShapeTest.loop()) {} } }
         settle()
+        rule.onNodeWithText("Alle Stile, Foto und Anpassen").tap(); settle()
         captureScreenRoboImage("build/screenshots/97a_teilen_dialog_karte.png")
         rule.onNodeWithText("Stil").tap(); settle()
         rule.onAllNodesWithText("Komplett hell").onFirst().tap()

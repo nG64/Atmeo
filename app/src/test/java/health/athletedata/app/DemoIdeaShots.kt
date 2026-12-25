@@ -101,6 +101,8 @@ class DemoIdeaShots {
 
     @Test fun rideHasFilmAndRelief() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt") and hasText(health.athletedata.app.ui.prettyDate(brickRide().toString()))); await("Einheit", desc("Teilen")); tap(desc("Teilen"))
+        // Erst die drei Vorschläge, dann das Studio
+        await("Vorschläge", hasText("Alle Stile, Foto", substring = true)); press(hasText("Alle Stile, Foto", substring = true) and hasClickAction())
         await("Video", hasText("Video")); shot("6_studio"); style("3D"); await("3D gewählt", hasText("Deine Strecke im Raum", substring = true)); assertTrue("3D ohne Frage nach dem Straßennetz", count(hasText("Straßennetz hinter", substring = true)) == 0); shot("6_3d")
         style("Koppeltag"); await("Koppeltag gewählt", hasText("Beide Einheiten", substring = true)); assertTrue(!values()); shot("7_koppeltag")
         // Den Video-Baustein gibt es hier nicht: Die App muss das sauber melden statt abzustürzen
