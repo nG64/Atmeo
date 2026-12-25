@@ -16,7 +16,7 @@ object FlightCard {
     /** Spielt nach zurückgelegter Strecke: Die Werte oben passen immer zu dem Punkt, über dem die Kamera gerade fliegt. */
     private class Move(d: RideStream.Data?, val f: Flight) : Play(d) {
         var t = 0.0; private set
-        override fun seek(s: Double) { t = s; val w = f.way(s); at = if (w >= 1f) 1f else moment(w); rest = if (w >= 1f) 1f else 0f; whole = (s / f.seconds).toFloat().coerceIn(0f, 1f) }
+        override fun seek(s: Double) { t = s; now = s; val w = f.way(s); at = if (w >= 1f) 1f else moment(w); rest = if (w >= 1f) 1f else 0f; whole = (s / f.seconds).toFloat().coerceIn(0f, 1f) }
     }
 
     private fun scale(h: Int) = if (h >= 1600) 1f else if (h >= 1200) 0.85f else 0.74f
@@ -35,7 +35,15 @@ object FlightCard {
     /** Auf Luftbildern gehen gedeckte Töne unter: heller und kräftiger, der Farbton bleibt. */
     internal fun vivid(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); v[1] = (v[1] * 1.25f).coerceAtMost(0.85f); v[2] = maxOf(v[2] * 1.1f, 0.86f).coerceAtMost(1f); return android.graphics.Color.HSVToColor(v) }
 
-    private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h))
+    /** Platz am Fuß für Quellen, Legende und Höhenprofil. */
+    private fun profileH(h: Int) = if (h >= 1600) 84f else if (h >= 1200) 60f else 44f
+    private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h), a.film.length.f, if (a.film.marks && a.trace?.let { it.has(it.alt) } == true) h - 196f - profileH(h) else h * 0.9f)
+    /** Was außer der Strecke im Bild steht. */
+    internal class Extras(a: ActivityShare, f: Flight) {
+        val marks = if (a.film.marks) FlightMarks.of(a, f.length) else emptyList()
+        val profile = if (a.film.marks) FlightMarks.profile(a, f.length, 160) else null
+        val shots = FlightMarks.shots(a, a.film.photos, f.length)
+    }
 
     // ---------- Laden ----------
 
@@ -59,31 +67,44 @@ object FlightCard {
 
     /** Der Film; Bilder werden erst beim Erstellen geladen. */
     fun film(ctx: Context, a: ActivityShare, height: Int): ShareFilm {
-        val f = flight(a, height); val tint = Tint(a, f); val src = FlightTiles.source(ctx, a.route.orEmpty()); var gl: FlightGl? = null
+        val f = flight(a, height); val tint = Tint(a, f); val more = Extras(a, f); val src = FlightTiles.source(ctx, a.route.orEmpty()); var gl: FlightGl? = null
         return ShareFilm(Move(a.trace, f), f.seconds, steady = false,
             prepare = { step -> if (gl == null) { val tiles = load(src, f, f::cams, 300, step); gl = gl(src, f, tiles) } },
             close = { gl?.close(); gl = null }) { p ->
             p as Move; val bmp = p.sheet ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { p.sheet = it }
-            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, tint, c, f.way(p.t), f.out(p.t).toFloat(), p, src.used); bmp
+            val c = f.cam(p.t); checkNotNull(gl) { "not prepared" }.draw(c, bmp); front(ctx, a, bmp, f, tint, c, f.way(p.t), f.out(p.t).toFloat(), p, src.used, more); bmp
+        }
+    }
+
+    /** Wie viele der gewählten Fotos an ihrer echten Stelle liegen; null ohne Fotos. */
+    fun placed(a: ActivityShare): String? {
+        if (a.film.photos.isEmpty() || a.route.isNullOrEmpty()) return null
+        val n = a.film.photos.size; val sure = FlightMarks.shots(a, a.film.photos, flight(a, Share.H).length).count { it.sure }
+        return when (sure) {
+            n -> if (n == 1) t("Das Foto liegt dort, wo du es aufgenommen hast.", "The photo sits where you took it.") else t("Alle Fotos liegen dort, wo du sie aufgenommen hast.", "All photos sit where you took them.")
+            0 -> t("Die Aufnahmezeit passt nicht zu dieser Einheit oder fehlt. Die Fotos sind gleichmäßig verteilt.", "The time the photos were taken is missing or doesn't match this session. The photos are spread evenly.")
+            else -> t("$sure von $n Fotos liegen an ihrer echten Stelle, die übrigen sind verteilt, weil ihre Aufnahmezeit nicht passt.", "$sure of $n photos sit where you took them, the rest are spread out because their time doesn't match.")
         }
     }
 
     // ---------- Einzelbild ----------
 
+    /** Wovon der Endblick außer Strecke und Format noch abhängt. */
+    private fun f0(a: ActivityShare) = a.film.marks
     private class Kept(val key: Any, val f: Flight, val bmp: Bitmap, val used: List<String>)
     private var kept: Kept? = null
 
     /** Der Blick am Ende des Flugs; ohne [air] oder ohne Netz auf gezeichnetem Grund. */
-    fun still(ctx: Context, a: ActivityShare, height: Int, air: Boolean): Bitmap {
-        val back = if (air) synchronized(this) {
-            val key = listOf(a.route, height); kept?.takeIf { it.key == key } ?: try {
+    fun still(ctx: Context, a: ActivityShare, height: Int, air: Boolean, /** Für kleine Bilder: nur nehmen, was schon geladen ist. */ keptOnly: Boolean = false): Bitmap {
+        val back = if (keptOnly) kept?.takeIf { air && it.key == listOf(a.route, height, f0(a)) } else if (air) synchronized(this) {
+            val key = listOf(a.route, height, f0(a)); kept?.takeIf { it.key == key } ?: try {
                 val f = flight(a, height); val src = FlightTiles.source(ctx, a.route.orEmpty()); val tiles = load(src, f, { listOf(f.cam(f.seconds)) }, 90) { true }
                 val b = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888); gl(src, f, tiles).use { it.draw(f.cam(f.seconds), b) }
                 FlightTiles.failed.value = false; Kept(key, f, b, src.used).also { kept = it }
             } catch (e: Exception) { android.util.Log.w("atmeo", "aerial", e); FlightTiles.failed.value = true; null }
         } else null
         val f = back?.f ?: flight(a, height); val bmp = back?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { plain(it, f) }
-        front(ctx, a, bmp, f, Tint(a, f), f.cam(f.seconds), 1f, 1f, null, back?.used)
+        front(ctx, a, bmp, f, Tint(a, f), f.cam(f.seconds), 1f, 1f, null, back?.used, Extras(a, f))
         return bmp
     }
 
@@ -101,7 +122,7 @@ object FlightCard {
 
     // ---------- Strecke, Werte und Quellen darüber ----------
 
-    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, tint: Tint, cam: Flight.Cam, way: Float, out: Float, play: Play?, /** Bildquellen; null = ohne Luftbild. */ used: List<String>?) {
+    private fun front(ctx: Context, a: ActivityShare, bmp: Bitmap, f: Flight, tint: Tint, cam: Flight.Cam, way: Float, out: Float, play: Play?, /** Bildquellen; null = ohne Luftbild. */ used: List<String>?, more: Extras) {
         val g = SharePoster.Kit(ctx, bmp, tint.look, bmp.height, play); val c = g.c; val h = bmp.height; val q = scale(h)
         // Bis zum Punkt; hinter Bergen nur angedeutet
         val end = (way * (Flight.N - 1)).toInt(); val p = FloatArray(3); val open = Path(); val hidden = Path(); var ox = 0f; var oy = 0f; var had = false; var clear = true
@@ -135,6 +156,7 @@ object FlightCard {
         if (out > 0.02f) { cam.at(f.px[0], f.py[0], f.pz[0], p); dot(p[0], p[1], 15f, 0x0B0F0D, (out * 255).toInt()) }
         dot(head[0], head[1], 22f, tint.line[end], 255)
 
+        signs(g, f, cam, way, out, more, q, h)
         val y = top(h); val mid = W / 2f; val name = 56f * q; val nw = g.width("atmeo", name, g.semi); val sign = 60f * q
         g.logo(mid - (nw + sign) / 2 - 4f * q, y + 4f * q, sign, -1); g.text("atmeo", mid - (nw + sign) / 2 + sign + 2f * q, y + 54f * q, name, -1, g.semi)
         g.text(a.title, mid, y + 122f * q, 38f * q, SOFT, g.semi, Paint.Align.CENTER, maxW = W - 120f)
@@ -154,7 +176,61 @@ object FlightCard {
             val left = over(26f); val x = if (left > 0 && over(W - 26f - wide) < left) W - 26f - wide else 26f
             g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
             val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at, SOFT) }
+        more.profile?.let { v -> profile(g, v, way, h - 52f - 22f * credits.size.coerceAtLeast(1) - (if (tint.effort != null) 60f else -10f), profileH(h), tint.base) }
         credits.asReversed().forEachIndexed { i, l -> g.text(l, W - 26f, h - 22f - i * 22f, 17f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT) }
+    }
+
+    /** Höhenprofil der ganzen Strecke; der zurückgelegte Teil ist hell. */
+    private fun profile(g: SharePoster.Kit, v: FloatArray, way: Float, y1: Float, tall: Float, color: Int) {
+        val c = g.c; val l = 26f; val r = W - 26f
+        fun x(i: Int) = l + (r - l) * i / (v.size - 1)
+        fun y(i: Int) = y1 - 6f - v[i] * (tall - 18f)
+        g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(l, y1 - tall - 6f, r, y1 + 6f), 20f, 20f, g.p)
+        c.save(); c.clipPath(Path().apply { addRoundRect(android.graphics.RectF(l, y1 - tall - 6f, r, y1 + 6f), 20f, 20f, Path.Direction.CW) })
+        val line = Path().apply { v.indices.forEach { if (it == 0) moveTo(x(it), y(it)) else lineTo(x(it), y(it)) } }; val area = Path(line).apply { lineTo(r, y1 + 6f); lineTo(l, y1 + 6f); close() }
+        g.fill(0x26FFFFFF); c.drawPath(area, g.p); val here = l + (r - l) * way
+        c.save(); c.clipRect(l, 0f, here, g.height.toFloat()); g.fill(color); g.p.alpha = 0x70; c.drawPath(area, g.p); c.restore()
+        g.stroke(0x8CFFFFFF.toInt(), 2.5f); c.drawPath(line, g.p); c.save(); c.clipRect(l, 0f, here, g.height.toFloat()); g.stroke(-1, 4f); c.drawPath(line, g.p); c.restore(); c.restore()
+        val q = way * (v.size - 1); val i = q.toInt().coerceAtMost(v.size - 2); val hy = y(i) + (y(i + 1) - y(i)) * (q - i); val hx = here.coerceIn(l + 12f, r - 12f)
+        g.fill(-1); c.drawCircle(hx, hy, 11f, g.p); g.fill(color); c.drawCircle(hx, hy, 7f, g.p)
+    }
+
+    /** Schilder und Fotos an ihrer Stelle der Strecke: im Vorbeiflug nacheinander, am Ende alle zusammen. */
+    private fun signs(g: SharePoster.Kit, f: Flight, cam: Flight.Cam, way: Float, out: Float, more: Extras, q: Float, h: Int) {
+        val c = g.c; val p = FloatArray(3); val taken = mutableListOf<android.graphics.RectF>(); val roof = headEnd(h) + 12f; val floor = h - 210f - profileH(h)
+        // So lange (in Sekunden Flugzeit) ist ein Schild vor und nach dem Vorbeiflug zu sehen
+        fun near(at: Float, before: Double, after: Double): Float { val s = (way - at) * f.run; return if (s < -before || s > after) 0f else Play.ease(minOf(((s + before) / 0.35), ((after - s) / 0.35)).toFloat()) * (1 - out) }
+        fun spot(at: Float): Boolean { val i = f.point(at); cam.at(i[0], i[1], i[2], p); return p[2] > cam.dist * 0.05 && p[0] in 0f..W.toFloat() && p[1] in roof..h.toFloat() }
+        fun pole(x: Float, y: Float, y0: Float, a: Float) { g.stroke(-1, 3f); g.p.alpha = (a * 220).toInt(); c.drawLine(x, y, x, y0, g.p); g.fill(-1); g.p.alpha = (a * 255).toInt(); c.drawCircle(x, y, 7f, g.p) }
+
+        // Am Ende die Fotos als kleine runde Bilder, damit die Strecke frei bleibt
+        for (s in more.shots) { val a = Play.ease((out - 0.5f) * 2); if (a <= 0f || !spot(s.at)) continue
+            val r = 50f * q; val x = p[0].coerceIn(r + 20f, W - r - 20f); val y = (p[1] - 96f * q).coerceIn(roof + r, floor); val box = android.graphics.RectF(x - r, y - r, x + r, y + r)
+            if (taken.any { android.graphics.RectF.intersects(it, box) }) continue
+            taken += box; pole(p[0], p[1], y + r, a); picture(g, s.bmp, box, r, a) }
+        for (m in more.marks) { val a = maxOf(near(m.at, 1.1, 1.0), Play.ease((out - 0.5f) * 2)); if (a <= 0f || !spot(m.at)) continue
+            // Während ein Foto groß im Bild steht, wartet das Schild auf den Schlussblick
+            if (out < 0.5f && more.shots.any { near(it.at, 0.9, 1.4) > 0f }) continue
+            val z = 1f * q.coerceAtLeast(0.82f); val vw = g.width(m.value, 46f * z, g.num); val lw = g.capsWidth(m.label, 18f * z); val w = maxOf(vw, lw) + 40f * z; val t = 92f * z
+            val x = (p[0] - w / 2).coerceIn(20f, W - 20f - w)
+            // Freien Platz suchen: erst darüber in wachsender Höhe, sonst kein Schild
+            val top = listOf(70f, 160f, 250f, 340f).map { p[1] - it * z - t }.firstOrNull { y -> y >= roof && taken.none { android.graphics.RectF.intersects(it, android.graphics.RectF(x - 10f, y - 10f, x + w + 10f, y + t + 10f)) } } ?: continue
+            val box = android.graphics.RectF(x, top, x + w, top + t); taken += box; pole(p[0], p[1], top + t, a)
+            g.fill(0x080E1A); g.p.alpha = (a * 214).toInt(); c.drawRoundRect(box, 20f * z, 20f * z, g.p)
+            val ink = { k: Int -> (k and 0xFFFFFF) or ((a * 255).toInt() shl 24) }
+            g.caps(m.label, x + 20f * z, top + 30f * z, 18f * z, ink(SOFT)); g.text(m.value, x + 20f * z, top + 76f * z, 46f * z, ink(-1), g.num) }
+        // Das Foto des Augenblicks groß und mittig über dem Punkt
+        for (s in more.shots) { val a = near(s.at, 0.9, 1.4); if (a <= 0f || !spot(s.at)) continue
+            val wide = s.bmp.width.toFloat() / s.bmp.height; val room = (p[1] - 60f * q - roof - 20f).coerceAtLeast(120f); var bw = (if (wide > 1) 620f else 430f) * q; var bh = bw / wide
+            if (bh > room) { bh = room; bw = bh * wide }
+            val grow = 0.86f + 0.14f * a; bw *= grow; bh *= grow; val x = (p[0]).coerceIn(bw / 2 + 24f, W - bw / 2 - 24f); val y1 = p[1] - 60f * q
+            val box = android.graphics.RectF(x - bw / 2, y1 - bh, x + bw / 2, y1); pole(p[0], p[1], y1, a); picture(g, s.bmp, box, 22f * q, a) }
+    }
+    /** Foto mit weißem Rahmen und runden Ecken; quadratische Rahmen zeigen die Mitte. */
+    private fun picture(g: SharePoster.Kit, b: Bitmap, box: android.graphics.RectF, r: Float, a: Float) {
+        val e = 7f; val alpha = (a * 255).toInt(); g.fill(-1); g.p.alpha = alpha; g.c.drawRoundRect(android.graphics.RectF(box.left - e, box.top - e, box.right + e, box.bottom + e), r + e, r + e, g.p)
+        val s = maxOf(box.width() / b.width, box.height() / b.height); val m = android.graphics.Matrix().apply { setScale(s, s); postTranslate(box.centerX() - b.width * s / 2, box.centerY() - b.height * s / 2) }
+        g.fill(-1); g.p.isFilterBitmap = true; g.p.alpha = alpha; g.p.shader = android.graphics.BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }; g.c.drawRoundRect(box, r, r, g.p); g.p.shader = null
     }
     private const val SOFT = 0xFFDDE5F0.toInt()
 }

@@ -170,7 +170,7 @@ fun RoutesPictureRow(onClick: () -> Unit) = DarkCard(Modifier.clip(RoundedCorner
 /** Inhalt des Teilen-Studios für „Alle Strecken“. */
 fun routesShareContent(s: RouteSet): ShareContent = ShareContent(
     key = "routes", dialogTitle = t("Alle Strecken teilen", "Share all routes"), title = s.title, stats = emptyList(),
-    cards = posterCards { c, sel, paper, h -> PosterCards.routes(c, s.titled(sel.title), paper, h) }, overlay = null,
+    cards = filmCards("Poster", t("Alle Strecken als Bild, als Video nacheinander gezeichnet", "All routes as artwork, drawn one after another as a video"), "poster", null, light = t("Papier", "Paper")) { c, sel, paper, h, play -> PosterCards.routes(c, s.titled(sel.title), paper, h, play) }, overlay = null,
     caption = { sel -> listOfNotNull(sel.title, s.period).joinToString(" · ") + "\n" + (listOf("${health.athletedata.app.ShareReport.int(s.km)} km") + s.stats.map { "${it.label}: ${it.value} ${it.unit}" }).joinToString("\n") +
         "\n\n" + t("#Ausdauersport #MeinJahr", "#Endurance #MyYear") },
 )

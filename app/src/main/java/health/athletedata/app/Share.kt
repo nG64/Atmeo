@@ -54,6 +54,10 @@ data class ActivityShare(
     val ownOrder: Boolean = false,
     /** Kraftübungen Satz für Satz (ohne Aufwärmsätze) für die Poster-Karte. */
     val exercises: List<Exercise> = emptyList(),
+    /** Beginn in Sekunden seit 1970, um eigene Fotos der Strecke zuzuordnen. */
+    val startSec: Long? = null,
+    /** Einstellungen fürs Video. */
+    val film: FilmOpts = FilmOpts(),
 ) {
     /** Ein Satz: Wiederholungen oder Sekunden, Gewicht in kg. */
     data class Lift(val amount: Int, val kg: Double?)
@@ -82,6 +86,8 @@ data class OverlayData(
     val routeMarkers: Boolean = true,
     /** Eine Auszeichnung als Plakette, z. B. „Längste Radfahrt seit 4 Wochen“. */
     val badge: String? = null,
+    /** Im Film: Anteil der Strecke, der schon zurückgelegt ist. */ val way: Float = 1f,
+    /** Im Film: gleich breite Ziffern, damit beim Zählen nichts zittert. */ val steady: Boolean = false,
 ) {
     companion object {
         /** Die wichtigsten drei Werte einer Einheit. */
@@ -133,12 +139,13 @@ object Share {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         /** Schatten unter Text (für Overlays auf Fotos); 0 = keiner. */
         var shadow = 0
+        var steady = false
 
         fun text(s: String, x: Float, y: Float, size: Float, color: Int = WHITE, font: Typeface = bold,
                  spacing: Float = 0f, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f): Float {
             p.reset(); p.isAntiAlias = true
             if (shadow != 0) p.setShadowLayer(size * 0.06f + 4f, 0f, size * 0.02f + 1f, shadow)
-            p.typeface = font; p.textSize = size; p.color = color; p.letterSpacing = spacing; p.textAlign = align
+            p.typeface = font; p.textSize = size; p.color = color; p.letterSpacing = spacing; p.textAlign = align; if (steady) p.fontFeatureSettings = "tnum"
             var t = s
             if (maxW > 0) while (t.length > 1 && p.measureText(t) > maxW) t = t.dropLast(2) + "…"
             c.drawText(t, x, y, p)
@@ -429,13 +436,19 @@ object Share {
     }
 
     /** Strecke als Linie mit Schein, Start-Punkt und Zielflagge. */
-    private fun drawRoute(g: Pen, pts: List<RouteShape.Point>, l: Float, t: Float, r: Float, b: Float, color: Int, markers: Boolean) {
+    private fun drawRoute(g: Pen, pts: List<RouteShape.Point>, l: Float, t: Float, r: Float, b: Float, color: Int, markers: Boolean, way: Float = 1f) {
         val xy = RouteShape.project(pts, r - l, b - t, 30f).map { (x, y) -> l + x to t + y }
         if (xy.size < 2) return
         val path = Path().apply { moveTo(xy[0].first, xy[0].second); xy.drop(1).forEach { (x, y) -> lineTo(x, y) } }
         val p = g.p
         p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
         p.color = (color and 0x00FFFFFF) or 0x40000000; p.strokeWidth = 22f; g.c.drawPath(path, p)
+        if (way < 1f) {
+            // Unterwegs: der zurückgelegte Teil mit einem Punkt an der Spitze
+            val m = android.graphics.PathMeasure(path, false); val part = Path(); m.getSegment(0f, m.length * way, part, true)
+            p.color = color; p.strokeWidth = 8f; g.c.drawPath(part, p); val e = FloatArray(2); m.getPosTan(m.length * way, e, null)
+            p.style = Paint.Style.FILL; p.color = WHITE; g.c.drawCircle(e[0], e[1], 13f, p); return
+        }
         p.color = color; p.strokeWidth = 8f; g.c.drawPath(path, p)
         p.style = Paint.Style.FILL
         if (markers) {
@@ -472,7 +485,7 @@ object Share {
     private fun shade(dark: Boolean) = if (dark) 0x40FFFFFF else 0x8C000000.toInt()
 
     private fun overlayStack(ctx: Context, d: OverlayData, dark: Boolean): Bitmap {
-        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark)
+        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark); g.steady = d.steady
         val cx = W / 2f; val fg = ink(dark); val lab = sub(dark)
         val hasRoute = (d.route?.size ?: 0) >= 2
         val rows = listOf(d.bigLabel.ifBlank { " " } to (d.big + " " + d.unit).trim()) + d.stats
@@ -481,7 +494,7 @@ object Share {
         d.badge?.let { g.pill("★ $it", cx, y, 34f, if (dark) 0x33000000 else (d.accent and 0x00FFFFFF) or 0xCC000000.toInt(), if (dark) fg else 0xFF06080B.toInt(), center = true, maxW = W - 160f); y += 100f }
         g.text(d.kicker, cx, y + 40f, 32f, if (dark) fg else d.accent, g.semi, 0.14f, Paint.Align.CENTER, maxW = W - 120f)
         y += 90f
-        if (hasRoute) { drawRoute(g, d.route!!, cx - 260f, y, cx + 260f, y + 360f, if (dark) fg else d.accent, d.routeMarkers); y += 420f }
+        if (hasRoute) { drawRoute(g, d.route!!, cx - 260f, y, cx + 260f, y + 360f, if (dark) fg else d.accent, d.routeMarkers, d.way); y += 420f }
         rows.forEach { (l, v) ->
             g.text(l.uppercase(), cx, y + 44f, 36f, lab, g.semi, 0.16f, Paint.Align.CENTER)
             g.text(v, cx, y + 180f, 140f, fg, align = Paint.Align.CENTER, maxW = W - 120f)
@@ -492,7 +505,7 @@ object Share {
     }
 
     private fun overlayBar(ctx: Context, d: OverlayData, dark: Boolean): Bitmap {
-        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark)
+        val (bmp, c) = canvas(); val g = Pen(ctx, c); g.shadow = shade(dark); g.steady = d.steady
         val l = 76f; val r = W - 76f; val fg = ink(dark); val lab = sub(dark)
         val base = H - 150f
         // Unten: drei Werte nebeneinander
@@ -508,7 +521,7 @@ object Share {
         val uw = g.text(d.unit, l + bw + 14f, bigBase, 80f, if (dark) fg else d.accent, g.semi)
         d.route?.takeIf { it.size >= 2 }?.let { pts ->
             val left = l + bw + uw + 60f
-            if (r - left >= 180f) drawRoute(g, pts, left, bigBase - 230f, r, bigBase + 10f, if (dark) fg else d.accent, d.routeMarkers)
+            if (r - left >= 180f) drawRoute(g, pts, left, bigBase - 230f, r, bigBase + 10f, if (dark) fg else d.accent, d.routeMarkers, d.way)
         }
         var y = bigBase - 250f
         d.title?.let { g.text(it, l, y, 56f, fg, g.semi, maxW = r - l); y -= 70f }
@@ -526,13 +539,13 @@ object Share {
         // Getöntes Glas mit Glanz und Lichtkante – das Foto dahinter bleibt sichtbar, die Schrift lesbar
         g.glass(0f, 0f, w.toFloat(), h.toFloat(), 64f,
             LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), (d.accent and 0x00FFFFFF) or 0x38000000, 0x1AFFFFFF, Shader.TileMode.CLAMP), base = 0x470B0D10)
-        g.shadow = 0x8C000000.toInt()
+        g.shadow = 0x8C000000.toInt(); g.steady = d.steady
         val l = 60f; val r = w - 60f
         g.logo(l, 44f, 56f)
         g.text(d.kicker, l + 72f, 86f, 30f, d.accent, g.semi, 0.12f, maxW = r - l - 72f)
         val bw = g.text(d.big, l - 4f, 300f, 200f)
         g.text(d.unit, l + bw + 12f, 300f, 64f, d.accent, g.semi)
-        if (hasRoute) drawRoute(g, d.route!!, w - 380f, 110f, r, 320f, d.accent, d.routeMarkers)
+        if (hasRoute) drawRoute(g, d.route!!, w - 380f, 110f, r, 320f, d.accent, d.routeMarkers, d.way)
         val colW = (r - l) / 3
         d.stats.take(3).forEachIndexed { i, (k, v) ->
             val x = l + i * colW

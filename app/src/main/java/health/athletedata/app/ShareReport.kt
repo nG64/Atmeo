@@ -143,7 +143,7 @@ object ShareReport {
     internal class Stat(val label: String, val value: String, val unit: String, val was: String? = null)
 
     /** Kurze Beschriftung und Einheit zu einem Wert der Einheit („Ø Watt“ 187 → „Ø Leistung“ 187 W). */
-    private fun stat(label: String, value: String): Stat = when (label) {
+    internal fun stat(label: String, value: String): Stat = when (label) {
         t("Zeit", "Time") -> if (value.endsWith(" min")) Stat(label, value.removeSuffix(" min"), "min") else Stat(label, value, "h")
         t("Ø Watt", "Avg watts") -> Stat(t("Ø Leistung", "Avg power"), value, "W")
         "NP" -> Stat("NP", value, "W")

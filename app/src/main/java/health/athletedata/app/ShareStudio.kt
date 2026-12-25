@@ -60,6 +60,9 @@ object ShareStudio {
         c.drawBitmap(src, Rect(l, t, (l + w).toInt(), (t + h).toInt()), dst, paint)
     }
 
+    /** [src] im Format [f], mittig beschnitten. */
+    fun fill(src: Bitmap, f: ShareFormat): Bitmap = Bitmap.createBitmap(f.w, f.h, Bitmap.Config.ARGB_8888).also { cover(Canvas(it), src, RectF(0f, 0f, f.w.toFloat(), f.h.toFloat())) }
+
     fun compose(base: Bitmap, transparent: Boolean, format: ShareFormat, photo: Bitmap?, place: Placement): Bitmap {
         // Karten, die ihr Format selbst füllen, bleiben unverändert
         if (photo == null && (format == ShareFormat.STORY || !transparent && base.width == format.w && base.height == format.h)) return base
@@ -133,6 +136,23 @@ object ShareStudio {
     /** Zuletzt geteilte Karte: „light“ oder „dark“. */
     fun lastCard(p: android.content.SharedPreferences): String? = p.getString("share_last_card", null)
     fun saveLastCard(p: android.content.SharedPreferences, key: String) { p.edit().putString("share_last_card", key).apply() }
+
+    // ---------- Lieblingsstil je Inhalt ([kind] = Sportart, „week“ …), sonst der zuletzt überhaupt geteilte ----------
+
+    data class Taste(val style: OverlayStyle?, val card: String?, val format: ShareFormat?, val length: FilmLength?)
+    fun taste(p: android.content.SharedPreferences, kind: String): Taste {
+        fun <T : Enum<T>> of(k: String, all: List<T>) = p.getString("share_${k}_$kind", null)?.let { n -> all.firstOrNull { it.name == n } }
+        val style = of("style", OverlayStyle.entries)
+        return Taste(style ?: lastStyle(p), if (style != null) p.getString("share_card_$kind", null) else lastCard(p), of("format", ShareFormat.entries), of("length", FilmLength.entries))
+    }
+    fun saveTaste(p: android.content.SharedPreferences, kind: String, style: OverlayStyle, card: String?, format: ShareFormat, length: FilmLength) {
+        saveLastStyle(p, style); card?.let { saveLastCard(p, it) }
+        p.edit().putString("share_style_$kind", style.name).putString("share_card_$kind", card).putString("share_format_$kind", format.name).putString("share_length_$kind", length.name).apply()
+    }
+    fun copyCaption(p: android.content.SharedPreferences) = p.getBoolean("share_copy_caption", true)
+    fun setCopyCaption(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_copy_caption", on).apply() }
+    fun marks(p: android.content.SharedPreferences) = p.getBoolean("share_marks", true)
+    fun setMarks(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_marks", on).apply() }
 
     // ---------- Abzeichen ----------
 

@@ -52,6 +52,35 @@ object SameRoute {
         return Ride(date, a.optString("name"), km, min, a.d("avgHr"), a.d("avgPower"), a.d("startLat"), a.d("startLng"))
     }
 
+    /** Kandidat für „beim letzten Mal“: Kennung und Tag einer früheren Einheit auf wahrscheinlich derselben Runde. */
+    data class Before(val id: String, val date: LocalDate, val seconds: Double)
+
+    /** Frühere Einheiten derselben Sportart, Länge und mit demselben Startpunkt, neueste zuerst. [seconds] = Beginn der aktuellen Einheit. */
+    fun before(activity: JSONObject?, list: JSONObject?, ownId: String?): List<Before> {
+        val now = current(activity) ?: return emptyList(); val fam = family(activity?.optString("sportType")) ?: return emptyList(); if (now.lat == null || now.lng == null) return emptyList()
+        val start = activity.d("startTimeSec")
+        return list?.optJSONArray("activities").objects().mapNotNull { o ->
+            if (family(GarminRow.type(o)) != fam || GarminRow.outdoor(o) == null) return@mapNotNull null
+            val id = GarminRow.id(o)?.takeIf { it != ownId } ?: return@mapNotNull null
+            val d = runCatching { LocalDate.parse(o.optString("local_date").take(10)) }.getOrNull()?.takeIf { it <= now.date } ?: return@mapNotNull null
+            val at = o.d("startTimeInSeconds") ?: 0.0; if (d == now.date && (start == null || at <= 0 || at >= start - 60)) return@mapNotNull null
+            val km = (o.d("distanceInMeters") ?: return@mapNotNull null) / 1000; if (abs(km - now.km) / now.km > 0.10) return@mapNotNull null
+            val lat = o.d("startingLatitudeInDegree") ?: return@mapNotNull null; val lng = o.d("startingLongitudeInDegree") ?: return@mapNotNull null
+            if (distanceKm(now.lat, now.lng, lat, lng) > MAX_KM) return@mapNotNull null
+            Before(id, d, o.d("durationInSeconds") ?: 3600.0) to at
+        }.sortedWith(compareByDescending<Pair<Before, Double>> { it.first.date }.thenByDescending { it.second }).map { it.first }
+    }
+
+    /** Führen beide Aufzeichnungen über dieselben Straßen? Mindestens 85 % jeder Strecke liegen höchstens 150 m neben der anderen. */
+    fun sameWay(a: List<RouteShape.Point>, b: List<RouteShape.Point>): Boolean {
+        if (a.size < 10 || b.size < 10) return false
+        fun near(x: List<RouteShape.Point>, y: List<RouteShape.Point>): Double { val some = x.filterIndexed { i, _ -> i % maxOf(1, x.size / 120) == 0 }
+            return some.count { p -> val k = 111_200 * cos(Math.toRadians(p.lat))
+                (1 until y.size).any { i -> val ax = (y[i - 1].lng - p.lng) * k; val ay = (y[i - 1].lat - p.lat) * 111_200; val bx = (y[i].lng - p.lng) * k; val by = (y[i].lat - p.lat) * 111_200
+                    val dx = bx - ax; val dy = by - ay; val l = dx * dx + dy * dy; val t = if (l > 0) (-(ax * dx + ay * dy) / l).coerceIn(0.0, 1.0) else 0.0; val ex = ax + t * dx; val ey = ay + t * dy; ex * ex + ey * ey < 150.0 * 150 } } / some.size.toDouble() }
+        return near(a, b) >= 0.85 && near(b, a) >= 0.85
+    }
+
     fun searchWindow(date: LocalDate): Pair<LocalDate, LocalDate> =
         date.minusDays(365 + WINDOW_DAYS) to date.minusDays(365 - WINDOW_DAYS)
 

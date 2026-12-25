@@ -66,8 +66,8 @@ class FullWindowDeviceTest {
     /** Ab Android 14 merkt sich die Abfrage alte Stände der Oberfläche. */
     private fun root(): AccessibilityNodeInfo? { if (android.os.Build.VERSION.SDK_INT >= 34) ins.uiAutomation.clearCache(); return ins.uiAutomation.rootInActiveWindow }
     /** Mit dem Finger ein Stück nach oben wischen, wie in der Hand. */
-    private fun swipeUp() { val a = area(); val x = a.centerX(); val y = a.top + a.height() * 3 / 4
-        ins.uiAutomation.executeShellCommand("input swipe $x $y $x ${y - a.height() / 3} 400").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }; Thread.sleep(900) }
+    private fun swipeUp() { val a = area(); val x = a.centerX(); val y = a.top + a.height() * 7 / 10
+        ins.uiAutomation.executeShellCommand("input swipe $x $y $x ${y - a.height() / 5} 400").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }; Thread.sleep(900) }
     private fun nodes(text: String) = all(root()).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
     private fun rects(text: String) = nodes(text).map { Rect().also(it::getBoundsInScreen) }
     private fun await(text: String, s: Int = 20): List<Rect> { repeat(s * 4) { rects(text).takeIf { it.isNotEmpty() }?.let { r -> Thread.sleep(700); return rects(text).ifEmpty { r } }; Thread.sleep(250) }; return emptyList() }
@@ -79,6 +79,9 @@ class FullWindowDeviceTest {
             r.set(b.left, b.top, v.width - b.right, v.height - b.bottom) }
         return r
     }
+
+    private fun tap(text: String) { await(text); var n: AccessibilityNodeInfo? = nodes(text).first(); while (n != null && !n.isClickable) n = n.parent
+        assertNotNull(text, n); n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(900) }
 
     /** Verkleinertes Bildschirmfoto ins Protokoll, damit man es auch ohne Gerät ansehen kann. */
     private fun photo(name: String) {
@@ -98,7 +101,10 @@ class FullWindowDeviceTest {
 
     @Test fun studioShowsAllButtons() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        check("studio", "Einheit teilen", *save, "Video", "Teilen")
+        check("studio", "Einheit teilen", "Stil", "Format", "Inhalt", "Foto", *save, "Video", "Teilen")
+        // Jeder Bereich öffnet sich, die Knöpfe bleiben stehen; Zurück schließt erst den Bereich
+        for (x in listOf("Format", "Foto", "Stil", "Inhalt")) { tap(x); check("studio_${x.lowercase()}", *save, "Video", "Teilen", if (x == "Stil") "Komplett hell" else x) }
+        ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200); assertTrue("Zurück schließt nur den Bereich", open.value); tap("Inhalt")
         // Mit Tastatur rutscht die Leiste nach oben
         fun fields() = all(root()).filter { it.isEditable && it.isVisibleToUser }
         repeat(8) { if (fields().isEmpty()) swipeUp() }
@@ -106,16 +112,15 @@ class FullWindowDeviceTest {
         val field = fields().first(); val before = rects("Video").first()
         field.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(2500); photo("studio_tastatur")
         Log.i(TAG, "Tastatur: Video $before -> ${rects("Video")}")
-        ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200)
-        if (!open.value) return
-        ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200)
+        assertTrue("Teilen bleibt über der Tastatur", rects("Teilen").isNotEmpty())
+        // Tastatur, Bereich und Studio schließen sich nacheinander
+        repeat(3) { if (open.value) { ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(1200) } }
         assertFalse("Zurück schließt das Studio", open.value); assertEquals(0, nodes("Video").size)
     }
 
     @Test fun videoFromStudio() {
         val c = studio(ins.targetContext); show { ShareStudioDialog(c, onDismiss = { open.value = false }) }
-        await("Video"); var n: AccessibilityNodeInfo? = nodes("Video").first(); while (n != null && !n.isClickable) n = n.parent
-        assertNotNull(n); n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        tap("Video")
         assertTrue("Video fertig", await("Dein Video ist fertig", 90).isNotEmpty()); check("video", "Dein Video ist fertig", *save, "Teilen", "Schließen")
     }
 

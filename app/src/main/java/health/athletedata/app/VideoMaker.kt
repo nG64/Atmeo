@@ -15,11 +15,12 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /** Eine Karte, die sich als Film zeichnen lässt: [draw] liefert das Bild zum aktuellen Stand von [play]. */
-class ShareFilm(val play: Play, /** Länge in Sekunden. */ val seconds: Double = Play.LENGTH,
+class ShareFilm(val play: Play, /** Länge in Sekunden. */ val seconds: Double = play.length,
     /** true: Nach dem Ablauf steht das Bild still und wird nicht noch einmal gezeichnet. */ val steady: Boolean = true,
     /** Lädt vorher, was der Film braucht; bekommt eine Meldung für den Fortschritt (0..1), die mit false abbricht. null = nichts zu laden. */
     val prepare: ((step: (Float) -> Boolean) -> Unit)? = null,
-    /** Gibt frei, was [prepare] geholt hat. */ val close: () -> Unit = {}, val draw: (Play) -> Bitmap) {
+    /** Gibt frei, was [prepare] geholt hat. */ val close: () -> Unit = {},
+    /** Tonspur, die unverändert mitläuft; null = stumm. */ val sound: (() -> android.media.MediaExtractor?)? = null, val draw: (Play) -> Bitmap) {
     val frames get() = (seconds * VideoMaker.FPS).toInt()
 }
 
@@ -134,16 +135,30 @@ object VideoMaker {
         override fun close() { pool.shutdownNow() }
     }
 
+    /** Kopiert die Tonspur bis zur Länge des Videos, immer passend zum gerade geschriebenen Bild. */
+    private class Voice(val x: android.media.MediaExtractor, val end: Long) {
+        private val f = x.getTrackFormat(x.sampleTrackIndex); private var track = -1; private val from = x.sampleTime.coerceAtLeast(0); private val info = MediaCodec.BufferInfo()
+        private val buf = java.nio.ByteBuffer.allocateDirect(if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE).coerceAtLeast(64 * 1024) else 256 * 1024)
+        fun join(mux: MediaMuxer) { track = mux.addTrack(f) }
+        fun upTo(us: Long, mux: MediaMuxer) {
+            while (x.sampleTime.let { it >= 0 && it - from <= us && it - from < end }) {
+                val at = x.sampleTime - from; val n = x.readSampleData(buf, 0); if (n < 0) return
+                info.set(0, n, at, MediaCodec.BUFFER_FLAG_KEY_FRAME); mux.writeSampleData(track, buf, info); x.advance()
+            }
+        }
+    }
+
     private fun encode(film: ShareFilm, out: File, w: Int, h: Int, frames: Int, onFrame: (Int, Bitmap) -> Boolean) {
         val fmt = format(w, h); val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(fmt)
         val codec = if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createEncoderByType(MIME)
         var muxer: MediaMuxer? = null; var muxing = false; var running = false
-        var painter: Painter? = null
+        var painter: Painter? = null; var audio: android.media.MediaExtractor? = null
         try {
             // Erst fragen, ob der Baustein die Größe kann, dann den Speicher dafür holen
             codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start(); running = true
             val f = Yuv(w, h); val paint = Painter(film, f).also { painter = it }
             val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also { muxer = it }
+            val tone = runCatching { film.sound?.invoke() }.getOrNull().also { audio = it }; val voice = tone?.let { Voice(it, frames * 1_000_000L / FPS) }
             val info = MediaCodec.BufferInfo(); var track = -1; var written = 0
             var drawn = -1; var fed = 0; var done = false; var moved = System.nanoTime()
             while (!done) {
@@ -165,13 +180,13 @@ object VideoMaker {
                 // Abholen, was schon fertig ist
                 while (!done) {
                     val o = codec.dequeueOutputBuffer(info, if (fed > frames) 10_000 else 0)
-                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(codec.outputFormat); mux.start(); muxing = true; continue }
+                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(codec.outputFormat); voice?.join(mux); mux.start(); muxing = true; continue }
                     if (o < 0) break
                     val buf = codec.getOutputBuffer(o)
                     // Die Kopfdaten stehen schon im Format, sie gehören nicht in die Bildspur
                     if (buf != null && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                         check(muxing) { "frame before format" }
-                        buf.position(info.offset); buf.limit(info.offset + info.size); mux.writeSampleData(track, buf, info); written++
+                        buf.position(info.offset); buf.limit(info.offset + info.size); voice?.upTo(info.presentationTimeUs, mux); mux.writeSampleData(track, buf, info); written++
                     }
                     codec.releaseOutputBuffer(o, false); moved = System.nanoTime()
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
@@ -179,9 +194,10 @@ object VideoMaker {
                 check(System.nanoTime() - moved < STALL_MS * 1_000_000) { "encoder stalled at $fed" }
             }
             check(written > 0) { "nothing written" }
+            voice?.upTo(Long.MAX_VALUE, mux)
             muxing = false; mux.stop()
         } finally {
-            painter?.close()
+            painter?.close(); runCatching { audio?.release() }
             if (running) runCatching { codec.stop() }
             runCatching { codec.release() }
             if (muxing) runCatching { muxer?.stop() }

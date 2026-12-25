@@ -1,6 +1,8 @@
 package health.athletedata.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -49,12 +51,14 @@ class ShareDialogShotTest {
         rule.setContent { AthleteTheme { ActivityShareDialog(json("ride_detail.json"), RouteShapeTest.loop()) {} } }
         settle()
         captureScreenRoboImage("build/screenshots/97a_teilen_dialog_karte.png")
-        rule.onNodeWithText("Leiste").tap()
+        rule.onNodeWithText("Stil").tap(); settle()
+        rule.onAllNodesWithText("Komplett hell").onFirst().tap()
         settle()
-        captureScreenRoboImage("build/screenshots/97b_teilen_dialog_leiste.png")
-        rule.onNodeWithText("Sticker").tap()
+        captureScreenRoboImage("build/screenshots/97b_teilen_dialog_galerie.png")
+        rule.onNodeWithText("Format").tap(); settle()
+        rule.onNodeWithText("Quadrat").tap()
         settle()
-        captureScreenRoboImage("build/screenshots/97c_teilen_dialog_sticker.png")
+        captureScreenRoboImage("build/screenshots/97c_teilen_dialog_quadrat.png")
     }
 
     /** Beim ersten Mal fragt das Studio, ob das Straßennetz geladen werden darf; danach nie wieder. */

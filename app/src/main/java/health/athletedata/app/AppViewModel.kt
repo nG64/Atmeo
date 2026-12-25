@@ -1133,6 +1133,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
 
+    /** Die letzte Einheit auf derselben Strecke wie [detail], mit Verlauf, für die Teilen-Karte „Vergleich“. null = keine gefunden. */
+    suspend fun lastSameWay(detail: JSONObject, route: List<RouteShape.Point>): Pair<JSONObject, RideStream.Data>? {
+        val a = detail.optJSONObject("activity") ?: return null; val now = SameRoute.current(a) ?: return null; val own = a.optString("sourceActivityId")
+        return try {
+            var checked = 0
+            // Erst das letzte Vierteljahr, dann weiter zurück bis zu einem Jahr
+            for (q in 0L..3L) {
+                val end = now.date.minusDays(q * 91); val list = client.callTool("garmin_get_activities", JSONObject().put("start_date", end.minusDays(90).toString()).put("end_date", end.toString()).put("limit", 300))
+                for (b in SameRoute.before(a, list, own)) {
+                    if (Hidden.isHidden(b.id, b.date.toString(), "", Hidden.entries.value)) continue
+                    if (checked++ >= 4) return null
+                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds))))
+                    if (!SameRoute.sameWay(route, way)) continue
+                    val old = detailById(b.id, "garmin"); if (old.optJSONObject("activity") == null) continue
+                    val res = _intervalStreams.value[b.id] ?: client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
+                        .put("sample_seconds", (b.seconds / 900).toInt().coerceIn(2, 10))).also { r -> _intervalStreams.update { m -> m + (b.id to r) } }
+                    RideStream.parse(res)?.let { return old to it }
+                }
+            }
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
     // ---------- Alle Strecken in einem Bild ----------
 
     private val _routeBook = MutableStateFlow(RouteBook.State())

@@ -45,12 +45,17 @@ class FlightDeviceTest {
                 val i = Math.floor(x.toDouble()).toInt(); val j = Math.floor(y.toDouble()).toInt(); val f = x - i; val g = y - j
                 (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g } }
     }
+    private var opts = FilmOpts()
+    /** Erfundenes Foto: gezeichnete Berge. */
+    private fun scene(hue: Float, w: Int, h: Int) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b -> val c = Canvas(b); val p = Paint(1); fun hsv(x: Float, s: Float, v: Float) = android.graphics.Color.HSVToColor(floatArrayOf(x, s, v))
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h * .6f, hsv(hue, .5f, .75f), hsv((hue + 180) % 360, .2f, .95f), android.graphics.Shader.TileMode.CLAMP); c.drawPaint(p); p.shader = null
+        for (k in 0..3) { p.color = hsv((hue + 320) % 360, .35f, .6f - k * .13f); val y = h * (.45f + k * .13f); c.drawPath(android.graphics.Path().apply { moveTo(0f, h.toFloat()); for (x in 0..w step 10) lineTo(x.toFloat(), y - h * .07f * Math.sin(x * 6.0 / w + k * 1.7).toFloat()); lineTo(w.toFloat(), h.toFloat()); close() }, p) } }
     private val land by lazy { Land() }
     /** Erfundener Verlauf: wellig, zum Ende hin härter. */
     private fun session(sport: String = "ride"): ActivityShare {
         val n = 550; val km = Flight(land.route, 1080, 1920, 610f).length / 1000; val none = List<Double?>(n) { null }; fun hard(i: Int) = 0.5 + 0.28 * Math.sin(i / 23.0) + 0.2 * Math.sin(i / 61.0) + 0.15 * (i.toDouble() / n - 0.5)
         val d = RideStream.Data(t = List(n) { it * 5 }, watts = if (sport == "ride") List(n) { 90 + 230 * hard(it) } else none, hr = List(n) { 115 + 55 * hard(it) }, cad = none, speed = if (sport == "run") List(n) { 9 + 6 * hard(it) } else none, km = List(n) { it * km / (n - 1) }, alt = none)
-        return ActivityShare(sport, "", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "46 min", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route, trace = d, ftp = 250.0)
+        return ActivityShare(sport, "", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "46 min", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route, trace = d, ftp = 250.0, startSec = 1_000_000, film = opts)
     }
 
     @Before fun prepare() { I18n.lang = "de"; FlightTiles.test = land }
@@ -58,6 +63,8 @@ class FlightDeviceTest {
 
     private fun photo(name: String, b: Bitmap) { val o = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, 540, 540 * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 72, o)
         Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, s -> Log.i(TAG, "BILD $name $i $s"); Thread.sleep(8) } }
+    private fun small(name: String, b: Bitmap) { val o = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, 432, 768, true).compress(Bitmap.CompressFormat.JPEG, 70, o)
+        Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, s -> Log.i(TAG, "BILD $name $i $s"); Thread.sleep(6) } }
     /** Zahl deutlich verschiedener Farben in einem Raster: Ein leeres oder einfarbiges Bild fällt auf. */
     private fun colours(b: Bitmap) = (0 until 40).flatMap { x -> (24 until 40).map { y -> b.getPixel(x * b.width / 40, y * b.height / 40).let { (it shr 19 and 31) * 1024 + (it shr 11 and 31) * 32 + (it shr 3 and 31) } } }.toSet().size
 
@@ -69,6 +76,16 @@ class FlightDeviceTest {
         Log.i(TAG, "Überflug: ${film.frames} Bilder, laden ${(t1 - t0) / 1_000_000} ms, erstellen ${(System.nanoTime() - t1) / 1_000_000} ms, ${file.length() / 1024} KB")
         assertEquals(1f, load, 0.001f); assertEquals(film.frames, seen); assertEquals("Bilder ohne Gelände", emptyList<Int>(), poor)
         assertEquals(1080 to 1920, f.getInteger(MediaFormat.KEY_WIDTH) to f.getInteger(MediaFormat.KEY_HEIGHT)); assertTrue(Math.abs(f.getLong(MediaFormat.KEY_DURATION) / 1e6 - film.seconds) < 0.15); assertTrue(file.length() in 2_000_000..60_000_000)
+    }
+
+    /** Kurz und lang, mit Fotos und Schildern unterwegs und am Ende. */
+    @Test fun lengthsPhotosAndSigns() {
+        opts = FilmOpts(FilmLength.SHORT, photos = listOf(WayPhoto(scene(205f, 900, 675), 1_000_000L + 700), WayPhoto(scene(25f, 675, 900), 1_000_000L + 1900)))
+        val file = File(ctx.cacheDir, "share/flug.mp4").apply { parentFile!!.mkdirs(); delete() }; val film = FlightCard.film(ctx, session(), 1920); val n = film.frames; var seen = 0
+        val shots = listOf(n * 27 / 100, n * 40 / 100, n * 58 / 100, n - 1)
+        VideoMaker.make(film, file) { i, b -> assertEquals(seen++, i); if (i in shots) photo("tour_$i", b); if (android.os.Build.VERSION.SDK_INT == 34 && i % 3 == 0) small("film_${1000 + i / 3}", b); true }
+        opts = opts.copy(length = FilmLength.LONG); val long = FlightCard.film(ctx, session(), 1920).frames; Log.i(TAG, "Kurz $n Bilder, lang $long"); assertEquals(n, seen); assertTrue("$n $long", long > n * 1.6)
+        ShareFormat.entries.forEach { photo("tour_ende_${it.name.lowercase()}", FlightCard.still(ctx, session(), it.h, true)) }
     }
 
     @Test fun picturesInAllFormats() {

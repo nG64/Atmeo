@@ -112,6 +112,8 @@ object RouteBook {
         val a = since ?: from
         val period = if (span == Span.YEAR && since == null) "${from.year}" else if (a.year == to.year) (if (a.month == to.month) "" else "${month(a)} – ") + "${month(to)} ${to.year}" else "${month(a)} ${a.year} – ${month(to)} ${to.year}"
         val all = list.flatMap { i -> s.ways.getValue(i.id).map { i.sport to it } }; val frame = RouteSet.frame(all.map { it.second })
-        return RouteSet(by.first().first, title, period, list.sumOf { it.km }, all, stats, if (by.size > 1) by.map { it.first } else emptyList(), list.count { i -> frame != null && s.ways.getValue(i.id).none(frame::sees) })
+        val rank = list.sortedBy { it.date }.withIndex().associate { (n, i) -> i.id to n }
+        return RouteSet(by.first().first, title, period, list.sumOf { it.km }, all, stats, if (by.size > 1) by.map { it.first } else emptyList(), list.count { i -> frame != null && s.ways.getValue(i.id).none(frame::sees) },
+            order = list.flatMap { i -> s.ways.getValue(i.id).map { rank.getValue(i.id) } }, legs = list.sortedBy { it.date }.map { it.date to it.km })
     }
 }

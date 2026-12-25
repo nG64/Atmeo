@@ -48,12 +48,24 @@ internal fun VersusShare(vm: AppViewModel, base: JSONObject, id: String?, source
     }
 }
 
+private fun versusOf(old: JSONObject, oldTrace: health.athletedata.app.RideStream.Data, now: JSONObject, y: health.athletedata.app.ActivityShare, lap: Boolean): Versus {
+    val d0 = old.day() ?: LocalDate.now(); val d1 = now.day() ?: d0; val (then, today) = Versus.labels(d0, d1)
+    fun min(o: JSONObject, d: health.athletedata.app.RideStream.Data?) = (Units.seconds(o.optJSONObject("activity")) ?: d?.duration?.toDouble() ?: 0.0) / 60
+    return Versus(sharedActivity(old, null, false, 0, oldTrace), y, min(old, oldTrace), min(now, y.trace), Versus.apart(ChronoUnit.DAYS.between(d0, d1)), then, today, lap)
+}
+
+/** „Vergleich“ im Studio einer Einheit: gegen das letzte Mal auf derselben Strecke. */
+internal fun lapCards(last: Pair<JSONObject, health.athletedata.app.RideStream.Data>?, now: JSONObject, share: (ShareSel) -> health.athletedata.app.ActivityShare): List<StudioCard> {
+    if (last == null) return emptyList(); val name = t("Vergleich", "Comparison")
+    return listOf(false, true).map { paper -> StudioCard(if (paper) t("$name hell", "$name light") else name, t("Gegen das letzte Mal auf derselben Strecke", "Against the last time on the same route"), if (paper) "lap_light" else "lap", map = false) { c, sel, f ->
+        PosterCards.versus(c, versusOf(last.first, last.second, now, share(sel), true), paper, f.h) } }
+}
+
 fun versusShareContent(old: JSONObject, oldTrace: health.athletedata.app.RideStream.Data, now: JSONObject, nowTrace: health.athletedata.app.RideStream.Data,
     route: List<RouteShape.Point>?, show: Boolean = true, trimM: Int = 500): ShareContent {
-    val x = sharedActivity(old, null, false, 0, oldTrace); val y = sharedActivity(now, route, show, trimM, nowTrace)
-    val d0 = old.day() ?: LocalDate.now(); val d1 = now.day() ?: d0; val (then, today) = Versus.labels(d0, d1)
-    fun min(o: JSONObject, d: health.athletedata.app.RideStream.Data) = (Units.seconds(o.optJSONObject("activity")) ?: d.duration.toDouble()) / 60
-    fun set(title: String?) = Versus(x, y.copy(title = title ?: y.title), min(old, oldTrace), min(now, nowTrace), Versus.apart(ChronoUnit.DAYS.between(d0, d1)), then, today)
+    val then = Versus.labels(old.day() ?: LocalDate.now(), now.day() ?: old.day() ?: LocalDate.now()).first; val today = Versus.labels(old.day() ?: LocalDate.now(), now.day() ?: old.day() ?: LocalDate.now()).second
+    val y = sharedActivity(now, route, show, trimM, nowTrace)
+    fun set(title: String?) = versusOf(old, oldTrace, now, y.copy(title = title ?: y.title), false)
     val head = set(null).headline()
     return ShareContent(key = "versus", dialogTitle = t("Vergleich teilen", "Share comparison"), title = y.title, stats = emptyList(),
         cards = posterCards { c, sel, paper, h -> PosterCards.versus(c, set(sel.title), paper, h) }, overlay = null,

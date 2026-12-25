@@ -65,7 +65,8 @@ class Heights(val z: Int, private val x0: Int, private val y0: Int, private val 
  * Weltpunkte in Metern: x nach Osten, y nach Norden, z nach oben, Mitte der Strecke bei 0/0.
  * [headEnd] = Bildzeile, unter der die Strecke am Ende liegen soll (darüber stehen die Werte).
  */
-class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val headEnd: Float) {
+class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val headEnd: Float,
+    /** Video kürzer oder länger als üblich. */ stretch: Double = 1.0, /** Bildzeile, über der die Strecke am Ende liegen soll. */ private val foot: Float = h * 0.9f) {
     private val lat = route.map { it.lat }.average()
     /** Mercator-Meter → echte Meter an diesem Ort. */
     val k = cos(lat * PI / 180)
@@ -84,7 +85,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     }
 
     /** Flugzeit entlang der Strecke: lange Touren fliegen länger und höher. */
-    val run = (9.7 + 2.4 * log2(length / 14_400)).coerceIn(7.0, 17.0)
+    val run = (9.7 + 2.4 * log2(length / 14_400)).coerceIn(7.0, 17.0) * stretch
     val seconds = LEAD + run + OUT + HOLD
     /** Abstand der Kamera beim Verfolgen. */
     private val near = (length / run * 1.55).coerceIn(750.0, 14_000.0)
@@ -189,7 +190,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     }
 
     private fun fits(c: Cam): Boolean { val p = FloatArray(3)
-        for (i in 0 until N step 8) { c.at(px[i], py[i], pz[i], p); if (p[2] < 1 || p[0] < w * 0.08f || p[0] > w * 0.92f || p[1] < headEnd || p[1] > h * 0.9f) return false }
+        for (i in 0 until N step 8) { c.at(px[i], py[i], pz[i], p); if (p[2] < 1 || p[0] < w * 0.08f || p[0] > w * 0.92f || p[1] < headEnd || p[1] > foot) return false }
         return true }
 
     /** Anteil der Strecke (0..1), an dem der Punkt zur Sekunde [t] steht: sanft an, gleichmäßig, sanft aus. */

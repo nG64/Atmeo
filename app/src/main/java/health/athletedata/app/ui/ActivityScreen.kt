@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import org.json.JSONArray
+import androidx.compose.foundation.combinedClickable
 import org.json.JSONObject
 
 @Composable
@@ -100,10 +101,11 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
 @Composable
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
     initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false,
-    trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null, brick: BrickUi? = null, onDismiss: () -> Unit) {
+    trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null, brick: BrickUi? = null,
+    last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { health.athletedata.app.appPrefs(ctx) }
-    var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(SHOW_ROUTE, true)) }
     var trimM by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(500) }
     var map by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.MapTiles.enabled(prefs)) }
     // Beim ersten Mal fragen: Das Straßennetz gehört zum Bild, wird aber nie ungefragt geladen
@@ -113,12 +115,12 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     var air by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.FlightTiles.enabled(prefs)) }
     fun fly(on: Boolean) { air = on; health.athletedata.app.FlightTiles.setEnabled(prefs, on) }
     val airFailed by health.athletedata.app.FlightTiles.failed.collectAsState()
-    val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air) {
-        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air) { fly(true) }
+    val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air, last) {
+        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air, last) { fly(true) }
     }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air), onDismiss = onDismiss,
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss,
         notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) }) {
-        RouteOptions(route, show, trimM, map, map && mapFailed, { show = it }, { trimM = it }, ::choose)
+        RouteOptions(route, show, trimM, map, map && mapFailed, { show = it; prefs.edit().putBoolean(SHOW_ROUTE, it).apply() }, { trimM = it }, ::choose)
         if (show && content.cards.any { it.key == "flight" }) {
             ShareSwitch(t("Luftbilder für den Überflug", "Aerial images for the flyover"), airNote, air, ::fly)
             if (air && trimM == 0 && !map) Text(t("Ohne Kürzen zeigt das Luftbild genau, wo du gestartet bist.", "Without trimming, the aerial image shows exactly where you started."), color = RecYellow, fontSize = TextSize.Footnote)
@@ -126,6 +128,9 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
         }
     }
 }
+
+/** Merkt sich, ob geteilte Bilder die Strecke zeigen. */
+internal const val SHOW_ROUTE = "share_show_route"
 
 /** Woher die Luftbilder kommen und was die Dienste dabei sehen. */
 private val airNote get() = t("Die Bilder kommen von den Vermessungsämtern der Bundesländer, durch die deine Strecke führt oder die daneben liegen, Lücken füllt ein Satellitenbild von EOX (Österreich). Die Höhen kommen von Amazon Web Services (USA). Diese Server sehen deine IP-Adresse und die ungefähre Gegend. Ein Video lädt etwa 10 bis 30 MB, selten mehr.",
@@ -137,32 +142,37 @@ data class BrickUi(val chain: List<health.athletedata.app.Bricks.Part>, val rout
 /** Karte einer Einheit mit gekürzter Strecke und Verlauf. */
 internal fun sharedActivity(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean, trimM: Int, trace: health.athletedata.app.RideStream.Data?): health.athletedata.app.ActivityShare {
     val pts = route?.let { if (trimM > 0) health.athletedata.app.RouteShape.trim(it, trimM.toDouble()) else it }?.takeIf { show && it.size >= 2 }
-    return activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, routeFromM = trimM.toDouble(), trace = trace)
+    return activityShareCard(json).copy(route = pts, routeMarkers = trimM == 0, routeFromM = trimM.toDouble(), trace = trace,
+        startSec = json.optJSONObject("activity")?.num("startTimeSec")?.toLong()?.takeIf { it > 0 })
 }
 
 /** Inhalt des Teilen-Studios für eine Einheit; [tiles] = Karte hinter der Strecke. */
 fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
     badges: List<String> = emptyList(), triathlete: Boolean = false, trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null,
-    tiles: health.athletedata.app.MapTiles.Source? = null, brick: BrickUi? = null, /** Luftbilder laden erlaubt? */ air: Boolean = false, onAir: () -> Unit = {}): ShareContent {
+    tiles: health.athletedata.app.MapTiles.Source? = null, brick: BrickUi? = null, /** Luftbilder laden erlaubt? */ air: Boolean = false,
+    /** Das letzte Mal auf derselben Strecke, für die Karte „Vergleich“. */ last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, onAir: () -> Unit = {}): ShareContent {
     val card = sharedActivity(json, route, show, trimM, trace).copy(badges = badges, ftp = ftp, reps = health.athletedata.app.LapReps.find(json, trace))
     fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges,
-        ownOrder = sel.stats != card.stats.filter { it in sel.stats })
+        ownOrder = sel.stats != card.stats.filter { it in sel.stats }, film = sel.film)
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
         stats = card.stats, badges = badges,
         cards = filmCards(t("Komplett", "Complete"), t("Strecke, Verlauf, Zonen und Intervalle in einem Bild", "Route, effort, zones and intervals in one picture"), "full", trace) { c, sel, paper, h, play ->
             health.athletedata.app.SharePoster.full(c, with(sel), paper, h, tiles, play) } +
-            (if (health.athletedata.app.FlightTiles.covers(card.route)) listOf(StudioCard(t("Überflug", "Flyover"), t("Als Video: Flug über deine Strecke mit Luftbildern", "As a video: a flight over your route with aerial images"), "flight", map = false,
+            (if (health.athletedata.app.FlightTiles.covers(card.route)) listOf(StudioCard(t("Überflug", "Flyover"), t("Als Video: Flug über deine Strecke mit Luftbildern", "As a video: a flight over your route with aerial images"), "flight", map = false, group = StudioGroup.ROUTE, tour = true, placed = { sel -> health.athletedata.app.FlightCard.placed(with(sel)) },
+                thumb = { c, sel, f -> health.athletedata.app.FlightCard.still(c, with(sel), f.h, air, keptOnly = true) },
                 film = { c, sel, f -> health.athletedata.app.FlightCard.film(c, with(sel), f.h) },
                 gate = if (air) null else StudioGate(t("Luftbilder laden?", "Load aerial images?"), airNote + t(" Start und Ziel bleiben gekürzt, wenn du das unten eingestellt hast.", " Start and finish stay trimmed if you set that below."), onAir)) { c, sel, f ->
                 health.athletedata.app.FlightCard.still(c, with(sel), f.h, air) }) else emptyList()) +
             filmCards("Poster", t("Deine Daten als Bild", "Your data as artwork"), "poster", trace, light = t("Papier", "Paper")) { c, sel, paper, h, play -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles, play) } +
-            (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false) { c, sel, paper, h, play ->
+            (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false, group = StudioGroup.ROUTE) { c, sel, paper, h, play ->
                 health.athletedata.app.PosterCards.relief(c, with(sel), paper, h, play) } else emptyList()) +
+            (if (trace != null) lapCards(last, json, ::with) else emptyList()) +
             brickCards(brick, show, trimM) +
             reportCards { c, sel, dark, h -> health.athletedata.app.ShareReport.activity(c, with(sel), dark, h, tiles) },
         overlay = { sel -> health.athletedata.app.OverlayData.of(with(sel)) },
         caption = { sel -> health.athletedata.app.ShareStudio.captionActivity(with(sel), sel.stats, sel.title?.takeIf { it != card.title }, triathlete) },
+        trace = trace, quick = true,
     )
 }
 
@@ -884,26 +894,32 @@ fun SameRouteCard(c: health.athletedata.app.SameRoute.Compare, onOpen: (() -> Un
 }
 
 /** Knöpfe oben in den Einheiten-Details: Teilen und in atmeo ausblenden. [id] = Aktivitäts-ID (null: aus der Antwort). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
     vm: AppViewModel, state: health.athletedata.app.Load<JSONObject>, idArg: String?, source: String?, onBack: () -> Unit,
 ) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            // Langer Druck: sofort im Lieblingsstil teilen, ohne das Studio
+            var quick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             (state as? health.athletedata.app.Load.Ok)?.value?.let { json ->
                 val id = idArg ?: json.optJSONObject("activity")?.str("sourceActivityId") ?: return@let
                 val a = json.optJSONObject("activity")
                 val gps = a?.num("startLat") != null
                 val sportKey = health.athletedata.app.WeekShareBuilder.sportKey(a?.str("sportType"))
                 // Strecke und Verlauf (Leistung, Pace, Puls, Höhe) für die Karte holen; die FTP gilt nur fürs Rad
-                fun open() {
+                fun open(now: Boolean = false) {
                     if (gps) vm.loadRoute(id, source ?: a?.str("source"), health.athletedata.app.Units.seconds(a))
                     if (sportKey == "ride") vm.loadPerf()
                     if (sportKey != "strength") vm.loadIntervalStream(id, source ?: a?.str("source"), health.athletedata.app.Units.seconds(a))
-                    sharing = true
+                    if (now) quick = true else sharing = true
                 }
-                IconButton(onClick = { open() }) {
-                    Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
+                val hap = androidx.compose.ui.platform.LocalHapticFeedback.current
+                androidx.compose.foundation.layout.Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(role = androidx.compose.ui.semantics.Role.Button, enabled = !quick,
+                    onLongClickLabel = t("Sofort im letzten Stil teilen", "Share right away in the last style"), onLongClick = { hap.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); open(now = true) }) { open() }, contentAlignment = Alignment.Center) {
+                    if (quick) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = RecGreen, strokeWidth = 2.dp)
+                    else Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
                 val auto by vm.autoShare.collectAsState()
                 var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<health.athletedata.app.OverlayStyle?>(null) }
@@ -913,7 +929,7 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                         initial = style; open()
                     }
                 }
-                if (sharing) {
+                if (sharing || quick) {
                     val routes by vm.routeShapes.collectAsState()
                     val milestones by vm.milestones.collectAsState()
                     val season = (vm.season.collectAsState().value as? health.athletedata.app.Load.Ok)?.value
@@ -941,7 +957,30 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                         chain.takeIf { c -> c.size >= 2 && c.all { streams.containsKey(it.id) && (!gpsOf(it) || routes.containsKey(it.id)) } }
                             ?.let { c -> BrickUi(c, c.map { p -> if (gpsOf(p)) routes[p.id] else null }, c.map { health.athletedata.app.RideStream.parse(streams[it.id]) }) }
                     }
-                    ActivityShareDialog(json, if (gps) routes[id] else emptyList(), initial, badges, tri, trace, ftp, brick) { sharing = false; initial = null }
+                    // Das letzte Mal auf derselben Strecke, erst gesucht, wenn die eigene Strecke da ist
+                    val way = if (gps) routes[id] else null
+                    var last by remember(id) { androidx.compose.runtime.mutableStateOf<Pair<JSONObject, health.athletedata.app.RideStream.Data>?>(null) }
+                    LaunchedEffect(id, way) { if (last == null && !way.isNullOrEmpty() && (sportKey == "ride" || sportKey == "run")) last = vm.lastSameWay(json, way) }
+                    if (sharing) ActivityShareDialog(json, if (gps) way else emptyList(), initial, badges, tri, trace, ftp, brick, last) { sharing = false; initial = null }
+                    if (quick) {
+                        val ready = (!gps || routes.containsKey(id)) && (sportKey == "strength" || streams.containsKey(id))
+                        var late by remember { androidx.compose.runtime.mutableStateOf(false) }
+                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(15_000); late = true }
+                        val prefs = remember { health.athletedata.app.appPrefs(ctx) }
+                        if (ready || late) {
+                            // Vergleich und Koppeltag brauchen eine zweite Einheit: kurz darauf warten, sonst öffnet das Studio
+                            val card = health.athletedata.app.ShareStudio.taste(prefs, sportKey).card.orEmpty(); val wait = !late && (card.startsWith("lap") && last == null || card.startsWith("brick") && brick == null)
+                            LaunchedEffect(wait) {
+                                if (wait) return@LaunchedEffect
+                                val content = activityShareContent(json, way, prefs.getBoolean(SHOW_ROUTE, true), 500, badges, tri, trace, ftp, if (health.athletedata.app.MapTiles.enabled(prefs)) health.athletedata.app.MapTiles.online(ctx) else null, brick, health.athletedata.app.FlightTiles.enabled(prefs), last)
+                                val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { quickShare(ctx, content) }.getOrNull() }
+                                val ok = got != null && runCatching { health.athletedata.app.Share.share(ctx, got.first, if (health.athletedata.app.ShareStudio.copyCaption(prefs)) got.second else null) }.isSuccess
+                                // Noch kein Lieblingsstil: Das Studio zeigt die Auswahl
+                                if (!ok) sharing = true
+                                quick = false
+                            }
+                        }
+                    }
                 }
                 var hiding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 IconButton(onClick = { hiding = true }) {

@@ -89,5 +89,63 @@ class VideoMakerDeviceTest {
         assertTrue(VideoMaker.make(film("Poster", ShareFormat.FEED), file, frames = 30).length() > 10_000)
     }
 
-    private companion object { const val TAG = "atmeo-video"; const val ID = "10000000001" }
+    // ---------- Eigenes Video als Hintergrund ----------
+
+    /** Testvideo mit vier Farbfeldern und Ton; [turn] = Drehung, die nur in der Datei vermerkt ist, wie bei Handyaufnahmen. */
+    private fun clip(turn: Int, wide: Boolean = false): File {
+        val w = if (wide) 1280 else 720; val h = if (wide) 720 else 1280; val f = File(ctx.cacheDir, "clip_$turn.mp4").apply { delete() }; val raw = File(ctx.cacheDir, "roh.mp4").apply { delete() }
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val p = android.graphics.Paint()
+        val film = ShareFilm(Play(null), 3.0, steady = false) { q -> FIELDS.forEachIndexed { i, col -> p.color = col; c.drawRect((i % 2) * w / 2f, (i / 2) * h / 2f, (i % 2 + 1) * w / 2f, (i / 2 + 1) * h / 2f, p) }
+            p.color = -1; c.drawRect(0f, h / 2f - 20, (w * q.now / 3).toFloat(), h / 2f + 20, p); b }
+        VideoMaker.make(film, raw, listOf(w to h))
+        val mux = android.media.MediaMuxer(f.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); mux.setOrientationHint(turn)
+        val x = MediaExtractor(); x.setDataSource(raw.path); x.selectTrack(0); val v = mux.addTrack(x.getTrackFormat(0)); val (af, tone) = tone(3.0); val a = mux.addTrack(af); mux.start()
+        val buf = java.nio.ByteBuffer.allocate(2_000_000); val info = android.media.MediaCodec.BufferInfo()
+        while (true) { val n = x.readSampleData(buf, 0); if (n < 0) break; info.set(0, n, x.sampleTime, x.sampleFlags); mux.writeSampleData(v, buf, info); x.advance() }
+        tone.forEach { (t, d) -> info.set(0, d.size, t, android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME); mux.writeSampleData(a, java.nio.ByteBuffer.wrap(d), info) }
+        mux.stop(); mux.release(); x.release(); return f
+    }
+    /** Sinuston als AAC. */
+    private fun tone(sec: Double): Pair<MediaFormat, List<Pair<Long, ByteArray>>> {
+        val rate = 44100; val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply { setInteger(MediaFormat.KEY_BIT_RATE, 64000); setInteger(MediaFormat.KEY_AAC_PROFILE, 2) }
+        val c = android.media.MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC); c.configure(f, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE); c.start()
+        val out = mutableListOf<Pair<Long, ByteArray>>(); var at = 0; val all = (rate * sec).toInt(); val info = android.media.MediaCodec.BufferInfo(); var format: MediaFormat? = null; var fed = false
+        while (true) {
+            if (!fed) { val i = c.dequeueInputBuffer(2000); if (i >= 0) { val b = c.getInputBuffer(i)!!.order(java.nio.ByteOrder.nativeOrder()); val n = minOf(b.capacity() / 2, 1024, all - at)
+                repeat(n) { b.putShort((8000 * Math.sin((at + it) * 2 * Math.PI * 440 / rate)).toInt().toShort()) }; fed = at + n >= all; c.queueInputBuffer(i, 0, n * 2, at * 1_000_000L / rate, if (fed) android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0); at += n } }
+            val o = c.dequeueOutputBuffer(info, 2000); if (o == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) format = c.outputFormat
+            if (o >= 0) { if (info.size > 0 && info.flags and android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { val d = ByteArray(info.size); c.getOutputBuffer(o)!!.apply { position(info.offset) }.get(d); out += info.presentationTimeUs to d }
+                c.releaseOutputBuffer(o, false); if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break }
+        }
+        c.stop(); c.release(); return format!! to out
+    }
+
+    /** Farbfeld an der Stelle x, y (0..1): Nummer der ähnlichsten Farbe. */
+    private fun field(b: Bitmap, x: Double, y: Double): Int { val c = b.getPixel((x * b.width).toInt(), (y * b.height).toInt()); return FIELDS.indices.minBy { i -> listOf(0, 8, 16).sumOf { s -> abs((c shr s and 255) - (FIELDS[i] shr s and 255)) } } }
+
+    @Test fun ownClipKeepsItsOrientation() {
+        // Reihenfolge: oben links, oben rechts, unten links, unten rechts
+        for ((turn, want) in listOf(0 to listOf(0, 1, 2, 3), 90 to listOf(2, 0, 3, 1), 180 to listOf(3, 2, 1, 0), 270 to listOf(1, 3, 0, 2))) {
+            val f = clip(turn, wide = turn % 180 != 0); val c = Clip.open(ctx, android.net.Uri.fromFile(f))!!; assertTrue("$turn: Ton", c.sound); assertTrue("$turn: ${c.seconds}", c.seconds in 2.8..3.3); assertEquals("$turn: Standbild", true, c.still.height > c.still.width)
+            ClipReader(ctx, c.uri, 1080, 1920).use { r -> for (t in listOf(0.0, 1.0, 2.5, 9.0)) { val b = r.seek(t); val got = listOf(.2 to .2, .8 to .2, .2 to .8, .8 to .8).map { (x, y) -> field(b, x, y) }; Log.i(TAG, "Clip $turn bei $t: $got"); assertEquals("Drehung $turn bei $t s", want, got) } }
+            val got = listOf(.2 to .2, .8 to .2, .2 to .8, .8 to .8).map { (x, y) -> field(c.still, x, y) }; assertEquals("Standbild $turn", want, got)
+        }
+    }
+
+    @Test fun ownClipWithValuesAndSound() {
+        val c = Clip.open(ctx, android.net.Uri.fromFile(clip(0)))!!; val d = OverlayData("RADFAHREN", "Runde", "28,4", "km", "Distanz", listOf("Zeit" to "1:13", "Ø Watt" to "187"), 0xFF1ED67A.toInt())
+        for (keep in listOf(true, false)) {
+            val film = OverlayFilm.of(ctx, d, OverlayStyle.BAR, false, null, ShareFormat.FEED, Placement.default(OverlayStyle.BAR, ShareFormat.FEED), null, c, FilmLength.SHORT, keep); val file = out; val t0 = System.nanoTime()
+            VideoMaker.make(film, file); Log.i(TAG, "Eigenes Video: ${film.frames} Bilder in ${(System.nanoTime() - t0) / 1_000_000} ms, ${file.length() / 1024} KB")
+            val x = MediaExtractor(); x.setDataSource(file.path); assertEquals(if (keep) 2 else 1, x.trackCount)
+            val by = (0 until x.trackCount).associate { x.getTrackFormat(it).let { f -> f.getString(MediaFormat.KEY_MIME)!!.substringBefore('/') to f.getLong(MediaFormat.KEY_DURATION) / 1e6 } }; x.release()
+            assertTrue("$by", abs(by.getValue("video") - film.seconds) < 0.15); if (keep) assertTrue("$by", abs(by.getValue("audio") - film.seconds) < 0.25)
+            val r = MediaMetadataRetriever(); r.setDataSource(file.path); val b = r.getFrameAtTime(2_500_000, MediaMetadataRetriever.OPTION_CLOSEST)!!; r.release()
+            assertEquals(0, field(b, .1, .05)); assertEquals(1, field(b, .9, .05))
+            // Die Leiste liegt darüber: helle Schrift im unteren Teil
+            assertTrue((0 until b.width step 3).any { px -> (b.height * 6 / 10 until b.height step 3).any { py -> b.getPixel(px, py).let { q -> (q and 255) > 235 && (q shr 8 and 255) > 235 && (q shr 16 and 255) > 235 } } })
+        }
+    }
+
+    private companion object { const val TAG = "atmeo-video"; const val ID = "10000000001"; val FIELDS = intArrayOf(0xFFB03030.toInt(), 0xFF30A040.toInt(), 0xFF3050B0.toInt(), 0xFFB0A030.toInt()) }
 }

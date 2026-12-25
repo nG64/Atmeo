@@ -7,7 +7,8 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /** Zwei Einheiten auf einer Karte: früher und heute, mit der Aussage, was sich verbessert hat. */
-class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double, val nowMin: Double, val apart: String, val labelThen: String, val labelNow: String) {
+class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double, val nowMin: Double, val apart: String, val labelThen: String, val labelNow: String,
+    /** Gleiche Runde: Die Zeitdifferenz steht vorn. */ private val lap: Boolean = false) {
     class Head(val value: String, val unit: String, val text: String)
     class Curves(val label: String, val now: List<Double?>, val then: List<Double?>, val hrNow: List<Double?>, val hrThen: List<Double?>, /** Kleinste halbe Spanne der Achse. */ val least: Double)
 
@@ -43,6 +44,8 @@ class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double,
 
     /** Die erfreulichste belegbare Veränderung; ist nichts besser, steht nur die Zeitdifferenz da. */
     fun headline(): Head {
+        if (lap) { val s = Math.round((nowMin - oldMin) * 60).toInt(); val m = abs(s); val how = when { s < -5 -> t("schneller als beim letzten Mal", "faster than last time"); s > 5 -> t("länger als beim letzten Mal", "longer than last time"); else -> t("genauso schnell wie beim letzten Mal", "just as fast as last time") }
+            return Head((if (s < -5) "−" else if (s > 5) "+" else "±") + if (m >= 3600) "%d:%02d".format(m / 3600, m % 3600 / 60) else "%d:%02d".format(m / 60, m % 60), if (m >= 3600) "h" else "min", how) }
         val same = hr != null && abs(hr) <= 2
         val how = when { hr == null -> ""; same -> t(" bei gleichem Puls", " at the same heart rate"); hr < 0 -> t(" bei ${-hr} Schlägen weniger Puls", " with ${-hr} bpm less"); else -> "" }
         if (power) { val w = Math.round(mean(now.trace!!.watts)!!) - Math.round(mean(old.trace!!.watts)!!); if (w >= 3) return Head("+$w", t("Watt", "watts"), t("mehr Leistung$how", "more power$how")) }
@@ -74,21 +77,24 @@ class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double,
 }
 
 /** Alle Strecken eines Zeitraums für ein gemeinsames Bild. */
-class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList(), /** So viele Touren liegen ganz woanders: Sie zählen bei den Zahlen mit, sind aber nicht zu sehen. */ val away: Int = 0) {
+class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList(), /** So viele Touren liegen ganz woanders: Sie zählen bei den Zahlen mit, sind aber nicht zu sehen. */ val away: Int = 0,
+    /** Je Teilstück in [all]: die wievielte Einheit nach Datum. */ private val order: List<Int> = emptyList(), /** Einheiten nach Datum: Tag und Kilometer, für den Film. */ val legs: List<Pair<java.time.LocalDate, Double>> = emptyList()) {
     /** Gezeigte Gegend in Grad; [k] gleicht die Breite der Längengrade aus. */
     internal class Frame(val k: Double, val x0: Double, val x1: Double, val y0: Double, val y1: Double) {
         fun sees(p: List<RouteShape.Point>) = p.any { it.lng * k in x0..x1 && it.lat in y0..y1 }
     }
 
     /** Auf eine Fläche gebracht. Touren, die nur zum Teil durch die Gegend führen, laufen über den Rand hinaus. */
-    fun picture(w: Float, h: Float, pad: Float): List<Pair<String, List<Pair<Float, Float>>>> {
+    fun picture(w: Float, h: Float, pad: Float) = parts(w, h, pad).map { it.sport to it.xy }
+    internal class Part(val sport: String, val xy: List<Pair<Float, Float>>, val leg: Int)
+    internal fun parts(w: Float, h: Float, pad: Float): List<Part> {
         val f = frame(all.map { it.second }) ?: return emptyList()
         val s = min((w - 2 * pad) / (f.x1 - f.x0).coerceAtLeast(1e-6), (h - 2 * pad) / (f.y1 - f.y0).coerceAtLeast(1e-6))
-        return all.filter { f.sees(it.second) }.map { (sport, p) -> sport to p.map { ((it.lng * f.k - (f.x0 + f.x1) / 2) * s + w / 2).toFloat() to (((f.y0 + f.y1) / 2 - it.lat) * s + h / 2).toFloat() } }
+        return all.withIndex().filter { f.sees(it.value.second) }.map { (i, v) -> val (sport, p) = v; Part(sport, p.map { ((it.lng * f.k - (f.x0 + f.x1) / 2) * s + w / 2).toFloat() to (((f.y0 + f.y1) / 2 - it.lat) * s + h / 2).toFloat() }, order.getOrElse(i) { 0 }) }
     }
 
     /** Dieselbe Sammlung mit eigenem Titel. */
-    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys, away)
+    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys, away, order, legs)
 
     companion object {
         /**

@@ -132,15 +132,20 @@ object PosterCards {
 
     // ---------- Alle Strecken ----------
 
-    fun routes(ctx: Context, s: RouteSet, paper: Boolean = false, height: Int = Share.H): Bitmap =
-        SharePoster.poster(ctx, s.sport, paper, height, t("Alle Strecken", "Every route"), s.period, s.title, ShareReport.Stat("", ShareReport.int(s.km), "km"), s.stats, s.keys) { g, t, b ->
-            val k = g.k; val pic = s.picture(W, b - t + 60f, if (g.small) 30f else 44f); val y0 = t - 20f
+    fun routes(ctx: Context, s: RouteSet, paper: Boolean = false, height: Int = Share.H, play: Play? = null): Bitmap {
+        // Im Film kommt eine Strecke nach der anderen dazu, die Kilometer zählen mit
+        val reel = play?.takeIf { it.at < 1f && s.legs.isNotEmpty() }?.let { Season(s, it.at) }
+        play?.own = reel?.let { mapOf("" to ShareReport.int(it.km)) + s.stats.associate { x -> x.label to Count.at(x.value, it.share) } }.orEmpty()
+        return SharePoster.poster(ctx, s.sport, paper, height, t("Alle Strecken", "Every route"), s.period, s.title, ShareReport.Stat("", ShareReport.int(s.km), "km"), s.stats, s.keys, play = play) { g, t, b ->
+            val k = g.k; val pic = s.parts(W, b - t + 60f, if (g.small) 30f else 44f); val y0 = t - 20f
             val thin = if (g.small) 2.2f else 2.8f
             // Oft gefahrene Wege werden durch das Übereinander von selbst heller (auf Papier dunkler)
             g.c.saveLayer(0f, 0f, W, g.height.toFloat(), null)
-            pic.forEach { (sport, xy) ->
+            pic.forEach { part -> val part1 = reel?.part(part.leg) ?: 1f; if (part1 <= 0f) return@forEach; val xy = part.xy.take((part.xy.size * part1).toInt().coerceAtLeast(2))
                 val path = Path().apply { xy.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y0 + y) else lineTo(x, y0 + y) } }
-                val color = k.sport(sport)
+                val color = k.sport(part.sport)
+                // Die neueste Strecke leuchtet kurz auf
+                reel?.glow(part.leg)?.takeIf { it > 0f }?.let { f -> g.stroke(alpha(color, (f * 0xD0).toInt()), thin * 1.8f); g.c.drawPath(path, g.p) }
                 if (!k.paper) { g.stroke(alpha(color, 0x07), thin * 4f, Paint.Cap.BUTT); g.p.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD); g.c.drawPath(path, g.p) }
                 g.stroke(alpha(color, if (k.paper) 0x58 else 0x40), thin); if (!k.paper) g.p.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
                 g.c.drawPath(path, g.p)
@@ -150,7 +155,21 @@ object PosterCards {
             g.fill(0); g.p.shader = android.graphics.LinearGradient(0f, y0 - fade, 0f, y1 + fade, intArrayOf(0, -1, -1, 0), floatArrayOf(0f, fade / yh, 1 - fade / yh, 1f), android.graphics.Shader.TileMode.CLAMP)
             g.p.color = -1; g.p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); g.c.drawRect(0f, 0f, W, g.height.toFloat(), g.p); g.p.shader = null; g.p.xfermode = null
             g.c.restore()
+            reel?.let { g.text(it.month, W - M, b + 30f, if (g.small) 40f else 60f, k.ink, g.semi, Paint.Align.RIGHT) }
         }
+    }
+
+    /** Stand des Films „Alle Strecken“: Jede Einheit bekommt gleich viel Zeit, bei wenigen zeichnet sie sich sichtbar Stück für Stück. */
+    internal class Season(s: RouteSet, at: Float) {
+        private val n = s.legs.size; private val x = at * n
+        /** Gezeichneter Anteil der Einheit [leg]; bei vielen Einheiten laufen mehrere gleichzeitig. */
+        private val span = maxOf(1f, n / 24f)
+        fun part(leg: Int) = ((x - leg * (n - span) / maxOf(1, n - 1)) / span).coerceIn(0f, 1f)
+        fun glow(leg: Int): Float { val p = part(leg); if (p < 1f) return if (p > 0f) 1f else 0f; val since = (x - leg * (n - span) / maxOf(1, n - 1)) / span - 1f; return (1f - since / 1.5f).coerceIn(0f, 1f) }
+        val km = s.legs.withIndex().sumOf { (i, l) -> l.second * part(i) }
+        val share = (km / s.legs.sumOf { it.second }.coerceAtLeast(1e-6)).toFloat()
+        val month: String = s.legs[(0 until n).lastOrNull { part(it) > 0f } ?: 0].first.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", I18n.locale))
+    }
 
     // ---------- Koppeltag ----------
 

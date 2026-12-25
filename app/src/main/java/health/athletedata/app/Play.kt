@@ -8,7 +8,10 @@ import kotlin.math.cos
  * Stand beim Abspielen einer Karte: Alles wird nur bis zur Stelle [at] (0..1 der Einheit, nach Zeit) gezeichnet.
  * Bei 1 entsteht genau die fertige Karte. Der ruhende Grund (Karte, Höhenlinien) wird einmal gezeichnet und behalten.
  */
-open class Play(private val d: RideStream.Data?) {
+open class Play(private val d: RideStream.Data?, /** Dehnt den Ablauf: 0,6 = kürzer, 1,5 = länger. */ private val pace: Double = 1.0) {
+    val length get() = LENGTH * pace
+    /** Sekunde des Videos. */
+    var now = 0.0; protected set
     var at = 0f; protected set
     /** 0..1: wie weit Beschriftungen, die erst zum Schluss dazukommen, schon da sind. */
     var rest = 0f; protected set
@@ -23,7 +26,8 @@ open class Play(private val d: RideStream.Data?) {
     internal var sheet: Bitmap? = null
 
     /** Setzt den Stand für die Sekunde [s] des Videos. */
-    open fun seek(s: Double) {
+    open fun seek(s: Double) = run(s / pace).also { now = s }
+    private fun run(s: Double) {
         at = ease(((s - LEAD) / RUN).toFloat()); rest = ease(((s - LEAD - RUN) / 0.7).toFloat()); whole = (s / LENGTH).toFloat().coerceIn(0f, 1f)
     }
 

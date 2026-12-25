@@ -136,6 +136,40 @@ class ShareIdeaUiShots {
         shot("154d_ueberflug_fehler") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Failed("Der Luftbild-Dienst ist gerade nicht erreichbar"), null, ShareFormat.STORY, {}, {}) } }
     }
 
+    /** Galerie und die Bereiche unter der Vorschau; mit Fotos auf der Strecke und Vergleich mit dem letzten Mal. */
+    private fun fresh() = appPrefs(ctx).edit().clear().commit()
+    private fun loop() = (0..300).map { i -> val a = i * 2 * Math.PI / 300; val r = 3.2 * (1 + 0.25 * Math.sin(3 * a) + 0.1 * Math.sin(5 * a)); RouteShape.Point(50.94 + r * Math.sin(a) / 111.2, 6.96 + r * Math.cos(a) / 70.1) }
+    private fun content(): health.athletedata.app.ui.ShareContent { val b = book(0).items.filter { it.sport == "ride" }
+        return health.athletedata.app.ui.activityShareContent(detail(b[0].id), loop(), badges = listOf("Längste Radfahrt seit 4 Wochen"), trace = trace(b[0].id), last = before(b[0].id)) }
+    /** Dieselbe Runde acht Tage früher, etwas langsamer und mit weniger Leistung (erfunden). */
+    private fun before(id: String): Pair<JSONObject, RideStream.Data> { val o = JSONObject(detail(id).toString()); val a = o.getJSONObject("activity"); a.put("date", "2026-12-12").put("elapsedSec", 4632).put("durationDisplay", "1:17:12").put("avgPower", 176).put("avgHr", 151)
+        val d = trace(id)!!; return o to d.copy(watts = d.watts.mapIndexed { i, w -> w?.let { it * 0.94 + 9 * Math.sin(i / 19.0) } }, hr = d.hr.mapIndexed { i, h -> h?.let { it + 4 + 2 * Math.sin(i / 31.0) } }) }
+    private fun studio(n: String, c: health.athletedata.app.ui.ShareContent, tool: Int = -1, photo: android.graphics.Bitmap? = null, style: OverlayStyle? = null) = shot(n, "Vorschau") {
+        androidx.compose.runtime.key(n) { health.athletedata.app.ui.ShareStudio(c, style, previewTool = tool, previewPhoto = photo, extra = { health.athletedata.app.ui.RouteOptions(loop(), true, 500, false, false, {}, {}, {}) }) } }
+    @Test fun studioPanels() { fresh(); val c = content(); studio("155a_studio_neu", c); studio("155b_studio_galerie", c, 0); Thread.sleep(4000); studio("155c_studio_galerie_fertig", c, 0)
+        studio("155d_studio_format", c, 1); studio("155e_studio_inhalt", c, 2); studio("155f_studio_foto", c, 3, scene(), OverlayStyle.BAR) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi") fun studioLandscape() { fresh(); val c = content(); studio("155g_studio_quer", c); studio("155h_studio_quer_galerie", c, 0) }
+    @Test @Config(qualifiers = "w360dp-h640dp-320dpi") fun studioSmall() { fresh(); val c = content(); studio("155i_studio_klein", c); studio("155j_studio_klein_inhalt", c, 2); studio("155k_studio_klein_galerie", c, 0) }
+    /** Gezeichnete Landschaft als erfundenes Foto. */
+    private fun scene(hue: Float = 205f, w: Int = 1080, h: Int = 1440) = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint(1)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h * 0.6f, android.graphics.Color.HSVToColor(floatArrayOf(hue, .55f, .75f)), android.graphics.Color.HSVToColor(floatArrayOf(hue + 180, .25f, .95f)), android.graphics.Shader.TileMode.CLAMP); c.drawPaint(p); p.shader = null
+        for (k in 0..3) { p.color = android.graphics.Color.HSVToColor(floatArrayOf(hue - 40, .35f, .55f - k * .12f)); val y = h * (.5f + k * .12f); c.drawPath(android.graphics.Path().apply { moveTo(0f, h.toFloat()); for (x in 0..w step 20) lineTo(x.toFloat(), y - 90 * Math.sin(x / 190.0 + k * 1.7).toFloat()); lineTo(w.toFloat(), h.toFloat()); close() }, p) } }
+
+    /** Fotos und Schilder am Ende des Überflugs, Vergleichskarte, Saisonfilm und bewegte Werte über einem Foto. */
+    @Test fun newPictures() {
+        fun save(n: String, b: android.graphics.Bitmap) { File("build/screenshots").mkdirs(); File("build/screenshots/$n.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        val c = content(); val base = health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList())
+        val start = detail(book(0).items.first { it.sport == "ride" }.id).getJSONObject("activity").getLong("startTimeSec")
+        val sel = base.copy(film = FilmOpts(photos = listOf(WayPhoto(scene(), start + 900), WayPhoto(scene(20f), start + 2600))))
+        ShareFormat.entries.forEach { f -> save("156a_flug_${f.name.lowercase()}", c.cards.first { it.key == "flight" }.render(ctx, sel, f)); listOf("lap", "lap_light").forEach { k -> save("156b_${k}_${f.name.lowercase()}", c.cards.first { it.key == k }.render(ctx, base, f)) } }
+        val r = health.athletedata.app.ui.routesShareContent(RouteBook.set(book(), null, today)!!); val rs = health.athletedata.app.ui.ShareSel(r.title, emptyList(), emptyList())
+        r.cards.forEach { card -> ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, rs, f); film.play.seek(film.play.length); same("routes ${card.key} $f", film.draw(film.play), card.render(ctx, rs, f)) } }
+        val film = r.cards[0].film!!(ctx, rs, ShareFormat.STORY); listOf(0.0, 1.8, 3.5, 5.0, 8.0).forEach { film.play.seek(it); save("156c_saison_$it", film.draw(film.play)) }
+        val d = c.overlay!!(base.copy(stats = base.stats.take(3)))
+        for (s in listOf(OverlayStyle.STICKER, OverlayStyle.BAR, OverlayStyle.STACK)) { val o = OverlayFilm.of(ctx, d, s, false, c.trace, ShareFormat.STORY, Placement.default(s, ShareFormat.STORY), scene(), null, FilmLength.NORMAL, false)
+            listOf(0.0, 3.0, 8.0).forEach { o.play.seek(it); save("156d_${s.name.lowercase()}_$it", o.draw(o.play)) } }
+    }
+
     @Test fun studioVersus() {
         val rides = book(0).items.filter { it.sport == "ride" }; val a = rides[0]; val b = rides[8]
         val c = health.athletedata.app.ui.versusShareContent(detail(b.id), trace(b.id)!!, detail(a.id), trace(a.id)!!, way(a.id))
