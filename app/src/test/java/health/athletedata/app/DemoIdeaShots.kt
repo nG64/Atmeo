@@ -46,7 +46,10 @@ class DemoIdeaShots {
     private fun shot(n: String) = captureScreenRoboImage("build/demo/ideen_$n.png")
     private fun count(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().size
     /** Wartet, bis etwas da ist: Karten und Antworten entstehen im Hintergrund. */
-    private fun await(what: String, m: androidx.compose.ui.test.SemanticsMatcher) { var i = 0; while (count(m) == 0 && i++ < 60) settle(2); assertTrue("fehlt: $what", count(m) > 0) }
+    private fun await(what: String, m: androidx.compose.ui.test.SemanticsMatcher) {
+        val end = System.nanoTime() + 45_000_000_000; while (count(m) == 0 && System.nanoTime() < end) settle(2)
+        if (count(m) == 0) throw AssertionError("fehlt: $what; zu sehen: " + compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text)).fetchSemanticsNodes().take(25).map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text] })
+    }
     private fun tap(m: androidx.compose.ui.test.SemanticsMatcher, scroll: Boolean = false) { await("$m", m); compose.onAllNodes(m).onFirst().apply { if (scroll) performScrollTo() }.performClick(); settle(6) }
     /** Ohne Fingertipp: Im Studio holt hier das Textfeld den Fokus und verschiebt die Seite. */
     private fun press(m: androidx.compose.ui.test.SemanticsMatcher) { await("$m", m); compose.onAllNodes(m).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(20) }

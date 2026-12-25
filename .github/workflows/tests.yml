@@ -39,7 +39,7 @@ jobs:
           # Zweiter Versuch nur bei Netzwerk-/Build-Problemen. Ist ein Test rot, wird nicht blind wiederholt.
           if ! ./gradlew testGithubReleaseUnitTest; then
             if grep -qs "<failure" app/build/test-results/testGithubReleaseUnitTest/*.xml; then
-              echo "::error::Tests rot:"; grep -l "<failure" app/build/test-results/testGithubReleaseUnitTest/*.xml
+              echo "::error::Tests rot:"; grep -h -A25 "<failure" app/build/test-results/testGithubReleaseUnitTest/*.xml | grep -E "<failure|athletedata" | cut -c1-900
               exit 1
             fi
             echo "::warning::Build-Problem ohne roten Test – zweiter Versuch"
