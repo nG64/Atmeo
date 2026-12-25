@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.53.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Neues App-Icon",
+   "changes": [
+    "Das App-Icon ist jetzt aus Glas: dasselbe Zeichen, plastisch und mit Lichtreflex. Einfarbige Themen-Icons bleiben, wie sie sind"
+   ],
+   "title_en": "New app icon",
+   "changes_en": [
+    "The app icon is now made of glass: the same symbol in 3D with a light reflection. Themed single-colour icons stay as they are"
+   ]
+  },
+  {
    "version": "3.53.0",
    "name": "atmeo",
    "commit": null,
