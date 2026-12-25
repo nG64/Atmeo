@@ -2,6 +2,33 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.53.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Teilen-Studio neu",
+   "changes": [
+    "Das Teilen-Studio ist aufgeräumt: große Vorschau, darunter Stil, Format, Inhalt und Foto. Alle Stile siehst du als kleine Bilder mit deinen eigenen Werten",
+    "atmeo merkt sich Stil, Format und Videolänge je Sportart. Lange auf Teilen drücken teilt eine Einheit sofort in deinem letzten Stil",
+    "Der Überflug zeigt Höhepunkte wie den höchsten Punkt oder den schnellsten Kilometer und unten das Höhenprofil",
+    "Eigene Fotos erscheinen im Überflug dort, wo du sie aufgenommen hast. atmeo erkennt das an der Uhrzeit, den Aufnahmeort liest es nicht",
+    "Neu: Deine Werte zählen über einem eigenen Video oder Foto hoch, auf Wunsch mit Originalton",
+    "Videos gibt es kurz, normal und lang",
+    "Neue Karte Vergleich: gegen das letzte Mal auf derselben Strecke, mit Zeitunterschied. Dafür braucht es Garmin",
+    "Alle Strecken gibt es jetzt auch als Film, der sie der Reihe nach zeichnet und die Kilometer mitzählt"
+   ],
+   "title_en": "New sharing studio",
+   "changes_en": [
+    "The sharing studio is tidier: a large preview with Style, Format, Content and Photo below. All styles appear as small pictures with your own values",
+    "atmeo remembers style, format and video length for each sport. Long-press Share to share a session right away in your last style",
+    "The flyover shows highlights such as the highest point or the fastest kilometre, with the elevation profile at the bottom",
+    "Your own photos appear in the flyover where you took them. atmeo works this out from the time and does not read the location",
+    "New: your values count up over your own video or photo, with the original sound if you like",
+    "Videos come in short, normal and long",
+    "New Comparison card: against the last time on the same route, with the time difference. This needs Garmin",
+    "All routes are now also available as a film that draws them in order and counts the kilometres"
+   ]
+  },
+  {
    "version": "3.52.0",
    "name": "atmeo",
    "commit": null,
