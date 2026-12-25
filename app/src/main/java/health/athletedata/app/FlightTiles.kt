@@ -135,7 +135,7 @@ object FlightTiles {
         private fun satellite(t: MapTiles.Tile): Bitmap? {
             val up = (t.z - SATZ).coerceAtLeast(0); val p = MapTiles.Tile(t.z - up, t.x shr up, t.y shr up); val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); val c = Canvas(b); val q = SIZE / 2
             for (i in 0..1) for (j in 0..1) { val x = p.x * 2 + i; val y = p.y * 2 + j; val g = ask(space, "S_${p.z + 1}_${x}_$y.jpg", satUrl(p.z + 1, x, y)) as? Got.Image ?: run { b.recycle(); return null }
-                c.drawBitmap(g.bmp, null, Rect(i * q, j * q, i * q + q, j * q + q), Paint(Paint.FILTER_BITMAP_FLAG)); g.bmp.recycle() }
+                c.drawBitmap(g.bmp, null, Rect(i * q, j * q, i * q + q, j * q + q), BRIGHT); g.bmp.recycle() }
             sat = true; if (up == 0) return b
             val n = 1 shl up; val s = SIZE.toFloat() / n; val x = (t.x and (n - 1)) * s; val y = (t.y and (n - 1)) * s; val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
             Canvas(out).apply { scale(n.toFloat(), n.toFloat()); translate(-x, -y); drawBitmap(b, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG)) }; b.recycle(); return out
@@ -157,6 +157,8 @@ object FlightTiles {
     private const val SAT = "Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0"
     /** Feinste Stufe, in der das Satellitenbild noch scharf ist; eine darüber geht es noch durch. */
     private const val SATZ = 13
+    /** Das Satellitenbild ist nur halb so hell wie die Luftbilder und grünlich; das gleicht es an, damit der Übergang nicht auffällt. */
+    private val BRIGHT get() = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(2f, 0f, 0f, 0f, 30f, 0f, 1.8f, 0f, 0f, 16f, 0f, 0f, 1.8f, 0f, 20f, 0f, 0f, 0f, 1f, 0f)) }
     internal fun satUrl(z: Int, x: Int, y: Int) = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/$z/$y/$x.jpg"
 
     /** Lädt aus dem Netz und behält die Dateien auf dem Handy, höchstens [KEEP] Bytes. */

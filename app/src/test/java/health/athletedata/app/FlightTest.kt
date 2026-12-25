@@ -125,7 +125,8 @@ class FlightTest {
     private fun mixer(home: List<AirState>, now: () -> Long = { 0L }, answer: (String, Int, String) -> FlightTiles.Got) = FlightTiles.Mixer(home, now) { name, url, net ->
         if (!net) FlightTiles.Got.Down else { asked += name; val p = name.removeSuffix(".jpg").split("_"); answer(p[0].trimEnd('0', '1'), p[1].toInt(), url) } }
     private fun tile(z: Int, lat: Double, lng: Double) = Merc.tile(z, Merc.x(lng), Merc.y(lat))
-    private val red = 0xFFAA2020.toInt(); private val blue = 0xFF2020AA.toInt(); private val green = 0xFF20AA20.toInt()
+    private val red = 0xFFAA2020.toInt(); private val blue = 0xFF2020AA.toInt(); private val green = 0xFF206020.toInt()
+    /** Das Satellitenbild kommt aufgehellt an. */ private val lit = 0xFF5EBD4E.toInt()
 
     @Test fun everyStateHasServiceAndCredit() {
         assertEquals(15, AirState.entries.size); val t = tile(16, 51.0, 10.0)
@@ -149,24 +150,24 @@ class FlightTest {
         val t = tile(13, 51.40, 6.21)
         fun half() = FlightTiles.Got.Image(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(-1); Canvas(this).drawRect(256f, 0f, 512f, 512f, Paint().apply { color = red }) })
         val m = mixer(listOf(AirState.NW)) { s, _, _ -> if (s == "S") paint(green) else half() }; val p = m.photo(t)!!
-        assertEquals(green, p.bmp.getPixel(80, 80)); assertEquals(red, p.bmp.getPixel(400, 80)); assertEquals(0f, p.blank, 0f); assertEquals(2, m.used.size)
+        assertEquals(lit, p.bmp.getPixel(80, 80)); assertEquals(red, p.bmp.getPixel(400, 80)); assertEquals(0f, p.blank, 0f); assertEquals(2, m.used.size)
         // Auch ohne Satellit kein weißes Loch
         val q = mixer(listOf(AirState.NW)) { s, _, _ -> if (s == "S") FlightTiles.Got.Down else half() }.photo(t)!!; assertEquals(FlightTiles.LAND, q.bmp.getPixel(80, 80)); assertTrue(q.blank > 0.4f)
         // Nah dran ist das Satellitenbild zu grob: zählt als leer
-        val n = mixer(listOf(AirState.HE)) { s, _, _ -> if (s == "S") paint(green) else FlightTiles.Got.Down }.photo(tile(16, 50.6, 9.0))!!; assertEquals(green, n.bmp.getPixel(200, 200)); assertEquals(1f, n.blank, 0f); assertTrue(n.down)
+        val n = mixer(listOf(AirState.HE)) { s, _, _ -> if (s == "S") paint(green) else FlightTiles.Got.Down }.photo(tile(16, 50.6, 9.0))!!; assertEquals(lit, n.bmp.getPixel(200, 200)); assertEquals(1f, n.blank, 0f); assertTrue(n.down)
     }
 
     @Test fun servicesWithoutOverviewAreHandled() {
         // Dienst zeigt erst ab Stufe 16 etwas (davor Weiß oder eine Absage)
         for (refuse in listOf(false, true)) { asked.clear()
             val m = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else if (z >= 16) paint(red) else if (refuse) FlightTiles.Got.Refused else paint(-1) }
-            assertEquals(green, m.photo(tile(12, 50.6, 9.0))!!.bmp.getPixel(9, 9)); val p = m.photo(tile(15, 50.6, 9.0))!!; assertEquals(red, p.bmp.getPixel(400, 100)); assertEquals(0f, p.blank, 0f)
+            assertEquals(lit, m.photo(tile(12, 50.6, 9.0))!!.bmp.getPixel(9, 9)); val p = m.photo(tile(15, 50.6, 9.0))!!; assertEquals(red, p.bmp.getPixel(400, 100)); assertEquals(0f, p.blank, 0f)
             m.photo(tile(15, 50.62, 9.05))
             // Danach fragt die App dort nicht mehr nach groben Stufen
             asked.clear(); m.photo(tile(13, 50.62, 9.02)); assertTrue("$asked", asked.none { it.startsWith("HE") }) }
         // Hessen in echt: Stufe 14 bleibt weiß. Dann Satellit statt vieler kleiner Bilder
         asked.clear(); val far = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else paint(if (z >= 16) red else -1) }.photo(tile(14, 50.6, 9.0))!!
-        assertEquals(green, far.bmp.getPixel(100, 100)); assertEquals(0f, far.blank, 0f); assertTrue("${asked.size}", asked.count { it.startsWith("HE") } <= 5)
+        assertEquals(lit, far.bmp.getPixel(100, 100)); assertEquals(0f, far.blank, 0f); assertTrue("${asked.size}", asked.count { it.startsWith("HE") } <= 5)
         // Eine einzelne Absage stempelt den Dienst nicht ab
         var no = true; val o = mixer(listOf(AirState.HE)) { s, z, _ -> if (s == "S") paint(green) else if (z == 15 && no) { no = false; FlightTiles.Got.Refused } else paint(red) }
         o.photo(tile(15, 50.6, 9.0)); asked.clear(); o.photo(tile(13, 50.6, 9.0)); assertTrue("$asked", asked.any { it.startsWith("HE0_13") })
