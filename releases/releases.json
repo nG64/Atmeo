@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.54.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Vorschläge beim Teilen bleiben ruhig stehen",
+   "changes": [
+    "Teilen: Die drei Vorschläge erscheinen erst, wenn alles Wichtige geladen ist (höchstens 4 Sekunden), und tauschen danach nicht mehr die Plätze",
+    "Teilen: Lädt später noch etwas nach, bleiben die Bilder stehen, bis das neue fertig ist",
+    "Duell: Nur noch zwischen gleich langen Runden (höchstens 3 % Unterschied), damit der Zeitvorsprung ehrlich ist"
+   ],
+   "title_en": "Sharing suggestions stay put",
+   "changes_en": [
+    "Sharing: the three suggestions only appear once everything important has loaded (4 seconds at most) and no longer swap places afterwards",
+    "Sharing: if something loads later, the images stay until the new one is ready",
+    "Duel: only between rounds of the same length (3% difference at most), so the time gap is fair"
+   ]
+  },
+  {
    "version": "3.54.0",
    "name": "atmeo",
    "commit": null,
