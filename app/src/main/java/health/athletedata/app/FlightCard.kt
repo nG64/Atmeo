@@ -146,9 +146,12 @@ object FlightCard {
             g.text(g.shown(s), x, y + 326f * q, size, -1, g.num, Paint.Align.CENTER); g.text(s.unit, x, y + 374f * q, 32f * q, SOFT, g.semi, Paint.Align.CENTER) }
         // Quellen, an den Trennpunkten umbrochen
         val credits = used?.let { u -> val out = mutableListOf(""); FlightTiles.credit(u).split(" · ").forEach { w -> val l = if (out.last().isEmpty()) w else out.last() + " · " + w; if (g.width(l, 17f, g.med) <= W - 52f) out[out.lastIndex] = l else out += w }; out.filter { it.isNotEmpty() } }.orEmpty()
-        // Was die Farben bedeuten, unten links über der Quelle
-        tint.effort?.let { e -> val x = 26f; val ly = h - 52f - 22f * credits.size.coerceAtLeast(1);
+        // Was die Farben bedeuten, unten links über der Quelle.
+        tint.effort?.let { e -> val ly = h - 52f - 22f * credits.size.coerceAtLeast(1);
             val wide = 20f + g.capsWidth(e.label, 21f) + 20f + g.capsWidth(e.lo, 20f) + 144f + g.capsWidth(e.hi, 20f) + 20f
+            // Liegt dort am Ende die Strecke, wechselt sie nach rechts; entschieden am Schlussbild, damit im Film nichts springt
+            val last = f.cam(f.seconds); fun over(x: Float) = (0 until Flight.N step 3).count { i -> last.at(f.px[i], f.py[i], f.pz[i], p); p[0] > x - 20f && p[0] < x + wide + 20f && p[1] > ly - 54f && p[1] < ly + 38f }
+            val left = over(26f); val x = if (left > 0 && over(W - 26f - wide) < left) W - 26f - wide else 26f
             g.fill(0x8C080E1A.toInt()); c.drawRoundRect(android.graphics.RectF(x, ly - 34f, x + wide, ly + 18f), 26f, 26f, g.p)
             val n = g.caps(e.label, x + 20f, ly, 21f, -1); SharePoster.legendAt(g, e, x + 20f + n + 20f, ly, tint::at, SOFT) }
         credits.asReversed().forEachIndexed { i, l -> g.text(l, W - 26f, h - 22f - i * 22f, 17f, 0xD0FFFFFF.toInt(), g.med, Paint.Align.RIGHT) }
