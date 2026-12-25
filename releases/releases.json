@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.52.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Überflug in ganz Deutschland",
+   "changes": [
+    "Den Überflug gibt es jetzt für Strecken in allen 16 Bundesländern, mit den amtlichen Luftbildern des jeweiligen Landes. An Landesgrenzen setzt atmeo die Bilder beider Länder zusammen",
+    "Wo ein Land kein Bild liefert, etwa jenseits der Grenze, füllt ein Satellitenbild die Lücke",
+    "Manche Dienste sind langsam oder zeigen nur nahe Ausschnitte. In Hessen etwa ist das Bild deshalb aus der Ferne unschärfer. Klappt ein Überflug nicht, sagt die App das",
+    "Weil neue Server dazukommen, fragt atmeo noch einmal, ob es Luftbilder laden darf. Welche das sind, steht in der Datenschutzerklärung; die Quellen stehen im Bild"
+   ],
+   "title_en": "Flyover across Germany",
+   "changes_en": [
+    "The flyover now works for routes in all 16 German states, using the official aerial images of each state. At state borders atmeo combines the images of both states",
+    "Where a state has no image, for example beyond the border, a satellite image fills the gap",
+    "Some services are slow or only show close-up views. In Hesse, for example, the picture is therefore less sharp from a distance. If a flyover does not work, the app tells you",
+    "Because new servers are involved, atmeo asks once more whether it may load aerial images. The privacy policy lists them; the sources are shown in the picture"
+   ]
+  },
+  {
    "version": "3.51.0",
    "name": "atmeo",
    "commit": null,
