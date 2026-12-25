@@ -2,6 +2,43 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.54.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Zwölf Ideen für Teilen, Übersicht und Training",
+   "changes": [
+    "Teilen: Drei fertige Vorschläge passend zur Einheit, ein Tipp reicht. Das Studio bleibt dahinter",
+    "Teilen: Bilderreihe aus Karte, Strecke, Zonen und eigenem Foto zum Durchwischen",
+    "Rennfilm: Schwimmen, Rad und Lauf in einem Video, mit Wechseln und Gesamtzeit",
+    "Duell: Zwei Punkte auf derselben Strecke, heute gegen letztes Mal, der Abstand läuft mit",
+    "Dein Look: Eigene Akzentfarbe und dein Name oder Verein auf jeder Karte",
+    "Videos entstehen weiter, wenn du die App verlässt. Eine Nachricht meldet, wenn sie fertig sind",
+    "Ein Satz pro Einheit sagt, was sie von den letzten acht Wochen unterscheidet",
+    "„Heute“ sortiert sich nach Tageszeit: morgens Erholung, nach dem Training die Einheit, abends Essen und Schlaf. Abschaltbar unter „Heute anpassen“",
+    "Suche über alles: Einheiten, Werte, Einstellungen, Erklärungen und Seiten, über die Lupe oben",
+    "Streckenbuch: Lieblingsrunden mit Bestzeit, Anzahl und Verlauf über zwölf Monate",
+    "Material: Kilometer für Schuhe, Kette und Rad, mit Erinnerung vor dem Wechsel",
+    "Formkurve zum Renntag: So entwickeln sich Fitness und Form, wenn du deinen Plan einhältst",
+    "Überflug: Bei langen Touren beginnt der Horizont jetzt erst hinter der Strecke, das Land reicht bis zum Ziel"
+   ],
+   "title_en": "Twelve ideas for sharing, overview and training",
+   "changes_en": [
+    "Sharing: three ready-made suggestions for your session, one tap is enough. The studio is still there",
+    "Sharing: a swipeable picture series with card, route, zones and your own photo",
+    "Race film: swim, bike and run in one video, with transitions and total time",
+    "Duel: two dots on the same route, today against last time, with the live gap",
+    "Your look: your own accent colour and your name or club on every card",
+    "Videos keep being made when you leave the app. A notification tells you when they're done",
+    "One sentence per session tells you how it differs from the last eight weeks",
+    "Today sorts itself by time of day: recovery in the morning, your session after training, food and sleep in the evening. You can turn it off under “Customise Today”",
+    "Search everything: sessions, values, settings, explanations and pages, via the magnifier at the top",
+    "Route book: favourite routes with best time, count and history over twelve months",
+    "Gear: kilometres for shoes, chain and bike, with a reminder before they're due",
+    "Form on race day: how fitness and form develop if you stick to your plan",
+    "Flyover: on long tours the horizon now starts behind the route, and the land reaches all the way to the finish"
+   ]
+  },
+  {
    "version": "3.53.2",
    "name": "atmeo",
    "commit": null,
