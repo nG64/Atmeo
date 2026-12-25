@@ -1,0 +1,3 @@
+Testgelände für den Überflug, damit der Emulator-Test nichts aus dem Netz braucht. Die Strecke ist erfunden und folgt einer Straße in Neuseeland.
+Luftbilder: Otago 0.3m Rural Aerial Photos (2017-2019), Toitū Te Whenua Land Information New Zealand, CC BY 4.0, verkleinert.
+Höhen: Terrain Tiles auf AWS (LINZ, SRTM u. a.), verkleinert. Straßenverlauf: OpenStreetMap-Mitwirkende, ODbL.

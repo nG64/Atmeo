@@ -15,7 +15,13 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /** Eine Karte, die sich als Film zeichnen lässt: [draw] liefert das Bild zum aktuellen Stand von [play]. */
-class ShareFilm(val play: Play, val draw: (Play) -> Bitmap)
+class ShareFilm(val play: Play, /** Länge in Sekunden. */ val seconds: Double = Play.LENGTH,
+    /** true: Nach dem Ablauf steht das Bild still und wird nicht noch einmal gezeichnet. */ val steady: Boolean = true,
+    /** Lädt vorher, was der Film braucht; bekommt eine Meldung für den Fortschritt (0..1), die mit false abbricht. null = nichts zu laden. */
+    val prepare: ((step: (Float) -> Boolean) -> Unit)? = null,
+    /** Gibt frei, was [prepare] geholt hat. */ val close: () -> Unit = {}, val draw: (Play) -> Bitmap) {
+    val frames get() = (seconds * VideoMaker.FPS).toInt()
+}
 
 /** Baut aus den Einzelbildern einer Karte eine MP4-Datei, mit dem Video-Baustein des Handys und ohne Zusatz-Bibliothek. */
 object VideoMaker {
@@ -81,7 +87,10 @@ object VideoMaker {
      * Zeichnet und verpackt den Film nach [out]. [onFrame] bekommt jedes fertige Einzelbild (nur während des Aufrufs gültig) und bricht
      * mit false ab. Kann das Handy die volle Größe nicht, folgt ein zweiter Versuch in 720er-Breite.
      */
-    fun make(film: ShareFilm, out: File, sizes: List<Pair<Int, Int>>? = null, frames: Int = FRAMES, onFrame: (Int, Bitmap) -> Boolean = { _, _ -> true }): File {
+    fun make(film: ShareFilm, out: File, sizes: List<Pair<Int, Int>>? = null, frames: Int = film.frames, onLoad: (Float) -> Boolean = { true }, onFrame: (Int, Bitmap) -> Boolean = { _, _ -> true }): File =
+        try { film.prepare?.invoke(onLoad); build(film, out, sizes, frames, onFrame) } finally { film.close() }
+
+    private fun build(film: ShareFilm, out: File, sizes: List<Pair<Int, Int>>?, frames: Int, onFrame: (Int, Bitmap) -> Boolean): File {
         film.play.seek(0.0); val first = film.draw(film.play)
         var last: Throwable? = null
         for ((w, h) in sizes ?: sizes(first.width, first.height)) {
@@ -113,7 +122,7 @@ object VideoMaker {
         fun next(i: Int): Bitmap {
             val p = film.play; p.seek(i / FPS.toDouble())
             // Das Standbild am Ende bleibt stehen und wird nur einmal gezeichnet
-            val end = p.at >= 1f && p.rest >= 1f && p.whole >= 0.9f
+            val end = film.steady && p.at >= 1f && p.rest >= 1f && p.whole >= 0.9f
             last?.let { if (end && held) return it }
             val bmp = film.draw(p); val src = scaled?.also { Canvas(it).drawBitmap(bmp, null, Rect(0, 0, f.w, f.h), smooth) } ?: bmp
             src.getPixels(f.argb, 0, f.w, 0, 0, f.w, f.h)

@@ -1,0 +1,86 @@
+package health.athletedata.app
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.util.Base64
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Zeichnet den Überflug mit der echten Grafikschnittstelle und macht ein Video daraus. Gelände aus assets/flug, nichts aus dem Netz. */
+@RunWith(AndroidJUnit4::class)
+class FlightDeviceTest {
+    private val ins get() = InstrumentationRegistry.getInstrumentation(); private val ctx get() = ins.targetContext
+
+    private inner class Land : FlightTiles.Source {
+        private fun <T> asset(n: String, f: (java.io.InputStream) -> T) = ins.context.assets.open("flug/$n").use(f)
+        val info = JSONObject(asset("gelaende.json") { it.bufferedReader().readText() })
+        private fun box(n: String) = info.getJSONArray(n).let { a -> DoubleArray(4) { a.getDouble(it) } }
+        private val far = box("fern"); private val near = box("nah")
+        private val farImg = asset("fern.jpg") { BitmapFactory.decodeStream(it)!! }; private val nearImg = asset("nah.jpg") { BitmapFactory.decodeStream(it)!! }
+        private val alt = asset("hoehen.png") { BitmapFactory.decodeStream(it)!! }.let { b -> IntArray(b.width * b.height).also { p -> b.getPixels(p, 0, b.width, 0, 0, b.width, b.height) } to b.width }
+        val route = info.getJSONArray("route").let { a -> (0 until a.length()).map { a.getJSONArray(it).let { p -> RouteShape.Point(p.getDouble(0), p.getDouble(1)) } } }
+        override fun photo(t: MapTiles.Tile): Bitmap { val b = Merc.box(t); val k = 512 / (b[2] - b[0]); val out = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.drawColor(-1)
+            for ((r, i) in listOf(far to farImg, near to nearImg)) c.drawBitmap(i, null, RectF(((r[0] - b[0]) * k).toFloat(), ((b[3] - r[3]) * k).toFloat(), ((r[2] - b[0]) * k).toFloat(), ((b[3] - r[1]) * k).toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+            return out }
+        override fun height(t: MapTiles.Tile): FloatArray { val b = Merc.box(t); val (p, n) = alt
+            fun at(x: Int, y: Int): Float { val c = p[y.coerceIn(0, n - 1) * n + x.coerceIn(0, n - 1)]; return ((c shr 16 and 255) * 256 + (c shr 8 and 255)) * 2f }
+            return FloatArray(65536) { q -> val x = ((b[0] + (b[2] - b[0]) * (q % 256 + 0.5) / 256 - far[0]) / (far[2] - far[0]) * (n - 1)).toFloat(); val y = ((far[3] - (b[3] - (b[3] - b[1]) * (q / 256 + 0.5) / 256)) / (far[3] - far[1]) * (n - 1)).toFloat()
+                val i = Math.floor(x.toDouble()).toInt(); val j = Math.floor(y.toDouble()).toInt(); val f = x - i; val g = y - j
+                (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g } }
+    }
+    private val land by lazy { Land() }
+    private fun session() = ActivityShare("ride", "RADFAHREN", "Passfahrt am Morgen", "14,4", "km", listOf("Zeit" to "45:42", "Höhenm." to "663", "Schnitt" to "18,9"), emptyList(), emptyList(), null, "", route = land.route)
+
+    @Before fun prepare() { I18n.lang = "de"; FlightTiles.test = land }
+    @After fun done() { FlightTiles.test = null }
+
+    private fun photo(name: String, b: Bitmap) { val o = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, 540, 540 * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 72, o)
+        Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, s -> Log.i(TAG, "BILD $name $i $s"); Thread.sleep(8) } }
+    /** Zahl deutlich verschiedener Farben in einem Raster: Ein leeres oder einfarbiges Bild fällt auf. */
+    private fun colours(b: Bitmap) = (0 until 40).flatMap { x -> (24 until 40).map { y -> b.getPixel(x * b.width / 40, y * b.height / 40).let { (it shr 19 and 31) * 1024 + (it shr 11 and 31) * 32 + (it shr 3 and 31) } } }.toSet().size
+
+    @Test fun wholeFlightBecomesAVideo() {
+        val file = File(ctx.cacheDir, "share/flug.mp4").apply { parentFile!!.mkdirs(); delete() }; val film = FlightCard.film(ctx, session(), 1920)
+        val shots = listOf(0, 90, 170, 230, 300, 350, 385, film.frames - 1); var seen = 0; var load = 0f; val t0 = System.nanoTime(); var t1 = 0L; val poor = mutableListOf<Int>()
+        VideoMaker.make(film, file, onLoad = { load = it; true }) { i, b -> if (i == 0) t1 = System.nanoTime(); assertEquals(seen++, i); if (i in shots) { photo("flug_$i", b); if (colours(b) < 60) poor += i }; true }
+        val x = MediaExtractor(); x.setDataSource(file.path); val f = x.getTrackFormat(0); x.release()
+        Log.i(TAG, "Überflug: ${film.frames} Bilder, laden ${(t1 - t0) / 1_000_000} ms, erstellen ${(System.nanoTime() - t1) / 1_000_000} ms, ${file.length() / 1024} KB")
+        assertEquals(1f, load, 0.001f); assertEquals(film.frames, seen); assertEquals("Bilder ohne Gelände", emptyList<Int>(), poor)
+        assertEquals(1080 to 1920, f.getInteger(MediaFormat.KEY_WIDTH) to f.getInteger(MediaFormat.KEY_HEIGHT)); assertTrue(Math.abs(f.getLong(MediaFormat.KEY_DURATION) / 1e6 - film.seconds) < 0.15); assertTrue(file.length() in 2_000_000..60_000_000)
+    }
+
+    @Test fun picturesInAllFormats() {
+        ShareFormat.entries.forEach { s -> val b = FlightCard.still(ctx, session(), s.h, true); assertEquals(s.h, b.height); photo("bild_${s.name.lowercase()}", b); assertTrue("${s.name}: ${colours(b)}", colours(b) >= 60); assertFalse(FlightTiles.failed.value) }
+        // Oben Himmel oder Ferne, unten Land: Das Bild steht nicht auf dem Kopf
+        val f = Flight(land.route, 1080, 1920, 610f); val b = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); FlightGl(f, emptyList()) { null }.use { it.draw(f.cam(4.0), b) }
+        fun light(y: Int) = b.getPixel(540, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) }; assertTrue("${light(5)} ${light(1900)}", light(1900) > light(5))
+    }
+
+    @Test fun cancelAndOutage() {
+        val file = File(ctx.cacheDir, "share/flug.mp4")
+        try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file) { i, _ -> i < 5 }; fail() } catch (_: VideoMaker.Stopped) {}
+        assertFalse(file.exists())
+        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile): Bitmap? = null; override fun height(t: MapTiles.Tile): FloatArray? = null }
+        try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file); fail() } catch (e: FlightTiles.Unavailable) { assertFalse(e.away) }
+        FlightTiles.test = object : FlightTiles.Source { override fun photo(t: MapTiles.Tile) = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }; override fun height(t: MapTiles.Tile): FloatArray? = null }
+        try { VideoMaker.make(FlightCard.film(ctx, session(), 1350), file); fail() } catch (e: FlightTiles.Unavailable) { assertTrue(e.away) }
+    }
+
+    private companion object { const val TAG = "atmeo-flug" }
+}

@@ -50,9 +50,9 @@ import java.io.File
 
 /** Stand der Video-Erstellung. */
 internal sealed interface FilmState {
-    data class Working(val part: Float) : FilmState
+    data class Working(val part: Float, /** Erst werden Bilder aus dem Netz geholt. */ val loading: Boolean = false) : FilmState
     data class Ready(val file: File) : FilmState
-    data object Failed : FilmState
+    data class Failed(val why: String? = null) : FilmState
 }
 
 /** Erstellt das Video und zeigt dabei jedes Bild, das gerade entsteht; danach speichern oder teilen. [onReady] bekommt „speichern?“. */
@@ -66,12 +66,15 @@ internal fun FilmDialog(film: ShareFilm, format: ShareFormat, onDismiss: () -> U
         val scope = this
         state = withContext(Dispatchers.Default) {
             try {
-                val f = VideoMaker.make(film, Share.videoFile(ctx)) { i, b ->
-                    if (i % 4 == 0 || i == VideoMaker.FRAMES - 1) { img = Bitmap.createScaledBitmap(b, 432, 432 * b.height / b.width, true).asImageBitmap(); state = FilmState.Working((i + 1f) / VideoMaker.FRAMES) }
+                val f = VideoMaker.make(film, Share.videoFile(ctx), onLoad = { state = FilmState.Working(it, true); scope.isActive }) { i, b ->
+                    if (i % 4 == 0 || i == film.frames - 1) { img = Bitmap.createScaledBitmap(b, 432, 432 * b.height / b.width, true).asImageBitmap(); state = FilmState.Working((i + 1f) / film.frames) }
                     scope.isActive
                 }
                 FilmState.Ready(f)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("atmeo", "video", e); FilmState.Failed }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: VideoMaker.Stopped) { FilmState.Failed() } catch (e: Throwable) {
+                android.util.Log.w("atmeo", "video", e)
+                FilmState.Failed((e as? health.athletedata.app.FlightTiles.Unavailable)?.let { if (it.away) t("Für diese Gegend gibt es noch keine Luftbilder", "There are no aerial images for this area yet") else t("Der Luftbild-Dienst ist gerade nicht erreichbar", "The aerial image service can't be reached right now") })
+            }
         }
     }
     Dialog(onDismissRequest = { if (state !is FilmState.Working) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -88,9 +91,9 @@ internal fun FilmContent(state: FilmState, img: ImageBitmap?, format: ShareForma
         }
         val pct = ((state as? FilmState.Working)?.part ?: 1f).coerceIn(0f, 1f)
         Text(when (state) {
-            is FilmState.Working -> t("Video wird erstellt · ${(pct * 100).toInt()} %", "Creating video · ${(pct * 100).toInt()}%")
+            is FilmState.Working -> if (state.loading) t("Luftbilder werden geladen · ${(pct * 100).toInt()} %", "Loading aerial images · ${(pct * 100).toInt()}%") else t("Video wird erstellt · ${(pct * 100).toInt()} %", "Creating video · ${(pct * 100).toInt()}%")
             is FilmState.Ready -> t("Dein Video ist fertig", "Your video is ready")
-            FilmState.Failed -> t("Das Video ließ sich auf diesem Handy nicht erstellen", "The video couldn't be created on this phone")
+            is FilmState.Failed -> state.why ?: t("Das Video ließ sich auf diesem Handy nicht erstellen", "The video couldn't be created on this phone")
         }, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
         when (state) {
             is FilmState.Working -> {
@@ -102,7 +105,7 @@ internal fun FilmContent(state: FilmState, img: ImageBitmap?, format: ShareForma
                 if (Share.canSave) AppOutlinedButton(onClick = { onReady(true) }, modifier = Modifier.weight(1f)) { Text(t("Speichern", "Save"), color = TextPrimary, maxLines = 1) }
                 AppButton(onClick = { onReady(false) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) { Text(t("Teilen", "Share"), fontWeight = FontWeight.Bold, maxLines = 1) }
             }
-            FilmState.Failed -> Text(t("Als Bild kannst du die Karte weiterhin teilen.", "You can still share the card as an image."), color = TextSecondary, fontSize = TextSize.Body, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+            is FilmState.Failed -> Text(t("Als Bild kannst du die Karte weiterhin teilen.", "You can still share the card as an image."), color = TextSecondary, fontSize = TextSize.Body, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         }
         if (state !is FilmState.Working) TextButton(onClick = onDismiss, modifier = Modifier.padding(top = 4.dp)) { Text(t("Schließen", "Close"), color = TextSecondary) }
     }

@@ -8,12 +8,12 @@ import kotlin.math.cos
  * Stand beim Abspielen einer Karte: Alles wird nur bis zur Stelle [at] (0..1 der Einheit, nach Zeit) gezeichnet.
  * Bei 1 entsteht genau die fertige Karte. Der ruhende Grund (Karte, Höhenlinien) wird einmal gezeichnet und behalten.
  */
-class Play(private val d: RideStream.Data?) {
-    var at = 0f; private set
+open class Play(private val d: RideStream.Data?) {
+    var at = 0f; protected set
     /** 0..1: wie weit Beschriftungen, die erst zum Schluss dazukommen, schon da sind. */
-    var rest = 0f; private set
+    var rest = 0f; protected set
     /** 0..1 über das ganze Video, für ruhige Bewegungen wie die Drehung der 3D-Strecke. */
-    var whole = 0f; private set
+    var whole = 0f; protected set
     internal var ground: Bitmap? = null
     internal var xy: List<Pair<Float, Float>>? = null
     internal var mapped = false
@@ -23,7 +23,7 @@ class Play(private val d: RideStream.Data?) {
     internal var sheet: Bitmap? = null
 
     /** Setzt den Stand für die Sekunde [s] des Videos. */
-    fun seek(s: Double) {
+    open fun seek(s: Double) {
         at = ease(((s - LEAD) / RUN).toFloat()); rest = ease(((s - LEAD - RUN) / 0.7).toFloat()); whole = (s / LENGTH).toFloat().coerceIn(0f, 1f)
     }
 
@@ -31,7 +31,10 @@ class Play(private val d: RideStream.Data?) {
     private val total = d?.km?.lastOrNull { it != null } ?: 0.0
 
     /** Anteil der Strecke, der an dieser Stelle zurückgelegt ist. */
-    val way: Float get() = when {
+    val way: Float get() = wayAt(at)
+    /** Umkehrung von [way]: der Zeitpunkt (0..1), zu dem der Anteil [f] der Strecke zurückgelegt war. */
+    fun moment(f: Float): Float { var a = 0f; var b = 1f; repeat(22) { val m = (a + b) / 2; if (wayAt(m) < f) a = m else b = m }; return (a + b) / 2 }
+    private fun wayAt(at: Float): Float = when {
         at >= 1f || at <= 0f -> at
         d == null || total <= 0 -> at
         else -> { val x = at * (d.t.size - 1); val a = x.toInt(); val k0 = d.km[a] ?: (at * total); val k1 = d.km.getOrNull(a + 1) ?: k0; ((k0 + (k1 - k0) * (x - a)) / total).toFloat().coerceIn(0f, 1f) }

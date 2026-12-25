@@ -119,8 +119,20 @@ class ShareIdeaUiShots {
         val c = health.athletedata.app.ui.activityShareContent(detail(book(1).items[0].id), way(book(1).items[0].id), trace = trace(book(1).items[0].id))
         val film = c.cards[0].film!!(ctx, health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList()), ShareFormat.STORY); film.play.seek(3.2); val mid = film.draw(film.play).let { it.copy(it.config!!, false) }.asImageBitmap()
         film.play.seek(8.0); val end = film.draw(film.play).asImageBitmap()
-        listOf(Triple("152a_video_entsteht", health.athletedata.app.ui.FilmState.Working(0.42f), mid), Triple("152b_video_fertig", health.athletedata.app.ui.FilmState.Ready(File("x.mp4")), end), Triple("152c_video_fehler", health.athletedata.app.ui.FilmState.Failed, null)).forEach { (n, s, i) ->
+        listOf(Triple("152a_video_entsteht", health.athletedata.app.ui.FilmState.Working(0.42f), mid), Triple("152b_video_fertig", health.athletedata.app.ui.FilmState.Ready(File("x.mp4")), end), Triple("152c_video_fehler", health.athletedata.app.ui.FilmState.Failed(), null)).forEach { (n, s, i) ->
             shot(n) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(s, i, ShareFormat.STORY, {}, {}) } } }
+    }
+
+    /** Überflug vor der Zustimmung: gezeichneter Grund, nichts aus dem Netz. */
+    @Test fun studioFlight() {
+        val id = book(1).items[0].id; val way = (0..300).map { i -> val a = i * 2 * Math.PI / 300; val r = 3.2 * (1 + 0.25 * Math.sin(3 * a) + 0.1 * Math.sin(5 * a)); RouteShape.Point(50.94 + r * Math.sin(a) / 111.2, 6.96 + r * Math.cos(a) / 70.0) }
+        val c = health.athletedata.app.ui.activityShareContent(detail(id), way, trace = trace(id)); val card = c.cards.first { it.key == "flight" }; org.junit.Assert.assertNotNull(card.gate); org.junit.Assert.assertNotNull(card.film)
+        org.junit.Assert.assertNull(health.athletedata.app.ui.activityShareContent(detail(id), way, trace = trace(id), air = true).cards.first { it.key == "flight" }.gate)
+        ShareStudio.saveLastStyle(appPrefs(ctx), OverlayStyle.CARD); ShareStudio.saveLastCard(appPrefs(ctx), "flight")
+        shot("154a_studio_ueberflug", "Vorschau") { health.athletedata.app.ui.ShareStudio(c, extra = { health.athletedata.app.ui.RouteOptions(way, true, 500, false, false, {}, {}, {}) }) }
+        ShareFormat.entries.forEach { f -> card.render(ctx, health.athletedata.app.ui.ShareSel(c.title, c.stats.take(6), emptyList()), f).let { b -> File("build/screenshots/154b_ueberflug_${f.name.lowercase()}.png").outputStream().use { o -> b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, o) } } }
+        shot("154c_ueberflug_laden") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Working(0.37f, true), null, ShareFormat.STORY, {}, {}) } }
+        shot("154d_ueberflug_fehler") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Failed("Der Luftbild-Dienst ist gerade nicht erreichbar"), null, ShareFormat.STORY, {}, {}) } }
     }
 
     @Test fun studioVersus() {

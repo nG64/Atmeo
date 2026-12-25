@@ -87,7 +87,11 @@ data class ShareSel(val title: String?, val stats: List<Pair<String, String>>, v
 /** Eine deckende Karte im Studio (z. B. „Diese Seite“, „Hell“). Mit [key] merkt sich das Studio die Wahl fürs nächste Mal. */
 class StudioCard(val title: String, val sub: String = "", val key: String? = null, /** Karte als Film; null = nur als Bild. */ val film: ((Context, ShareSel, ShareFormat) -> ShareFilm)? = null,
     /** false: Diese Karte zeigt nie ein Straßennetz. */ val map: Boolean = true, /** true: Werte, Titel und Auszeichnung gelten hier nicht, die Karte bringt alles selbst mit. */ val fixed: Boolean = false,
+    /** Frage, die vor dem Video einmal beantwortet sein muss. */ val gate: StudioGate? = null,
     val render: (Context, ShareSel, ShareFormat) -> Bitmap)
+
+/** Vor dem ersten Laden aus dem Netz: Frage mit Erklärung; [onYes] merkt sich die Zustimmung. */
+class StudioGate(val title: String, val text: String, val onYes: () -> Unit)
 
 /** Poster dunkel und auf hellem Papier; [draw] bekommt „Papier?“ und die Bildhöhe. */
 fun posterCards(prefix: String = "", draw: (Context, ShareSel, Boolean, Int) -> Bitmap): List<StudioCard> = listOf(
@@ -203,6 +207,7 @@ fun ShareStudio(
     var copyCaption by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var filming by remember { mutableStateOf<ShareFilm?>(null) }
+    var gate by remember { mutableStateOf<StudioGate?>(null) }
 
     fun place(s: OverlayStyle) = places[s] ?: Placement.default(s, format)
     fun base(c: Context, sl: Slot): Bitmap =
@@ -262,6 +267,14 @@ fun ShareStudio(
 
     fun copy() {
         if (copyCaption && caption.isNotBlank()) (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("atmeo", caption))
+    }
+    fun film(make: (Context, ShareSel, ShareFormat) -> ShareFilm) { filming = make(ctx, sel.copy(stats = sel.stats.take(content.cardStats)), format) }
+    gate?.let { q ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { gate = null }, containerColor = CardBg,
+            title = { Text(q.title, color = TextPrimary, fontSize = TextSize.Title, fontWeight = FontWeight.Bold) },
+            text = { Text(q.text, color = TextSecondary, fontSize = TextSize.Body) },
+            confirmButton = { TextButton(onClick = { gate = null; q.onYes(); slot.card?.film?.let(::film) }) { Text(t("Laden", "Load"), color = RecGreen, fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { gate = null }) { Text(t("Nicht jetzt", "Not now"), color = TextSecondary) } })
     }
     filming?.let { film ->
         FilmDialog(film, format, onDismiss = { filming = null }) { file, save ->
@@ -394,7 +407,7 @@ fun ShareStudio(
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(t("Als Serie", "As series"), color = TextPrimary, maxLines = 1)
             }
-            slot.card?.film?.let { make -> AppOutlinedButton(onClick = { filming = make(ctx, sel.copy(stats = sel.stats.take(content.cardStats)), format) }, enabled = !busy, modifier = Modifier.weight(1f),
+            slot.card?.film?.let { make -> AppOutlinedButton(onClick = { gate = slot.card.gate; if (gate == null) film(make) }, enabled = !busy, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(Icons.Filled.PlayArrow, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))

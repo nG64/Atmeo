@@ -110,14 +110,26 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     var ask by remember { androidx.compose.runtime.mutableStateOf(!health.athletedata.app.MapTiles.decided(prefs)) }
     fun choose(on: Boolean) { map = on; ask = false; health.athletedata.app.MapTiles.setEnabled(prefs, on) }
     val mapFailed by health.athletedata.app.MapTiles.failed.collectAsState()
-    val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick) {
-        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick)
+    var air by remember { androidx.compose.runtime.mutableStateOf(health.athletedata.app.FlightTiles.enabled(prefs)) }
+    fun fly(on: Boolean) { air = on; health.athletedata.app.FlightTiles.setEnabled(prefs, on) }
+    val airFailed by health.athletedata.app.FlightTiles.failed.collectAsState()
+    val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air) {
+        activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air) { fly(true) }
     }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick), onDismiss = onDismiss,
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air), onDismiss = onDismiss,
         notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) }) {
         RouteOptions(route, show, trimM, map, map && mapFailed, { show = it }, { trimM = it }, ::choose)
+        if (show && content.cards.any { it.key == "flight" }) {
+            ShareSwitch(t("Luftbilder für den Überflug", "Aerial images for the flyover"), airNote, air, ::fly)
+            if (air && trimM == 0 && !map) Text(t("Ohne Kürzen zeigt das Luftbild genau, wo du gestartet bist.", "Without trimming, the aerial image shows exactly where you started."), color = RecYellow, fontSize = TextSize.Footnote)
+            if (air && airFailed) Text(t("Die Luftbilder sind gerade nicht erreichbar. Die Vorschau zeigt die Strecke ohne Bild.", "The aerial images can't be reached right now. The preview shows the route without them."), color = RecYellow, fontSize = TextSize.Footnote)
+        }
     }
 }
+
+/** Woher die Luftbilder kommen und was die Dienste dabei sehen. */
+private val airNote get() = t("Die Bilder kommen vom Land Nordrhein-Westfalen, die Höhen von Amazon Web Services (USA). Beide sehen deine IP-Adresse und die ungefähre Gegend. Ein Video lädt etwa 10 bis 30 MB.",
+    "The images come from the state of North Rhine-Westphalia, the elevation from Amazon Web Services (USA). Both see your IP address and the rough area. A video loads about 10 to 30 MB.")
 
 /** Koppeltag: die Einheiten der Kette mit Strecke und Verlauf in derselben Reihenfolge. */
 data class BrickUi(val chain: List<health.athletedata.app.Bricks.Part>, val routes: List<List<health.athletedata.app.RouteShape.Point>?>, val traces: List<health.athletedata.app.RideStream.Data?>)
@@ -131,7 +143,7 @@ internal fun sharedActivity(json: JSONObject, route: List<health.athletedata.app
 /** Inhalt des Teilen-Studios für eine Einheit; [tiles] = Karte hinter der Strecke. */
 fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?, show: Boolean = true, trimM: Int = 500,
     badges: List<String> = emptyList(), triathlete: Boolean = false, trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null,
-    tiles: health.athletedata.app.MapTiles.Source? = null, brick: BrickUi? = null): ShareContent {
+    tiles: health.athletedata.app.MapTiles.Source? = null, brick: BrickUi? = null, /** Luftbilder laden erlaubt? */ air: Boolean = false, onAir: () -> Unit = {}): ShareContent {
     val card = sharedActivity(json, route, show, trimM, trace).copy(badges = badges, ftp = ftp, reps = health.athletedata.app.LapReps.find(json, trace))
     fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges,
         ownOrder = sel.stats != card.stats.filter { it in sel.stats })
@@ -140,6 +152,10 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
         stats = card.stats, badges = badges,
         cards = filmCards(t("Komplett", "Complete"), t("Strecke, Verlauf, Zonen und Intervalle in einem Bild", "Route, effort, zones and intervals in one picture"), "full", trace) { c, sel, paper, h, play ->
             health.athletedata.app.SharePoster.full(c, with(sel), paper, h, tiles, play) } +
+            (if (health.athletedata.app.FlightTiles.covers(card.route)) listOf(StudioCard(t("Überflug", "Flyover"), t("Als Video: Flug über deine Strecke mit Luftbildern", "As a video: a flight over your route with aerial images"), "flight", map = false,
+                film = { c, sel, f -> health.athletedata.app.FlightCard.film(c, with(sel), f.h) },
+                gate = if (air) null else StudioGate(t("Luftbilder laden?", "Load aerial images?"), airNote + t(" Start und Ziel bleiben gekürzt, wenn du das unten eingestellt hast.", " Start and finish stay trimmed if you set that below."), onAir)) { c, sel, f ->
+                health.athletedata.app.FlightCard.still(c, with(sel), f.h, air) }) else emptyList()) +
             filmCards("Poster", t("Deine Daten als Bild", "Your data as artwork"), "poster", trace, light = t("Papier", "Paper")) { c, sel, paper, h, play -> health.athletedata.app.SharePoster.activity(c, with(sel), paper, h, tiles, play) } +
             (if (health.athletedata.app.PosterCards.hasRelief(card)) filmCards("3D", t("Deine Strecke im Raum, gefärbt nach Steigung", "Your route in 3D, coloured by gradient"), "relief", trace, map = false) { c, sel, paper, h, play ->
                 health.athletedata.app.PosterCards.relief(c, with(sel), paper, h, play) } else emptyList()) +
