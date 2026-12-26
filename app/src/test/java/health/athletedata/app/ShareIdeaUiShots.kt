@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import health.athletedata.app.ui.AthleteTheme
 import health.athletedata.app.ui.Bg
@@ -237,6 +238,26 @@ class ShareIdeaUiShots {
         fun of(f: Double): Boolean { val id = book(0).items.first { it.sport == "ride" }.id; val now = detail(id); val a = trace(id)!!; val b = a.copy(km = a.km.map { it?.times(f) })
             return health.athletedata.app.ui.activityShareContent(now, loop(), trace = a, last = now to b).cards.any { it.key == "duel" } }
         org.junit.Assert.assertTrue(of(1.0) && of(0.98) && of(1.02)); org.junit.Assert.assertFalse(of(0.905) || of(1.08))
+    }
+
+    /** Indoor-Fahrt ohne Koordinaten: Strecke aus einer Datei, danach gibt es Überflug, Karte und 3D. */
+    @Test fun ownRouteForIndoorRide() {
+        fresh(); val prefs = appPrefs(ctx); OwnRoute.load(prefs); health.athletedata.app.MapTiles.setEnabled(prefs, false)
+        val id = book(0).items.first { it.sport == "ride" }.id; val json = JSONObject(detail(id).toString()); json.getJSONObject("activity").apply { remove("startLat"); remove("startLon"); put("name", "Lange Grundlage drinnen") }; val a = json.getJSONObject("activity"); val tr = trace(id)
+        org.junit.Assert.assertTrue(health.athletedata.app.ui.canAddRoute(a))
+        val none = health.athletedata.app.ui.activityShareContent(json, emptyList(), trace = tr); org.junit.Assert.assertTrue(none.cards.none { it.key in setOf("flight", "relief") })
+        val stream = health.athletedata.app.ui.StreamUi(tr, false, 250.0)
+        page = {}; shot("163a_ohne_strecke") { health.athletedata.app.ui.ActivityContent(json, trace = stream, onCompare = {}, addRoute = { health.athletedata.app.ui.OwnRouteRow(null) {} }) }
+        var asked = 0
+        page = { health.athletedata.app.ui.ActivityShareDialog(json, emptyList(), trace = tr, onAddRoute = { asked++ }) {} }; rule.waitForIdle(); Thread.sleep(3000); rule.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/163b_teilen_ohne_strecke.png"); rule.onAllNodesWithText("Überflug und Karte: Strecke hinzufügen")[0].performClick(); rule.waitForIdle(); org.junit.Assert.assertEquals(1, asked)
+        val km = a.optDouble("distanceMeters") / 1000; page = {}; rule.waitForIdle(); org.junit.Assert.assertTrue(OwnRoute.add(prefs, id, km, "Große Runde", loop())); val way = OwnRoute.route(id)!!
+        org.junit.Assert.assertEquals(km, OwnRoute.length(way) / 1000, km * 0.1)
+        page = {}; shot("163c_mit_strecke") { health.athletedata.app.ui.ActivityContent(json, trace = stream, route = health.athletedata.app.ui.RouteUi(way), onCompare = {}, addRoute = { health.athletedata.app.ui.OwnRouteRow("Große Runde") {} }) }
+        val c = health.athletedata.app.ui.activityShareContent(json, way, trace = tr); org.junit.Assert.assertTrue(c.cards.map { it.key }.containsAll(listOf("flight", "relief"))); org.junit.Assert.assertTrue(c.tips.any { it.key == "flight" })
+        val e = OwnRoute.of(id)!!
+        page = {}; rule.waitForIdle(); page = { health.athletedata.app.ui.OwnRouteSheet(null, listOf(e), false, null, {}, {}, {}) {} }; rule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/163d_datei_waehlen.png")
+        page = { health.athletedata.app.ui.OwnRouteSheet(e, emptyList(), false, "In dieser Datei steckt keine Strecke. Nimm eine GPX- oder TCX-Datei.", {}, {}, {}) {} }; rule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/163e_eigene_strecke.png")
     }
 
     /** Vorschläge, Bilderreihe und eigener Look. */

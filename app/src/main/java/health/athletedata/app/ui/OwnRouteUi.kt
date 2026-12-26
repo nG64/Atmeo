@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import health.athletedata.app.FlightTiles
 import health.athletedata.app.OwnRoute
+import health.athletedata.app.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,16 +43,14 @@ internal fun hasRoute(a: JSONObject?, id: String?): Boolean { val own by OwnRout
 /** Zeile auf der Detailseite: Strecke hinzufügen, ändern oder entfernen. */
 @Composable
 fun OwnRouteRow(name: String?, onClick: () -> Unit) {
-    DarkCard {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(RecGreen.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Map, null, tint = RecGreen, modifier = Modifier.size(18.dp)) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (name == null) t("Strecke hinzufügen", "Add a route") else t("Eigene Strecke", "Your own route"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
-                Text(name ?: t("GPX- oder TCX-Datei, zum Beispiel für den Überflug", "GPX or TCX file, for example for the flyover"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+    Row(Modifier.fillMaxWidth().card().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(Icons.Filled.Map, RecGreen, 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (name == null) t("Strecke hinzufügen", "Add a route") else t("Eigene Strecke", "Your own route"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(name ?: t("GPX- oder TCX-Datei, zum Beispiel für den Überflug", "GPX or TCX file, for example for the flyover"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        Chevron()
     }
 }
 
@@ -60,7 +58,7 @@ fun OwnRouteRow(name: String?, onClick: () -> Unit) {
 @Composable
 internal fun OwnRouteEntry(vm: AppViewModel, a: JSONObject?, id: String?) {
     if (id == null || !canAddRoute(a)) return
-    val all by OwnRoute.entries.collectAsState(); var open by remember(id) { mutableStateOf(false) }
+    val all by OwnRoute.entries.collectAsState(); var open by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(false) }
     OwnRouteRow(OwnRoute.of(id, all)?.name) { open = true }
     if (open) OwnRouteDialog(vm, a, id) { open = false }
 }

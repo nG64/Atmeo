@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.55.0 – Überflug auch für Indoor-Fahrten
+
+- Einheiten ohne GPS, etwa von Rouvy, bekommen ihre Strecke aus einer GPX- oder TCX-Datei: auf der Seite der Einheit oder beim Teilen über „Strecke hinzufügen“
+- Danach gibt es auch dafür Überflug, Karte und 3D. Die Einheit wird weiter nur einmal gezählt
+- Einmal geladene Strecken lassen sich für weitere Einheiten verwenden. Eine längere Strecke endet dort, wo du aufgehört hast, eine kürzere Runde wird wiederholt
+- Die Dateien bleiben auf deinem Handy und sind in der Sicherung enthalten
+
 ## 3.54.1 – Vorschläge beim Teilen bleiben ruhig stehen
 
 - Teilen: Die drei Vorschläge erscheinen erst, wenn alles Wichtige geladen ist (höchstens 4 Sekunden), und tauschen danach nicht mehr die Plätze
