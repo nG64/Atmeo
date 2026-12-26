@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.59.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Zurück ohne Sprung nach oben",
+   "changes": [
+    "Wer aus einer Einheit zurückgeht, landet wieder an derselben Stelle der Liste statt ganz oben. Suchtext, Filter und nachgeladene Monate bleiben ebenfalls",
+    "Das gilt überall, wo sich Details öffnen: Alle Einheiten, Tagebuch, Sportarten, Heute, Plan, Schlaf, Kraft, Streckenbuch, Vergleich, Suche und Einstellungen"
+   ],
+   "title_en": "Going back without jumping to the top",
+   "changes_en": [
+    "Going back from a session returns you to the same place in the list instead of the top. Search text, filter and loaded months stay as well",
+    "This applies wherever details open: all sessions, diary, sports, Today, plan, sleep, strength, route book, comparison, search and settings"
+   ]
+  },
+  {
    "version": "3.59.0",
    "name": "atmeo",
    "commit": null,
