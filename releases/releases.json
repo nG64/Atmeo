@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.57.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Überflug mit aktuellem Puls",
+   "changes": [
+    "Steht beim Überflug der Puls oben, läuft unterwegs der aktuelle mit. Beim Herauszoomen erscheint der Durchschnitt"
+   ],
+   "title_en": "Flyover with live heart rate",
+   "changes_en": [
+    "If heart rate is shown in the flyover, it is now the current one along the way. When it zooms out, the average appears"
+   ]
+  },
+  {
    "version": "3.57.0",
    "name": "atmeo",
    "commit": null,
