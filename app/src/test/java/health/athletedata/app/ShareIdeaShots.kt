@@ -132,6 +132,22 @@ class ShareIdeaShots {
         shots("strecken") { p, h -> PosterCards.routes(ctx, set, p, h) }
     }
 
+    /** Jahresfilm mit erfundenem Wegenetz; Einzelbilder nach $ATMEO_FRAMES/jahr. */
+    @Test fun yearFilm() {
+        val net = Roads(6); val home = 16 * 34 + 17; val rnd = java.util.Random(3); val race = java.time.LocalDate.of(2026, 7, 5)
+        val legs = List(132) { i -> val day = java.time.LocalDate.of(2026, 1, 3).plusDays((i * 2.68).toLong()); val run = i % 9 in setOf(1, 3, 6, 8); val r = if (run) 1.6 + rnd.nextDouble() * 2.8 else 7 + rnd.nextDouble() * rnd.nextDouble() * 21
+            val p = net.tour(home, r); val km = OwnRoute.length(p) / 1000; YearFilm.Leg(day, if (run) "run" else "ride", km, if (run) km * (5.1 + rnd.nextDouble() * 0.9) else km / (26 + rnd.nextDouble() * 5) * 60, km * (3 + rnd.nextDouble() * 9), RouteSet.hideHome(p, i).maxByOrNull { it.size }.orEmpty()) }
+        val near = legs.minByOrNull { Math.abs(it.date.toEpochDay() - race.toEpochDay()) + (if (it.sport == "ride") 0 else 9) }!!
+        val all = legs.map { if (it === near) YearFilm.Leg(race, "ride", 180.2, 338.0, 1480.0, it.way) else it }
+        val y = YearFilm.Year("2026", all, mapOf(race to "Langdistanz Musterstadt")); println("MARKS " + y.marks.joinToString { "${it.leg} ${it.title} ${it.facts}" })
+        val f = YearFilm.film(ctx, y, 1920); val out = System.getenv("ATMEO_FRAMES"); println("LEN ${f.seconds}")
+        if (out == null) { for (i in 0..11) { f.play.seek(f.seconds * i / 11.0); save("jahr_%02d".format(i), f.draw(f.play)) }; return }
+        val dir = java.io.File(out, "jahr").apply { mkdirs() }; val ms = java.util.concurrent.atomic.AtomicLong()
+        List(3) { part -> kotlin.concurrent.thread { val own = YearFilm.film(ctx, y, 1920)
+            for (i in part until own.frames step 3) { own.play.seek(i / VideoMaker.FPS.toDouble()); val a = System.nanoTime(); val b = own.draw(own.play); ms.addAndGet(System.nanoTime() - a); java.io.File(dir, "f%04d.jpg".format(i)).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 94, it) } } } }.forEach { it.join() }
+        println("FILM ${f.frames} Bilder ${ms.get() / 1_000_000 / f.frames} ms")
+    }
+
     @Test fun brick() {
         val bike = card("Ride", "Radfahrt", hills(52.6, alps.map { Triple(it.first, it.second * 0.5, it.third) }, seed = 3)).copy(route = RouteShape.trim(track(21, 52.6)), routeFromM = 500.0, routeMarkers = false)
         val run = card("Run", "Lauf", RideStream.parse(RideStream.demoRun(1720, 6.02, seed = 6))!!).copy(route = track(8, 6.0))
