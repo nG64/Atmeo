@@ -49,30 +49,33 @@ object YearFilm {
 
     // ---------- Ablauf ----------
 
-    private const val LEAD = 1.7; private const val HOLD = 2.5; private const val END = 4.2; private const val STEP = 1 / 60.0
+    // Eigene Namen: [Play] hat selbst Konstanten LEAD und HOLD, die in [Run] sonst gewinnen
+    private const val APPROACH = 3.4; private const val STAY = 2.5; private const val FINALE = 4.2; private const val STEP = 1 / 60.0
 
     /** Eine Strecke auf Einheitsgröße um ihre Mitte, dazu ihr Versatz im Raum. */
     private class Sheet(val path: Path, val dx: Float, val dy: Float)
 
     internal class Run(val y: Year, f: Double) : Play(null, 1.0) {
-        val n = y.legs.size; val cruise = (6.0 + 13.0 * (n / 90.0).coerceAtMost(1.0)) * f; val fly = cruise + y.marks.size * HOLD; val end = LEAD + fly; val total = end + END
+        val n = y.legs.size; val cruise = (6.0 + 13.0 * (n / 90.0).coerceAtMost(1.0)) * f; val fly = cruise + y.marks.size * STAY; val end = APPROACH + fly; val total = end + FINALE
         /** Abstand, in dem eine Strecke genau passend groß erscheint. */ val near = maxOf(1.3, n * 0.055)
         private val pos: DoubleArray
         init {
             // Tempo über die Zeit: gleichmäßig, bei jedem Höhepunkt fast null; geglättet und aufsummiert zur Stelle im Jahr
             val m = (fly / STEP).toInt() + 1; var v = DoubleArray(m); val stops = y.marks.map { it.leg + 1.0 }; val v0 = (n + 1) / cruise; var at = 0.0; var i = 0
             fun ride(to: Double, k: Int) { if (k <= 0) return; val waves = maxOf(1, Math.round(k * STEP / 2.4).toInt()); val w = DoubleArray(k) { 1 + 0.55 * cos(2 * PI * waves * (it + 0.5) / k) }; val f = (to - at) / STEP / w.sum(); w.forEach { if (i < m) v[i++] = it * f } }
-            stops.forEach { s -> val k = ((s - at) / v0 / STEP).toInt(); ride(s, k); repeat((HOLD / STEP).toInt()) { if (i < m) v[i++] = 0.0 }; at = s }
+            stops.forEach { s -> val k = ((s - at) / v0 / STEP).toInt(); ride(s, k); repeat((STAY / STEP).toInt()) { if (i < m) v[i++] = 0.0 }; at = s }
             ride(n + 1.0, m - i)
             repeat(2) { val r = (0.24 / STEP).toInt(); val sum = DoubleArray(m + 1); for (q in 0 until m) sum[q + 1] = sum[q] + v[q]; v = DoubleArray(m) { q -> val a = maxOf(0, q - r); val b = minOf(m, q + r + 1); (sum[b] - sum[a]) / (b - a) } }
             pos = DoubleArray(m + 1); for (q in 0 until m) pos[q + 1] = pos[q] + v[q] * STEP
         }
         /** Stelle der Kamera, gezählt in Einheiten. */ var z = 0.0; private set
-        /** 1 = ganz weit weg (Anfang und Ende), 0 = mitten drin. */ var far = 1f; private set
+        /** Anflug, 0..1: Der Punkt fliegt auf das Knäuel aller Strecken zu. */ var x = 0f; private set
+        /** So weit ist das Knäuel noch weg; wird immer schneller kleiner und geht im Tempo des Flugs auf. */ val back get() = 3.7 * (1 - (0.30 * x + 0.70 * x * x))
+        /** 0 = Knäuel, 1 = nach Datum in die Tiefe gestaffelt. */ var open = 0f; private set
         /** 0..1: Der Schluss mit allen Strecken ist da. */ var last = 0f; private set
         private fun spot(s: Double): Double { val q = (s / STEP).coerceIn(0.0, pos.size - 1.0); val a = q.toInt(); val b = minOf(a + 1, pos.size - 1); return pos[a] + (pos[b] - pos[a]) * (q - a) }
-        override fun seek(s: Double) { now = s; whole = (s / total).toFloat().coerceIn(0f, 1f); z = spot(s - LEAD) - 1.0
-            far = 1f - ease((s / LEAD).toFloat().coerceIn(0f, 1f)); last = ease(((s - end + 0.3) / 1.5).toFloat().coerceIn(0f, 1f)); at = if (last >= 1f) 1f else whole.coerceAtMost(0.99f); rest = last }
+        override fun seek(s: Double) { now = s; whole = (s / total).toFloat().coerceIn(0f, 1f); z = spot(s - APPROACH) - 1.0
+            x = (s / APPROACH).toFloat().coerceIn(0f, 1f); open = ease(((x - 0.60f) / 0.40f).coerceIn(0f, 1f)); last = ease(((s - end + 0.3) / 1.5).toFloat().coerceIn(0f, 1f)); at = if (last >= 1f) 1f else whole.coerceAtMost(0.99f); rest = last }
         /** Verlauf der Flugbahn an der Stelle [i], gemessen in Reisesekunden: Im Stillstand bleibt auch sie stehen. */
         private fun q(i: Double) = i * cruise / (n + 1)
         fun curveX(i: Double) = 0.62 * sin(q(i) * 1.15) + 0.34 * sin(q(i) * 2.2 + 0.7)
@@ -129,22 +132,24 @@ object YearFilm {
         val vx = W / 2; val vy = low * (if (story) 0.52f else 0.50f); val unit = minOf(W * 0.74f, low * 0.70f)
         // Die Strecken kommen auf ein eigenes Blatt; daraus entsteht auch der Lichtschein
         val sky = p.ground ?: Bitmap.createBitmap(W.toInt(), (low + 80f).toInt(), Bitmap.Config.ARGB_8888).also { p.ground = it }; sky.eraseColor(0); val n = android.graphics.Canvas(sky)
-        val tilt = Matrix().apply { val s = 1f - maxOf(p.far, p.last); val e = 150f * s; setPolyToPoly(floatArrayOf(0f, 0f, W, 0f, W, low, 0f, low), 0, floatArrayOf(e, 40f * s, W - e, 40f * s, W + e, low, -e, low), 0, 4) }; n.concat(tilt)
-        val focus = y.marks.maxOfOrNull { p.focus(it) } ?: 0f; val add = PorterDuffXfermode(PorterDuff.Mode.ADD); val m = Matrix(); val whole = maxOf(p.far, p.last); val crowd = (60f / p.n).coerceIn(0.45f, 1f)
+        val tilt = Matrix().apply { val s = minOf(p.open, 1f - p.last); val e = 150f * s; setPolyToPoly(floatArrayOf(0f, 0f, W, 0f, W, low, 0f, low), 0, floatArrayOf(e, 40f * s, W - e, 40f * s, W + e, low, -e, low), 0, 4) }; n.concat(tilt)
+        val focus = y.marks.maxOfOrNull { p.focus(it) } ?: 0f; val add = PorterDuffXfermode(PorterDuff.Mode.ADD); val m = Matrix(); val whole = maxOf(1f - p.open, p.last); val crowd = (60f / p.n).coerceIn(0.45f, 1f)
         val calm = Play.ease(focus); val wild = (1f - whole) * (1f - 0.75f * calm); val roll = p.roll().toFloat() * wild; val hx = p.curveX(p.z); val hy = p.curveY(p.z)
         fun draw(i: Int, mark: Int) {
-            val s = sheets[i] ?: return; val d = (i - p.z) / p.near
+            val s = sheets[i] ?: return; val d = (i - p.z) / p.near * (0.035 + 0.965 * p.open) + p.back
             // Im Flug nach Tiefe; am Anfang und Ende alle zusammen als ein Bild
             val depth = if (d > -0.86) (1 / (d + 1)).toFloat() else 0f
             var a = if (d < 0) (1f - (-d / 0.80).toFloat()).coerceIn(0f, 1f).let { it * it * 0.9f } else (1f / (1f + d * 0.75)).toFloat().pow(1.5f) * (1f - (d / 9).toFloat()).coerceIn(0f, 1f)
-            val flat = 0.42f + 0.42f * (1f - (i.toFloat() / p.n)); var z = depth
-            if (whole > 0f) { val back = if (p.last > 0f) 0.74f else flat; z = if (depth <= 0f) back * p.last.coerceAtLeast(0.001f) + (1 - p.last) * 6f else depth + (back - depth) * whole; a += (0.40f * crowd - a) * whole }
-            if (mark >= 0) a = maxOf(a, if (d in -0.6..2.0) 0.95f * (if (d < 0) (1 + d / 0.6).toFloat() else (1 - d / 2).toFloat()) else 0f, 0.95f * p.last) else a *= 1f - 0.5f * focus
+            var z = depth; val full = 0.74f
+            if (p.last > 0f) { z = if (depth <= 0f) full * p.last.coerceAtLeast(0.001f) + (1 - p.last) * 6f else depth + (full - depth) * p.last; a += (0.40f * crowd - a) * p.last }
+            // Im Anflug ist das Knäuel klein und dicht, da genügt jeder Linie weniger Licht
+            else if (p.open < 1f) a += ((0.13f + 0.27f * p.x) * crowd - a) * (1f - p.open)
+            if (mark >= 0) a = maxOf(a, if (d in -0.6..2.0) 0.95f * (if (d < 0) (1 + d / 0.6).toFloat() else (1 - d / 2).toFloat()) else 0f, 0.95f * p.last) * (0.45f + 0.55f * maxOf(p.open, p.last)) else a *= 1f - 0.5f * focus
             if (a < 0.02f || z <= 0f) return
             val size = unit * z; 
             // Kurven: Was noch vorn liegt, weicht zur Seite aus; dazu dreht sich der Tunnel in die Tiefe hinein
             val bend = (1f - whole) * (if (d > 0) 1f else 0.6f); val sx = ((p.curveX(i.toDouble()) - hx) * unit * bend * z.coerceAtMost(1.4f)).toFloat(); val sy = ((p.curveY(i.toDouble()) - hy) * unit * bend * z.coerceAtMost(1.4f)).toFloat()
-            val spin = roll + (d.coerceIn(-0.8, 4.0) * 17).toFloat() * (1f - whole)
+            val spin = roll + (d.coerceIn(-0.8, 4.0) * 17).toFloat() * (1f - p.last)
             m.reset(); m.postScale(size, size); m.postTranslate(s.dx * size + sx, s.dy * size + sy); m.postRotate(spin); m.postTranslate(vx, vy)
             val q = Path(); s.path.transform(m, q); val sp = look.sport(y.legs[i].sport)
             // Neue Strecken leuchten kurz in der Farbe der Sportart auf
@@ -168,13 +173,15 @@ object YearFilm {
         val base = 0xFF0C0F12.toInt(); veil(low - 210f, low + 82f, alpha(base, 0), base); veil(0f, if (story) 330f else 210f, alpha(base, 0xF0), alpha(base, 0))
 
         // Du selbst: Der Punkt bleibt vorn, seine Spur schwingt mit
-        val here = 1f - whole
-        if (here > 0.02f) { val rx = vx + roll * 4.2f + (sin(p.now * 1.3) * 16).toFloat(); val ry = vy + low * 0.17f - abs(roll) * 0.8f; val by = low + 10f; val bx = vx - roll * 9f + (sin(p.now * 1.3 - 1.1) * 70).toFloat()
+        val here = 1f - p.last; val come = Play.ease((p.x / 0.72f).coerceAtMost(1f))
+        if (here > 0.02f) { // Am Anfang kommt der Punkt groß von unten ins Bild, zieht in einem Bogen auf das Knäuel zu und schwenkt beim Eintauchen auf seinen Platz
+            val lift = sin(PI * ((p.x - 0.35) / 0.65).coerceIn(0.0, 1.0)).toFloat() * low * 0.055f; val arc = (sin(PI * come * 1.15) * 120).toFloat() * (1f - p.open)
+            val rx = vx + roll * 4.2f + (sin(p.now * 1.3) * 16).toFloat() - 190f * (1f - come) + arc; val ry = vy + low * 0.17f - abs(roll) * 0.8f + (low * 0.86f - vy - low * 0.17f) * (1f - come) - lift; val dot = 15f + 9f * (1f - come); val by = low + 10f; val bx = vx - roll * 9f + (sin(p.now * 1.3 - 1.1) * 70).toFloat() - 330f * (1f - come)
             // Spur als eine Fläche, die nach hinten breiter wird und vor der Schrift ausläuft
             val trail = Path(); val steps = 30; for (i in 0..steps) { val f = i / steps.toFloat(); val x = rx + (bx - rx) * f * f - 4f - 8f * f; val yy = ry + (by - ry) * f; if (i == 0) trail.moveTo(x, yy) else trail.lineTo(x, yy) }
             for (i in steps downTo 0) { val f = i / steps.toFloat(); trail.lineTo(rx + (bx - rx) * f * f + 4f + 8f * f, ry + (by - ry) * f) }; trail.close()
             val out1 = 1f - 0.42f * focus; g.fill(-1); g.p.shader = LinearGradient(0f, ry, 0f, ry + (by - ry) * out1, alpha(tone, (here * 255).toInt()), alpha(tone, 0), Shader.TileMode.CLAMP); c.drawPath(trail, g.p); g.p.shader = null
-            g.fill(alpha(-1, (here * 0x38).toInt())); c.drawCircle(rx, ry, 30f, g.p); g.fill(alpha(-1, (here * 255).toInt())); c.drawCircle(rx, ry, 15f, g.p) }
+            g.fill(alpha(-1, (here * 0x38).toInt())); c.drawCircle(rx, ry, dot * 2, g.p); g.fill(alpha(-1, (here * 255).toInt())); c.drawCircle(rx, ry, dot, g.p) }
 
         // Schrift
         val top = if (story) 232f else 120f; val head = if (story) 68f else 56f
