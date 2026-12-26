@@ -18,7 +18,9 @@ import org.robolectric.shadows.ShadowPausedLooper
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class FreshComposeTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    // Auch dieser Test selbst: Compose wartet schon vor dem ersten Schritt auf Ruhe und hinge sonst am Rest des Tests davor
+    @get:Rule(order = -1) val freshCompose = FreshCompose()
+    @get:Rule(order = 1) val compose = createEmptyComposeRule()
 
     @Test fun queueRunsAgainAfterLooperReset() {
         val pending = { Snapshot.global { Snapshot.current.hasPendingChanges() } }
