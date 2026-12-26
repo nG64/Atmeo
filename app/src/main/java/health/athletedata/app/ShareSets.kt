@@ -78,7 +78,7 @@ class Versus(val old: ActivityShare, val now: ActivityShare, val oldMin: Double,
 
 /** Alle Strecken eines Zeitraums für ein gemeinsames Bild. */
 class RouteSet internal constructor(val sport: String, val title: String, val period: String, val km: Double, private val all: List<Pair<String, List<RouteShape.Point>>>, internal val stats: List<ShareReport.Stat>, val keys: List<String> = emptyList(), /** So viele Touren liegen ganz woanders: Sie zählen bei den Zahlen mit, sind aber nicht zu sehen. */ val away: Int = 0,
-    /** Je Teilstück in [all]: die wievielte Einheit nach Datum. */ private val order: List<Int> = emptyList(), /** Einheiten nach Datum: Tag und Kilometer, für den Film. */ val legs: List<Pair<java.time.LocalDate, Double>> = emptyList()) {
+    /** Je Teilstück in [all]: die wievielte Einheit nach Datum. */ private val order: List<Int> = emptyList(), /** Einheiten nach Datum: Tag und Kilometer, für den Film. */ val legs: List<Pair<java.time.LocalDate, Double>> = emptyList(), /** Dieselben Strecken als Flug durch den Zeitraum; null = zu wenige. */ val year: YearFilm.Year? = null) {
     /** Gezeigte Gegend in Grad; [k] gleicht die Breite der Längengrade aus. */
     internal class Frame(val k: Double, val x0: Double, val x1: Double, val y0: Double, val y1: Double) {
         fun sees(p: List<RouteShape.Point>) = p.any { it.lng * k in x0..x1 && it.lat in y0..y1 }
@@ -94,7 +94,7 @@ class RouteSet internal constructor(val sport: String, val title: String, val pe
     }
 
     /** Dieselbe Sammlung mit eigenem Titel. */
-    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys, away, order, legs)
+    fun titled(own: String?) = if (own.isNullOrBlank() || own == title) this else RouteSet(sport, own, period, km, all, stats, keys, away, order, legs, year)
 
     companion object {
         /**

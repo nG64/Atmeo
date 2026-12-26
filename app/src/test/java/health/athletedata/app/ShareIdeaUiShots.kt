@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -24,6 +25,9 @@ import health.athletedata.app.ui.Bg
 import org.json.JSONObject
 import org.junit.Before
 import org.junit.Rule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,6 +86,18 @@ class ShareIdeaUiShots {
         val none = s.items.filter { it.date < from }.map { it.id }.toSet(); val short = late.filter { it.sport == "run" }.take(3).map { it.id }.toSet()
         val ways = s.ways.mapValues { (id, w) -> when (id) { in none, in short -> emptyList(); far.id -> w.map { p -> p.map { RouteShape.Point(it.lat + 2, it.lng + 1) } }; else -> w } }
         shot("150f_alle_strecken_seit", PIC) { health.athletedata.app.ui.RoutesPictureContent(s.copy(ways = ways, none = none), RouteBook.Span.YEAR, today = today, extra = { health.athletedata.app.ui.TracksRow {} }) } }
+    /** Jahresfilm im Teilen-Studio und sein Schlussbild in allen Formaten, mit Rennen aus der Demo. */
+    private fun racing() = book().let { s -> s.copy(races = mapOf(s.items.filter { it.sport == "ride" }.sortedBy { it.date }.let { l -> l[l.size * 3 / 5].date } to "Langdistanz Musterstadt")) }
+    @Test fun yearFilmInStudio() { val s = racing(); val set = RouteBook.set(s, null, today)!!; assertNotNull(set.year)
+        shot("168a_jahresfilm_studio") { health.athletedata.app.ui.ShareStudio(health.athletedata.app.ui.routesShareContent(set), initialCard = "yearfilm") }
+        rule.onNodeWithText("Video").assertExists(); rule.onNodeWithText("Jahresfilm").assertExists()
+        // Die Vorschau entsteht im Hintergrund
+        repeat(40) { Thread.sleep(50); rule.waitForIdle() }; rule.onRoot().captureRoboImage("build/screenshots/168a_jahresfilm_studio.png") }
+    @Test fun yearFilmFormats() { val set = RouteBook.set(racing(), null, today)!!; val card = health.athletedata.app.ui.routesShareContent(set).cards.first { it.key == "yearfilm" }; val sel = health.athletedata.app.ui.ShareSel(set.title, emptyList(), emptyList())
+        ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, sel, f); val y = set.year!!; val hot = y.marks.first { it.title.startsWith("Langdistanz") }
+            // Stelle, an der das Rennen im Vordergrund steht
+            var at = 0.0; while (at < film.seconds) { film.play.seek(at); if ((film.play as YearFilm.Run).focus(hot) >= 1f) break; at += 0.1 }; assertTrue(at < film.seconds)
+            listOf("a" to 1.5, "b" to at + 0.8, "c" to film.seconds).forEach { (n, q) -> film.play.seek(q); val b = film.draw(film.play); assertEquals(f.h, b.height); File("build/screenshots").mkdirs(); File("build/screenshots/168b_jahresfilm_${f.name.lowercase()}_$n.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } } }
     @Test fun routesEmpty() = shot("150d_alle_strecken_leer") { health.athletedata.app.ui.RoutesPictureContent(RouteBook.State(RouteBook.Span.YEAR), RouteBook.Span.YEAR, today = today) }
     @Test fun routesRow() = shot("150e_strecken_reiter") { health.athletedata.app.ui.RoutesContent(Progress.routes(call("garmin_get_activities")), onPicture = {}) }
 
@@ -175,7 +191,7 @@ class ShareIdeaUiShots {
         val sel = base.copy(film = FilmOpts(photos = listOf(WayPhoto(scene(), start + 900), WayPhoto(scene(20f), start + 2600))))
         ShareFormat.entries.forEach { f -> save("156a_flug_${f.name.lowercase()}", c.cards.first { it.key == "flight" }.render(ctx, sel, f)); listOf("lap", "lap_light").forEach { k -> save("156b_${k}_${f.name.lowercase()}", c.cards.first { it.key == k }.render(ctx, base, f)) } }
         val r = health.athletedata.app.ui.routesShareContent(RouteBook.set(book(), null, today)!!); val rs = health.athletedata.app.ui.ShareSel(r.title, emptyList(), emptyList())
-        r.cards.forEach { card -> ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, rs, f); film.play.seek(film.play.length); same("routes ${card.key} $f", film.draw(film.play), card.render(ctx, rs, f)) } }
+        r.cards.forEach { card -> ShareFormat.entries.forEach { f -> val film = card.film!!(ctx, rs, f); film.play.seek(film.seconds); same("routes ${card.key} $f", film.draw(film.play), card.render(ctx, rs, f)) } }
         val film = r.cards[0].film!!(ctx, rs, ShareFormat.STORY); listOf(0.0, 1.8, 3.5, 5.0, 8.0).forEach { film.play.seek(it); save("156c_saison_$it", film.draw(film.play)) }
         val d = c.overlay!!(base.copy(stats = base.stats.take(3)))
         for (s in listOf(OverlayStyle.STICKER, OverlayStyle.BAR, OverlayStyle.STACK)) { val o = OverlayFilm.of(ctx, d, s, false, c.trace, ShareFormat.STORY, Placement.default(s, ShareFormat.STORY), scene(), null, FilmLength.NORMAL, false)

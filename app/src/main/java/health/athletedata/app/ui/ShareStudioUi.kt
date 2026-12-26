@@ -219,9 +219,11 @@ fun ShareStudioDialog(
     notice: @Composable () -> Unit = {},
     /** Ist alles geladen, wonach sich die Vorschläge richten? */
     settled: Boolean = true,
+    /** Schlüssel der Karte, die zuerst zu sehen ist; null = der Lieblingsstil. */
+    initialCard: String? = null,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra, tips = true, settled = settled) }
+    FullWindow(onDismiss) { ShareStudio(content, initialStyle, extraKey, onDismiss, notice, extra, tips = true, settled = settled, initialCard = initialCard) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -241,6 +243,7 @@ fun ShareStudio(
     /** Zuerst die Vorschläge zeigen, falls es welche gibt. */
     tips: Boolean = false,
     settled: Boolean = true,
+    initialCard: String? = null,
 ) {
     val ctx = LocalContext.current
     val prefs = remember { appPrefs(ctx) }
@@ -248,7 +251,7 @@ fun ShareStudio(
     val slots = remember(content) { slots(content) }
     val taste = remember(content.key) { ShareStudio.taste(prefs, content.key) }
     // Lieblingsstil zuerst; eine Karte ohne Schlüssel („Diese Seite“) bleibt immer vorn
-    val start = (if (initialStyle != null) favourite(slots, taste.copy(style = initialStyle)) else if (slots.first().card.let { it == null || it.key != null }) favourite(slots, taste) else 0).coerceAtLeast(0)
+    val start = (if (initialCard != null) slots.indexOfFirst { it.card?.key == initialCard } else if (initialStyle != null) favourite(slots, taste.copy(style = initialStyle)) else if (slots.first().card.let { it == null || it.key != null }) favourite(slots, taste) else 0).coerceAtLeast(0)
     val pager = rememberPagerState(start) { slots.size }
     val slot = slots[pager.currentPage.coerceIn(0, slots.lastIndex)]
     // Kommen Karten dazu (Verlauf oder zweite Einheit fertig geladen), bleibt die gewählte Karte stehen

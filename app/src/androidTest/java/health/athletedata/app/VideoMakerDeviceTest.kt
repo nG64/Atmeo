@@ -82,6 +82,19 @@ class VideoMakerDeviceTest {
     /** Kleinere Größe für Handys, die 1080 nicht schaffen; ein Fehlversuch vorher darf nichts kaputt machen. */
     @Test fun smallerSizeAfterAFailure() = check("Komplett", ShareFormat.STORY, listOf(30_000 to 30_000, 720 to 1280))
 
+    /** Der Jahresfilm ist mit Abstand der längste: ganz erstellen und die Zeit festhalten. */
+    @Test fun yearFilmFromAllRoutes() {
+        val demo = Demo({ n -> ctx.assets.open("demo/$n").bufferedReader().use { it.readText() } }, { LocalDate.now() }, {}); val today = LocalDate.now(); val (a, b) = RouteBook.range(RouteBook.Span.YEAR, today)
+        val items = RouteBook.chunks(a, b).flatMap { (x, y) -> RouteBook.items(JSONObject(demo.respond("garmin_get_activities", JSONObject().put("start_date", x.toString()).put("end_date", y.toString()).put("limit", 500)))) }
+        val s = RouteBook.State(RouteBook.Span.YEAR, items, items.associate { it.id to RouteBook.cut(RouteShape.parse(JSONObject(demo.respond("get_activity_stream", JSONObject().put("source_activity_id", it.id).put("channels", "lat,lng")))), it.id) })
+        val set = RouteBook.set(s, null, today)!!; val c = health.athletedata.app.ui.routesShareContent(set); val sel = ShareSel(set.title, emptyList(), emptyList(), FilmOpts(length = FilmLength.SHORT))
+        val film = c.cards.first { it.key == "yearfilm" }.film!!(ctx, sel, ShareFormat.FEED); val file = out; val t0 = System.nanoTime(); VideoMaker.make(film, file); val took = (System.nanoTime() - t0) / 1_000_000; val x = info(file)
+        Log.i(TAG, "Jahresfilm: ${set.year!!.legs.size} Strecken, ${set.year!!.marks.size} Höhepunkte, ${x.w}x${x.h}, ${x.ms} ms, ${x.frames} Bilder, ${file.length() / 1024} KB, erstellt in $took ms (${took / x.frames} ms je Bild)")
+        assertEquals(1080 to 1350, x.w to x.h); assertEquals(film.frames, x.frames); assertTrue("Länge ${x.ms}", kotlin.math.abs(x.ms - film.seconds * 1000) < 150); assertTrue("Lücke ${x.gap} µs", x.gap < 40_000)
+        val r = MediaMetadataRetriever(); r.setDataSource(file.path); val got = r.getFrameAtTime(((film.seconds - 0.5) * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!; r.release()
+        val (mean, bad) = diff(YearFilm.picture(ctx, set.year!!, 1350), got); assertTrue("Schlussbild: $mean, $bad", mean < 8 && bad < 0.02)
+    }
+
     @Test fun cancelLeavesNoFile() {
         val file = out
         try { VideoMaker.make(film("Poster", ShareFormat.FEED), file) { i, _ -> i < 20 }; fail("hätte abbrechen müssen") } catch (_: VideoMaker.Stopped) {}

@@ -14,6 +14,7 @@ on:
       - app/src/main/java/health/athletedata/app/ui/FilmDialog.kt
       - app/src/main/java/health/athletedata/app/ui/ShareStudioUi.kt
       - app/src/main/java/health/athletedata/app/Tracks.kt
+      - app/src/main/java/health/athletedata/app/YearFilm.kt
       - app/src/androidTest/**
       - .github/workflows/video.yml
   workflow_dispatch:
@@ -96,7 +97,7 @@ jobs:
           "$A" logcat -v time -s atmeo-video:V atmeo-fenster:V atmeo-flug:V atmeo:W ACodec:E MediaCodec:E AndroidRuntime:E &
           rot=0
           for t in TracksDeviceTest#bothWaysReadTheExport FlightDeviceTest#wholeFlightBecomesAVideo FlightDeviceTest#lengthsPhotosAndSigns FlightDeviceTest#picturesInAllFormats FlightDeviceTest#longTourReachesItsEnd FlightDeviceTest#cancelAndOutage FullWindowDeviceTest#studioShowsAllButtons FullWindowDeviceTest#videoFromStudio FullWindowDeviceTest#videoGoesOnInBackground FullWindowDeviceTest#foodSheets FullWindowDeviceTest#gearDialog FullWindowDeviceTest#mealSheet \
-            VideoMakerDeviceTest#storyInFullSize VideoMakerDeviceTest#feedOnPaper VideoMakerDeviceTest#turningReliefAsSquare VideoMakerDeviceTest#smallerSizeAfterAFailure VideoMakerDeviceTest#cancelLeavesNoFile VideoMakerDeviceTest#ownClipKeepsItsOrientation VideoMakerDeviceTest#ownClipWithValuesAndSound; do
+            VideoMakerDeviceTest#storyInFullSize VideoMakerDeviceTest#feedOnPaper VideoMakerDeviceTest#turningReliefAsSquare VideoMakerDeviceTest#smallerSizeAfterAFailure VideoMakerDeviceTest#yearFilmFromAllRoutes VideoMakerDeviceTest#cancelLeavesNoFile VideoMakerDeviceTest#ownClipKeepsItsOrientation VideoMakerDeviceTest#ownClipWithValuesAndSound; do
             echo "== $t $(date -u +%T)"
             timeout 420 "$A" shell am instrument -w -e class "health.athletedata.app.$t" app.atmeo.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt
             grep -q "^OK (1 test)" ergebnis.txt || { echo "== FEHLER: $t"; rot=1; }

@@ -11,7 +11,8 @@ object RouteBook {
 
     data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = nichts zu zeichnen. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
         /** Davon: Einheiten, zu denen es keine GPS-Aufzeichnung gibt. */ val none: Set<String> = emptySet(),
-        val listing: Boolean = false, val error: String? = null, /** Bei so vielen Einheiten ging das Laden schief. */ val failed: Int = 0) {
+        val listing: Boolean = false, val error: String? = null, /** Bei so vielen Einheiten ging das Laden schief. */ val failed: Int = 0,
+        /** Namen eigener Rennen nach Tag, für die Höhepunkte im Film. */ val races: Map<LocalDate, String> = emptyMap()) {
         val done get() = items.count { it.id in ways }
         val busy get() = listing || done + failed < items.size
         /** Mit GPS, aber ganz im ausgeblendeten Bereich um Start und Ziel. */
@@ -115,7 +116,12 @@ object RouteBook {
         val period = if (span == Span.YEAR && since == null) "${from.year}" else if (a.year == to.year) (if (a.month == to.month) "" else "${month(a)} – ") + "${month(to)} ${to.year}" else "${month(a)} ${a.year} – ${month(to)} ${to.year}"
         val all = list.flatMap { i -> s.ways.getValue(i.id).map { i.sport to it } }; val frame = RouteSet.frame(all.map { it.second })
         val rank = list.sortedBy { it.date }.withIndex().associate { (n, i) -> i.id to n }
+        fun leg(i: Item) = YearFilm.Leg(i.date, i.sport, i.km, i.seconds / 60, i.up, s.ways[i.id]?.maxByOrNull { it.size }.orEmpty())
+        // Nur dieselbe Zeit und Sportart vergleichen; beim ersten Mal zählt auch, was vor der ersten Strecke war
+        val drawn = list.map { it.id }.toSet(); val others = s.items.filter { it.id !in drawn && (sport == null || it.sport == sport) && !hidden(it) && (since == null || it.date >= since) }
+        val film = if (list.size < YearFilm.LEAST) null else YearFilm.Year(if (span == Span.YEAR) "${from.year}" else period, list.map(::leg), s.races, if (span == Span.YEAR && since == null) t("Mein Jahr im Sport", "My year in sport") else title, others.map(::leg), firsts = span == Span.YEAR && since == null,
+            name = if (span == Span.QUARTER) t("Streckenfilm", "Route film") else t("Jahresfilm", "Year film"))
         return RouteSet(by.first().first, title, period, list.sumOf { it.km }, all, stats, if (by.size > 1) by.map { it.first } else emptyList(), list.count { i -> frame != null && s.ways.getValue(i.id).none(frame::sees) },
-            order = list.flatMap { i -> s.ways.getValue(i.id).map { rank.getValue(i.id) } }, legs = list.sortedBy { it.date }.map { it.date to it.km })
+            order = list.flatMap { i -> s.ways.getValue(i.id).map { rank.getValue(i.id) } }, legs = list.sortedBy { it.date }.map { it.date to it.km }, year = film)
     }
 }

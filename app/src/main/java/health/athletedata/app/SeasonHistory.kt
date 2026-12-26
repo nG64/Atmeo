@@ -40,6 +40,16 @@ object SeasonHistory {
     fun rememberEstimate(p: SharedPreferences, raceDate: String, sec: Double, day: LocalDate = LocalDate.now()) = put(p, "tri_est_$raceDate", sec, day)
     fun rememberPrediction(p: SharedPreferences, distance: String, sec: Double, day: LocalDate = LocalDate.now()) = put(p, "pred_hist_$distance", sec, day)
 
+    private const val RACES = "race_names"
+    /** Rennnamen nach Tag. Vergangene bleiben, auch wenn sie später nicht mehr unter den Zielen stehen; kommende gelten nur, solange sie dort stehen. */
+    fun races(p: SharedPreferences): Map<LocalDate, String> = runCatching { JSONObject(p.getString(RACES, "{}")!!) }.getOrDefault(JSONObject()).let { o ->
+        o.keys().asSequence().mapNotNull { k -> runCatching { LocalDate.parse(k) }.getOrNull()?.let { d -> o.optString(k).ifBlank { null }?.let { d to it } } }.toMap() }
+    fun rememberRaces(p: SharedPreferences, now: List<Race>, today: LocalDate = LocalDate.now()): Map<LocalDate, String> {
+        val all = races(p).filterKeys { it < today && it >= today.minusYears(3) } + now.filter { it.name.isNotBlank() && it.name != "null" }.sortedByDescending { it.priority }.associate { it.date to it.name.trim() }
+        p.edit().putString(RACES, JSONObject(all.mapKeys { it.key.toString() }).toString()).apply(); return all
+    }
+    fun forgetRaces(p: SharedPreferences) { p.edit().remove(RACES).apply() }
+
     /** Zielrennen für den Hintergrund merken (Name|Datum|Art). */
     fun saveMainRace(p: SharedPreferences, s: Season) {
         p.edit().putString("season_main", listOf(s.raceName, s.raceDate.toString(), s.raceType.orEmpty()).joinToString("|")).apply()

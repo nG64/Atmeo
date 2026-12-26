@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -79,6 +80,8 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
     val sports = remember(state) { RouteBook.sports(state) }
     val want = sport?.takeIf { it in sports }
     var share by remember { mutableStateOf<RouteSet?>(null) }
+    /** Karte, mit der das Studio aufgeht; null = der Lieblingsstil. */
+    var card by remember { mutableStateOf<String?>(null) }
     var set by remember { mutableStateOf<RouteSet?>(null) }
     var img by remember { mutableStateOf<ImageBitmap?>(null) }
     // Erst teilen, wenn alles da ist: Sonst stünde „Mein Jahr“ mit zu wenig Kilometern im Bild
@@ -99,7 +102,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Alle Strecken", "All routes"), Modifier.weight(1f), info = Info.ROUTE_PICTURE)
-            if (ready) IconButton(onClick = { share = set }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
+            if (ready) IconButton(onClick = { card = null; share = set }) { Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary) }
         }
         ChipRow(listOf(0 to t("3 Monate", "3 months"), 1 to "${RouteBook.year(today)}", 2 to t("12 Monate", "12 months")), RouteBook.Span.entries.indexOf(span), { onSpan(RouteBook.Span.entries[it]) })
         Scroll {
@@ -110,24 +113,26 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                 else t("Sobald du draußen mit GPS fährst oder läufst, entsteht hier dein Bild.", "Once you ride or run outside with GPS, your picture appears here.")).also { extra() }
             else {
                 Box(Modifier.fillMaxWidth().aspectRatio(ShareFormat.FEED.ratio).clip(RoundedCornerShape(Corner.Card)).background(CardBg)
-                    .then(if (ready) Modifier.clickable(onClickLabel = t("Teilen", "Share")) { share = set } else Modifier), contentAlignment = Alignment.Center) {
+                    .then(if (ready) Modifier.clickable(onClickLabel = t("Teilen", "Share")) { card = null; share = set } else Modifier), contentAlignment = Alignment.Center) {
                     img?.let { Image(it, t("Alle Strecken übereinander", "All routes on top of each other"), Modifier.fillMaxSize()) }
                         ?: Text(t("Strecken werden gesucht …", "Looking for routes …"), color = TextSecondary, fontSize = TextSize.Body)
                 }
                 RoutesProgress(state, onRetry, set?.away ?: 0)
+                set?.year?.takeIf { ready }?.let { y -> YearFilmRow(y) { card = YEAR_FILM; share = set } }
                 extra()
                 if (sports.size > 1) ChipRow(listOf(0 to t("Alle", "All"), 1 to t("Rad", "Bike"), 2 to t("Laufen", "Running")), when (want) { "ride" -> 1; "run" -> 2; else -> 0 },
                     { sport = listOf(null, "ride", "run")[it] }, inset = 0.dp)
                 Text(t("Ohne Straßen und Ortsnamen. Anfang und Ende jeder Strecke fehlen, damit niemand sieht, wo du wohnst.",
-                    "No streets or place names. The start and end of every route are cut so nobody can see where you live."), color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp))
-                if (ready) AppButton(onClick = { share = set }, modifier = Modifier.fillMaxWidth(),
+                    "No streets or place names. The start and end of every route are cut so nobody can see where you live.") +
+                    (if (ready && set?.year?.named == true) t(" Im Film stehen die Namen deiner Rennen.", " The film shows the names of your races.") else ""), color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp))
+                if (ready) AppButton(onClick = { card = null; share = set }, modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Bild teilen", "Share picture"), fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
-    share?.let { s -> ShareStudioDialog(remember(s) { routesShareContent(s) }, onDismiss = { share = null }) }
+    share?.let { s -> ShareStudioDialog(remember(s) { routesShareContent(s) }, onDismiss = { share = null }, initialCard = card) }
 }
 
 /** „42 von 130 Strecken“ mit Balken; am Ende, wie viele Strecken im Bild sind. */
@@ -159,6 +164,19 @@ private fun RoutesProgress(state: RouteBook.State, onRetry: () -> Unit, away: In
     }
 }
 
+/** Zeile, die das Teilen-Studio beim Film öffnet. */
+@Composable
+private fun YearFilmRow(y: health.athletedata.app.YearFilm.Year, onClick: () -> Unit) = DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClickLabel = t("Öffnen", "Open"), onClick = onClick)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.PlayArrow, null, tint = Accent, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(y.name, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(t("Flug durch deine Strecken, als Video zum Teilen", "A flight through your routes, as a video to share"), color = TextSecondary, fontSize = TextSize.Caption)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** Zeile, die zum gemeinsamen Bild führt. */
 @Composable
 fun RoutesPictureRow(onClick: () -> Unit) = DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClick = onClick)) {
@@ -172,10 +190,16 @@ fun RoutesPictureRow(onClick: () -> Unit) = DarkCard(Modifier.clip(RoundedCorner
     }
 }
 
+private const val YEAR_FILM = "yearfilm"
+
 /** Inhalt des Teilen-Studios für „Alle Strecken“. */
 fun routesShareContent(s: RouteSet): ShareContent = ShareContent(
     key = "routes", dialogTitle = t("Alle Strecken teilen", "Share all routes"), title = s.title, stats = emptyList(),
-    cards = filmCards("Poster", t("Alle Strecken als Bild, als Video nacheinander gezeichnet", "All routes as artwork, drawn one after another as a video"), "poster", null, light = t("Papier", "Paper")) { c, sel, paper, h, play -> PosterCards.routes(c, s.titled(sel.title), paper, h, play) }, overlay = null,
+    cards = filmCards("Poster", t("Alle Strecken als Bild, als Video nacheinander gezeichnet", "All routes as artwork, drawn one after another as a video"), "poster", null, light = t("Papier", "Paper")) { c, sel, paper, h, play -> PosterCards.routes(c, s.titled(sel.title), paper, h, play) } + listOfNotNull(s.year?.let { y ->
+        // Ein eigener Titel gilt auch hier, sonst steht „Mein Jahr im Sport“ über den Kilometern
+        fun own(sel: ShareSel) = sel.title?.takeIf { it != s.title }
+        StudioCard(y.name, t("Flug durch deine Strecken, mit Halt an den Höhepunkten", "A flight through your routes, pausing at the highlights"), YEAR_FILM, map = false,
+            film = { c, sel, f -> health.athletedata.app.YearFilm.film(c, y, f.h, sel.film.length, own(sel)) }) { c, sel, f -> health.athletedata.app.YearFilm.picture(c, y, f.h, own(sel)) } }), overlay = null,
     caption = { sel -> listOfNotNull(sel.title, s.period).joinToString(" · ") + "\n" + (listOf("${health.athletedata.app.ShareReport.int(s.km)} km") + s.stats.map { "${it.label}: ${it.value} ${it.unit}" }).joinToString("\n") +
         "\n\n" + t("#Ausdauersport #MeinJahr", "#Endurance #MyYear") },
 )

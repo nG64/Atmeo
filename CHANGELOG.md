@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.59.0 – Jahresfilm: Flug durch alle deine Strecken
+
+- Neu unter „Alle Strecken“: der Jahresfilm. Ein Punkt fliegt auf das leuchtende Knäuel deiner Strecken zu und dann nach Datum mitten hindurch, dabei zählen Kilometer, Zeit und Anstieg mit
+- Der Film hält bei deinen Rennen und bei Höhepunkten wie der längsten Fahrt, den ersten 100 km oder den schnellsten 10 km kurz an. Am Ende siehst du alle Strecken auf einmal
+- Als Story, Feed oder Quadrat, in drei Längen, auch für 3 oder 12 Monate und nur für Rad oder Laufen. Straßen und dein Startpunkt sind nicht zu sehen, Rennen erscheinen mit Namen
+
 ## 3.58.0 – Ältere Strecken aus dem Garmin-Export
 
 - Ältere Strecken ergänzen: Unter „Alle Strecken“ oder Einstellungen → Garmin-Export wählst du die ZIP-Datei aus „Deine Daten exportieren“ von Garmin. Einheiten, zu denen athletedata keine Aufzeichnung hat, zeigen dann Strecke, Diagramme und Überflug

@@ -326,4 +326,48 @@ class ShareIdeaLogicTest {
             run.seek(0.0); assertTrue("Knäuel anfangs weit weg", run.depth(0) > 4.5)
         }
     }
+
+    private fun leg(day: String, sport: String, km: Double, min: Double = km * 3, up: Double = 50.0, seen: Boolean = true) = YearFilm.Leg(LocalDate.parse(day), sport, km, min, up, if (seen) loop(km) else emptyList())
+
+    /** Höhepunkte: Rennen mit Namen zuerst, und „Längste“ oder „Erste“ nur, wenn keine Einheit ohne Strecke dagegen spricht. */
+    @Test fun yearFilmHighlightsAreTrue() {
+        val rides = List(40) { leg("2026-0${1 + it / 10}-${10 + it % 10}", "ride", 30.0 + it % 7) } + leg("2026-02-25", "ride", 113.0) + leg("2026-06-20", "ride", 140.0) + leg("2026-08-02", "ride", 90.0)
+        val race = mapOf(LocalDate.parse("2026-08-02") to "Musterstadt-Triathlon")
+        fun titles(unseen: List<YearFilm.Leg> = emptyList(), firsts: Boolean = true) = YearFilm.Year("2026", rides, race, unseen = unseen, firsts = firsts).marks.map { it.title }
+        assertEquals(listOf("Erste 100 km", "Längste Fahrt", "Musterstadt-Triathlon"), titles())
+        assertEquals("weitere Fahrt ohne Strecke", listOf("Erste 100 km", "Musterstadt-Triathlon"), titles(listOf(leg("2026-07-01", "ride", 150.0, seen = false))))
+        assertEquals("frühere 100 km ohne Strecke", listOf("Längste Fahrt", "Musterstadt-Triathlon"), titles(listOf(leg("2026-01-05", "ride", 101.0, seen = false))))
+        assertEquals("nicht ab Jahresanfang", listOf("Längste Fahrt", "Musterstadt-Triathlon"), titles(firsts = false))
+        val y = YearFilm.Year("2026", rides, race); assertTrue(y.named); assertEquals("Rennen", y.marks.last().facts.last()); assertEquals(0, y.marks.last().tint); assertFalse(YearFilm.Year("2026", rides).named)
+    }
+
+    /** Der Film zählt dieselben Einheiten wie das Bild und verspricht kein ganzes Jahr, wenn die Strecken erst später beginnen. */
+    @Test fun yearFilmMatchesThePicture() {
+        val today = LocalDate.parse("2026-12-20"); val items = List(8) { RouteBook.Item("$it", null, LocalDate.parse("2026-0${it + 2}-10"), "ride", "Runde", 40.0 + it, 5400.0, 300.0) }; val ways = items.associate { it.id to listOf(loop(it.km)) }
+        val s = RouteBook.State(RouteBook.Span.YEAR, items, ways, races = mapOf(LocalDate.parse("2026-06-10") to "Musterstadt-Rundfahrt"))
+        val y = RouteBook.set(s, null, today)!!.year!!; assertEquals("2026", y.title); assertEquals("Mein Jahr im Sport", y.caption); assertEquals(items.sumOf { it.km }, y.legs.sumOf { it.km }, 0.01); assertEquals(90.0, y.legs[0].minutes, 0.01); assertTrue(y.named)
+        val first = items.take(3).map { it.id }.toSet(); val late = s.copy(ways = ways.mapValues { (k, v) -> if (k in first) emptyList() else v }, none = first)
+        RouteBook.set(late, null, today)!!.let { assertEquals("Unterwegs seit Mai", it.year!!.caption); assertEquals(it.km, it.year!!.legs.sumOf { l -> l.km }, 0.01) }
+        assertEquals("Streckenfilm", RouteBook.set(s.copy(span = RouteBook.Span.QUARTER), null, today)!!.year!!.name)
+        assertNull("zu wenige", RouteBook.set(s.copy(items = items.take(4)), null, today)!!.year); assertEquals("Eigener Titel", RouteBook.set(s, null, today)!!.titled("Eigener Titel").let { assertNotNull(it.year); it.title })
+    }
+
+    /** Vergangene Rennen bleiben bekannt; ein verschobenes hinterlässt keinen falschen Tag. */
+    @Test fun raceNamesAreRemembered() {
+        val p = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("rennen", 0); val today = LocalDate.parse("2026-06-01"); fun d(s: String) = LocalDate.parse(s)
+        SeasonHistory.rememberRaces(p, listOf(Race("Sprint Musterstadt", d("2026-05-10"), "B", null), Race("Langdistanz Musterstadt", d("2026-07-05"), "A", null), Race("Volkslauf", d("2026-07-05"), "C", null), Race("", d("2026-04-01"), "C", null)), today)
+        assertEquals(mapOf(d("2026-05-10") to "Sprint Musterstadt", d("2026-07-05") to "Langdistanz Musterstadt"), SeasonHistory.races(p))
+        SeasonHistory.rememberRaces(p, listOf(Race("Langdistanz Musterstadt", d("2026-07-12"), "A", null)), today)
+        assertEquals(setOf(d("2026-05-10"), d("2026-07-12")), SeasonHistory.races(p).keys)
+        SeasonHistory.rememberRaces(p, emptyList(), d("2026-08-01")); assertEquals(setOf(d("2026-05-10"), d("2026-07-12")), SeasonHistory.races(p).keys)
+        SeasonHistory.forgetRaces(p); assertTrue(SeasonHistory.races(p).isEmpty())
+    }
+
+    /** Weniger Punkte für die Ferne: Die Form bleibt, Anfang und Ende auch. */
+    @Test fun thinKeepsTheShape() {
+        val p = List(400) { val a = it / 399.0 * 6; (Math.cos(a) * 0.5).toFloat() to (Math.sin(a) * 0.5).toFloat() }; val q = YearFilm.thin(p, 0.0024f)
+        assertTrue("${q.size}", q.size in 12..60); assertEquals(p.first(), q.first()); assertEquals(p.last(), q.last())
+        val worst = p.maxOf { (x, y) -> q.zipWithNext().minOf { (a, b) -> val dx = b.first - a.first; val dy = b.second - a.second; val f = (((x - a.first) * dx + (y - a.second) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f); Math.hypot((x - a.first - f * dx).toDouble(), (y - a.second - f * dy).toDouble()) } }
+        assertTrue("$worst", worst <= 0.0025); val same = List(5) { 0.1f to 0.1f }; assertEquals(2, YearFilm.thin(same, 0.001f).size)
+    }
 }

@@ -167,7 +167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _allSessions.value = AllSessions.State()
         _minis.value = emptyMap()
         _lastNights.value = emptyMap(); nightKeys.clear()
-        _ringItems.value = emptyMap(); _routeBook.value = RouteBook.State()
+        _ringItems.value = emptyMap(); _routeBook.value = RouteBook.State(); SeasonHistory.forgetRaces(prefs)
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -895,6 +895,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             (g.others + Race(name, date, "A", g.type, target)).filter { !it.date.isBefore(today) }.distinctBy { it.name to it.date }.sortedBy { it.date }, Season.plannedDaily(plan))
     }
 
+    /** Alle bekannten Rennen mit Namen, auch vergangene: aus den Zielen bei athletedata und der eigenen Eingabe. */
+    private fun racesOf(goals: JSONObject?): List<Race> {
+        val g = Season.parseGoal(goals); val o = seasonOverrides()
+        val main = (o.date.takeIf { it.isNotBlank() }?.let { parseUserDate(it) } ?: g.date)?.let { d -> o.name.ifBlank { g.name.orEmpty() }.takeIf { it.isNotBlank() }?.let { Race(it, d, "A", null) } }
+        return g.others + listOfNotNull(g.name?.let { n -> g.date?.let { Race(n, it, "A", null) } }, main)
+    }
+
     private fun parseUserDate(s: String): java.time.LocalDate? = runCatching {
         if (s.contains('.')) {
             val (d, m, y) = s.split('.').map { it.trim().toInt() }
@@ -1204,7 +1211,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun collectRoutes(span: RouteBook.Span) {
         val (from, to) = RouteBook.range(span, java.time.LocalDate.now())
-        _routeBook.update { RouteBook.State(span, ways = it.ways - it.none, listing = true) }
+        _routeBook.update { RouteBook.State(span, ways = it.ways - it.none, listing = true, races = if (demo.value) it.races else SeasonHistory.races(prefs)) }
+        // Rennnamen kommen nebenbei; ohne sie fehlt im Film nur die Beschriftung
+        viewModelScope.launch {
+            val goals = try { fetch("goals", "get_athlete_context", JSONObject().put("include_metrics", false).put("topics", JSONArray().put("goals"))) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { cached("goals")?.first } ?: return@launch
+            val all = racesOf(goals); val names = if (demo.value) all.associate { it.date to it.name } else SeasonHistory.rememberRaces(prefs, all)
+            _routeBook.update { it.copy(races = names) }
+        }
         val items = try {
             // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
             val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
