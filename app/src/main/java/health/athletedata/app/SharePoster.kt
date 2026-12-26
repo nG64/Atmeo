@@ -453,7 +453,7 @@ object SharePoster {
             land(g, xy, t - 70f, t + 70f, clip + 20f)
         } }
         val lw = if (g.small) 9f else 12f
-        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+        val cum = RouteShape.way(pts)
         // Beim Abspielen: bis hierher ist die Strecke gefahren, der Rest ist nur angedeutet
         val done = if (g.at >= 1f) cum.last() else g.play!!.way * (a.trace?.km?.lastOrNull { it != null }?.times(1000) ?: (cum.last() + 2 * a.routeFromM)) - a.routeFromM
         val here = xy.indices.last { it == 0 || cum[it] <= done }

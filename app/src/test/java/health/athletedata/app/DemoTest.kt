@@ -65,6 +65,17 @@ class DemoTest {
         assertTrue(d.has(d.watts)); assertTrue(SessionCompare.totalKm(d) > 1)
     }
 
+    /** Übersicht → Rad, Laufen …: nur diese Sportart, und zwar dieselben Einheiten wie in „Alle Einheiten“; jede lässt sich öffnen. */
+    @Test fun sportListsShowOnlyTheirSport() {
+        fun list(days: Long, sport: String?) = Progress.sessions(call("analyze_pattern", JSONObject().put("view", "sessions").put("start", today.minusDays(days - 1).toString()).put("end", today.toString())
+            .apply { sport?.let { put("group", JSONObject().put("sport", it)) } }))
+        for (days in listOf(14L, 28L, 90L, 365L)) { val all = list(days, null)
+            for (sport in listOf("ride", "run", "swim", "strength")) { val some = list(days, sport)
+                assertEquals("$sport $days", all.filter { it.sport == sport }.map { it.date to it.name }, some.map { it.date to it.name }); assertTrue("$sport $days leer", some.isNotEmpty()) } }
+        list(28, "swim").forEach { s -> val day = call("get_activity_detail", JSONObject().put("date", s.date.take(10)))
+            assertTrue(s.name in listOf(day.getJSONObject("activity").getString("name")) + day.optJSONArray("other_activities_on_date").objects().map { it.optString("name") }) }
+    }
+
     /** Auf Englisch bleibt kein deutscher Name in der Demo stehen (Rennen und Ort heißen in beiden Sprachen gleich). */
     @Test fun englishDemoHasNoGermanNames() {
         I18n.lang = "en"

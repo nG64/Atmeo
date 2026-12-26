@@ -79,7 +79,7 @@ object RaceFilm {
         leg.pace?.let { val w = g.valueWidth(it.first, it.second, z * 0.5f, z * 0.26f); g.value(it.first, it.second, W - M - w, t + 26f + z, z * 0.5f, z * 0.26f) }
         val pts = a.route?.takeIf { it.size >= 2 }
         if (pts != null) {
-            val xy = RouteShape.project(pts, W - 2 * M + 40f, b - head, 40f).map { (q, y) -> q + M - 20f to y + head }; val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+            val xy = RouteShape.project(pts, W - 2 * M + 40f, b - head, 40f).map { (q, y) -> q + M - 20f to y + head }; val cum = RouteShape.way(pts)
             val m = (way * (cum.last() + 2 * a.routeFromM) - a.routeFromM).coerceIn(0.0, cum.last()); val lw = if (g.small) 9f else 13f; var n = 1; while (n < xy.lastIndex && cum[n] < m) n++
             val u = ((m - cum[n - 1]) / (cum[n] - cum[n - 1]).coerceAtLeast(1e-6)).toFloat(); val tip = xy[n - 1].first + (xy[n].first - xy[n - 1].first) * u to xy[n - 1].second + (xy[n].second - xy[n - 1].second) * u
             fun path(p: List<Pair<Float, Float>>) = Path().apply { p.forEachIndexed { i, (q, y) -> if (i == 0) moveTo(q, y) else lineTo(q, y) } }

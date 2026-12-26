@@ -69,7 +69,7 @@ object DuelCard {
             if (pts.size >= 2) {
                 val xy = RouteShape.project(pts, W - 2 * M + 40f, low - t, if (g.small) 40f else 66f).map { (x, y) -> x + M - 20f to y + t }
                 SharePoster.still(g) { SharePoster.land(g, xy, t - 70f, t + 70f, low + 40f) }
-                val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+                val cum = RouteShape.way(pts)
                 fun spot(f: Double): Pair<Int, Pair<Float, Float>> { val m = (f * d.km * 1000 - a.routeFromM).coerceIn(0.0, cum.last()); var i = cum.indexOfFirst { it >= m }.coerceAtLeast(1); if (i > cum.lastIndex) i = cum.lastIndex
                     val u = ((m - cum[i - 1]) / (cum[i] - cum[i - 1]).coerceAtLeast(1e-6)).toFloat(); return i to (xy[i - 1].first + (xy[i].first - xy[i - 1].first) * u to xy[i - 1].second + (xy[i].second - xy[i - 1].second) * u) }
                 fun path(p: List<Pair<Float, Float>>) = Path().apply { p.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) } }

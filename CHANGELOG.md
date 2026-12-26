@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.59.2 – Kilometer stimmen auch nach GPS-Lücken
+
+- Fehlt in der Aufzeichnung ein Stück, etwa bei einer Bahnfahrt oder pausierter Uhr, zählt es auf den Teilen-Karten, in 3D, im Duell, im Rennfilm und auf der Seite der Einheit nicht mehr als gefahren. Kilometerzahlen, Farben und der Punkt auf der Strecke passen damit auch hinter der Lücke
+- Demo-Modus: Rad, Laufen, Schwimmen und Kraft zeigen in der Übersicht nur noch die Einheiten der gewählten Sportart, und zwar für den ganzen Zeitraum
+
 ## 3.59.1 – Zurück ohne Sprung nach oben
 
 - Wer aus einer Einheit zurückgeht, landet wieder an derselben Stelle der Liste statt ganz oben. Suchtext, Filter und nachgeladene Monate bleiben ebenfalls

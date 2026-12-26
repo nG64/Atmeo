@@ -440,16 +440,18 @@ class Demo(
     }
 
     private fun sessions(args: JSONObject): JSONObject {
-        val src = if (args.optString("sport").contains("swim", true)) "swim_sessions.json" else "recap_sessions.json"
-        val all = obj(src).getJSONArray("sessions").objects()
+        // Eine Sportart (Übersicht → Rad, Schwimmen …) zeigt dieselben Einheiten wie „Alle Einheiten“, nur eben die eine
+        val sport = args.optJSONObject("group")?.optString("sport").orEmpty().ifBlank { args.optString("sport") }.lowercase()
+        fun List<JSONObject>.ofSport() = if (sport.isBlank()) this else filter { it.optString("sport") == sport }
+        val all = obj("recap_sessions.json").getJSONArray("sessions").objects()
         val inFile = all.filter { inRange(it.date("date"), args, "start", "end") }
-        // „Alle Einheiten“ (ohne Sportart, mehr als zwei Wochen): erfundene Trainingswochen um die Datei herum ergänzen
+        // Mehr als zwei Wochen: erfundene Trainingswochen um die Datei herum ergänzen
         val s = args.date("start"); val e = args.date("end")
-        val wide = args.optJSONObject("group") == null && s != null && e != null && java.time.temporal.ChronoUnit.DAYS.between(s, e) > 14
-        if (!wide) return JSONObject().put("sessions", JSONArray(inFile))
+        val wide = s != null && e != null && java.time.temporal.ChronoUnit.DAYS.between(s, e) > 14
+        if (!wide) return JSONObject().put("sessions", JSONArray(inFile.ofSport()))
         val fileDays = all.mapNotNull { it.date("date") }.toSet()
         val made = history(maxOf(s!!, today().minusDays(540)), e!!).filter { it.date("date") !in fileDays }
-        return JSONObject().put("sessions", JSONArray((inFile + made).sortedByDescending { it.optString("date") }))
+        return JSONObject().put("sessions", JSONArray((inFile + made).ofSport().sortedByDescending { it.optString("date") }))
     }
 
     /** Erfundene, gleichbleibende Trainingswochen (Rad, Laufen, Schwimmen, Kraft) für die Demo-Liste aller Einheiten. */

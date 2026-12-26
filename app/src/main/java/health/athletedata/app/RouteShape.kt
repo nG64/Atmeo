@@ -42,12 +42,17 @@ object RouteShape {
         val limit = maxOf(800.0, moved[moved.size / 2] * 10); return BooleanArray(points.size) { d[it] > limit }
     }
 
+    /** Gefahrene Meter bis zu jedem Punkt. Über eine Lücke der Aufzeichnung kommt nichts dazu, damit Kilometer, Farben und der Punkt danach wieder stimmen. */
+    fun way(points: List<Point>): DoubleArray {
+        val gap = gaps(points); val out = DoubleArray(points.size)
+        for (i in 1 until points.size) out[i] = out[i - 1] + if (gap[i]) 0.0 else meters(points[i - 1], points[i])
+        return out
+    }
+
     /** Ohne die ersten und letzten [m] Meter (entlang der Strecke). Zu kurze Strecken ergeben eine leere Liste. */
     fun trim(points: List<Point>, m: Double = 500.0): List<Point> {
         if (points.size < 3) return emptyList()
-        val cum = DoubleArray(points.size)
-        for (i in 1 until points.size) cum[i] = cum[i - 1] + meters(points[i - 1], points[i])
-        val total = cum.last()
+        val cum = way(points); val total = cum.last()
         if (total <= 2 * m + 200) return emptyList()
         return points.filterIndexed { i, _ -> cum[i] >= m && cum[i] <= total - m }
     }

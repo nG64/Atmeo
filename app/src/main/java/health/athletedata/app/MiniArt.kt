@@ -50,8 +50,9 @@ class MiniArt(
 
         private fun route(all: List<RouteShape.Point>, d: RideStream.Data?, e: Effort?): MiniArt? {
             if (all.size < 8) return null
-            val pts = all.filterIndexed { i, _ -> i % ((all.size + 89) / 90) == 0 || i == all.lastIndex }
-            val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+            // Erst messen, dann ausdünnen: in der ausgedünnten Strecke fällt eine Lücke nicht mehr auf
+            val way = RouteShape.way(all); val some = all.indices.filter { it % ((all.size + 89) / 90) == 0 || it == all.lastIndex }
+            val pts = some.map { all[it] }; val cum = DoubleArray(some.size) { way[some[it]] }
             // Laufband oder Bad mit einem einzigen GPS-Punkt ist keine Strecke
             if (cum.last() < 300) return null
             val km = d?.km?.lastOrNull { it != null }?.takeIf { it > 0 }

@@ -83,7 +83,7 @@ private class RoutePicture(val w: Float, val h: Float, val xy: List<Pair<Float, 
 
 private fun picture(pts: List<RouteShape.Point>, e: Effort?, km: Double?, w: Float, h: Float): RoutePicture {
     val xy = RouteShape.project(pts, w, h, minOf(110f, h * 0.16f))
-    val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+    val cum = RouteShape.way(pts)
     val total = cum.last().coerceAtLeast(1e-6)
     val tones = FloatArray(pts.size) { i -> val f = (cum[i] + cum[maxOf(0, i - 1)]) / 2 / total; if (e == null) 0.62f else if (km != null) e.byKm(f * km) else e.at(f) }
     return RoutePicture(w, h, xy, cum, tones, Contours.of(xy, w, 0f, h))

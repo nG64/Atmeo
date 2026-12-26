@@ -190,7 +190,7 @@ object PosterCards {
                 if (xy != null) {
                     val path = Path().apply { xy.forEachIndexed { q, (x, y) -> if (q == 0) moveTo(x, y) else lineTo(x, y) } }
                     if (!k.paper) { g.stroke(alpha(c, 0x4A), 22f); g.p.maskFilter = BlurMaskFilter(24f, BlurMaskFilter.Blur.NORMAL); g.c.drawPath(path, g.p) }
-                    val cum = DoubleArray(route.size); for (q in 1 until route.size) cum[q] = cum[q - 1] + RouteShape.meters(route[q - 1], route[q])
+                    val cum = RouteShape.way(route)
                     for (q in 1 until xy.size) { val f = e?.byKm?.invoke((a.routeFromM + cum[q]) / 1000) ?: 0.66f; g.stroke(Ramps.tone(ramp, f), if (g.story) 10f else 7f); g.c.drawLine(xy[q - 1].first, xy[q - 1].second, xy[q].first, xy[q].second, g.p) }
                 }
                 // Werte links neben der Strecke

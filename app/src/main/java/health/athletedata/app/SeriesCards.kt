@@ -77,8 +77,8 @@ object SeriesCards {
         val path = Path().apply { xy.forEachIndexed { q, (x, y) -> if (q == 0) moveTo(x, y) else lineTo(x, y) } }; val lw = if (g.small) 11f else 15f
         if (!k.paper) { g.stroke(alpha(k.ramp[2], 0x55), lw * 2.2f); g.p.maskFilter = BlurMaskFilter(28f, BlurMaskFilter.Blur.NORMAL); g.c.drawPath(path, g.p) }
         g.stroke(k.bg, lw * 2f); g.c.drawPath(path, g.p)
-        var cum = 0.0
-        for (q in 1 until xy.size) { val d = RouteShape.meters(pts[q - 1], pts[q]); val f = e?.byKm?.invoke((a.routeFromM + cum + d / 2) / 1000) ?: 0.66f; cum += d
+        val cum = RouteShape.way(pts)
+        for (q in 1 until xy.size) { val f = e?.byKm?.invoke((a.routeFromM + (cum[q - 1] + cum[q]) / 2) / 1000) ?: 0.66f
             g.stroke(tone(f), lw); g.c.drawLine(xy[q - 1].first, xy[q - 1].second, xy[q].first, xy[q].second, g.p) }
     }
 

@@ -101,7 +101,7 @@ object Tracks {
             d.t[k] = (r.t[from] - t0).toInt(); first(r.lat).let { if (it >= 0) d.pos[k] = RouteShape.Point(r.lat[it], r.lng[it]) }
             d.watts[k] = mean(r.watts); d.hr[k] = mean(r.hr); d.cad[k] = mean(r.cad); d.kmh[k] = mean(r.kmh); first(r.km).let { if (it >= 0) d.km[k] = r.km[it].toFloat() }; first(r.alt).let { if (it >= 0) d.alt[k] = r.alt[it].toFloat() } }
         // Ohne eigene Streckenmessung zählt die Strecke aus den Punkten
-        if (d.km.all { it == null }) { var m = 0.0; var p: RouteShape.Point? = null; for (k in 0 until d.n) d.pos[k]?.let { x -> p?.let { m += RouteShape.meters(it, x) }; p = x; d.km[k] = (m / 1000).toFloat() } }
+        if (d.km.all { it == null }) { val at = (0 until d.n).filter { d.pos[it] != null }; val way = RouteShape.way(at.map { d.pos[it]!! }); at.forEachIndexed { q, k -> d.km[k] = (way[q] / 1000).toFloat() } }
         return d
     }
 

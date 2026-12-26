@@ -85,7 +85,7 @@ object SameRoute {
     /** Dieselbe Runde in derselben Richtung: Der Rückweg zählt nicht als „letztes Mal“ des Hinwegs. */
     fun sameLap(a: List<RouteShape.Point>, b: List<RouteShape.Point>): Boolean {
         if (a.size < 10 || b.size < 10 || RouteShape.meters(a.first(), b.first()) > MAX_KM * 1000 || !sameWay(a, b)) return false
-        fun at(x: List<RouteShape.Point>, f: Double): RouteShape.Point { val cum = DoubleArray(x.size); for (i in 1 until x.size) cum[i] = cum[i - 1] + RouteShape.meters(x[i - 1], x[i]); return x[cum.indexOfFirst { it >= cum.last() * f }.coerceAtLeast(0)] }
+        fun at(x: List<RouteShape.Point>, f: Double): RouteShape.Point { val cum = RouteShape.way(x); return x[cum.indexOfFirst { it >= cum.last() * f }.coerceAtLeast(0)] }
         val a1 = at(a, 0.25); val a3 = at(a, 0.75); val b1 = at(b, 0.25); val b3 = at(b, 0.75)
         return RouteShape.meters(a1, b1) + RouteShape.meters(a3, b3) <= RouteShape.meters(a1, b3) + RouteShape.meters(a3, b1) + 400
     }

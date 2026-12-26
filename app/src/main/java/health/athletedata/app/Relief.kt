@@ -69,7 +69,7 @@ class Relief private constructor(
                 if (i <= 0) return known.first().second; if (i >= known.size) return known.last().second
                 val (a, u) = known[i - 1]; val (b, v) = known[i]; return u + (v - u) * ((km - a) / (b - a).coerceAtLeast(1e-9)) }
             val flat = RouteShape.project(route, 1000f, 1000f)
-            val cum = DoubleArray(route.size); for (i in 1 until route.size) cum[i] = cum[i - 1] + RouteShape.meters(route[i - 1], route[i])
+            val cum = RouteShape.way(route)
             val len = cum.last(); if (len < 500) return null
             var j = 0
             val pts = (0 until N).map { q -> val m = len * q / (N - 1); while (j < cum.size - 2 && cum[j + 1] < m) j++

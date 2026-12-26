@@ -540,7 +540,7 @@ object ShareReport {
         g.stroke(k.accent, 11f); g.c.drawPath(path, g.p)
 
         // Kilometer-Marken (höchstens etwa acht) und Richtungspfeile dazwischen
-        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + RouteShape.meters(pts[i - 1], pts[i])
+        val cum = RouteShape.way(pts)
         val km = (a.routeFromM + cum.last()) / 1000
         val step = listOf(1, 2, 5, 10, 20, 25, 50, 100).firstOrNull { km / it <= 8.5 } ?: 200
         val placed = mutableListOf(xy.first(), xy.last())
