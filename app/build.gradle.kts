@@ -31,8 +31,8 @@ android {
         applicationId = "app.atmeo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 117
-        versionName = "3.56.0"
+        versionCode = 118
+        versionName = "3.56.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

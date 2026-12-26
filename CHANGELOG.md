@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.56.1 – Überflug: Der Punkt bleibt im Bild
+
+- Auf langen, kurvigen Strecken rutscht der Punkt beim Überflug nicht mehr aus dem Bild
+- Statt der Länge wählst du jetzt das Tempo des Videos: Schnell (1,25-fach), Normal oder Langsam (0,75-fach). Es ist immer derselbe Ablauf. Nur eigene Videos im Hintergrund werden weiterhin gekürzt
+
 ## 3.56.0 – Ortsnamen im Überflug
 
 - Der Überflug zeigt Städte und größere Orte in der Nähe der Strecke, im Video und im Bild. Unter „Inhalt“ lässt sich das abschalten. Die Namen liegen in der App (GeoNames, CC BY 4.0), dafür wird nichts nachgeladen

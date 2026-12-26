@@ -88,6 +88,16 @@ class FlightTest {
         assertTrue(f.spot(0.94f) < a / n && f.spot(0.96f) > b / n); listOf(0f, 0.2f, 0.94f, 0.96f, 1f).forEach { assertEquals(it, f.real(f.spot(it)), 1e-3f) }
     }
 
+    /** Kurvige Langstrecken mit rechten Winkeln, Kehren und Schleifen (gewürfelt): Der ganze Punkt bleibt im Bild. */
+    @Test fun pointStaysInViewOnWindingRoutes() {
+        val bad = mutableListOf<String>()
+        for (km in listOf(8.0, 40.0, 90.0, 180.0, 260.0)) for (seed in 1..12) { val r = java.util.Random(seed * 1000L + km.toLong()); var x = 0.0; var y = 0.0; var a = r.nextDouble() * 6.28; val step = km / 900; var left = 0
+            val way = (0..900).map { if (left-- <= 0) { a += if (r.nextInt(3) == 0) r.nextGaussian() * 1.6 else r.nextGaussian() * 0.5; left = (r.nextDouble() * (if (r.nextInt(3) == 0) 12 else 50)).toInt() }; x += step * Math.sin(a); y += step * Math.cos(a); RouteShape.Point(51.8 + y / 111.2, 10.9 + x / 68.8) }
+            for (h in listOf(1920, 1080)) { val f = Flight(way, 1080, h, h * 0.32f); for (i in 0..(f.seconds * 30).toInt()) { val t = i / 30.0; val p = f.point(f.way(t)); val s = f.cam(t).at(p[0], p[1], p[2])
+                if (s[2] <= 0 || s[0] !in 30f..1050f || s[1] !in h * 0.3f..h * 0.9f) bad += "$km km, Runde $seed, Höhe $h, $t s: ${s[0]} ${s[1]}" } } }
+        assertTrue("${bad.size}: ${bad.take(5)}", bad.isEmpty())
+    }
+
     @Test fun matrixAndPointsAgree() {
         val f = hills(Flight(loop(20.0), 1080, 1350, 420f)); val c = f.cam(5.0); val m = c.matrix()
         for (i in 0 until Flight.N step 90) { val v = floatArrayOf(f.px[i], f.py[i], f.pz[i], 1f); val o = FloatArray(4) { r -> (0..3).map { m[it * 4 + r] * v[it] }.sum() }; if (o[3] < 50) continue

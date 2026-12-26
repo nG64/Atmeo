@@ -82,7 +82,7 @@ class FlightDeviceTest {
         val file = File(ctx.cacheDir, "share/flug.mp4").apply { parentFile!!.mkdirs(); delete() }; val film = FlightCard.film(ctx, session(), 1920); val n = film.frames; var seen = 0
         val shots = listOf(n * 27 / 100, n * 40 / 100, n * 58 / 100, n - 1)
         VideoMaker.make(film, file) { i, b -> assertEquals(seen++, i); if (i in shots) photo("tour_$i", b); true }
-        opts = opts.copy(length = FilmLength.LONG); val long = FlightCard.film(ctx, session(), 1920).frames; Log.i(TAG, "Kurz $n Bilder, lang $long"); assertEquals(n, seen); assertTrue("$n $long", long > n * 1.6)
+        opts = opts.copy(length = FilmLength.LONG); val long = FlightCard.film(ctx, session(), 1920).frames; Log.i(TAG, "Schnell $n Bilder, langsam $long"); assertEquals(n, seen); assertTrue("$n $long", long > n * 1.6 && long < n * 1.75)
         ShareFormat.entries.forEach { photo("tour_ende_${it.name.lowercase()}", FlightCard.still(ctx, session(), it.h, true)) }
     }
 

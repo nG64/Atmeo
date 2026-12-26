@@ -15,6 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sinh
 import kotlin.math.sqrt
 import kotlin.math.tan
+import kotlin.math.tanh
 
 /** Web-Mercator in Metern, wie ihn Kachel-Dienste benutzen. */
 object Merc {
@@ -66,7 +67,7 @@ class Heights(val z: Int, private val x0: Int, private val y0: Int, private val 
  * [headEnd] = Bildzeile, unter der die Strecke am Ende liegen soll (darüber stehen die Werte).
  */
 class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val headEnd: Float,
-    /** Video kürzer oder länger als üblich. */ stretch: Double = 1.0, /** Bildzeile, über der die Strecke am Ende liegen soll. */ private val foot: Float = h * 0.9f) {
+    /** Bildzeile, über der die Strecke am Ende liegen soll. */ private val foot: Float = h * 0.9f) {
     private val lat = route.map { it.lat }.average()
     /** Mercator-Meter → echte Meter an diesem Ort. */
     val k = cos(lat * PI / 180)
@@ -98,7 +99,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     fun spot(part: Float): Float { if (part >= 1f) return 1f; val b = done.indexOfFirst { it >= part }.coerceAtLeast(1); val s = done[b] - done[b - 1]; return (b - 1 + if (s > 0) ((part - done[b - 1]) / s).coerceIn(0f, 1f) else 1f) / (N - 1) }
 
     /** Flugzeit entlang der Strecke: lange Touren fliegen länger und höher. */
-    val run = (9.7 + 2.4 * log2(length / 14_400)).coerceIn(7.0, 17.0) * stretch
+    val run = (9.7 + 2.4 * log2(length / 14_400)).coerceIn(7.0, 17.0)
     val seconds = LEAD + run + OUT + HOLD
     /** Abstand der Kamera beim Verfolgen. */
     private val near = (length / run * 1.55).coerceIn(750.0, 14_000.0)
@@ -124,6 +125,16 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
             // Auf der Stelle (Wendepunkt) bleibt die Richtung, wie sie war
             if (hypot(ex, ey) > length * 0.003) { var x = atan2(ex, ey); if (known) { while (x - last > PI) x -= 2 * PI; while (x - last < -PI) x += 2 * PI }; last = x; known = true }; last }
         blur(FloatArray(N) { raw[it].toFloat() }, length * 0.05)
+    }
+
+    /** Verschiebt die Bildmitte weich zum Punkt, wenn die Strecke stark abbiegt: Er bleibt im Bild, gerade Stücke behalten den Vorausblick. */
+    private val pullX = FloatArray(N); private val pullY = FloatArray(N)
+    init {
+        for (i in 0 until N) { val j = (i + (N * AHEAD).toInt()).coerceAtMost(N - 1); val s = sin(head[j].toDouble()); val c = cos(head[j].toDouble()); val ox = (px[i] - tx[j]).toDouble(); val oy = (py[i] - ty[j]).toDouble()
+            val side = ox * c - oy * s; val deep = ox * s + oy * c
+            val lim = near * (if (deep < 0) 0.3 else 0.9); val deep2 = lim * tanh(deep / lim); val wide = 0.55 * near * (1 + 0.94 * deep2 / near) / fx; val side2 = wide * tanh(side / wide)
+            val ds = side - side2; val dd = deep - deep2; pullX[i] = (ds * c + dd * s).toFloat(); pullY[i] = (dd * c - ds * s).toFloat() }
+        blur(pullX, near * 0.1).copyInto(pullX); blur(pullY, near * 0.1).copyInto(pullY)
     }
 
     /** Endblick: Richtung, Neigung und Abstand, in dem die ganze Strecke unter die Werte passt. */
@@ -217,7 +228,7 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
     fun point(f: Float): FloatArray { val i = (f * (N - 1)).coerceIn(0f, N - 1.001f); val a = i.toInt(); val e = i - a; return floatArrayOf(px[a] + (px[a + 1] - px[a]) * e, py[a] + (py[a + 1] - py[a]) * e, pz[a] + (pz[a + 1] - pz[a]) * e) }
 
     fun cam(t: Double): Cam {
-        val i = (way(t) * (N - 1) + N * 0.02f).coerceIn(0f, N - 1.001f); val a = i.toInt(); val e = i - a; val o = out(t)
+        val i = (way(t) * (N - 1) + (N * AHEAD).toInt()).coerceIn(0f, N - 1.001f); val a = i.toInt(); val e = i - a; val o = out(t)
         fun at(v: FloatArray) = v[a] + (v[a + 1] - v[a]) * e
         // Kein Stillstand am Schluss: Der Blick dreht langsam weiter und steht im letzten Bild genau auf dem Endblick
         val drift = 0.04 * (t - seconds) * o
@@ -226,7 +237,8 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
         val d = exp(ln(follow) * (1 - o) + ln(end) * o)
         // Die Mitte wandert im Takt des Abstands, sonst liefe der Punkt beim Herauszoomen aus dem Bild
         val p = (if (end > follow * 1.05) ((d - follow) / (end - follow)).coerceIn(0.0, 1.0) else o).toFloat()
-        return place(at(tx) * (1 - p), at(ty) * (1 - p), at(tz) * (1 - p) + mz * p, head, 0.36 * (1 - o) + endTilt * o, d)
+        val w = (way(t) * (N - 1)).coerceIn(0f, N - 1.001f); val b = w.toInt(); fun pull(v: FloatArray) = v[b] + (v[b + 1] - v[b]) * (w - b)
+        return place((at(tx) + pull(pullX)) * (1 - p), (at(ty) + pull(pullY)) * (1 - p), at(tz) * (1 - p) + mz * p, head, 0.36 * (1 - o) + endTilt * o, d)
     }
 
     /** Ist der Streckenpunkt [i] von der Kamera aus frei zu sehen (kein Berg davor)? */
@@ -268,6 +280,8 @@ class Flight(route: List<RouteShape.Point>, val w: Int, val h: Int, private val 
 
     companion object {
         const val N = 1200
+        /** So weit (Anteil der Strecke) schaut die Kamera voraus. */
+        private const val AHEAD = 0.02
         const val LEAD = 0.8
         const val OUT = 2.6
         const val HOLD = 1.9

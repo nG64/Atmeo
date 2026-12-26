@@ -14,9 +14,9 @@ object FlightCard {
     private const val EDGE = 0xFF06140D.toInt()
 
     /** Spielt nach zurückgelegter Strecke: Die Werte oben passen immer zu dem Punkt, über dem die Kamera gerade fliegt. */
-    private class Move(d: RideStream.Data?, val f: Flight) : Play(d) {
+    private class Move(d: RideStream.Data?, val f: Flight, /** So viel länger als üblich: Derselbe Flug läuft langsamer oder schneller. */ private val slow: Double) : Play(d) {
         var t = 0.0; private set
-        override fun seek(s: Double) { t = s; now = s; val w = f.way(s); at = if (w >= 1f) 1f else moment(f.real(w)); rest = if (w >= 1f) 1f else 0f; whole = (s / f.seconds).toFloat().coerceIn(0f, 1f) }
+        override fun seek(s: Double) { t = s / slow; now = t; val w = f.way(t); at = if (w >= 1f) 1f else moment(f.real(w)); rest = if (w >= 1f) 1f else 0f; whole = (t / f.seconds).toFloat().coerceIn(0f, 1f) }
     }
 
     private fun scale(h: Int) = if (h >= 1600) 1f else if (h >= 1200) 0.85f else 0.74f
@@ -37,7 +37,7 @@ object FlightCard {
 
     /** Platz am Fuß für Quellen, Legende und Höhenprofil. */
     private fun profileH(h: Int) = if (h >= 1600) 84f else if (h >= 1200) 60f else 44f
-    private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h), a.film.length.f, if (a.film.marks && a.trace?.let { it.has(it.alt) } == true) h - 196f - profileH(h) else h * 0.9f)
+    private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h), if (a.film.marks && a.trace?.let { it.has(it.alt) } == true) h - 196f - profileH(h) else h * 0.9f)
     /** Was außer der Strecke im Bild steht. */
     internal class Extras(ctx: Context, a: ActivityShare, f: Flight, h: Int) {
         /** Entsteht erst beim Zeichnen: Die Höhen verändern den Blick. */
@@ -70,7 +70,7 @@ object FlightCard {
     /** Der Film; Bilder werden erst beim Erstellen geladen. */
     fun film(ctx: Context, a: ActivityShare, height: Int): ShareFilm {
         val f = flight(a, height); val tint = Tint(a, f); val more = Extras(ctx, a, f, height); val src = FlightTiles.source(ctx, a.route.orEmpty()); var gl: FlightGl? = null
-        return ShareFilm(Move(a.trace, f), f.seconds, steady = false,
+        return ShareFilm(Move(a.trace, f, a.film.length.f), f.seconds * a.film.length.f, steady = false,
             prepare = { step -> if (gl == null) { val tiles = load(src, f, f::cams, 300, step); gl = gl(src, f, tiles) } },
             close = { gl?.close(); gl = null }) { p ->
             p as Move; val bmp = p.sheet ?: Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888).also { p.sheet = it }

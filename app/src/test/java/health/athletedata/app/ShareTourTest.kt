@@ -116,7 +116,8 @@ class ShareTourTest {
 
     @Test fun lengthsStretchTheFilm() {
         for (l in FilmLength.entries) { val p = Play(a.trace, l.f); assertEquals(Play.LENGTH * l.f, p.length, 1e-9); p.seek(p.length); assertEquals(1f, p.at); assertEquals(1f, p.whole); p.seek(p.length / 2); assertTrue(p.at in 0.4f..0.8f) }
-        val s = FilmLength.entries.map { Flight(loop(5.0), 1080, 1920, 610f, it.f).seconds }; assertTrue("$s", s[0] < s[1] && s[1] < s[2])
+        val s = FilmLength.entries.map { l -> FlightCard.film(ctx, a.copy(route = loop(5.0), film = FilmOpts(l)), 1920).also { f -> f.play.seek(f.seconds / 2); assertEquals(0.5f, f.play.whole, 1e-3f); f.play.seek(f.seconds); assertEquals(1f, f.play.at, 0f) }.seconds }
+        assertEquals(s[1] / 1.25, s[0], 1e-6); assertEquals(s[1] / 0.75, s[2], 1e-6)
         val clip = Clip(android.net.Uri.EMPTY, 7.5, android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888), false)
         assertEquals(listOf(6.0, 7.5, 7.5), FilmLength.entries.map { OverlayFilm.seconds(clip, it) })
     }

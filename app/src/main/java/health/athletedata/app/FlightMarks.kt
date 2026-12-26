@@ -2,10 +2,11 @@ package health.athletedata.app
 
 import android.graphics.Bitmap
 
-/** Länge eines Videos; [f] streckt oder staucht den Ablauf. */
+/** Tempo eines Videos: immer derselbe Ablauf, [f]-mal so lang. Eigene Videos im Hintergrund werden stattdessen gekürzt ([title]). */
 enum class FilmLength(val f: Double, private val de: String, private val en: String) {
-    SHORT(0.6, "Kurz", "Short"), NORMAL(1.0, "Normal", "Normal"), LONG(1.5, "Lang", "Long");
+    SHORT(1 / 1.25, "Kurz", "Short"), NORMAL(1.0, "Normal", "Normal"), LONG(1 / 0.75, "Lang", "Long");
     val title get() = t(de, en)
+    val tempo get() = when (this) { SHORT -> t("Schnell", "Fast"); NORMAL -> title; LONG -> t("Langsam", "Slow") }
 }
 
 /** Eigenes Foto für den Überflug. [taken] = Aufnahmezeit in Sekunden seit 1970, wenn das Bild sie kennt. */

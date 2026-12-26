@@ -144,8 +144,8 @@ class ShareIdeaUiShots {
     @Test fun flightContentPanel() {
         fresh(); val p = appPrefs(ctx); ShareStudio.saveLastStyle(p, OverlayStyle.CARD); ShareStudio.saveLastCard(p, "flight"); val c = content(); fun there(s: String) = rule.onAllNodesWithText(s, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
         studio("165a_ueberflug_inhalt", c, 2); rule.waitUntil(8000) { there("Etwa ") }; studio("165a_ueberflug_inhalt", c, 2)
-        org.junit.Assert.assertTrue(there("Länge des Videos") && there("Höhepunkte und Höhenprofil")); rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].performClick(); rule.waitForIdle(); org.junit.Assert.assertFalse(ShareStudio.places(p))
-        studio("165b_ueberflug_format", c, 1); org.junit.Assert.assertTrue(there("Bildformat")); org.junit.Assert.assertFalse(there("Länge des Videos"))
+        org.junit.Assert.assertTrue(there("Tempo des Videos") && there("Höhepunkte und Höhenprofil")); rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].performClick(); rule.waitForIdle(); org.junit.Assert.assertFalse(ShareStudio.places(p))
+        studio("165b_ueberflug_format", c, 1); org.junit.Assert.assertTrue(there("Bildformat")); org.junit.Assert.assertFalse(there("Tempo des Videos"))
     }
 
     /** Galerie und die Bereiche unter der Vorschau; mit Fotos auf der Strecke und Vergleich mit dem letzten Mal. */

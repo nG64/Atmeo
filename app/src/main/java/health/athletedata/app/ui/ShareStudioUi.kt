@@ -495,12 +495,14 @@ fun ShareStudio(
                     else -> {
                         val fixed = slot.card?.fixed == true
                         if (make != null) {
-                            StudioCaps(t("Länge des Videos", "Video length"))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilmLength.entries.forEach { l -> StudioChip(l.title, length == l) { length = l } } }
+                            // Ein eigenes Video wird gekürzt, alles andere läuft schneller oder langsamer
+                            val cut = slot.card?.film == null && clip != null
+                            StudioCaps(if (cut) t("Länge des Videos", "Video length") else t("Tempo des Videos", "Video speed"))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilmLength.entries.forEach { l -> StudioChip(if (cut) l.title else l.tempo, length == l) { length = l } } }
                             // Nur die Laufzeit ausrechnen; geladen und gezeichnet wird dabei nichts
                             val secs by androidx.compose.runtime.produceState<Int?>(null, slot.title, length, format, extraKey, clip) { value = withContext(Dispatchers.Default) { runCatching {
                                 Math.round(if (slot.card?.film == null) health.athletedata.app.OverlayFilm.seconds(clip, length) else make(ctx.applicationContext, sel.copy(film = sel.film.copy(length = length)), format).seconds).toInt() }.getOrNull() } }
-                            Text((secs?.let { t("Etwa $it Sekunden. ", "About $it seconds. ") } ?: "") + t("Kurz passt gut für WhatsApp, lang für Reels und YouTube.", "Short works well for WhatsApp, long for reels and YouTube."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
+                            Text((secs?.let { t("Etwa $it Sekunden. ", "About $it seconds. ") } ?: "") + if (cut) t("Kurz passt gut für WhatsApp, lang für Reels und YouTube.", "Short works well for WhatsApp, long for reels and YouTube.") else t("Schnell läuft mit 1,25-fachem Tempo, langsam mit 0,75-fachem.", "Fast plays at 1.25×, slow at 0.75×."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
                         }
                         if (slot.card?.tour == true) StudioSwitch(t("Höhepunkte und Höhenprofil", "Highlights and elevation profile"), t("Schilder an der Strecke, z. B. höchster Punkt", "Signs along the route, e.g. highest point"), marks) { marks = it; ShareStudio.setMarks(prefs, it) }
                         if (slot.card?.tour == true) StudioSwitch(t("Ortsnamen", "Place names"), t("Städte und größere Orte in der Nähe der Strecke", "Towns and larger places near the route"), towns) { towns = it; ShareStudio.setPlaces(prefs, it) }
