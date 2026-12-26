@@ -52,7 +52,7 @@ fun SportSessionsScreen(vm: AppViewModel, sportKey: String, days: Int, onBack: (
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Übersicht", "Overview"))
         }
-        LoadContent(state, Modifier, onRetry = { vm.loadSportSessions(sportKey, days) }) {
+        LoadContent(state, Modifier, onRetry = { vm.loadSportSessions(sportKey, days, force = true) }) {
             SportSessionsContent(sportKey, days, Progress.sessions(it), onOpen)
         }
     }
@@ -117,13 +117,14 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
     DetailBack(onBack = onBack)
     LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
     val state by vm.activity.collectAsState()
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var comparing by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing != null }?.let { base ->
         CompareScreen(vm, base, base.optJSONObject("activity")?.str("sourceActivityId"), null, direct = comparing?.ifEmpty { null }) { comparing = null }
         return
     }
     val fb by vm.feedback.collectAsState()
-    Column(Modifier.fillMaxSize()) {
+    pages.SaveableStateProvider("session") { Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Einheiten", "Sessions"), Modifier.weight(1f))
@@ -141,5 +142,5 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }
-    }
+    } }
 }

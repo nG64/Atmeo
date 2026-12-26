@@ -101,11 +101,11 @@ fun SearchScreen(vm: AppViewModel, onClose: () -> Unit, onSettings: (String) -> 
     val st by vm.allSessions.collectAsState(); val hidden by health.athletedata.app.Hidden.entries.collectAsState()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Offener Treffer liegt über der Suche; Zurück führt wieder zu den Treffern
-    val at = open
+    val at = open; val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     if (at != null) Box(Modifier.fillMaxSize().background(Bg)) {
         if (at.startsWith("metric:")) MetricScreen(vm, KeyMetric.valueOf(at.removePrefix("metric:"))) { open = null }
         else at.split("|", limit = 2).let { ActivityByDateScreen(vm, it[0], it.getOrElse(1) { "" }) { open = null } }
-    } else {
+    } else pages.SaveableStateProvider("list") {
         androidx.activity.compose.BackHandler(onBack = onClose)
         val sessions = remember(st.list, hidden) { st.list.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hidden) } }
         SearchContent(sessions, st.loading, onClose = onClose) { go -> when (go) {

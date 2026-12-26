@@ -145,13 +145,14 @@ private fun groupByApp(tools: List<ToolInfo>, connected: Set<String>): List<Tool
 fun ToolsScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.tools.collectAsState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     LoadContent(state, modifier, onRetry = { vm.loadTools(force = true) }) { data ->
         val tool = data.tools.firstOrNull { it.name == selected }
         if (tool != null) {
             ToolDetail(vm, tool, data.connected) { selected = null; vm.clearToolResult() }
         } else {
-            ToolsList(data, onSelect = { selected = it })
+            pages.SaveableStateProvider("list") { ToolsList(data, onSelect = { selected = it }) }
         }
     }
 }

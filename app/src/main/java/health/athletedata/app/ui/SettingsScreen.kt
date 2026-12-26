@@ -153,10 +153,12 @@ fun SettingsContent(
     // Unterseite der Einstellungen (null = Übersicht); Zurück führt zur Übersicht
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start) }
     androidx.activity.compose.BackHandler(enabled = page != null) { if (start != null) onDismiss() else page = null }
+    // Unterseiten beginnen oben, die Übersicht bleibt, wo sie war
+    val overview = rememberScrollState(); val scroll = if (page == null) overview else androidx.compose.runtime.key(page) { rememberScrollState() }
     run {
         Column(Modifier.fillMaxSize().background(Bg)) {
             run {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).readable().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (page != null) IconButton(onClick = { if (start != null) onDismiss() else page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
                         Text(if (page == null) t("Einstellungen", "Settings") else pageTitle(page),

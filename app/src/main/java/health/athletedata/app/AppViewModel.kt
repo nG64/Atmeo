@@ -547,17 +547,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Einheiten einer Sportart im Zeitraum (analyze_pattern sessions). */
     val sportSessions: StateFlow<Load<JSONObject>> = _sportSessions
 
-    fun loadSportSessions(sport: String, days: Int) {
-        _sportSessions.value = Load.Loading
+    /** Welche Liste gerade in [sportSessions] steht und seit wann. */
+    private var sportShown = "" to 0L
+
+    /** Dieselbe Liste bleibt beim Zurückkommen aus einer Einheit stehen und lädt erst nach 2 Minuten oder mit [force] neu. */
+    fun loadSportSessions(sport: String, days: Int, force: Boolean = false) {
+        val key = "sessions_${sport}_$days"
+        val shown = (_sportSessions.value as? Load.Ok)?.takeIf { sportShown.first == key }
+        if (shown != null && !force && (shown.refreshing || System.currentTimeMillis() - sportShown.second < 120_000)) return
+        sportShown = key to 0L
+        _sportSessions.value = shown?.copy(refreshing = true) ?: Load.Loading
         viewModelScope.launch {
             val today = java.time.LocalDate.now()
-            val key = "sessions_${sport}_$days"
-            cached(key)?.let { _sportSessions.value = Load.Ok(it.first, refreshing = true) }
-            _sportSessions.value = runCatching {
+            if (shown == null) cached(key)?.let { if (sportShown.first == key) _sportSessions.value = Load.Ok(it.first, refreshing = true) }
+            val got = runCatching {
                 fetch(key, "analyze_pattern", JSONObject().put("view", "sessions")
                     .put("group", JSONObject().put("sport", sport))
                     .put("start", today.minusDays(days.toLong() - 1).toString()).put("end", today.toString()))
-            }.fold({ Load.Ok(it) }, { e ->
+            }
+            // Inzwischen eine andere Sportart offen
+            if (sportShown.first != key) return@launch
+            _sportSessions.value = got.fold({ sportShown = key to System.currentTimeMillis(); Load.Ok(it) }, { e ->
                 (_sportSessions.value as? Load.Ok)?.copy(refreshing = false) ?: Load.Error(errMsg(e))
             })
         }

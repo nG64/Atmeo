@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.59.1 – Zurück ohne Sprung nach oben
+
+- Wer aus einer Einheit zurückgeht, landet wieder an derselben Stelle der Liste statt ganz oben. Suchtext, Filter und nachgeladene Monate bleiben ebenfalls
+- Das gilt überall, wo sich Details öffnen: Alle Einheiten, Tagebuch, Sportarten, Heute, Plan, Schlaf, Kraft, Streckenbuch, Vergleich, Suche und Einstellungen
+
 ## 3.59.0 – Jahresfilm: Flug durch alle deine Strecken
 
 - Neu unter „Alle Strecken“: der Jahresfilm. Ein Punkt fliegt auf das leuchtende Knäuel deiner Strecken zu und dann nach Datum mitten hindurch, dabei zählen Kilometer, Zeit und Anstieg mit

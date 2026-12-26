@@ -970,13 +970,22 @@ fun Modifier.shared(key: String?): Modifier {
     return with(s) { this@shared.sharedElement(rememberSharedContentState(key), a) }
 }
 
-/** Weicher Übergang beim Öffnen/Schließen von Detailseiten. */
+/** Weg durch die Detailseiten: Tiefer hängt an, eine schon besuchte Seite wirft alles darüber weg. */
+internal fun trail(old: List<String>, key: String): List<String> = old.indexOf(key).let { if (it >= 0) old.take(it + 1) else old + key }
+
+/**
+ * Weicher Übergang beim Öffnen/Schließen von Detailseiten. Die Seite darunter behält Scroll-Stelle, Suchtext und Filter;
+ * erst wer sie selbst schließt, fängt dort beim nächsten Mal wieder oben an.
+ */
 @Composable
 fun <K> SlideNav(key: K, open: Boolean = key != null, content: @Composable (K) -> Unit) {
     val back = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     // Der App melden, ob eine Detailseite offen ist (dann ohne großen Titel)
     val detail = LocalDetailOpen.current
     androidx.compose.runtime.DisposableEffect(open, detail) { detail?.value = open; onDispose { detail?.value = false } }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var path by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf(key.toString())) }
+    androidx.compose.runtime.SideEffect { trail(path, key.toString()).let { if (it != path) path = it } }
     // Nach dem Schließen per Geste: erst nach dem Ausblenden zurücksetzen, sonst springt die Seite kurz auf volle Größe
     LaunchedEffect(key) { if (back.floatValue > 0f) { kotlinx.coroutines.delay(300); back.floatValue = 0f } }
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
@@ -999,10 +1008,15 @@ fun <K> SlideNav(key: K, open: Boolean = key != null, content: @Composable (K) -
         },
         label = "nav",
     ) { k ->
+        val id = k.toString()
+        // Erst nach dem Ausblenden vergessen, und nur, wenn die Seite wirklich geschlossen ist
+        androidx.compose.runtime.DisposableEffect(id) { onDispose { if (id !in path) pages.removeState(id) } }
         androidx.compose.runtime.CompositionLocalProvider(LocalSharedScope provides stage, LocalNavScope provides this) {
-            if (k == null) content(k)
-            else androidx.compose.runtime.CompositionLocalProvider(LocalBackProgress provides back) {
-                Box(Modifier.fillMaxSize().backPreview(back.floatValue).background(Bg)) { content(k) }
+            pages.SaveableStateProvider(id) {
+                if (k == null) content(k)
+                else androidx.compose.runtime.CompositionLocalProvider(LocalBackProgress provides back) {
+                    Box(Modifier.fillMaxSize().backPreview(back.floatValue).background(Bg)) { content(k) }
+                }
             }
         }
     }

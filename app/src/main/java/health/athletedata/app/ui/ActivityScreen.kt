@@ -63,12 +63,13 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
     LaunchedEffect(id) { vm.loadActivity(id, source) }
     val state by vm.activity.collectAsState()
     // "" = Vergleich auswählen, "datum|name" = direkt mit dieser Einheit
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var comparing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing != null }?.let { base ->
         CompareScreen(vm, base, id, source, direct = comparing?.ifEmpty { null }) { comparing = null }
         return
     }
-    Column(Modifier.fillMaxSize()) {
+    pages.SaveableStateProvider("session") { Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Einheit", "Session"), Modifier.weight(1f))
@@ -95,7 +96,7 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
             }
         }
-    }
+    } }
 }
 
 /** Teilen-Studio für eine Einheit; Strecke zeigen, Start/Ziel kürzen (Schutz der Wohnadresse) und Karte dahinter. */

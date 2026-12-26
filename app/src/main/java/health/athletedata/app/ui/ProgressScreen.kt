@@ -109,13 +109,13 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
                 }
                 4 -> {
-                    var picture by rememberSaveable { mutableStateOf(false) }
+                    var picture by rememberSaveable { mutableStateOf(false) }; val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                     val s by vm.routes.collectAsState()
                     if (picture) RoutesPictureScreen(vm) { picture = false }
-                    else LoadContent(s, Modifier, { vm.loadProgress(true) }) { val fav by health.athletedata.app.RouteLog.favorites.collectAsState(); val ctx = androidx.compose.ui.platform.LocalContext.current
+                    else pages.SaveableStateProvider("list") { LoadContent(s, Modifier, { vm.loadProgress(true) }) { val fav by health.athletedata.app.RouteLog.favorites.collectAsState(); val ctx = androidx.compose.ui.platform.LocalContext.current
                         val list = androidx.compose.runtime.remember(it) { Progress.routes(it) }
                         RoutesContent(list, onPicture = { picture = true }, favorites = fav, onFavorite = { r -> health.athletedata.app.RouteLog.toggle(health.athletedata.app.appPrefs(ctx), r) },
-                            shape = { r -> RouteShapeOf(vm, r) }) }
+                            shape = { r -> RouteShapeOf(vm, r) }) } }
                 }
                 7 -> GearScreen(vm)
                 6 -> {
@@ -167,6 +167,7 @@ private fun paceText(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(Math.ro
 @Composable
 fun StrengthContent(list: List<Progress.Exercise>) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val sel = list.firstOrNull { it.name == open }
     if (sel != null) {
         DetailBack { open = null }
@@ -179,7 +180,7 @@ fun StrengthContent(list: List<Progress.Exercise>) {
         }
         return
     }
-    Scroll {
+    pages.SaveableStateProvider("list") { Scroll {
         val sugg = health.athletedata.app.Progress.suggestions(list)
         if (sugg.isNotEmpty()) DarkCard {
             Caps(t("Nächstes Mal", "Next time"), info = Info.STRENGTH_NEXT)
@@ -220,7 +221,7 @@ fun StrengthContent(list: List<Progress.Exercise>) {
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -438,6 +439,7 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
     val routes = androidx.compose.runtime.remember(all, favorites) { health.athletedata.app.RouteLog.sort(all, favorites) }
     // Gemerkt wird die Runde selbst: Ein Stern sortiert die Liste um
     var open by rememberSaveable { mutableStateOf(start?.let { routes.getOrNull(it) }?.let { "${it.name}|${it.km}" }) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val sel = open?.let { k -> routes.firstOrNull { "${it.name}|${it.km}" == k } }
     if (sel != null) {
         DetailBack { open = null }
@@ -452,7 +454,7 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
         }
         return
     }
-    Scroll {
+    pages.SaveableStateProvider("list") { Scroll {
         onPicture?.let { RoutesPictureRow(it) }
         DarkCard {
             Caps(t("Streckenbuch · 12 Monate", "Route book · 12 months"), info = Info.ROUTES)
@@ -481,7 +483,7 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

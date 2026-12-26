@@ -91,6 +91,7 @@ fun CompareScreen(vm: AppViewModel, base: JSONObject, id: String?, source: Strin
     var picked by rememberSaveable { mutableStateOf(direct) }
     val back: () -> Unit = { if (picked != null && direct == null) picked = null else onBack() }
     DetailBack(onBack = back)
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
@@ -101,7 +102,7 @@ fun CompareScreen(vm: AppViewModel, base: JSONObject, id: String?, source: Strin
         if (key == null) {
             LaunchedEffect(Unit) { vm.loadAllSessions() }
             val st by vm.allSessions.collectAsState()
-            ComparePicker(base, st, onMore = { vm.loadAllSessions(more = true) }) { picked = it.date + "|" + it.name }
+            pages.SaveableStateProvider("list") { ComparePicker(base, st, onMore = { vm.loadAllSessions(more = true) }) { picked = it.date + "|" + it.name } }
         } else {
             val date = key.substringBefore("|"); val name = key.substringAfter("|")
             LaunchedEffect(key) { vm.loadCompare(date, name) }
