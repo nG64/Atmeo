@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.56.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Ortsnamen im Überflug",
+   "changes": [
+    "Der Überflug zeigt Städte und größere Orte in der Nähe der Strecke, im Video und im Bild. Unter „Inhalt“ lässt sich das abschalten. Die Namen liegen in der App (GeoNames, CC BY 4.0), dafür wird nichts nachgeladen",
+    "Die Länge des Videos steht jetzt beim Teilen unter „Inhalt“, mit der ungefähren Dauer in Sekunden"
+   ],
+   "title_en": "Place names in the flyover",
+   "changes_en": [
+    "The flyover shows towns and larger places near the route, in the video and in the picture. You can turn this off under “Content”. The names are part of the app (GeoNames, CC BY 4.0), nothing is downloaded for them",
+    "Video length is now under “Content” when sharing, with the approximate duration in seconds"
+   ]
+  },
+  {
    "version": "3.55.0",
    "name": "atmeo",
    "commit": null,
