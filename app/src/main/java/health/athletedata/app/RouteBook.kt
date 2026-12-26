@@ -17,6 +17,8 @@ object RouteBook {
         /** Mit GPS, aber ganz im ausgeblendeten Bereich um Start und Ziel. */
         val close get() = items.count { it.id !in none && ways[it.id]?.isEmpty() == true }
         val missing get() = items.count { it.id in none }
+        /** Tag der ersten aufgezeichneten Einheit, wenn die meisten ohne GPS davor liegen. */
+        val since: LocalDate? get() { val first = items.filter { it.id in ways && it.id !in none }.minOfOrNull { it.date } ?: return null; return first.takeIf { items.count { i -> i.id in none && i.date < first } * 2 > missing } }
         fun with(id: String, w: Way) = copy(ways = ways + (id to w.parts), none = if (w.recorded) none - id else none + id)
     }
 

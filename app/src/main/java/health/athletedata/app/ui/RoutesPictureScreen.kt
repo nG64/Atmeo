@@ -63,13 +63,16 @@ fun RoutesPictureScreen(vm: AppViewModel, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     var span by rememberSaveable { mutableStateOf(RouteBook.Span.YEAR) }
     var again by remember { mutableIntStateOf(0) }
-    LaunchedEffect(span, again) { vm.collectRoutes(span) }
+    val tracks by health.athletedata.app.Tracks.entries.collectAsState(); val reading by vm.trackImport.collectAsState()
+    // Nach dem Einlesen des Garmin-Exports noch einmal sammeln
+    LaunchedEffect(span, again, tracks.size, reading?.running == true) { if (reading?.running != true) vm.collectRoutes(span) }
     val state by vm.routeBook.collectAsState()
-    RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack)
+    RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack,
+        extra = { if (!vm.demo.collectAsState().value) TracksEntry(vm, state.missing) })
 }
 
 @Composable
-fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (RouteBook.Span) -> Unit = {}, onRetry: () -> Unit = {}, onBack: () -> Unit = {}, today: LocalDate = LocalDate.now()) {
+fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (RouteBook.Span) -> Unit = {}, onRetry: () -> Unit = {}, onBack: () -> Unit = {}, today: LocalDate = LocalDate.now(), extra: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     var sport by rememberSaveable { mutableStateOf<String?>(null) }
     val hidden by Hidden.entries.collectAsState()
@@ -104,7 +107,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
             else if (!state.busy && set == null && state.span != null) EmptyCard(Icons.Filled.Route, t("Noch keine Strecken", "No routes yet"),
                 if (state.failed > 0) t("Die Strecken ließen sich gerade nicht laden.", "The routes couldn't be loaded right now.")
                 else if (state.missing > 0) t("athletedata hat zu deinen Einheiten noch keine GPS-Aufzeichnung. Neue Einheiten erscheinen hier von selbst.", "athletedata has no GPS recording for your sessions yet. New sessions will appear here by themselves.")
-                else t("Sobald du draußen mit GPS fährst oder läufst, entsteht hier dein Bild.", "Once you ride or run outside with GPS, your picture appears here."))
+                else t("Sobald du draußen mit GPS fährst oder läufst, entsteht hier dein Bild.", "Once you ride or run outside with GPS, your picture appears here.")).also { extra() }
             else {
                 Box(Modifier.fillMaxWidth().aspectRatio(ShareFormat.FEED.ratio).clip(RoundedCornerShape(Corner.Card)).background(CardBg)
                     .then(if (ready) Modifier.clickable(onClickLabel = t("Teilen", "Share")) { share = set } else Modifier), contentAlignment = Alignment.Center) {
@@ -112,6 +115,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                         ?: Text(t("Strecken werden gesucht …", "Looking for routes …"), color = TextSecondary, fontSize = TextSize.Body)
                 }
                 RoutesProgress(state, onRetry, set?.away ?: 0)
+                extra()
                 if (sports.size > 1) ChipRow(listOf(0 to t("Alle", "All"), 1 to t("Rad", "Bike"), 2 to t("Laufen", "Running")), when (want) { "ride" -> 1; "run" -> 2; else -> 0 },
                     { sport = listOf(null, "ride", "run")[it] }, inset = 0.dp)
                 Text(t("Ohne Straßen und Ortsnamen. Anfang und Ende jeder Strecke fehlen, damit niemand sieht, wo du wohnst.",
@@ -145,7 +149,8 @@ private fun RoutesProgress(state: RouteBook.State, onRetry: () -> Unit, away: In
             modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable(onClick = onRetry).padding(vertical = 8.dp))
         val why = if (state.busy) emptyList() else listOfNotNull(
             state.missing.takeIf { it > 0 }?.let { if (it == 1) t("Zu 1 weiteren Einheit hat athletedata keine GPS-Aufzeichnung.", "athletedata has no GPS recording for 1 more session.")
-                else t("Zu $it weiteren Einheiten hat athletedata keine GPS-Aufzeichnung. Gespeichert wird sie erst, seit deine Uhr dort verbunden ist.", "athletedata has no GPS recording for $it more sessions. Recordings are only stored since your watch was connected there.") },
+                else t("Zu $it weiteren Einheiten hat athletedata keine GPS-Aufzeichnung.", "athletedata has no GPS recording for $it more sessions.") +
+                    (state.since?.let { d -> prettyDate(d.toString()).let { t(" Die meisten stammen aus der Zeit vor deiner ersten gespeicherten Strecke ($it).", " Most of them are from before your first stored route ($it).") } } ?: "") },
             state.close.takeIf { it > 0 }?.let { if (it == 1) t("1 kurze Runde liegt ganz im ausgeblendeten Bereich um den Start.", "1 short route lies entirely in the hidden area around the start.")
                 else t("$it kurze Runden liegen ganz im ausgeblendeten Bereich um den Start.", "$it short routes lie entirely in the hidden area around the start.") },
             away.takeIf { it > 0 }?.let { if (it == 1) t("1 Tour liegt weiter weg und zählt nur bei den Zahlen mit.", "1 tour is further away and only counts towards the numbers.")

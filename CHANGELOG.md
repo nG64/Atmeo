@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.58.0 – Ältere Strecken aus dem Garmin-Export
+
+- Ältere Strecken ergänzen: Unter „Alle Strecken“ oder Einstellungen → Garmin-Export wählst du die ZIP-Datei aus „Deine Daten exportieren“ von Garmin. Einheiten, zu denen athletedata keine Aufzeichnung hat, zeigen dann Strecke, Diagramme und Überflug
+- Die Export-Datei wird nur auf dem Handy gelesen. Gespeicherte Strecken kannst du jederzeit löschen
+- Läufe auf dem Laufband zählen bei „Alle Strecken“ nicht mehr als Einheiten ohne GPS
+- Der Hinweis zu fehlenden Strecken nennt jetzt den Tag deiner ersten gespeicherten Strecke
+
 ## 3.57.1 – Überflug mit aktuellem Puls
 
 - Steht beim Überflug der Puls oben, läuft unterwegs der aktuelle mit. Beim Herauszoomen erscheint der Durchschnitt

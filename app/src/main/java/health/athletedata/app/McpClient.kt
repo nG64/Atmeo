@@ -129,6 +129,7 @@ class McpClient(
 
     /** Ruft ein Tool auf und parst die Antwort als JSON-Objekt. Vom Server gekürzte Listen werden vollständig nachgeladen (siehe [Whole]). */
     suspend fun callTool(name: String, args: JSONObject = JSONObject()): JSONObject = Whole.complete(name, args, callOnce(name, args)) { callOnce(name, it) }
+        .also { if (name == "garmin_get_activities" || name == "get_activity_detail") Tracks.note(it) }
 
     private suspend fun callOnce(name: String, args: JSONObject): JSONObject {
         val text = callToolText(name, args)

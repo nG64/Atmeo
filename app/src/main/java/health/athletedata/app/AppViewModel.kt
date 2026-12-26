@@ -179,6 +179,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return res
     }
 
+    /** Verlauf einer Einheit; hat athletedata keinen, kommt er aus dem eigenen Garmin-Export. */
+    private suspend fun stream(args: JSONObject): JSONObject { val res = client.callTool("get_activity_stream", args); return if (demo.value) res else withContext(Dispatchers.IO) { Tracks.fill(args, res) } }
+
     private suspend fun cached(key: String): Pair<JSONObject, Long>? = if (demo.value) null else withContext(Dispatchers.IO) {
         cache.get(key)?.let { (txt, t) -> runCatching { JSONObject(txt) to t }.getOrNull() }
     }
@@ -1081,7 +1084,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val done = MiniArt.of(detail, null).takeIf { sport == "strength" || sport == "swim" && it.kind == MiniArt.Kind.DIAL }
                 val stream = if (done != null || id.isBlank()) null else {
                     val sec = Units.seconds(a)
-                    client.callTool("get_activity_stream", JSONObject().put("source_activity_id", id).put("channels", "lat,lng,watts,hr,velocity,distance")
+                    stream(JSONObject().put("source_activity_id", id).put("channels", "lat,lng,watts,hr,velocity,distance")
                         .put("sample_seconds", ((sec ?: 3600.0) / 260).toInt().coerceIn(4, 90)).apply { a.optString("source").takeIf { it.isNotBlank() }?.let { put("source", it) } })
                 }
                 // Ein Lesefehler auf dem Server ist vorübergehend: nicht als „kein Bild“ merken
@@ -1178,10 +1181,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (b in SameRoute.before(a, list, own)) {
                     if (Hidden.isHidden(b.id, b.date.toString(), "", Hidden.entries.value)) continue
                     if (checked++ >= 10) return null
-                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds)))).also { w -> if (w.isNotEmpty()) _routeShapes.update { m -> m + (b.id to w) } }
+                    val way = _routeShapes.value[b.id] ?: RouteShape.parse(stream(JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "lat,lng").put("sample_seconds", RouteShape.sampleSeconds(b.seconds)))).also { w -> if (w.isNotEmpty()) _routeShapes.update { m -> m + (b.id to w) } }
                     if (!SameRoute.sameLap(route, way)) continue
                     val old = detailById(b.id, "garmin"); if (old.optJSONObject("activity") == null) continue
-                    val res = _intervalStreams.value[b.id] ?: client.callTool("get_activity_stream", JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
+                    val res = _intervalStreams.value[b.id] ?: stream(JSONObject().put("source_activity_id", b.id).put("source", "garmin").put("channels", "watts,hr,cadence,velocity,altitude,distance")
                         .put("sample_seconds", (b.seconds / 900).toInt().coerceIn(2, 10))).also { r -> _intervalStreams.update { m -> m + (b.id to r) } }
                     RideStream.parse(res)?.let { d -> return (old to d).also { lastWays[own] = it } }
                 }
@@ -1201,7 +1204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun collectRoutes(span: RouteBook.Span) {
         val (from, to) = RouteBook.range(span, java.time.LocalDate.now())
-        _routeBook.update { RouteBook.State(span, ways = it.ways, none = it.none, listing = true) }
+        _routeBook.update { RouteBook.State(span, ways = it.ways - it.none, listing = true) }
         val items = try {
             // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
             val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
@@ -1220,7 +1223,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         coroutineScope {
             items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit {
                 val key = RouteBook.key(x.id)
-                val way = RouteBook.parse(cached(key)?.first) ?: try {
+                val kept = RouteBook.parse(cached(key)?.first)
+                // Aus dem eigenen Export: ist schon auf dem Handy und wird nicht noch einmal gespeichert
+                val own = if (demo.value || kept?.recorded == true) null else withContext(Dispatchers.IO) { Tracks.answer(JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds)))?.let { RouteBook.way(it, x.id) } }
+                val way = own ?: kept ?: try {
                     val o = client.callTool("get_activity_stream", JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds))
                         .apply { x.source?.takeIf { it != "garmin" }?.let { put("source", it) } }) // Garmin ohne Angabe: Der Server darf eine andere Kopie mit GPS nehmen
                     withContext(Dispatchers.Default) { RouteBook.way(o, x.id) }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
@@ -1228,6 +1234,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _routeBook.update { if (way == null) it.copy(failed = it.failed + 1) else it.with(x.id, way) }
             } } }
         }
+    }
+
+    // ---------- Strecken aus dem Garmin-Export ----------
+
+    /** Stand des Einlesens; [share] null = Größe unbekannt. */
+    data class TrackImport(val running: Boolean, val share: Float? = null, val found: Int = 0, val result: Tracks.Result? = null)
+    private val _trackImport = MutableStateFlow<TrackImport?>(null)
+    val trackImport: StateFlow<TrackImport?> = _trackImport
+    private var trackJob: kotlinx.coroutines.Job? = null
+
+    /** Läuft weiter, wenn man die Seite verlässt. Schon Gelesenes bleibt auch nach einem Abbruch. */
+    fun importTracks(uris: List<android.net.Uri>) {
+        if (_trackImport.value?.running == true || uris.isEmpty()) return
+        _trackImport.value = TrackImport(true)
+        trackJob = viewModelScope.launch {
+            val done = withContext(Dispatchers.IO) {
+                val job = coroutineContext[kotlinx.coroutines.Job]; val files = getApplication<Application>().contentResolver
+                val sizes = uris.map { u -> runCatching { files.openAssetFileDescriptor(u, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 } }; val all = if (sizes.any { it == null }) null else sizes.sumOf { it!! }
+                var bytes = 0L; var shown = 0L; var sum = Tracks.Result(0, 0, 0)
+                for (u in uris) {
+                    val r = runCatching { files.openInputStream(u)?.use { s -> Tracks.import(s, read = { n -> bytes += n; if (bytes - shown > 1_000_000) { shown = bytes; _trackImport.update { it?.copy(share = all?.let { a -> (bytes.toFloat() / a).coerceIn(0f, 1f) }) } } },
+                        found = { n -> _trackImport.update { it?.copy(found = sum.found + n) } }, active = { job?.isActive != false },
+                        whole = { runCatching { files.openFileDescriptor(u, "r")?.let(Tracks::zip) }.getOrNull() }) } }.getOrNull() ?: Tracks.Result(0, 0, 0, true)
+                    sum = Tracks.Result(sum.found + r.found, sum.added + r.added, sum.files + r.files, sum.broken || r.broken)
+                }
+                refreshTracks(); sum
+            }
+            _trackImport.value = TrackImport(false, result = done)
+        }
+    }
+    fun cancelTracks() { trackJob?.cancel(); _trackImport.value = null; viewModelScope.launch(Dispatchers.IO) { refreshTracks() } }
+    fun seenTracks() { if (_trackImport.value?.running == false) _trackImport.value = null }
+    fun clearTracks() { viewModelScope.launch(Dispatchers.IO) { Tracks.clear(); cache.drop("mini1_") { true }; _minis.value = emptyMap(); _routeShapes.value = emptyMap(); _intervalStreams.value = emptyMap(); _routeBook.value = RouteBook.State(); lastWays.clear() } }
+
+    /** Einheiten, die bisher als „ohne Strecke“ galten, noch einmal ansehen. */
+    private fun refreshTracks() {
+        cache.drop("mini1_") { "\"ROUTE\"" !in it }; _minis.update { m -> m.filterValues { it.kind == MiniArt.Kind.ROUTE } }
+        _routeShapes.update { m -> m.filterValues { it.isNotEmpty() } }; _intervalStreams.update { m -> m.filterValues { it.optJSONObject("stream") != null } }
     }
 
     fun loadActivity(id: String, source: String?) {
@@ -1298,7 +1342,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val args = JSONObject().put("source_activity_id", id).put("channels", "lat,lng")
                     .put("sample_seconds", RouteShape.sampleSeconds(durationSec))
                 if (source != null) args.put("source", source)
-                RouteShape.parse(client.callTool("get_activity_stream", args))
+                RouteShape.parse(stream(args))
             }.getOrDefault(emptyList())
             _routeShapes.value = _routeShapes.value + (id to pts)
         }
@@ -2125,7 +2169,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .put("sample_seconds", ((durationSec ?: 3600.0) / 900).toInt().coerceIn(2, 10))
             if (source != null) args.put("source", source)
             // Auch ohne Ergebnis eintragen (leer), damit die Seite nicht ewig „lädt“
-            val res = runCatching { client.callTool("get_activity_stream", args) }.getOrNull() ?: JSONObject()
+            val res = runCatching { stream(args) }.getOrNull() ?: JSONObject()
             _intervalStreams.value = _intervalStreams.value + (id to res)
         }
     }

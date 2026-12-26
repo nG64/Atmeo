@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import health.athletedata.app.AppViewModel
 import health.athletedata.app.FlightTiles
 import health.athletedata.app.OwnRoute
+import health.athletedata.app.Tracks
 import health.athletedata.app.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +39,8 @@ internal fun canAddRoute(a: JSONObject?) = a != null && a.num("startLat") == nul
 
 /** Hat die Einheit eine Strecke, aufgezeichnet oder aus einer Datei? */
 @Composable
-internal fun hasRoute(a: JSONObject?, id: String?): Boolean { val own by OwnRoute.entries.collectAsState(); return a?.num("startLat") != null || OwnRoute.of(id, own) != null }
+internal fun hasRoute(a: JSONObject?, id: String?): Boolean { val own by OwnRoute.entries.collectAsState(); val tracks by Tracks.entries.collectAsState()
+    return a?.num("startLat") != null || OwnRoute.of(id, own) != null || remember(a, id, tracks) { Tracks.note(a?.let { JSONObject().put("activity", it) }); Tracks.of(id, tracks) != null } }
 
 /** Zeile auf der Detailseite: Strecke hinzufügen, ändern oder entfernen. */
 @Composable

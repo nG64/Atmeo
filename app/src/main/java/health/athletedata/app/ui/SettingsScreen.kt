@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -94,6 +95,7 @@ fun SettingsDialog(
     onToday: (() -> Unit)? = null,
     /** Direkt eine Unterseite öffnen (aus der Suche). */
     start: String? = null,
+    /** Für den Garmin-Export; null = Zeile fehlt (Vorschau). */ vmTracks: health.athletedata.app.AppViewModel? = null,
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
     // (Gesten oder Tasten) und zur Tastatur zuverlässig an. Zurück-Geste schließt wie bisher.
@@ -105,7 +107,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday, start)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday, start = start, vmTracks = vmTracks)
     }
 }
 
@@ -137,6 +139,7 @@ fun SettingsContent(
     onToday: (() -> Unit)? = null,
     /** Direkt eine Unterseite öffnen (aus der Suche). */
     start: String? = null,
+    /** Für den Garmin-Export; null = Zeile fehlt (Vorschau). */ vmTracks: health.athletedata.app.AppViewModel? = null,
 ) {
     var so by remember { mutableStateOf(season) }
     var fu by remember { mutableStateOf(fuel) }
@@ -191,6 +194,7 @@ fun SettingsContent(
                                 valueColor = if (!demo && key.isBlank()) RecYellow else TextSecondary) { page = "connect" }
                             if (onCheckData != null && current.isNotBlank() || demo) SettingsRow(Sym.Sources, t("Datenquellen", "Data sources"), null) { page = "sources" }
                             if (backup != null) SettingsRow(Sym.Backup, t("Sichern & übertragen", "Back up & transfer"), null) { page = "backup" }
+                            if (vmTracks != null && !demo) SettingsRow(androidx.compose.material.icons.Icons.Filled.Map, t("Garmin-Export", "Garmin export"), health.athletedata.app.Tracks.entries.collectAsState().value.size.takeIf { it > 0 }?.let { if (it == 1) t("1 Strecke", "1 route") else t("$it Strecken", "$it routes") }) { page = "tracks" }
                             SettingsRow(Sym.Hidden, t("Ausgeblendete Einheiten", "Hidden sessions"), null) { page = "hidden" }
                         }
                         SettingsGroup(t("Training", "Training")) {
@@ -393,6 +397,7 @@ fun SettingsContent(
                         }
                         "widget" -> CountdownWidgetCard()
                         "support" -> SupportCard(health.athletedata.app.AppInfo.SUPPORT_URL)
+                        "tracks" -> vmTracks?.let { TracksCard(it) }
                         "hidden" -> HiddenCard()
                         "feedback" -> FeedbackCard()
                         "about" -> AboutCard()
@@ -416,7 +421,7 @@ private fun pageTitle(page: String?): String = when (page) {
     "connect" -> t("athletedata verbinden", "Connect athletedata"); "notify" -> t("Benachrichtigungen", "Notifications")
     "season" -> t("Saisonziel", "Season goal"); "pool" -> t("Schwimmbad-Zeiten", "Pool times"); "fuel" -> t("Meine Verpflegung", "My fueling")
     "privacy" -> t("App-Sperre", "App lock"); "backup" -> t("Sichern & übertragen", "Back up & transfer"); "widget" -> t("Countdown-Widget", "Countdown widget")
-    "support" -> t("Entwickler unterstützen", "Support the developer"); "hidden" -> t("Ausgeblendete Einheiten", "Hidden sessions")
+    "support" -> t("Entwickler unterstützen", "Support the developer"); "hidden" -> t("Ausgeblendete Einheiten", "Hidden sessions"); "tracks" -> t("Garmin-Export", "Garmin export")
     "feedback" -> t("Feedback", "Feedback"); "about" -> t("Über die App", "About the app"); else -> t("Einstellungen", "Settings")
 }
 
@@ -426,7 +431,7 @@ internal fun settingsPages(): List<Triple<String, String, String>> = listOf(
     "connect" to "key schlüssel api anmelden login konto account", "sources" to "garmin whoop withings strava quellen sources verbunden",
     "notify" to "nachrichten erinnerung briefing morgen urlaub push reminder holiday", "season" to "rennen ziel zielzeit race goal", "pool" to "schwimmen bad öffnungszeiten swim",
     "fuel" to "gel riegel kohlenhydrate getränk carbs drink", "privacy" to "fingerabdruck sperre datenschutz fingerprint lock privacy", "backup" to "sichern export wiederherstellen neues handy restore new phone",
-    "widget" to "startbildschirm home screen", "hidden" to "ausblenden löschen einheit hide delete", "feedback" to "fehler melden idee bug report", "about" to "version update lizenz datenschutz changelog neu license privacy",
+    "widget" to "startbildschirm home screen", "tracks" to "garmin export strecken gps fit zip import alte routes", "hidden" to "ausblenden löschen einheit hide delete", "feedback" to "fehler melden idee bug report", "about" to "version update lizenz datenschutz changelog neu license privacy",
 ).map { (k, w) -> Triple(k, pageTitle(k), w) }
 
 /** Gruppe in der Einstellungs-Übersicht: kleine Überschrift, darunter Zeilen in einer Karte. */

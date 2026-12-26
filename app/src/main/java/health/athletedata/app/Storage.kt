@@ -19,6 +19,9 @@ class DiskCache(context: Context) {
 
     fun put(key: String, value: String) { if (!demo) runCatching { file(key).writeText(value) } }
 
+    /** Löscht Einträge, deren Name mit [prefix] beginnt und deren Inhalt [stale] ist. */
+    fun drop(prefix: String, stale: (String) -> Boolean) { dir.listFiles()?.forEach { f -> if (f.name.startsWith(prefix) && runCatching { stale(f.readText()) }.getOrDefault(false)) f.delete() } }
+
     fun clear() { dir.listFiles()?.forEach { it.delete() } }
 }
 
