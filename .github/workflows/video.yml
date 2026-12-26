@@ -19,13 +19,31 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: video-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Nach einem Release liegt derselbe Code noch einmal auf dem Hauptzweig: Was schon grün war, läuft nicht doppelt
+  known:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.known.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: known
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/already_green.sh video.yml
+
   emulator:
+    needs: known
+    if: needs.known.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
