@@ -315,4 +315,15 @@ class ShareIdeaLogicTest {
             val parts = (listOf(x) + det.values).mapNotNull { Bricks.part(it) }; parts.firstOrNull()?.let { if (Bricks.chain(parts, it.id).size >= 2) brick = true } }
         assertTrue("Koppeltag in den letzten vier Wochen", brick)
     }
+
+    /** Jahresfilm: Bis zum Schluss kommt jede Strecke nur näher, das Knäuel weicht nie zurück. */
+    @Test fun yearFilmOnlyFliesForward() {
+        for (n in listOf(3, 25, 132, 400)) {
+            val way = listOf(RouteShape.Point(51.0, 7.0), RouteShape.Point(51.01, 7.0), RouteShape.Point(51.01, 7.02))
+            val legs = List(n) { i -> YearFilm.Leg(java.time.LocalDate.of(2026, 1, 1).plusDays(i * 360L / n), if (i % 3 == 0) "run" else "ride", 20.0 + i % 90, 60.0, 100.0, way) }
+            val run = YearFilm.Run(YearFilm.Year("2026", legs, emptyMap()), 1.0); val was = DoubleArray(n) { Double.MAX_VALUE }; var s = 0.0
+            while (s < run.end - 0.3) { run.seek(s); for (i in 0 until n) { val d = run.depth(i); assertTrue("n=$n i=$i s=$s: $d > ${was[i]}", d <= was[i] + 1e-9); was[i] = d }; s += 1 / 30.0 }
+            run.seek(0.0); assertTrue("Knäuel anfangs weit weg", run.depth(0) > 4.5)
+        }
+    }
 }
