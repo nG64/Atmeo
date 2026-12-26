@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.57.1 – Überflug mit aktuellem Puls
+
+- Steht beim Überflug der Puls oben, läuft unterwegs der aktuelle mit. Beim Herauszoomen erscheint der Durchschnitt
+
 ## 3.57.0 – Überflug mit aktueller Leistung
 
 - Beim Überflug einer Radfahrt läuft oben die aktuelle Leistung mit. Beim Herauszoomen erscheinen dafür Zeit und NP. Ohne Leistungsmesser bleiben die bisherigen Werte

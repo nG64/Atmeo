@@ -22,11 +22,12 @@ class FlightHeadTest {
     private fun wave(i: Int) = 185 + 90 * Math.sin(i / 25.0)
 
     @Test fun powerOnTheWayTimeAndNpAtTheEnd() {
-        val h = head(ride(trace { wave(it) }, listOf("NP" to "197", "Ø Puls" to "131"))); assertEquals(listOf("Distanz", "Leistung", "Ø Puls"), h.fly.map { it.label }); assertEquals(listOf("Distanz", "Zeit", "NP", "Ø Puls"), h.end.map { it.label }); assertEquals("3:46", h.end[1].value)
+        val h = head(ride(trace { wave(it) }, listOf("NP" to "197", "Ø Puls" to "131"))); assertEquals(listOf("Distanz", "Leistung", "Puls"), h.fly.map { it.label }); assertEquals(listOf("Distanz", "Zeit", "NP", "Ø Puls"), h.end.map { it.label }); assertEquals("3:46", h.end[1].value)
         // Voreinstellung ohne NP und Puls unter den ersten Werten
         assertEquals(listOf("Distanz", "Leistung", "Ø Tempo"), head(ride(trace { wave(it) }, listOf("Zeit" to "3:46", "Schnitt" to "32,2", "Ø Watt" to "182"))).fly.map { it.label })
-        // Ohne Leistungsmesser und beim Laufen bleibt alles, wie es war
-        for (a in listOf(ride(trace { null }, listOf("Ø Puls" to "131", "Zeit" to "3:46")), ride(null, listOf("Ø Puls" to "131", "Zeit" to "3:46")), ride(trace { wave(it) }, listOf("Ø Puls" to "131", "Zeit" to "3:46"), "run"))) { val x = head(a); assertFalse(x.live); assertEquals(listOf("Distanz", "Ø Puls", "Zeit"), x.fly.map { it.label }); assertEquals(x.fly, x.end) }
+        // Ohne Leistungsmesser und beim Laufen bleiben die Werte, nur der Puls ist unterwegs der aktuelle; ohne Pulsgurt ändert sich nichts
+        head(ride(trace { wave(it) }.let { it.copy(hr = it.hr.map { null }) }, listOf("Ø Puls" to "131"), "run")).let { assertEquals(it.fly, it.end) }
+        for (a in listOf(ride(trace { null }, listOf("Ø Puls" to "131", "Zeit" to "3:46")), ride(null, listOf("Ø Puls" to "131", "Zeit" to "3:46")), ride(trace { wave(it) }, listOf("Ø Puls" to "131", "Zeit" to "3:46"), "run"))) { val x = head(a); assertFalse(x.live); assertEquals(listOf("Distanz", "Ø Puls", "Zeit"), x.end.map { it.label }); assertEquals(listOf("Distanz", if (a.trace == null) "Ø Puls" else "Puls", "Zeit"), x.fly.map { it.label }) }
     }
 
     @Test fun powerFollowsTheDotAndIsReadable() {
@@ -43,6 +44,11 @@ class FlightHeadTest {
         for (from in listOf(0.0, 500.0)) { val a = ride(d, listOf("NP" to "197")).copy(routeFromM = from); val f = FlightCard.flightOf(a, 1920); assertTrue(Math.abs(f.ridden / 121_400 - 1) > 0.02); val line = FlightCard.Tint(a, f).line; val h = FlightHead(a, f); val n = Flight.N - 1
             fun first(ok: (Double) -> Boolean) = generateSequence(0.0) { it + 0.02 }.first(ok)
             val power = f.way(first { h.watts(p, it)!! > 200 }); val colour = line.indices.first { line[it] == line[n * 9 / 10] } / n.toFloat(); assertEquals(colour, power, 0.03f) }
+    }
+
+    @Test fun pulseIsTheCurrentOne() {
+        val d = trace { wave(it) }.let { x -> x.copy(hr = x.hr.mapIndexed { i, v -> if (i in 200..230) 0.0 else v }) }; val a = ride(d, listOf("Ø Puls" to "131")); val f = FlightCard.flightOf(a, 1920); val h = FlightHead(a, f); val p = Play(d); val all = (0..(f.seconds * 30).toInt()).map { h.pulse(p, it / 30.0)!! }
+        assertTrue("${all.min()} ${all.max()}", all.min() in 113..118 && all.max() in 138..143)
     }
 
     @Test fun pictures() {
