@@ -7,6 +7,7 @@ on:
       - app/src/main/java/health/athletedata/app/VideoMaker.kt
       - app/src/main/java/health/athletedata/app/Play.kt
       - app/src/main/java/health/athletedata/app/Flight*.kt
+      - app/src/main/java/health/athletedata/app/Places.kt
       - app/src/main/java/health/athletedata/app/VideoClip.kt
       - app/src/main/java/health/athletedata/app/FilmJob.kt
       - app/src/main/java/health/athletedata/app/ui/FullWindow.kt

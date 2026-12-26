@@ -111,7 +111,9 @@ class DemoIdeaShots {
     }
 
     @Test fun compareCanBeShared() = app {
-        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt")); tap(hasText("vergleichen", substring = true, ignoreCase = true), scroll = true); settle(10); shot("9_auswahl")
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Alle Einheiten")); tapRow(hasText("Lange Ausfahrt"))
+        // Ohne Fingertipp: Die Seite lädt noch nach und verschiebt den Knopf
+        press(hasText("vergleichen", substring = true, ignoreCase = true) and hasClickAction()); shot("9_auswahl")
         tap(hasText("Lange Ausfahrt") and hasClickAction()); await("Teilen", desc("Vergleich teilen")); settle(10); shot("10_vergleich")
         tap(desc("Vergleich teilen")); await("Studio", hasText("Vergleich teilen")); settle(20); shot("11_vergleich_teilen")
     }
