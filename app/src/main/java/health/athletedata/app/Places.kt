@@ -83,7 +83,9 @@ object Places {
             val p = FloatArray(3)
             return all.entries.sortedByDescending { it.key.weight }.mapNotNull { (s, v) -> val l = label(s, cam, p, width) ?: return@mapNotNull null
                 var a = smooth((v / sum - 0.3) / 0.45)
-                a = a * (1 - o) + (late[s] ?: 0f) / sum; for (b in busy) a *= 1 - b[4] * (1 - free(l.box, b)); if (a < 0.02f) null else Label(s, l.x, l.y, l.size, a, l.box) }
+                a = a * (1 - o) + (late[s] ?: 0f) / sum; var room = 1f; for (b in busy) room *= 1 - b[4] * (1 - free(l.box, b))
+                // Neben einem Schild: unterwegs weich, im stehenden Schlussbild ganz oder gar nicht
+                a *= smooth((room - 0.5) / (1 - 0.98 * o) + 0.5); if (a < 0.02f) null else Label(s, l.x, l.y, l.size, a, l.box) }
         }
     }
     private const val STEPS = 12; private const val SOFT = 0.9

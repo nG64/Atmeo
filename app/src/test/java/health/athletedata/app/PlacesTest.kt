@@ -36,6 +36,15 @@ class PlacesTest {
             assertTrue("Sprung $jump", jump < 0.15f); assertTrue(most <= 14); assertTrue("Ende", h < 1920 || end.any { it.alpha > 0.5f }) }
     }
 
+    /** Wo auch immer ein Schild steht: Im Schlussbild ist jeder Name ganz da oder weg. */
+    @Test fun nothingHalfFadedAtTheEnd() {
+        val a = ride(18.0); val f = FlightCard.flightOf(a, 1920); val board = Places.Board(Places.around(Places.all(ctx), f), f, 1080f, 620f, 1600f, 1f); val p = android.graphics.Paint(); var half = 0; var all = 0; var hidden = 0; var full = 0
+        for (x in 0..900 step 12) for (y in 640..1500 step 12) { val l = board.at(f.seconds, f.cam(f.seconds), listOf(floatArrayOf(x.toFloat(), y.toFloat(), x + 230f, y + 92f, 1f))) { s, z -> p.textSize = z; p.measureText(s) }
+            full = maxOf(full, l.size); all += l.size; half += l.count { it.alpha < 0.9f }; if (l.size < full) hidden++
+            assertTrue(l.none { it.alpha > 0.5f && it.box[0] < x + 230f && x < it.box[2] && it.box[1] < y + 92f && y < it.box[3] }) }
+        assertTrue("$half von $all halb", half < all * 0.01); assertTrue("$full $hidden", full >= 5 && hidden > 100)
+    }
+
     @Test fun switchTurnsThemOff() {
         val a = ride(18.0); val f = FlightCard.flightOf(a, 1920); assertNotNull(FlightCard.Extras(ctx, a, f, 1920).places); assertNull(FlightCard.Extras(ctx, a.copy(film = FilmOpts(places = false)), f, 1920).places)
         val p = appPrefs(ctx); p.edit().clear().commit(); assertTrue(ShareStudio.places(p)); ShareStudio.setPlaces(p, false); assertFalse(ShareStudio.places(p))
