@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.59.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Jahresfilm: Flug durch alle deine Strecken",
+   "changes": [
+    "Neu unter „Alle Strecken“: der Jahresfilm. Ein Punkt fliegt auf das leuchtende Knäuel deiner Strecken zu und dann nach Datum mitten hindurch, dabei zählen Kilometer, Zeit und Anstieg mit",
+    "Der Film hält bei deinen Rennen und bei Höhepunkten wie der längsten Fahrt, den ersten 100 km oder den schnellsten 10 km kurz an. Am Ende siehst du alle Strecken auf einmal",
+    "Als Story, Feed oder Quadrat, in drei Längen, auch für 3 oder 12 Monate und nur für Rad oder Laufen. Straßen und dein Startpunkt sind nicht zu sehen, Rennen erscheinen mit Namen"
+   ],
+   "title_en": "Year film: a flight through all your routes",
+   "changes_en": [
+    "New under “All routes”: the year film. A dot flies towards the glowing tangle of your routes and then right through them by date, while kilometres, time and ascent count up",
+    "The film pauses at your races and at highlights such as your longest ride, your first 100 km or your fastest 10 km. At the end you see all routes at once",
+    "As a story, feed or square video, in three lengths, also for 3 or 12 months and for cycling or running only. Streets and your starting point are not visible, races appear with their name"
+   ]
+  },
+  {
    "version": "3.58.0",
    "name": "atmeo",
    "commit": null,
