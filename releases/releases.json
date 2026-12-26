@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.58.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Ältere Strecken aus dem Garmin-Export",
+   "changes": [
+    "Ältere Strecken ergänzen: Unter „Alle Strecken“ oder Einstellungen → Garmin-Export wählst du die ZIP-Datei aus „Deine Daten exportieren“ von Garmin. Einheiten, zu denen athletedata keine Aufzeichnung hat, zeigen dann Strecke, Diagramme und Überflug",
+    "Die Export-Datei wird nur auf dem Handy gelesen. Gespeicherte Strecken kannst du jederzeit löschen",
+    "Läufe auf dem Laufband zählen bei „Alle Strecken“ nicht mehr als Einheiten ohne GPS",
+    "Der Hinweis zu fehlenden Strecken nennt jetzt den Tag deiner ersten gespeicherten Strecke"
+   ],
+   "title_en": "Older routes from your Garmin export",
+   "changes_en": [
+    "Add older routes: under “All routes” or Settings → Garmin export, choose the ZIP file from Garmin's “Export Your Data”. Sessions without a recording at athletedata then show route, charts and flyover",
+    "The export file is only read on your phone. You can delete stored routes at any time",
+    "Treadmill runs no longer count as sessions without GPS under “All routes”",
+    "The note about missing routes now gives the day of your first stored route"
+   ]
+  },
+  {
    "version": "3.57.1",
    "name": "atmeo",
    "commit": null,
