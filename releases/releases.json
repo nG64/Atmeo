@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.55.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Überflug auch für Indoor-Fahrten",
+   "changes": [
+    "Einheiten ohne GPS, etwa von Rouvy, bekommen ihre Strecke aus einer GPX- oder TCX-Datei: auf der Seite der Einheit oder beim Teilen über „Strecke hinzufügen“",
+    "Danach gibt es auch dafür Überflug, Karte und 3D. Die Einheit wird weiter nur einmal gezählt",
+    "Einmal geladene Strecken lassen sich für weitere Einheiten verwenden. Eine längere Strecke endet dort, wo du aufgehört hast, eine kürzere Runde wird wiederholt",
+    "Die Dateien bleiben auf deinem Handy und sind in der Sicherung enthalten"
+   ],
+   "title_en": "Flyover for indoor rides too",
+   "changes_en": [
+    "Sessions without GPS, such as Rouvy rides, can get their route from a GPX or TCX file: on the session page or via “Add a route” when sharing",
+    "After that they get the flyover, map and 3D as well. The session still counts only once",
+    "Routes you have loaded can be reused for other sessions. A longer route ends where you stopped, a shorter loop is repeated",
+    "The files stay on your phone and are included in the backup"
+   ]
+  },
+  {
    "version": "3.54.1",
    "name": "atmeo",
    "commit": null,
