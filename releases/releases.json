@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.56.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Überflug: Der Punkt bleibt im Bild",
+   "changes": [
+    "Auf langen, kurvigen Strecken rutscht der Punkt beim Überflug nicht mehr aus dem Bild",
+    "Statt der Länge wählst du jetzt das Tempo des Videos: Schnell (1,25-fach), Normal oder Langsam (0,75-fach). Es ist immer derselbe Ablauf. Nur eigene Videos im Hintergrund werden weiterhin gekürzt"
+   ],
+   "title_en": "Flyover: the dot stays in view",
+   "changes_en": [
+    "On long, winding routes the dot no longer slips out of view in the flyover",
+    "Instead of the length you now choose the video speed: fast (1.25×), normal or slow (0.75×). The sequence is always the same. Only your own background clips are still trimmed"
+   ]
+  },
+  {
    "version": "3.56.0",
    "name": "atmeo",
    "commit": null,
