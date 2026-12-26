@@ -193,7 +193,7 @@ fun canShareQuick(p: android.content.SharedPreferences, content: ShareContent) =
 fun quickShare(ctx: Context, content: ShareContent): Pair<Bitmap, String>? {
     val p = appPrefs(ctx); val taste = ShareStudio.taste(p, content.key); val all = slots(content); val sl = all.getOrNull(favourite(all, taste)) ?: return null
     val picked = ShareStudio.pick(content.stats, ShareStudio.savedStats(p, content.key), content.cardStats).mapNotNull { l -> content.stats.firstOrNull { it.first == l } }
-    val sel = ShareSel(content.title, picked, content.badges, health.athletedata.app.FilmOpts(marks = ShareStudio.marks(p))); val f = taste.format ?: ShareFormat.STORY
+    val sel = ShareSel(content.title, picked, content.badges, health.athletedata.app.FilmOpts(marks = ShareStudio.marks(p), places = ShareStudio.places(p))); val f = taste.format ?: ShareFormat.STORY
     return ShareStudio.compose(draw(ctx, content, sl, sel, f, false), sl.style.transparent, f, null, Placement.default(sl.style, f)) to content.caption(sel.copy(stats = picked.take(3)))
 }
 
@@ -263,6 +263,7 @@ fun ShareStudio(
     var sound by remember { mutableStateOf(true) }
     var length by remember { mutableStateOf(taste.length ?: FilmLength.NORMAL) }
     var marks by remember { mutableStateOf(ShareStudio.marks(prefs)) }
+    var towns by remember { mutableStateOf(ShareStudio.places(prefs)) }
     val tour = remember { mutableStateListOf<health.athletedata.app.WayPhoto>() }
     var tool by remember { mutableStateOf(Tool.entries.getOrNull(previewTool)) }
     val places = remember { mutableStateMapOf<OverlayStyle, Placement>() }
@@ -274,7 +275,7 @@ fun ShareStudio(
     }
     val badgeOn = remember(content.key, content.badges) { mutableStateListOf<String>().apply { addAll(content.badges) } }
     val sel = ShareSel(content.title?.let { title.ifBlank { it } }, chosen.mapNotNull { l -> content.stats.firstOrNull { it.first == l } }, content.badges.filter { it in badgeOn },
-        health.athletedata.app.FilmOpts(marks = marks, photos = tour.toList()))
+        health.athletedata.app.FilmOpts(marks = marks, places = towns, photos = tour.toList()))
     var captionEdited by remember(content.key, content.title) { mutableStateOf<String?>(null) }
     val caption = captionEdited ?: content.caption(sel.copy(stats = sel.stats.take(3)))
     var copyCaption by remember { mutableStateOf(ShareStudio.copyCaption(prefs)) }
@@ -466,11 +467,6 @@ fun ShareStudio(
                     Tool.FORMAT -> {
                         StudioCaps(t("Bildformat", "Image format"))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ShareFormat.entries.forEach { f -> StudioChip(f.title, format == f) { format = f; places.clear() } } }
-                        if (make != null) {
-                            StudioCaps(t("Länge des Videos", "Video length"))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilmLength.entries.forEach { l -> StudioChip(l.title, length == l) { length = l } } }
-                            Text(t("Kurz passt gut für WhatsApp, lang für Reels und YouTube.", "Short works well for WhatsApp, long for reels and YouTube."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
-                        }
                     }
                     Tool.PHOTO -> {
                         if (content.overlay != null) {
@@ -498,7 +494,16 @@ fun ShareStudio(
                     }
                     else -> {
                         val fixed = slot.card?.fixed == true
+                        if (make != null) {
+                            StudioCaps(t("Länge des Videos", "Video length"))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilmLength.entries.forEach { l -> StudioChip(l.title, length == l) { length = l } } }
+                            // Nur die Laufzeit ausrechnen; geladen und gezeichnet wird dabei nichts
+                            val secs by androidx.compose.runtime.produceState<Int?>(null, slot.title, length, format, extraKey, clip) { value = withContext(Dispatchers.Default) { runCatching {
+                                Math.round(if (slot.card?.film == null) health.athletedata.app.OverlayFilm.seconds(clip, length) else make(ctx.applicationContext, sel.copy(film = sel.film.copy(length = length)), format).seconds).toInt() }.getOrNull() } }
+                            Text((secs?.let { t("Etwa $it Sekunden. ", "About $it seconds. ") } ?: "") + t("Kurz passt gut für WhatsApp, lang für Reels und YouTube.", "Short works well for WhatsApp, long for reels and YouTube."), color = TextSecondary, fontSize = TextSize.Label, lineHeight = 16.sp)
+                        }
                         if (slot.card?.tour == true) StudioSwitch(t("Höhepunkte und Höhenprofil", "Highlights and elevation profile"), t("Schilder an der Strecke, z. B. höchster Punkt", "Signs along the route, e.g. highest point"), marks) { marks = it; ShareStudio.setMarks(prefs, it) }
+                        if (slot.card?.tour == true) StudioSwitch(t("Ortsnamen", "Place names"), t("Städte und größere Orte in der Nähe der Strecke", "Towns and larger places near the route"), towns) { towns = it; ShareStudio.setPlaces(prefs, it) }
                         if (content.stats.size > 1 && !fixed) {
                             StudioCaps(t("Werte", "Values"))
                             Text(t("Antippen zum Auswählen, die Reihenfolge zählt. Overlays zeigen die ersten 3.", "Tap to choose, order matters. Overlays show the first 3."),

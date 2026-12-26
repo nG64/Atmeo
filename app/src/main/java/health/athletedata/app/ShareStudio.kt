@@ -152,6 +152,8 @@ object ShareStudio {
     fun copyCaption(p: android.content.SharedPreferences) = p.getBoolean("share_copy_caption", true)
     fun setCopyCaption(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_copy_caption", on).apply() }
     fun marks(p: android.content.SharedPreferences) = p.getBoolean("share_marks", true)
+    fun places(p: android.content.SharedPreferences) = p.getBoolean("share_places", true)
+    fun setPlaces(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_places", on).apply() }
     fun setMarks(p: android.content.SharedPreferences, on: Boolean) { p.edit().putBoolean("share_marks", on).apply() }
 
     // ---------- Abzeichen ----------

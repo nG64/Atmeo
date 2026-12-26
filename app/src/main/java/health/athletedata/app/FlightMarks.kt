@@ -11,8 +11,8 @@ enum class FilmLength(val f: Double, private val de: String, private val en: Str
 /** Eigenes Foto für den Überflug. [taken] = Aufnahmezeit in Sekunden seit 1970, wenn das Bild sie kennt. */
 class WayPhoto(val bmp: Bitmap, val taken: Long?)
 
-/** Einstellungen fürs Video: Länge, Schilder an der Strecke mit Höhenprofil, eigene Fotos. */
-data class FilmOpts(val length: FilmLength = FilmLength.NORMAL, val marks: Boolean = true, val photos: List<WayPhoto> = emptyList())
+/** Einstellungen fürs Video: Länge, Schilder an der Strecke mit Höhenprofil, Ortsnamen, eigene Fotos. */
+data class FilmOpts(val length: FilmLength = FilmLength.NORMAL, val marks: Boolean = true, /** Ortsnamen im Überflug. */ val places: Boolean = true, val photos: List<WayPhoto> = emptyList())
 
 /** Besondere Stellen einer Einheit und die Lage der Fotos, jeweils als Anteil (0..1) der gezeigten Strecke. */
 object FlightMarks {

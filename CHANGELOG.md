@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.56.0 – Ortsnamen im Überflug
+
+- Der Überflug zeigt Städte und größere Orte in der Nähe der Strecke, im Video und im Bild. Unter „Inhalt“ lässt sich das abschalten. Die Namen liegen in der App (GeoNames, CC BY 4.0), dafür wird nichts nachgeladen
+- Die Länge des Videos steht jetzt beim Teilen unter „Inhalt“, mit der ungefähren Dauer in Sekunden
+
 ## 3.55.0 – Überflug auch für Indoor-Fahrten
 
 - Einheiten ohne GPS, etwa von Rouvy, bekommen ihre Strecke aus einer GPX- oder TCX-Datei: auf der Seite der Einheit oder beim Teilen über „Strecke hinzufügen“

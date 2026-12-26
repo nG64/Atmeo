@@ -140,6 +140,14 @@ class ShareIdeaUiShots {
         shot("154d_ueberflug_fehler") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { health.athletedata.app.ui.FilmContent(health.athletedata.app.ui.FilmState.Failed("Der Luftbild-Dienst ist gerade nicht erreichbar"), null, ShareFormat.STORY, {}, {}, {}) } }
     }
 
+    /** Überflug: Videolänge in Sekunden und Ortsnamen stehen unter „Inhalt“, der Schalter wird gemerkt. */
+    @Test fun flightContentPanel() {
+        fresh(); val p = appPrefs(ctx); ShareStudio.saveLastStyle(p, OverlayStyle.CARD); ShareStudio.saveLastCard(p, "flight"); val c = content(); fun there(s: String) = rule.onAllNodesWithText(s, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+        studio("165a_ueberflug_inhalt", c, 2); rule.waitUntil(8000) { there("Etwa ") }; studio("165a_ueberflug_inhalt", c, 2)
+        org.junit.Assert.assertTrue(there("Länge des Videos") && there("Höhepunkte und Höhenprofil")); rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].performClick(); rule.waitForIdle(); org.junit.Assert.assertFalse(ShareStudio.places(p))
+        studio("165b_ueberflug_format", c, 1); org.junit.Assert.assertTrue(there("Bildformat")); org.junit.Assert.assertFalse(there("Länge des Videos"))
+    }
+
     /** Galerie und die Bereiche unter der Vorschau; mit Fotos auf der Strecke und Vergleich mit dem letzten Mal. */
     private fun fresh() = appPrefs(ctx).edit().clear().commit()
     private fun loop() = (0..300).map { i -> val a = i * 2 * Math.PI / 300; val r = 3.2 * (1 + 0.25 * Math.sin(3 * a) + 0.1 * Math.sin(5 * a)); RouteShape.Point(50.94 + r * Math.sin(a) / 111.2, 6.96 + r * Math.cos(a) / 70.1) }
