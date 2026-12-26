@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.59.2",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Kilometer stimmen auch nach GPS-Lücken",
+   "changes": [
+    "Fehlt in der Aufzeichnung ein Stück, etwa bei einer Bahnfahrt oder pausierter Uhr, zählt es auf den Teilen-Karten, in 3D, im Duell, im Rennfilm und auf der Seite der Einheit nicht mehr als gefahren. Kilometerzahlen, Farben und der Punkt auf der Strecke passen damit auch hinter der Lücke",
+    "Demo-Modus: Rad, Laufen, Schwimmen und Kraft zeigen in der Übersicht nur noch die Einheiten der gewählten Sportart, und zwar für den ganzen Zeitraum"
+   ],
+   "title_en": "Kilometres stay right after GPS gaps",
+   "changes_en": [
+    "If a part of the recording is missing, for example a train ride or a paused watch, it no longer counts as ridden on the share cards, in 3D, in the duel, in the race film and on the session page. Kilometre marks, colours and the dot on the route are now right after the gap as well",
+    "Demo mode: ride, run, swim and strength in the overview now list only the sessions of the chosen sport, for the whole period"
+   ]
+  },
+  {
    "version": "3.59.1",
    "name": "atmeo",
    "commit": null,
