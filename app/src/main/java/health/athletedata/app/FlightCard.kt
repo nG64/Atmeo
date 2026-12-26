@@ -30,7 +30,8 @@ object FlightCard {
         /** Ohne Messwerte einfarbig in der Farbe der Sportart. */
         val base = vivid(Ramps.base(a.sport, false) ?: look.ramp[2])
         val line = effort.let { e -> val known = (a.trace?.km?.count { it != null } ?: 0) >= 20
-            IntArray(Flight.N) { i -> val x = f.real(i / (Flight.N - 1f)).toDouble(); if (e == null) base else at(if (known) e.byKm((a.routeFromM + x * f.ridden) / 1000) else e.at(x)) } }
+            val total = a.trace?.let { SessionCompare.totalKm(it) } ?: 0.0
+            IntArray(Flight.N) { i -> val x = f.real(i / (Flight.N - 1f)).toDouble(); if (e == null) base else at(if (known) e.byKm(total * FlightMarks.part(a, x, f.ridden)) else e.at(x)) } }
     }
     /** Auf Luftbildern gehen gedeckte Töne unter: heller und kräftiger, der Farbton bleibt. */
     internal fun vivid(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); v[1] = (v[1] * 1.25f).coerceAtMost(0.85f); v[2] = maxOf(v[2] * 1.1f, 0.86f).coerceAtMost(1f); return android.graphics.Color.HSVToColor(v) }
@@ -40,6 +41,7 @@ object FlightCard {
     private fun flight(a: ActivityShare, h: Int) = Flight(a.route.orEmpty(), W, h, headEnd(h), if (a.film.marks && a.trace?.let { it.has(it.alt) } == true) h - 196f - profileH(h) else h * 0.9f)
     /** Was außer der Strecke im Bild steht. */
     internal class Extras(ctx: Context, a: ActivityShare, f: Flight, h: Int) {
+        val head = FlightHead(a, f)
         /** Entsteht erst beim Zeichnen: Die Höhen verändern den Blick. */
         val places by lazy { if (a.film.places) Places.around(Places.all(ctx), f).takeIf { it.isNotEmpty() }?.let { Places.Board(it, f, W.toFloat(), headEnd(h) + 12f, h - 210f - profileH(h), scale(h)) } else null }
         val marks = if (a.film.marks) FlightMarks.of(a, f.ridden).map { it.copy(at = f.spot(it.at)) } else emptyList()
@@ -112,7 +114,7 @@ object FlightCard {
 
     /** Ein Augenblick [t] (Sekunden) des Flugs auf gezeichnetem Grund, zum Prüfen ohne Netz und Grafikchip. */
     internal fun sketch(ctx: Context, a: ActivityShare, height: Int, f: Flight, more: Extras, t: Double): Bitmap {
-        val cam = f.cam(t); val b = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888); plain(b, f, cam); front(ctx, a, b, f, Tint(a, f), cam, f.way(t), f.out(t).toFloat(), null, null, more, t); return b
+        val cam = f.cam(t); val b = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888); plain(b, f, cam); front(ctx, a, b, f, Tint(a, f), cam, f.way(t), f.out(t).toFloat(), Move(a.trace, f, 1.0).also { it.seek(t) }, null, more, t); return b
     }
     internal fun flightOf(a: ActivityShare, h: Int) = flight(a, h)
 
@@ -169,12 +171,7 @@ object FlightCard {
         val y = top(h); val mid = W / 2f; val name = 56f * q; val nw = g.width("atmeo", name, g.semi); val sign = 60f * q
         g.logo(mid - (nw + sign) / 2 - 4f * q, y + 4f * q, sign, -1); g.text("atmeo", mid - (nw + sign) / 2 + sign + 2f * q, y + 54f * q, name, -1, g.semi)
         g.text(listOf(MyLook.name, a.title).filter { it.isNotBlank() }.joinToString(" · "), mid, y + 122f * q, 38f * q, SOFT, g.semi, Paint.Align.CENTER, maxW = W - 120f)
-        val (heroes, rest) = ShareReport.split(a); val stats = (heroes + rest).filter { it.label.isNotBlank() && it.value.isNotBlank() }.distinctBy { it.label }.take(3)
-        stats.forEachIndexed { i, s -> val x = mid + (i - (stats.size - 1) / 2f) * 336f
-            g.caps(s.label, x, y + 222f * q, 24f * q, SOFT, Paint.Align.CENTER, maxW = 320f)
-            // Lange Werte schrumpfen, gemessen am fertigen Wert, damit beim Zählen nichts springt
-            val size = (112f * q).let { z -> val wide = g.width(s.value, z, g.num); if (wide > 310f) z * 310f / wide else z }
-            g.text(g.shown(s), x, y + 326f * q, size, -1, g.num, Paint.Align.CENTER); g.text(s.unit, x, y + 374f * q, 32f * q, SOFT, g.semi, Paint.Align.CENTER) }
+        more.head.draw(g, y, q, out, play, t)
         // Quellen, an den Trennpunkten umbrochen
         val credits = used?.let { u -> val out = mutableListOf(""); (FlightTiles.credit(u) + if (more.places != null) t(" · Orte: ", " · Places: ") + Places.CREDIT else "").split(" · ").forEach { w -> val l = if (out.last().isEmpty()) w else out.last() + " · " + w; if (g.width(l, 17f, g.med) <= W - 52f) out[out.lastIndex] = l else out += w }; out.filter { it.isNotEmpty() } }.orEmpty()
         // Was die Farben bedeuten, unten links über der Quelle.

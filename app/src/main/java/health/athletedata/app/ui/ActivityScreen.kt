@@ -156,7 +156,7 @@ fun activityShareContent(json: JSONObject, route: List<health.athletedata.app.Ro
     /** Das letzte Mal auf derselben Strecke, für die Karte „Vergleich“. */ last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, /** Zuletzt geteilte Karte, für die Vorschläge. */ taste: String? = null, onAir: () -> Unit = {}): ShareContent {
     val card = sharedActivity(json, route, show, trimM, trace).copy(badges = badges, ftp = ftp, reps = health.athletedata.app.LapReps.find(json, trace))
     fun with(sel: ShareSel) = card.copy(title = sel.title ?: card.title, stats = sel.stats, badges = sel.badges,
-        ownOrder = sel.stats != card.stats.filter { it in sel.stats }, film = sel.film)
+        ownOrder = sel.stats != card.stats.filter { it in sel.stats }, every = card.stats, film = sel.film)
     return ShareContent(
         key = card.sport, dialogTitle = t("Einheit teilen", "Share session"), title = card.title,
         stats = card.stats, badges = badges,

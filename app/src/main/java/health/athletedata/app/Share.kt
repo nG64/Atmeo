@@ -52,6 +52,8 @@ data class ActivityShare(
     val sets: List<SwimWave.SetRow> = emptyList(),
     /** Werte wurden selbst umsortiert: die ersten beiden stehen groß neben der Distanz. */
     val ownOrder: Boolean = false,
+    /** Alle Werte der Einheit, auch die nicht ausgewählten. */
+    val every: List<Pair<String, String>> = emptyList(),
     /** Kraftübungen Satz für Satz (ohne Aufwärmsätze) für die Poster-Karte. */
     val exercises: List<Exercise> = emptyList(),
     /** Beginn in Sekunden seit 1970, um eigene Fotos der Strecke zuzuordnen. */

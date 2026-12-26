@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.57.0 – Überflug mit aktueller Leistung
+
+- Beim Überflug einer Radfahrt läuft oben die aktuelle Leistung mit. Beim Herauszoomen erscheinen dafür Zeit und NP. Ohne Leistungsmesser bleiben die bisherigen Werte
+- Die Farben der Strecke im Überflug passen jetzt auch dann genau, wenn Karte und Messgerät nicht dieselbe Länge haben
+
 ## 3.56.1 – Überflug: Der Punkt bleibt im Bild
 
 - Auf langen, kurvigen Strecken rutscht der Punkt beim Überflug nicht mehr aus dem Bild

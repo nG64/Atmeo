@@ -24,6 +24,9 @@ object FlightMarks {
     private fun place(km: Double, total: Double, fromM: Double, length: Double): Float? =
         if (total <= 0) null else ((km / total * (length + 2 * fromM) - fromM) / length).takeIf { it in 0.0..1.0 }?.toFloat()
 
+    /** Umgekehrt: Anteil [x] der gezeigten Strecke → Anteil der ganzen Einheit. Karte und Messgerät sind selten genau gleich lang. */
+    fun part(a: ActivityShare, x: Double, length: Double): Double = if (length <= 0) x else ((a.routeFromM + x * length) / (length + 2 * a.routeFromM)).coerceIn(0.0, 1.0)
+
     /** Höchster Punkt, schnellster Kilometer, beim Rad außerdem die stärksten fünf Minuten; höchstens drei. */
     fun of(a: ActivityShare, length: Double): List<Mark> {
         val d = a.trace ?: return emptyList(); val total = SessionCompare.totalKm(d); if (total < 1.5 || length < 1) return emptyList()
