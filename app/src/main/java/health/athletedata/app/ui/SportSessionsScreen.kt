@@ -137,7 +137,7 @@ fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: (
             }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, aid, null)
-            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, route = rememberRouteUi(vm, it, aid, null), line = oneLine(vm, it), onCompare = { comparing = it }) { rpe, feel ->
+            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, route = rememberRouteUi(vm, it, aid, null), line = oneLine(vm, it), onCompare = { comparing = it }, addRoute = { OwnRouteEntry(vm, act, aid) }) { rpe, feel ->
                 it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
             }
         }

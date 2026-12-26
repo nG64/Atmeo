@@ -38,7 +38,7 @@ internal fun VersusShare(vm: AppViewModel, base: JSONObject, id: String?, source
     if (!open) return
     // Die Strecke gehört zur neueren Einheit; sie wird erst zum Teilen geladen
     val swap = (base.day() ?: LocalDate.MAX) < (other.day() ?: LocalDate.MIN); val now = if (swap) other else base; val nowId = if (swap) oid else id
-    val act = now.optJSONObject("activity"); val gps = nowId != null && act?.num("startLat") != null
+    val act = now.optJSONObject("activity"); val gps = nowId != null && hasRoute(act, nowId)
     if (gps) androidx.compose.runtime.LaunchedEffect(nowId) { vm.loadRoute(nowId!!, act?.str("source"), Units.seconds(act)) }
     val route = if (gps) vm.routeShapes.collectAsState().value[nowId] else emptyList()
     var show by rememberSaveable { mutableStateOf(true) }; var trimM by rememberSaveable { mutableIntStateOf(500) }

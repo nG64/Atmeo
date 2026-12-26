@@ -53,6 +53,7 @@ object Backup {
             if (has("theme", "lang")) t("Design & Sprache", "Design & language") else null,
             if (has("gear_")) t("Schuhe und Rad", "Shoes and bike") else null,
             if (has("route_fav")) t("Lieblingsrunden", "Favourite routes") else null,
+            if (has("own_routes")) t("Eigene Strecken", "Your own routes") else null,
             if (has("look_")) t("Dein Look", "Your look") else null,
             if (has("today_layout")) t("Karten auf „Heute“", "Cards on Today") else null,
             if (has("tri_est_", "pred_hist_")) t("Verlauf der Schätzungen", "Estimate history") else null,

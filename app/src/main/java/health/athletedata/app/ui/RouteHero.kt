@@ -64,7 +64,7 @@ data class RouteUi(val points: List<RouteShape.Point>, val loading: Boolean = fa
 @Composable
 fun rememberRouteUi(vm: AppViewModel, json: JSONObject, id: String?, source: String?): RouteUi? {
     val a = json.optJSONObject("activity")
-    if (id == null || a?.num("startLat") == null) return null
+    if (id == null || a == null || !hasRoute(a, id)) return null
     LaunchedEffect(id) { vm.loadRoute(id, source ?: a.str("source"), health.athletedata.app.Units.seconds(a)) }
     val all by vm.routeShapes.collectAsState()
     return remember(all[id]) { RouteUi(all[id].orEmpty(), loading = !all.containsKey(id)) }

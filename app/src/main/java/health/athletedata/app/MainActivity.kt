@@ -116,7 +116,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         Hidden.load(appPrefs(this))
         TodayLayout.load(appPrefs(this))
         Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
-        MyLook.load(appPrefs(this))
+        MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this))
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

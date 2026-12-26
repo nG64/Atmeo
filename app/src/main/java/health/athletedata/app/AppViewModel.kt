@@ -1286,9 +1286,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Strecke aus einer Datei zugeordnet oder entfernt. */
+    fun ownRouteChanged(id: String) { val own = OwnRoute.route(id); _routeShapes.update { if (own != null) it + (id to own) else it - id } }
+
     /** GPS-Spur einer Einheit, für den Kopf der Detailseite und zum Teilen. */
     fun loadRoute(id: String, source: String?, durationSec: Double?) {
         if (_routeShapes.value.containsKey(id)) return
+        OwnRoute.route(id)?.let { own -> _routeShapes.update { it + (id to own) }; return }
         viewModelScope.launch {
             val pts = runCatching {
                 val args = JSONObject().put("source_activity_id", id).put("channels", "lat,lng")
