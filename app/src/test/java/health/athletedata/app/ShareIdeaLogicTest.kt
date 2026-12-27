@@ -316,15 +316,45 @@ class ShareIdeaLogicTest {
         assertTrue("Koppeltag in den letzten vier Wochen", brick)
     }
 
-    /** Jahresfilm: Bis zum Schluss kommt jede Strecke nur näher, das Knäuel weicht nie zurück. */
+    private fun filmYear(n: Int, races: Map<LocalDate, String> = emptyMap(), of: (Int) -> LocalDate = { LocalDate.of(2026, 1, 1).plusDays(it * 360L / n) }): YearFilm.Year {
+        val way = listOf(RouteShape.Point(51.0, 7.0), RouteShape.Point(51.01, 7.0), RouteShape.Point(51.01, 7.02))
+        return YearFilm.Year("2026", List(n) { i -> YearFilm.Leg(of(i), if (i % 3 == 0) "run" else "ride", 20.0 + i % 90, 60.0, 100.0, way) }, races)
+    }
+
+    /** Jahresfilm: Alles kommt nur näher, das Knäuel weicht nie zurück; auch das ganze Jahr am Schluss wächst nur. */
     @Test fun yearFilmOnlyFliesForward() {
-        for (n in listOf(3, 25, 132, 400)) {
-            val way = listOf(RouteShape.Point(51.0, 7.0), RouteShape.Point(51.01, 7.0), RouteShape.Point(51.01, 7.02))
-            val legs = List(n) { i -> YearFilm.Leg(java.time.LocalDate.of(2026, 1, 1).plusDays(i * 360L / n), if (i % 3 == 0) "run" else "ride", 20.0 + i % 90, 60.0, 100.0, way) }
-            val run = YearFilm.Run(YearFilm.Year("2026", legs, emptyMap()), 1.0); val was = DoubleArray(n) { Double.MAX_VALUE }; var s = 0.0
-            while (s < run.end - 0.3) { run.seek(s); for (i in 0 until n) { val d = run.depth(i); assertTrue("n=$n i=$i s=$s: $d > ${was[i]}", d <= was[i] + 1e-9); was[i] = d }; s += 1 / 30.0 }
-            run.seek(0.0); assertTrue("Knäuel anfangs weit weg", run.depth(0) > 4.5)
+        for (n in listOf(3, 25, 132, 400)) for (f in listOf(0.75, 1.0, 4 / 3.0)) {
+            val run = YearFilm.Run(filmYear(n), f); val was = DoubleArray(n) { Double.MAX_VALUE }; var goal = 0.0; var s = 0.0
+            while (s <= run.total) { run.seek(s); for (i in 0 until n) { val d = run.depth(i); assertTrue("n=$n i=$i s=$s: $d > ${was[i]}", d <= was[i] + 1e-9); was[i] = d }; assertTrue("Schluss s=$s", run.goal >= goal - 1e-12); goal = run.goal; s += 1 / 30.0 }
+            run.seek(0.0); assertTrue("Knäuel anfangs weit weg", run.depth(0) > 3.0)
+            run.seek(run.total); assertEquals("Größe im Schlussbild", 0.74, run.goal, 1e-6); assertTrue("letzte Strecke hängt nicht mehr im Bild", run.depth(n - 1) < -0.86)
         }
+    }
+
+    /** Der Flug bleibt nie stehen und reißt nie los: Von Bild zu Bild ändert sich das Tempo nur wenig, auch vor und nach Höhepunkten. */
+    @Test fun yearFilmNeverStopsOrJerks() {
+        for (n in listOf(12, 40, 154, 400)) for (f in listOf(0.75, 1.0, 4 / 3.0)) {
+            val run = YearFilm.Run(filmYear(n, mapOf(LocalDate.of(2026, 7, 1).let { d -> filmYear(n).legs.first { it.date >= d }.date } to "Langdistanz Musterstadt")), f); assertTrue("n=$n", run.y.marks.size >= 2)
+            val z = generateSequence(3.0) { it + 1 / 30.0 }.takeWhile { it < run.end }.map { run.seek(it); run.z / run.near }.toList(); val v = z.zipWithNext { a, b -> (b - a) * 30 }; val top = v.max()
+            assertTrue("n=$n f=$f steht: ${v.min()}", v.min() > 0.02); assertTrue("n=$n f=$f rast: $top statt ${run.pace}", top < run.pace * 1.5)
+            val jerk = v.zipWithNext { a, b -> kotlin.math.abs(b - a) }.max(); assertTrue("n=$n f=$f ruckt: $jerk bei $top", jerk < top * 0.06)
+        }
+    }
+
+    /** Am Höhepunkt fährt der Punkt die Strecke ganz ab, während sie nah ist; gezählt wird nur vorwärts, von null bis alles. */
+    @Test fun yearFilmRidesItsHighlights() {
+        val y = filmYear(154, mapOf(LocalDate.of(2026, 12, 26) to "Langdistanz Musterstadt")) { if (it == 153) LocalDate.of(2026, 12, 26) else LocalDate.of(2026, 1, 1).plusDays(it * 2L) }; val run = YearFilm.Run(y, 1.0); assertEquals("Rennen als letzte Einheit", 153, y.marks.last().leg)
+        fun sum() = y.legs.indices.sumOf { y.legs[it].km * run.share(it) }
+        run.seek(0.0); assertEquals(0.0, sum(), 1e-6); var was = 0.0; var s = 0.0; val seen = HashSet<Int>()
+        while (s <= run.total) { run.seek(s); val km = sum(); assertTrue("s=$s zählt zurück", km >= was - 1e-6); was = km
+            y.marks.forEachIndexed { k, m -> val l = run.lap(k); if (l > 0f && l < 1f) { seen += k; assertTrue("Punkt noch nicht da: ${run.ride(k)}", run.ride(k) > 0.99f); assertEquals("s=$s Höhepunkt $k", 0.0, run.depth(m.leg), 0.12); assertTrue(run.focus(m) > 0.6f) } }; s += 1 / 30.0 }
+        assertEquals(y.marks.indices.toSet(), seen); assertEquals(y.legs.sumOf { it.km }, was, 1e-6)
+    }
+
+    /** Die Farbe der Spur geht zwischen den Sportarten weich über, statt bei jeder Einheit umzuspringen. */
+    @Test fun yearFilmColorDoesNotFlicker() {
+        val run = YearFilm.Run(filmYear(154), 1.0); var was = -1; var s = 0.0
+        while (s <= run.total) { run.seek(s); val c = run.tone { if (it == "run") 0xFFFF0000.toInt() else 0xFF00FF00.toInt() } shr 16 and 255; if (was >= 0) assertTrue("s=$s: $was → $c", kotlin.math.abs(c - was) < 40); was = c; s += 1 / 30.0 }
     }
 
     private fun leg(day: String, sport: String, km: Double, min: Double = km * 3, up: Double = 50.0, seen: Boolean = true) = YearFilm.Leg(LocalDate.parse(day), sport, km, min, up, if (seen) loop(km) else emptyList())

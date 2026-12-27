@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.59.3 – Jahresfilm läuft jetzt flüssig
+
+- Der Jahresfilm bleibt an Höhepunkten nicht mehr stehen und reißt danach nicht mehr los: Er bremst weich, gleitet langsam weiter und nimmt sanft wieder Fahrt auf
+- An jedem Höhepunkt fährt der Punkt die Strecke jetzt selbst ab. Sie leuchtet hinter ihm auf, und die Kilometer zählen dabei mit
+- Zum Schluss kommt das ganze Jahr von vorn heran, und der Punkt taucht hinein. Der helle Nebel und die stehen gebliebenen Strecken sind weg
+- Die Farbe der Spur wechselt weich zwischen den Sportarten, Linien wirken aus der Nähe runder, und am Anfang wächst das Knäuel gleichmäßiger
+
 ## 3.59.2 – Kilometer stimmen auch nach GPS-Lücken
 
 - Fehlt in der Aufzeichnung ein Stück, etwa bei einer Bahnfahrt oder pausierter Uhr, zählt es auf den Teilen-Karten, in 3D, im Duell, im Rennfilm und auf der Seite der Einheit nicht mehr als gefahren. Kilometerzahlen, Farben und der Punkt auf der Strecke passen damit auch hinter der Lücke
