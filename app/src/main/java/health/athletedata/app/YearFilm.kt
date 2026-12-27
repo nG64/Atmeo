@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import health.athletedata.app.SharePoster.Kit
@@ -155,6 +156,7 @@ object YearFilm {
     private fun free(p: Run) { (p.keep as? Desk)?.lanes?.forEach { it.sky.recycle(); it.mist.recycle() }; p.keep = null }
 
     private val tints = intArrayOf(0xFFE8C15A.toInt(), 0xFF6FB4E8.toInt(), 0xFFB79CEB.toInt(), 0xFF63CDB9.toInt(), 0xFFE58AA4.toInt(), 0xFFA9CF6A.toInt())
+    /** Schein der Höhepunkte im Schlussbild: Breite, Weichheit, Helligkeit. */ private val GLOW = listOf(Triple(2.2f, 2.4f, 0x5C), Triple(4.5f, 7f, 0x38))
     private const val LINE = 0xFFE9EEF2.toInt()
 
     private fun sheets(y: Year): List<Sheet?> {
@@ -210,17 +212,20 @@ object YearFilm {
         return a
     }
 
-    /** Lichtschein aus dem verkleinerten Bild [b]: enger Schein mal [tight] plus weiter Schein mal [wide], als undurchsichtiges Bild zum Aufaddieren. */
-    private fun bloom(b: Bitmap, tight: Float, wide: Float): Bitmap {
+    /** Lichtschein aus dem verkleinerten Bild [b]: enger Schein mal [tight] plus weiter Schein mal [wide], als undurchsichtiges Bild zum Aufaddieren. Farbiges leuchtet um [vivid] stärker als Weißes. */
+    private fun bloom(b: Bitmap, tight: Float, wide: Float, vivid: Float): Bitmap {
         val w = b.width; val h = b.height; val a = IntArray(w * h); b.getPixels(a, 0, w, 0, 0, w, h)
         for (i in a.indices) { val x = a[i]; val q = x ushr 24; a[i] = (((x shr 16 and 255) * q / 255) shl 16) or (((x shr 8 and 255) * q / 255) shl 8) or ((x and 255) * q / 255) }
         val near = soft(a, w, h, 2); val w2 = w / 2; val h2 = h / 2; val half = IntArray(w2 * h2) { i -> val o = (i / w2) * 2 * w + (i % w2) * 2; var v = 0; for (s in intArrayOf(16, 8, 0)) v = v or (((near[o] shr s and 255) + (near[o + 1] shr s and 255) + (near[o + w] shr s and 255) + (near[o + w + 1] shr s and 255)) / 4 shl s); v }
         val far = soft(half, w2, h2, 4); val out = IntArray(w * h)
         for (y in 0 until h) { val v = ((y + 0.5f) / 2 - 0.5f).coerceIn(0f, h2 - 1f); val y0 = v.toInt(); val y1 = minOf(y0 + 1, h2 - 1); val fy = v - y0
             for (x in 0 until w) { val u = ((x + 0.5f) / 2 - 0.5f).coerceIn(0f, w2 - 1f); val x0 = u.toInt(); val x1 = minOf(x0 + 1, w2 - 1); val fx = u - x0; val k = y * w + x
-                val a0 = far[y0 * w2 + x0]; val a1 = far[y0 * w2 + x1]; val b0 = far[y1 * w2 + x0]; val b1 = far[y1 * w2 + x1]; var c = 0xFF shl 24; var s = 16
-                while (s >= 0) { val f = ((a0 shr s and 255) * (1 - fx) + (a1 shr s and 255) * fx) * (1 - fy) + ((b0 shr s and 255) * (1 - fx) + (b1 shr s and 255) * fx) * fy
-                    c = c or (minOf(255, ((near[k] shr s and 255) * tight + f * wide + 0.5f).toInt()) shl s); s -= 8 }
+                val a0 = far[y0 * w2 + x0]; val a1 = far[y0 * w2 + x1]; val b0 = far[y1 * w2 + x0]; val b1 = far[y1 * w2 + x1]; 
+                fun at(s: Int): Float { val f = ((a0 shr s and 255) * (1 - fx) + (a1 shr s and 255) * fx) * (1 - fy) + ((b0 shr s and 255) * (1 - fx) + (b1 shr s and 255) * fx) * fy; return (near[k] shr s and 255) * tight + f * wide }
+                val r = at(16); val g = at(8); val q = at(0); val top = maxOf(r, g, q); val sat = if (top < 1f) 0f else (top - minOf(r, g, q)) / top
+                // Kräftiger und zugleich satter, damit der Schein farbig bleibt und nicht ins Weiße kippt
+                val m = 1f + vivid * sat; val deep = 0.35f * sat; fun up(v: Float) = minOf(255, ((v - (top - v) * deep).coerceAtLeast(0f) * m + 0.5f).toInt())
+                val c = (0xFF shl 24) or (up(r) shl 16) or (up(g) shl 8) or up(q)
                 out[k] = c } }
         return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { it.setPixels(out, 0, w, 0, 0, w, h) }
     }
@@ -249,10 +254,12 @@ object YearFilm {
             m.postRotate(roll + (d.coerceIn(-0.8, 4.0) * 17).toFloat() * (1f - p.last)); m.postTranslate(vx, vy)
         }
         /** Eine Linie mit ihrem Lichthof; [a] ist die Helligkeit, [z] die Größe. */
-        fun line(v: Lane, path: Path, color: Int, a: Float, z: Float, hot: Boolean) {
+        fun line(v: Lane, path: Path, color: Int, a: Float, z: Float, hot: Boolean, /** 0..1: wie farbig sie gerade leuchtet. */ shine: Float = 0f, /** 0..1: wie hell der Kern eines Höhepunkts ist. */ core: Float = 1f) {
             val w = (if (hot) 6.5f else 3.6f) * z.coerceIn(0.5f, 3.4f); val g2 = v.p; path.transform(v.m, v.q)
-            g2.color = alpha(color, (a * (if (hot) 0x70 else 0x30)).toInt()); g2.strokeWidth = w * (if (hot) 3.4f else 3.8f); g2.xfermode = add; if (hot) g2.maskFilter = BlurMaskFilter(w * 2.6f, BlurMaskFilter.Blur.NORMAL); v.b.drawPath(v.q, g2); g2.maskFilter = null
-            g2.color = alpha(color, (a * (if (hot) 0xF0 else 0xE0)).toInt()); g2.strokeWidth = w; g2.xfermode = if (hot) null else add; v.a.drawPath(v.q, g2)
+            val blur = w * (if (hot) 3.6f else 2.4f * shine)
+            g2.color = alpha(color, (a * (if (hot) (0x60 + 0x48 * core).toInt() else 0x30 + (0x50 * shine).toInt())).toInt()); g2.strokeWidth = w * (if (hot) 2.6f else 3.8f - 1.2f * shine); g2.xfermode = add; if (blur > 0.3f) g2.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL); v.b.drawPath(v.q, g2); g2.maskFilter = null
+            // Der Kern ist heller als sein Schein, wie bei einer Leuchtröhre
+            g2.color = alpha(Ramps.mix(color, -1, if (hot) 0.42f * core * a.coerceAtMost(1f) else 0.38f * shine), (a * (if (hot) 0xF0 else 0xE0)).toInt()); g2.strokeWidth = w * (if (hot) 1.05f - 0.2f * core else 1f); g2.xfermode = if (hot) null else add; v.a.drawPath(v.q, g2)
         }
         /** Strecke [i] im Flug, nach ihrer Tiefe; [mark] ist die Nummer des Höhepunkts oder -1. */
         fun draw(v: Lane, i: Int, mark: Int) {
@@ -265,8 +272,8 @@ object YearFilm {
             a *= 1f - p.last; if (a < 0.02f) return
             lay(v.m, s, i, d, z)
             if (mark < 0) { // Neue Strecken leuchten kurz in der Farbe der Sportart auf
-                val fresh = (1f - abs(d + 0.05).toFloat() / 0.16f).coerceIn(0f, 1f) * (1f - whole)
-                line(v, if (z < 0.32f) s.rough else s.path, Ramps.mix(LINE, look.sport(y.legs[i].sport), maxOf(fresh * 0.85f, 0.30f * whole)), a, z, false); return }
+                val fresh = Play.ease(((1f - abs(d + 0.05).toFloat() / 0.24f) * 1.5f).coerceIn(0f, 1f)) * (1f - whole)
+                line(v, if (z < 0.32f) s.rough else s.path, Ramps.mix(LINE, look.sport(y.legs[i].sport), maxOf(fresh, 0.45f * whole)), a, z, false, fresh); return }
             // Ein Höhepunkt kommt gedämpft heran; hell wird er dort, wo der Punkt schon war
             val color = tints[y.marks[mark].tint]; val f = p.lap(mark); val lap = s.lap
             if (lap == null || f <= 0f || f >= 1f) { line(v, s.path, color, if (f >= 1f) a else a * 0.42f, z, true); return }
@@ -277,9 +284,12 @@ object YearFilm {
         /** Dieselbe Strecke im Bild des ganzen Jahres, das zum Schluss von vorn herankommt. */
         val goal = p.goal.toFloat(); val thin = (goal / FULL.toFloat()).let { it * it.coerceAtLeast(0.35f) }
         fun rise(v: Lane, i: Int, mark: Int) {
-            val s = sheets[i] ?: return; val a = p.dawn * (if (mark >= 0) 0.95f else 0.40f * dense * thin); if (a < 0.004f) return; val size = unit * goal; val m = v.m
+            val s = sheets[i] ?: return; val a = p.dawn * (if (mark >= 0) 0.95f else 0.24f * dense * thin); if (a < 0.004f) return; val size = unit * goal; val m = v.m
             m.reset(); m.postScale(size, size); m.postTranslate(s.dx * size, s.dy * size); m.postRotate(-16f * (1f - goal / FULL.toFloat())); m.postTranslate(vx, vy)
-            line(v, if (goal < 0.32f) s.rough else s.path, if (mark >= 0) tints[y.marks[mark].tint] else Ramps.mix(LINE, look.sport(y.legs[i].sport), 0.30f * maxOf(p.last, p.dawn)), a, goal, mark >= 0)
+            // Höhepunkte liegen hier auf allen anderen Strecken und brauchen einen eigenen, breiten Schein
+            if (mark >= 0) { val w = 6.5f * goal.coerceAtLeast(0.5f); val g2 = v.p; s.path.transform(m, v.q); g2.xfermode = add
+                for ((wide, soft, light) in GLOW) { g2.color = alpha(tints[y.marks[mark].tint], (a * light * goal / FULL.toFloat()).toInt()); g2.strokeWidth = w * wide; g2.maskFilter = BlurMaskFilter(w * soft, BlurMaskFilter.Blur.NORMAL); v.b.drawPath(v.q, g2) }; g2.maskFilter = null }
+            line(v, if (goal < 0.32f) s.rough else s.path, if (mark >= 0) tints[y.marks[mark].tint] else Ramps.mix(LINE, look.sport(y.legs[i].sport), 0.30f * maxOf(p.last, p.dawn)), a, goal, mark >= 0, core = 0.1f)
         }
         val hot = y.marks.withIndex().associate { it.value.leg to it.index }; val lanes = desk.lanes; val main = lanes[0]; lanes.forEach { it.open(tilt) }
         // Alle Linien werden aufaddiert, die Reihenfolge ist also egal: Jeder Kern nimmt seinen Teil
@@ -289,7 +299,7 @@ object YearFilm {
         main.a.save(); main.a.concat(tilt); main.b.save(); main.b.scale(0.5f, 0.5f); main.b.concat(tilt); hot.forEach { (i, k) -> draw(main, i, k); if (p.dawn > 0f) rise(main, i, k) }; main.shut()
         // Lichtschein: stark verkleinert und weich wieder vergrößert, eng und weit. In der Gesamtansicht liegen alle Strecken übereinander, dort genügt ein Hauch
         val sky = main.sky; val mist = main.mist; val sum = mist.copy(Bitmap.Config.ARGB_8888, true); val halfSize = RectF(0f, 0f, mist.width.toFloat(), mist.height.toFloat()); Canvas(sum).drawBitmap(sky, null, halfSize, plus)
-        val b2 = Bitmap.createScaledBitmap(sum, sky.width / 4, sky.height / 4, true); val b3 = Bitmap.createScaledBitmap(b2, sky.width / 8, sky.height / 8, true); val mute = maxOf(whole, p.dawn); val glow = bloom(b3, 1.5f - 1.05f * mute, 1.7f - 1.35f * mute)
+        val b2 = Bitmap.createScaledBitmap(sum, sky.width / 4, sky.height / 4, true); val b3 = Bitmap.createScaledBitmap(b2, sky.width / 8, sky.height / 8, true); val mute = maxOf(whole, p.dawn); val glow = bloom(b3, 1.5f - 1.05f * mute, 1.7f - 1.35f * mute, 1.3f + 0.5f * mute)
         main.b.drawBitmap(glow, null, halfSize, Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER) }); c.drawBitmap(mist, null, RectF(0f, 0f, W, sky.height.toFloat()), plus); g.fill(-1); c.drawBitmap(sky, 0f, 0f, g.p); listOf(sum, b2, b3, glow).forEach { it.recycle() }
         // Unten und oben weich auslaufen lassen, damit Schrift ruhig steht
         fun veil(a: Float, b: Float, x: Int, z: Int) { g.fill(-1); g.p.shader = LinearGradient(0f, a, 0f, b, x, z, Shader.TileMode.CLAMP); c.drawRect(0f, minOf(a, b), W, maxOf(a, b), g.p); g.p.shader = null }
@@ -301,14 +311,17 @@ object YearFilm {
             val arc = (sin(PI * come * 1.15) * 120).toFloat() * (1f - p.open)
             val sway = (sin(p.now * 1.3) * 16).toFloat(); var rx = vx + roll * 4.2f + sway - 190f * (1f - come) + arc; var ry = vy + low * 0.17f - abs(roll) * 0.8f + (low * 0.86f - vy - low * 0.17f) * (1f - come); val dot = (15f + 9f * (1f - come)) * (1f - 0.5f * p.dive)
             // Bei einem Höhepunkt fährt er dessen Strecke ab, am Ende taucht er in das ganze Jahr ein
-            var on = 0f; y.marks.forEachIndexed { k, mk -> val f = p.ride(k); val s = sheets[mk.leg]; val lap = s?.lap; if (f > 0f && lap != null) { val d = p.depth(mk.leg).coerceAtLeast(-0.8); val m = Matrix(); lay(m, s, mk.leg, d, (1 / (d + 1)).toFloat()); m.postConcat(tilt)
-                val q = FloatArray(2); lap.at(p.lap(k), q); m.mapPoints(q); rx += (q[0] - rx) * f; ry += (q[1] - ry) * f; on = f } }
+            var on = 0f; var ridden = -1; y.marks.forEachIndexed { k, mk -> val f = p.ride(k); val s = sheets[mk.leg]; val lap = s?.lap; if (f > 0f && lap != null) { val d = p.depth(mk.leg).coerceAtLeast(-0.8); val m = Matrix(); lay(m, s, mk.leg, d, (1 / (d + 1)).toFloat()); m.postConcat(tilt)
+                val q = FloatArray(2); lap.at(p.lap(k), q); m.mapPoints(q); rx += (q[0] - rx) * f; ry += (q[1] - ry) * f; on = f; ridden = k } }
             rx += (vx - rx) * p.dive; ry += (vy - ry) * p.dive
             val by = low + 10f; val bx = vx - roll * 9f + (sin(p.now * 1.3 - 1.1) * 70).toFloat() - 330f * (1f - come)
             // Spur als eine Fläche, die nach hinten breiter wird und vor der Schrift ausläuft
             val trail = Path(); val steps = 30; for (i in 0..steps) { val f = i / steps.toFloat(); val x = rx + (bx - rx) * f * f - 4f - 8f * f; val yy = ry + (by - ry) * f; if (i == 0) trail.moveTo(x, yy) else trail.lineTo(x, yy) }
             for (i in steps downTo 0) { val f = i / steps.toFloat(); trail.lineTo(rx + (bx - rx) * f * f + 4f + 8f * f, ry + (by - ry) * f) }; trail.close()
-            val tail = here * (1f - on) * (1f - on); if (tail > 0.01f && by > ry + 1f) { g.fill(-1); g.p.shader = LinearGradient(0f, ry, 0f, by, alpha(tone, (tail * 255).toInt()), alpha(tone, 0), Shader.TileMode.CLAMP); c.drawPath(trail, g.p); g.p.shader = null }
+            val tail = here * (1f - on) * (1f - on); if (tail > 0.01f && by > ry + 1f) { g.fill(-1); g.p.shader = LinearGradient(0f, ry, 0f, by, alpha(tone, (tail * 255).toInt()), alpha(tone, 0), Shader.TileMode.CLAMP)
+                g.p.style = Paint.Style.STROKE; g.p.strokeWidth = 16f; g.p.maskFilter = BlurMaskFilter(20f, BlurMaskFilter.Blur.NORMAL); c.drawPath(trail, g.p); g.p.maskFilter = null; g.p.style = Paint.Style.FILL; c.drawPath(trail, g.p); g.p.shader = null }
+            // Farbiger Schein um den Punkt: in der Farbe des Höhepunkts, sonst der Sportart
+            val aura = Ramps.mix(tone, y.marks.getOrNull(ridden)?.let { tints[it.tint] } ?: tone, on); val wide = dot * 6.5f; g.fill(-1); g.p.xfermode = add; g.p.shader = RadialGradient(rx, ry, wide, intArrayOf(alpha(aura, (here * 0x90).toInt()), alpha(aura, (here * 0x30).toInt()), alpha(aura, 0)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP); c.drawCircle(rx, ry, wide, g.p); g.p.shader = null; g.p.xfermode = null
             g.fill(alpha(-1, (here * 0x38).toInt())); c.drawCircle(rx, ry, dot * 2, g.p); g.fill(alpha(-1, (here * 255).toInt())); c.drawCircle(rx, ry, dot, g.p) }
 
         // Schrift
@@ -319,6 +332,7 @@ object YearFilm {
         else { val f = (p.last - 0.5f) * 2; g.logo(W - M - 178f, top - 52f, 62f, alpha(look.ink, (f * 255).toInt())); g.text("atmeo", W - M, top, 50f, alpha(look.ink, (f * 255).toInt()), g.semi, Paint.Align.RIGHT) }
         y.marks.forEach { k -> val f = p.focus(k); if (f <= 0f) return@forEach; val a = (f * 255).toInt(); val color = tints[k.tint]; val ty = low - (if (story) 44f else 40f)
             var size = 82f; val title = k.title.uppercase(I18n.locale); while (g.width(title, size, g.num) > W - 2 * M && size > 40f) size -= 2f
+            g.width(title, size, g.num); g.p.color = alpha(color, (f * 0xC0).toInt()); g.p.textAlign = Paint.Align.CENTER; g.p.maskFilter = BlurMaskFilter(24f, BlurMaskFilter.Blur.NORMAL); c.drawText(title, W / 2, ty, g.p); g.p.maskFilter = null
             g.text(title, W / 2, ty, size, alpha(color, a), g.num, Paint.Align.CENTER, W - 2 * M)
             val z = 38f; val gap = 34f; val w = k.facts.sumOf { g.width(it, z, g.semi).toDouble() }.toFloat() + gap * (k.facts.size - 1); var x = W / 2 - w / 2
             k.facts.forEachIndexed { q, s -> x += g.text(s, x, ty + 56f, z, alpha(if (q == 0 || q == 3) color else look.ink, a), g.semi) + gap } }

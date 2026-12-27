@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.59.4 – Jahresfilm leuchtet kräftiger
+
+- Farbiges leuchtet im Jahresfilm deutlich stärker: Höhepunkte und neue Strecken strahlen wie Neon mit hellem Kern und weichem Schein, auch Spur, Punkt und Titel glühen in ihrer Farbe
+- Im Schlussbild treten die übrigen Strecken etwas zurück, damit deine Höhepunkte herausleuchten
+
 ## 3.59.3 – Jahresfilm läuft jetzt flüssig
 
 - Der Jahresfilm bleibt an Höhepunkten nicht mehr stehen und reißt danach nicht mehr los: Er bremst weich, gleitet langsam weiter und nimmt sanft wieder Fahrt auf
