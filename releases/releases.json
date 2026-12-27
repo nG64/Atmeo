@@ -2,6 +2,21 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.59.4",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Jahresfilm leuchtet kräftiger",
+   "changes": [
+    "Farbiges leuchtet im Jahresfilm deutlich stärker: Höhepunkte und neue Strecken strahlen wie Neon mit hellem Kern und weichem Schein, auch Spur, Punkt und Titel glühen in ihrer Farbe",
+    "Im Schlussbild treten die übrigen Strecken etwas zurück, damit deine Höhepunkte herausleuchten"
+   ],
+   "title_en": "The year film glows brighter",
+   "changes_en": [
+    "Colours glow much brighter in the year film: highlights and new routes shine like neon with a bright core and a soft halo, and the trail, the dot and the titles glow in their colour too",
+    "In the final picture the other routes step back a little so your highlights stand out"
+   ]
+  },
+  {
    "version": "3.59.3",
    "name": "atmeo",
    "commit": null,
