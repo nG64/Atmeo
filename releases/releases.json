@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.59.3",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Jahresfilm läuft jetzt flüssig",
+   "changes": [
+    "Der Jahresfilm bleibt an Höhepunkten nicht mehr stehen und reißt danach nicht mehr los: Er bremst weich, gleitet langsam weiter und nimmt sanft wieder Fahrt auf",
+    "An jedem Höhepunkt fährt der Punkt die Strecke jetzt selbst ab. Sie leuchtet hinter ihm auf, und die Kilometer zählen dabei mit",
+    "Zum Schluss kommt das ganze Jahr von vorn heran, und der Punkt taucht hinein. Der helle Nebel und die stehen gebliebenen Strecken sind weg",
+    "Die Farbe der Spur wechselt weich zwischen den Sportarten, Linien wirken aus der Nähe runder, und am Anfang wächst das Knäuel gleichmäßiger"
+   ],
+   "title_en": "The year film now runs smoothly",
+   "changes_en": [
+    "The year film no longer freezes at highlights and then jumps ahead: it slows down gently, glides on and picks up speed again softly",
+    "At every highlight the dot now rides the route itself. It lights up behind the dot while the kilometres count along",
+    "At the end the whole year comes towards you and the dot dives into it. The bright haze and the routes left hanging are gone",
+    "The colour of the trail blends softly between sports, lines look rounder up close, and the cluster at the start grows more evenly"
+   ]
+  },
+  {
    "version": "3.59.2",
    "name": "atmeo",
    "commit": null,
