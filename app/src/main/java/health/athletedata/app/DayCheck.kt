@@ -8,7 +8,7 @@ import java.time.ZoneId
 
 /** Kalender-Check: Termine des Tages, freie Zeitfenster und Kollisionen mit geplanten Einheiten. */
 object DayCheck {
-    data class Event(val title: String, val start: LocalTime, val end: LocalTime, val plan: Boolean)
+    data class Event(val title: String, val start: LocalTime, val end: LocalTime, /** Einheit aus dem Plan: von athletedata gespiegelt oder von atmeo eingetragen. */ val plan: Boolean, val id: String? = null)
     data class Window(val from: LocalTime, val to: LocalTime) {
         val minutes get() = java.time.Duration.between(from, to).toMinutes()
         val text get() = "${Pool.fmt(from)}–${Pool.fmt(to)}"
@@ -20,6 +20,8 @@ object DayCheck {
      * („2026-12-07 08:00+01:00-08:10+01:00 Titel (10 min) calendar[0] id:… flags[0]“). Unlesbare Einträge werden übersprungen.
      */
     fun events(json: JSONObject?, date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Event> {
+        // Mehrere Google-Konten: jedes hat seine eigene Antwort
+        json?.optJSONArray("accounts")?.let { a -> return a.objects().flatMap { events(it.optJSONObject("result"), date, zone) }.sortedBy { it.start } }
         val arr = json?.optJSONArray("items") ?: json?.optJSONArray("events") ?: return emptyList()
         val flags = json?.optJSONArray("flags")
         return (0 until arr.length()).mapNotNull { i ->
@@ -37,7 +39,7 @@ object DayCheck {
         if (e.optString("status") == "cancelled") return null
         val s = e.optJSONObject("start")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return null
         val en = e.optJSONObject("end")?.optString("dateTime")?.takeIf { it.isNotBlank() } ?: return null
-        return make(e.optString("summary"), OffsetDateTime.parse(s), OffsetDateTime.parse(en), e.optBoolean("planMirror"), date, zone)
+        return make(e.optString("summary"), OffsetDateTime.parse(s), OffsetDateTime.parse(en), e.optBoolean("planMirror"), date, zone, e.optString("id"))
     }
 
     private val line = Regex("""^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})([+-]\d{2}:\d{2}|Z)-(?:(\d{4}-\d{2}-\d{2}) )?(\d{2}:\d{2})([+-]\d{2}:\d{2}|Z) (.*)$""")
@@ -52,13 +54,13 @@ object DayCheck {
         if (Regex("""(?i)\bstatus=cancelled\b""").containsMatchIn(rest)) return null
         val plan = Regex("""flags\[(\d+)]""").findAll(rest).any { f -> flags?.optString(f.groupValues[1].toInt()).orEmpty().contains("planMirror=true") }
         val title = rest.replace(tail, "").replace(duration, "").trim()
-        return make(title, a, b, plan, date, zone)
+        return make(title, a, b, plan, date, zone, Regex("""\sid:(\S+)""").findAll(rest).lastOrNull()?.groupValues?.get(1))
     }
 
-    private fun make(title: String, s: OffsetDateTime, e: OffsetDateTime, plan: Boolean, date: LocalDate, zone: ZoneId): Event? {
+    private fun make(title: String, s: OffsetDateTime, e: OffsetDateTime, plan: Boolean, date: LocalDate, zone: ZoneId, id: String? = null): Event? {
         val a = s.atZoneSameInstant(zone); val b = e.atZoneSameInstant(zone)
         if (a.toLocalDate() != date) return null
-        return Event(title.ifBlank { t("Termin", "Appointment") }, a.toLocalTime(), if (b.toLocalDate() == date) b.toLocalTime() else LocalTime.of(23, 59), plan)
+        return Event(title.ifBlank { t("Termin", "Appointment") }, a.toLocalTime(), if (b.toLocalDate() == date) b.toLocalTime() else LocalTime.of(23, 59), plan || CalendarPlan.mine(id, title, a.toLocalDateTime()), id?.takeIf { it.isNotBlank() })
     }
 
     /** Freie Fenster zwischen [dayStart] und [dayEnd] ohne eigene Termine, mindestens [minMinutes] lang. */

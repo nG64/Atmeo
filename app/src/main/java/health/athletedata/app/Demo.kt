@@ -38,7 +38,7 @@ class Demo(
         private val WRITES = setOf(
             "push_workout_to_watch", "delete_workout_from_watch", "update_workout_on_watch", "food_log_entry", "food_log_update",
             "food_log_delete", "coaching_note_create", "coaching_note_delete", "set_activity_feedback", "athlete_preference_update",
-            "nutrition_targets_set", "body_measurement_log",
+            "nutrition_targets_set", "body_measurement_log", "google_calendar_delete_event",
         )
 
         const val PREF = "demo_mode"
@@ -97,6 +97,8 @@ class Demo(
     }
 
     /** Lokal gemerkte Aktionen der Demo (gehen beim Beenden verloren). */
+    private val events = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
+    private var eventCount = 0
     private val foodAdded = mutableListOf<JSONObject>()
     private val watchAdded = mutableListOf<JSONObject>()
 
@@ -187,7 +189,8 @@ class Demo(
             }
             "get_daily_metrics" -> daily(args).toString()
             "get_analytics_summary" -> summary(args)
-            "google_calendar_get_events" -> file("calendar.json")
+            "google_calendar_get_events" -> calendar(args).toString()
+            "google_calendar_create_event" -> JSONObject().put("id", "demo-event-${++eventCount}").also { e -> events += JSONObject().put("id", e.getString("id")).put("summary", args.optString("summary")).put("start", JSONObject().put("dateTime", args.optString("start_time"))).put("end", JSONObject().put("dateTime", args.optString("end_time"))); onWrite() }.toString()
             "withings_get_measurements" -> weights().toString()
             "get_performance_estimates" -> file("perf.json")
             "get_race_prediction" -> JSONObject()
@@ -264,12 +267,22 @@ class Demo(
                 listOf("calories" to "calories", "protein_grams" to "proteinGrams", "carbs_grams" to "carbsGrams", "fat_grams" to "fatGrams")
                     .forEach { (a, k) -> if (args.has(a)) e.put(k, args.optDouble(a, 0.0)) }
             }
+            "google_calendar_delete_event" -> events.removeAll { it.optString("id") == args.optString("event_id") }
             "food_log_delete" -> foodAdded.removeAll { it.optString("id") == args.optString("id") }
             "push_workout_to_watch" -> watchAdded += JSONObject()
                 .put("date", args.optString("date").ifBlank { today().toString() })
                 .put("title", args.optString("title"))
                 .put("workout_id", "demo-${watchAdded.size + 1}").put("stale", false)
         }
+    }
+
+    /** Termine von heute; fragt die App weiter voraus, dazu die Arbeit unter der Woche und eine Dienstreise. */
+    private fun calendar(args: JSONObject): JSONObject {
+        val today = today(); val zone = ZoneId.systemDefault(); val o = JSONObject(file("calendar.json")); val items = o.getJSONArray("items")
+        val until = runCatching { java.time.OffsetDateTime.parse(args.optString("time_max")).toLocalDate() }.getOrDefault(today.plusDays(2))
+        fun put(name: String, d: LocalDate, a: Int, b: Int) = items.put(JSONObject().put("summary", name).put("status", "confirmed").put("start", JSONObject().put("dateTime", d.atTime(a / 60, a % 60).atZone(zone).toOffsetDateTime().toString())).put("end", JSONObject().put("dateTime", d.atTime(b / 60, b % 60).atZone(zone).toOffsetDateTime().toString())))
+        var d = today.plusDays(2); while (d < until) { if (d.dayOfWeek.value == 4) put("Dienstreise", d, 6 * 60, 21 * 60 + 15) else if (d.dayOfWeek.value <= 5) put("Arbeit", d, 8 * 60, 16 * 60 + 30); d = d.plusDays(1) }
+        events.forEach { items.put(it) }; return o
     }
 
     private fun curve(key: String): String = obj("curves.json").optJSONObject(key)?.toString() ?: "{}"

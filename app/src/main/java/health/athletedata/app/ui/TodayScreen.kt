@@ -33,7 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -132,7 +134,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 onActivity = { id, share ->
                     if (share) vm.autoShare.value = health.athletedata.app.OverlayStyle.CARD
                     open = "$id||${planSession.optString("title")}"
-                }) { open = null }
+                }, calendar = calendarUi(vm, planSession)) { open = null }
         } else if (planId != null) {
             // Geplante Einheit (z. B. aus der Erinnerung) heute nicht mehr im Plan: zurück auf „Heute“
             androidx.compose.runtime.LaunchedEffect(planId) { open = null }
@@ -182,7 +184,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 lines = oneLines(vm, data.activities),
                 gear = gearDue(vm), onGear = { vm.progressSection.value = 7; vm.tabNav.value = AppViewModel.TAB_PROGRESS },
                 onCustomize = { open = "layout" },
-                greeting = false,
+                greeting = false, listen = listenUi(vm, data, name, calendar, pool),
                 dataCheck = dc?.takeIf { vm.dataCheckKey(it) != dcHidden },
                 onDataCheck = { showSources = true },
                 onDismissDataCheck = { dc?.let(vm::dismissDataCheck) },
@@ -289,6 +291,8 @@ fun TodayContent(
     ringDays: List<PastDay> = emptyList(),
     minute: Int = java.time.LocalTime.now().minute,
     commute: health.athletedata.app.Weather.Commute? = null,
+    /** Briefing zum Anhören; null = kein Knopf. */
+    listen: ListenUi? = null,
 ) {
         val morning = health.athletedata.app.MorningData.state(data.readiness, data.sleep, today.toString(), hour)
         val noNight = morning == health.athletedata.app.MorningData.State.NO_NIGHT
@@ -307,7 +311,7 @@ fun TodayContent(
                 infection?.let { w -> Box(if (warning == null) Modifier.tourTarget("extra") else Modifier) { InfectionWithNote(w, notes, today) } }
             }
             val answer = if (missing) null else health.athletedata.app.Greeting.answer(data.readiness, data.plan, today)
-            answer?.let { Box(Modifier.fullSpan()) { DayAnswerCard(it) } }
+            answer?.let { Box(Modifier.fullSpan()) { DayAnswerCard(it, listen) } }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
@@ -536,11 +540,25 @@ private fun RecoveryLine(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 private fun Divider() = HorizontalDivider(color = Track, thickness = 0.5.dp)
 
 @Composable
-internal fun DayAnswerPreview(a: health.athletedata.app.Greeting.Answer) = DayAnswerCard(a)
+internal fun DayAnswerPreview(a: health.athletedata.app.Greeting.Answer, listen: ListenUi? = null) = DayAnswerCard(a, listen)
+
+/** Das Briefing zum Anhören. */
+class ListenUi(val lines: List<String>, val state: health.athletedata.app.Speaker.State, val onStart: () -> Unit, val onStop: () -> Unit)
+
+@Composable
+private fun listenUi(vm: AppViewModel, data: health.athletedata.app.TodayData, name: String?, calendar: JSONObject?, pool: Map<Int, health.athletedata.app.Pool.Day>): ListenUi {
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val speaker = androidx.compose.runtime.remember { health.athletedata.app.Speaker(ctx) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.close() } }
+    val state by speaker.state.collectAsState(); val forecast by vm.forecast.collectAsState(); val want by vm.listenNow.collectAsState()
+    var said by androidx.compose.runtime.remember { mutableStateOf(emptyList<String>()) }
+    fun start() { said = health.athletedata.app.Briefing.lines(name, data.readiness, data.plan, calendar, forecast, pool, java.time.LocalDate.now(), java.time.LocalTime.now()); speaker.say(said) }
+    androidx.compose.runtime.LaunchedEffect(want) { if (want) { vm.listenNow.value = false; start() } }
+    return ListenUi(said, state, ::start, speaker::stop)
+}
 
 /** Ganz oben: ein Satz, was heute dran ist – Erholung und Plan zusammen. */
 @Composable
-private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer) {
+private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer, listen: ListenUi? = null) {
     val c = when (a.tone) { 0 -> RecGreen; 1 -> RecYellow; else -> RecRed }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.copy(alpha = 0.22f), CardBg)))
@@ -548,12 +566,19 @@ private fun DayAnswerCard(a: health.athletedata.app.Greeting.Answer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c))
             Spacer(Modifier.width(8.dp))
-            Caps(t("Kurz gesagt", "In short"), color = c)
+            Caps(t("Kurz gesagt", "In short"), Modifier.weight(1f), color = c)
+            listen?.let { l -> val on = l.state is health.athletedata.app.Speaker.State.Speaking || l.state is health.athletedata.app.Speaker.State.Starting
+                Row(Modifier.clip(RoundedCornerShape(50)).background(TextPrimary.copy(alpha = 0.10f)).clickable(role = androidx.compose.ui.semantics.Role.Button) { if (on) l.onStop() else l.onStart() }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (on) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp, null, tint = TextPrimary, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (on) t("Stopp", "Stop") else t("Anhören", "Listen"), color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold) } }
         }
         Spacer(Modifier.height(8.dp))
         Text(a.title, color = TextPrimary, fontSize = TextSize.Title1, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
         Text(a.text, color = TextPrimary.copy(alpha = 0.85f), fontSize = TextSize.Body, lineHeight = 21.sp)
+        // Der gerade gesprochene Satz zum Mitlesen
+        when (val s = listen?.state) { is health.athletedata.app.Speaker.State.Speaking -> listen.lines.getOrNull(s.line)?.let { Text(it, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, modifier = Modifier.padding(top = 12.dp)) }
+            is health.athletedata.app.Speaker.State.Failed -> Text(s.text, color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 10.dp)); else -> {} }
     }
 }
 

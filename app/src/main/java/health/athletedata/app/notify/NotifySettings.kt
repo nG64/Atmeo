@@ -13,6 +13,8 @@ data class NotifySettings(
     val weather: Boolean = true,
     val weatherHour: Int = 20,
     val recap: Boolean = true,
+    /** Sonntags: passt die neue Woche zu den Terminen? */
+    val weekCheck: Boolean = true,
     val milestones: Boolean = true,
     val bedtime: Boolean = true,
     /** Eiweiß-Erinnerung am Abend. */
@@ -34,14 +36,14 @@ data class NotifySettings(
     fun vacationEnd(today: java.time.LocalDate = java.time.LocalDate.now()): java.time.LocalDate? =
         runCatching { java.time.LocalDate.parse(vacationUntil) }.getOrNull()?.takeIf { !it.isBefore(today) }
 
-    val anyEnabled get() = morning || activities || reminder || warning || weather || recap || milestones || bedtime || protein || notes
+    val anyEnabled get() = morning || activities || reminder || warning || weather || recap || weekCheck || milestones || bedtime || protein || notes
 
     fun save(p: SharedPreferences) = p.edit()
         .putBoolean("n_morning", morning).putInt("n_morning_hour", morningHour)
         .putBoolean("n_activities", activities)
         .putBoolean("n_reminder", reminder).putInt("n_reminder_hour", reminderHour)
         .putBoolean("n_warning", warning).putBoolean("n_weather", weather).putInt("n_weather_hour", weatherHour)
-        .putBoolean("n_recap", recap).putBoolean("n_milestones", milestones).putBoolean("n_bedtime", bedtime)
+        .putBoolean("n_recap", recap).putBoolean("n_week_check", weekCheck).putBoolean("n_milestones", milestones).putBoolean("n_bedtime", bedtime)
         .putBoolean("n_protein", protein).putInt("n_protein_hour", proteinHour).putBoolean("n_notes", notes)
         .putBoolean("n_quiet", quiet).putInt("n_quiet_from", quietFrom).putInt("n_quiet_to", quietTo).putString("n_vacation", vacationUntil)
         .apply()
@@ -57,6 +59,7 @@ data class NotifySettings(
             weather = p.getBoolean("n_weather", true),
             weatherHour = p.getInt("n_weather_hour", 20),
             recap = p.getBoolean("n_recap", true),
+            weekCheck = p.getBoolean("n_week_check", true),
             milestones = p.getBoolean("n_milestones", true),
             bedtime = p.getBoolean("n_bedtime", true),
             protein = p.getBoolean("n_protein", true),

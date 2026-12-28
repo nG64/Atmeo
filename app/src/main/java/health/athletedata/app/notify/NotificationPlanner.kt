@@ -19,6 +19,8 @@ data class Message(
     val image: android.graphics.Bitmap? = null,
     /** Ziel der Aktion „Teilen“ (z. B. "recap_share"); null = keine. */
     val shareOpen: String? = null,
+    /** Aktion „Anhören“ zeigen (Morgen-Briefing). */
+    val listen: Boolean = false,
 )
 
 object Channels {
@@ -124,7 +126,16 @@ object NotificationPlanner {
             plannedToday(plan, today).any { it.str("sport") == "Rest" } -> lines += t("Heute ist Ruhetag.", "Today is a rest day.")
         }
         lines += extras
-        return Message(Channels.MORNING, 1000, title, lines.filter { it.isNotBlank() }.joinToString("\n"))
+        return Message(Channels.MORNING, 1000, title, lines.filter { it.isNotBlank() }.joinToString("\n"), listen = true)
+    }
+
+    /** Sonntags: Was der neuen Woche im Weg steht. null = nichts geplant. */
+    fun weekCheck(r: health.athletedata.app.WeekCheck.Result): Message? {
+        if (r.slots.isEmpty()) return null
+        val sum = t("${r.slots.size} Einheiten, ${hm(r.minutes.toDouble())} h", "${r.slots.size} sessions, ${hm(r.minutes.toDouble())} h")
+        val lines = if (r.stuck.isEmpty()) listOf(sum + t(". Tippe für die Uhrzeiten.", ". Tap for the times."))
+            else listOf(sum) + r.stuck.take(3).map { s -> "${health.athletedata.app.WeekCheck.day(s.date)}: ${s.title}. ${s.why}" } + r.moves.take(2).map { "→ " + health.athletedata.app.WeekCheck.line(it) }
+        return Message(Channels.REMINDERS, 6100, t("Neue Woche: ", "New week: ") + health.athletedata.app.WeekCheck.headline(r).replaceFirstChar { it.lowercase() }, lines.joinToString("\n"), open = "weekcheck")
     }
 
     data class Activity(val id: String, val source: String?, val sport: String?, val name: String?, val duration: String?, val distance: String?, val load: Double?)

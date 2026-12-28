@@ -1618,6 +1618,85 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val wake: StateFlow<java.time.LocalTime> = _wake
     fun saveWake(t: java.time.LocalTime) { Bedtime.saveWake(prefs, t); _wake.value = t; health.athletedata.app.notify.Alarms.schedule(getApplication(), notifySettings.value.anyEnabled) }
 
+    // ---------- Wochen-Check und Google Kalender ----------
+
+    /** Termine der nächsten zwei Wochen; [json] null = kein Kalender verbunden oder nicht erreichbar. */
+    class WeekCalendar(val json: JSONObject? = null, val loading: Boolean = false)
+    private val _weekCalendar = MutableStateFlow(WeekCalendar())
+    val weekCalendar: StateFlow<WeekCalendar> = _weekCalendar
+    private suspend fun fetchWeekCalendar(): JSONObject { val day = java.time.LocalDate.now(); val z = java.time.ZoneId.systemDefault()
+        return fetch("calendar_14", "google_calendar_get_events", JSONObject().put("time_min", day.atStartOfDay(z).toOffsetDateTime().toString()).put("time_max", day.plusDays(14).atStartOfDay(z).toOffsetDateTime().toString()).put("max_results", 250)) }
+    fun loadWeekCalendar() {
+        if (_weekCalendar.value.loading) return; _weekCalendar.update { WeekCalendar(it.json, true) }
+        viewModelScope.launch {
+            if (_weekCalendar.value.json == null) cached("calendar_14")?.first?.let { _weekCalendar.value = WeekCalendar(it, true) }
+            _weekCalendar.value = WeekCalendar(runCatching { fetchWeekCalendar() }.getOrNull()?.takeIf { it.has("items") || it.has("events") || it.has("accounts") } ?: _weekCalendar.value.json)
+        }
+    }
+
+    private val _calendarStatus = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Status je Einheit (Schlüssel CalendarPlan.key): "sending" oder eine Fehlermeldung. */
+    val calendarStatus: StateFlow<Map<String, String>> = _calendarStatus
+    private val calendarGate = kotlinx.coroutines.sync.Mutex()
+
+    /** Trägt eine geplante Einheit ab Minute [start] in den Google Kalender ein. */
+    fun addToCalendar(s: JSONObject, start: Int) {
+        val key = CalendarPlan.key(s); if (_calendarStatus.value[key] == "sending" || CalendarPlan.of(s) != null) return
+        _calendarStatus.update { it + (key to "sending") }
+        viewModelScope.launch {
+            // Nacheinander, damit Google mehrere neue Termine nicht als Ansturm ablehnt
+            calendarGate.withLock {
+                runCatching {
+                    val at = java.time.LocalDate.parse(s.optString("date").take(10)).atTime(start / 60, start % 60); val title = s.optString("title")
+                    val res = client.callTool("google_calendar_create_event", CalendarPlan.args(s, start, CalendarPlan.account(_weekCalendar.value.json)))
+                    val id = CalendarPlan.id(res) ?: runCatching { CalendarPlan.find(fetchWeekCalendar(), title, at) }.getOrNull()
+                    CalendarPlan.put(prefs, CalendarPlan.Entry(key, id.orEmpty(), title, at, CalendarPlan.minutes(s)))
+                }.fold({ _calendarStatus.update { it - key } }, { e -> if (e is kotlinx.coroutines.CancellationException) throw e; _calendarStatus.update { it + (key to errMsg(e)) } })
+            }
+        }
+    }
+
+    /** Nimmt den von atmeo eingetragenen Termin wieder heraus. Andere Termine fasst die App nie an. */
+    fun removeFromCalendar(s: JSONObject) { CalendarPlan.of(s)?.let(::removeFromCalendar) }
+    fun removeFromCalendar(e: CalendarPlan.Entry) {
+        val key = e.key; if (_calendarStatus.value[key] == "sending") return
+        _calendarStatus.update { it + (key to "sending") }
+        viewModelScope.launch { calendarGate.withLock {
+            runCatching {
+                val id = e.id.ifEmpty { CalendarPlan.find(fetchWeekCalendar(), e.title, e.start).orEmpty() }
+                require(id.isNotEmpty()) { t("Der Termin ist nicht mehr zu finden. Lösch ihn bitte direkt im Kalender.", "The event can no longer be found. Please delete it in your calendar.") }
+                client.callTool("google_calendar_delete_event", JSONObject().put("event_id", id).apply { CalendarPlan.account(_weekCalendar.value.json)?.let { put("account_email", it) } })
+                CalendarPlan.remove(prefs, key)
+            }.fold({ _calendarStatus.update { it - key } }, { x -> if (x is kotlinx.coroutines.CancellationException) throw x
+                // Schon von Hand gelöscht: dann gibt es hier auch nichts mehr zu merken
+                if (Regex("not found|404|410|gone|deleted", RegexOption.IGNORE_CASE).containsMatchIn(x.message.orEmpty())) { CalendarPlan.remove(prefs, key); _calendarStatus.update { it - key } }
+                else _calendarStatus.update { it + (key to if (x is IllegalArgumentException) x.message.orEmpty() else errMsg(x)) } })
+        } }
+    }
+
+    private val _coachAsked = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Dem Coach geschickte Vorschläge: "sending", "ok" oder eine Fehlermeldung. */
+    val coachAsked: StateFlow<Map<String, String>> = _coachAsked
+    fun askCoach(m: WeekCheck.Move) {
+        val key = "${CalendarPlan.key(m.slot.session)}>${m.to}"; if (_coachAsked.value[key] in setOf("sending", "ok")) return; _coachAsked.update { it + (key to "sending") }
+        viewModelScope.launch { runCatching { client.callTool("coaching_note_create", WeekCheck.coachArgs(m)) }.fold({ _coachAsked.update { it + (key to "ok") } }, { e -> if (e is kotlinx.coroutines.CancellationException) throw e; _coachAsked.update { it + (key to errMsg(e)) } }) }
+    }
+
+    /** Die ganze Aufzeichnung einer Einheit als GPX. In Abschnitten geholt, weil der Server lange Einheiten sonst grob abtastet. */
+    suspend fun gpx(id: String, source: String?, a: JSONObject): String? {
+        val sec = Units.seconds(a) ?: 3600.0; val step = (sec / 3600).toInt().coerceIn(1, 10); val lines = java.util.TreeMap<Int, String>(); val tRe = Regex("(?:^|\\s)t=(\\d+)"); var from = 0
+        fun args() = JSONObject().put("source_activity_id", id).put("channels", "lat,lng,altitude,hr,cadence,watts").put("sample_seconds", step).apply { source?.let { put("source", it) } }
+        while (from < sec + 60) {
+            val whole = demo.value; val res = stream(args().apply { if (!whole) put("start_seconds", from).put("end_seconds", from + 900 * step - 1) }); val s = res.optJSONObject("stream"); val arr = s?.optJSONArray("samples") ?: if (from == 0) return null else break
+            val got = (0 until arr.length()).mapNotNull { i -> arr.optString(i).let { l -> tRe.find(l)?.groupValues?.get(1)?.toIntOrNull()?.let { it to l } } }
+            // Zählt ein Abschnitt seine Sekunden wieder ab null, kommt sein Anfang dazu
+            val off = if (from > 0 && got.isNotEmpty() && got.first().first < from - step * 2 && s.optString("recorded_by") != "garmin_export") from else 0
+            got.forEach { (sAt, l) -> lines[sAt + off] = if (off == 0) l else l.replaceFirst("t=$sAt", "t=${sAt + off}") }
+            if (whole || s.optString("recorded_by") == "garmin_export") break; from += 900 * step
+        }
+        return withContext(Dispatchers.Default) { Export.gpx(a.optString("name"), a.optString("sportType"), a.optDouble("startTimeSec").takeIf { !it.isNaN() && it > 0 }?.toLong(), JSONObject().put("stream", JSONObject().put("samples", JSONArray(lines.values.toList())))) }
+    }
+
     private fun loadCalendar() {
         viewModelScope.launch {
             cached("calendar")?.first?.let { _calendar.value = it }
@@ -2061,6 +2140,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Oft gegessen, passend zur Uhrzeit. */
     val frequentFood: StateFlow<List<Frequent.Meal>> = _frequentFood
     val favorites = MutableStateFlow(Nutrition.loadFavorites(prefs))
+    /** Wochen-Check im Plan öffnen (aus Suche oder Benachrichtigung). */
+    val weekCheckOpen = MutableStateFlow(false)
+    /** Briefing vorlesen, sobald „Heute“ da ist. */
+    val listenNow = MutableStateFlow(false)
     val foodOpen = MutableStateFlow(false)
     /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
     val todayNav = MutableStateFlow<String?>(null)

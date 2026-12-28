@@ -179,7 +179,7 @@ fun SettingsContent(
                                 }
                             }
                         }
-                        val onCount = listOf(ns.morning, ns.activities, ns.reminder, ns.warning, ns.weather, ns.bedtime, ns.protein, ns.notes, ns.recap, ns.milestones).count { it }
+                        val onCount = listOf(ns.morning, ns.activities, ns.reminder, ns.warning, ns.weather, ns.bedtime, ns.protein, ns.notes, ns.recap, ns.weekCheck, ns.milestones).count { it }
                         SettingsGroup(t("Allgemein", "General")) {
                             SettingsRow(Sym.Language, t("Sprache", "Language"), if (health.athletedata.app.I18n.lang == "en") "English" else "Deutsch") { page = "lang" }
                             SettingsRow(Sym.Palette, t("Design", "Design"), when (ThemeState.mode) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Automatisch", "Automatic") } +
@@ -329,6 +329,7 @@ fun SettingsContent(
                                 if (ns.protein) HourChips(t("Um", "At"), listOf(18, 19, 20, 21), ns.proteinHour) { ns = ns.copy(proteinHour = it) }
                                 ToggleRow(t("Befinden-Erinnerung", "How-you-feel reminder"), t("Um 20 Uhr, solange „Krank“, Schmerz oder „Müde“ offen ist und heute noch nicht eingetragen wurde", "At 8 pm while “Ill”, pain or “Tired” is open and not yet updated today"), ns.notes) { ns = ns.copy(notes = it) }
                                 ToggleRow(t("Wochenrückblick", "Weekly recap"), t("Sonntagabend deine Woche als Story", "Sunday evening: your week as a story"), ns.recap) { ns = ns.copy(recap = it) }
+                                ToggleRow(t("Wochen-Check", "Week check"), t("Sonntags ab 17 Uhr: Passt das Training der neuen Woche zu deinen Terminen?", "Sundays from 5 pm: does next week's training fit your appointments?"), ns.weekCheck) { ns = ns.copy(weekCheck = it) }
                                 HorizontalDivider(color = Track, thickness = 0.5.dp)
                                 ToggleRow(t("Meilensteine", "Milestones"), t("Neue Bestwerte, Countdown-Marken, längste Einheiten", "New bests, countdown marks, longest sessions"), ns.milestones) { ns = ns.copy(milestones = it) }
                                 ToggleRow(t("Ruhezeit", "Quiet hours"), t("Keine Nachrichten in dieser Zeit – sie kommen danach", "No messages during this time – they arrive afterwards"), ns.quiet) { ns = ns.copy(quiet = it) }
@@ -397,7 +398,7 @@ fun SettingsContent(
                             }
                         }
                         "backup" -> {
-                            backup?.let { b -> BackupCard(b.export, b.restore, b.last, b.onExported) }
+                            backup?.let { b -> BackupCard(b.export, b.restore, b.last, b.onExported); b.table() }
                         }
                         "widget" -> CountdownWidgetCard()
                         "support" -> SupportCard(health.athletedata.app.AppInfo.SUPPORT_URL)
@@ -783,7 +784,7 @@ fun BackupCard(onExport: () -> String, onRestore: (org.json.JSONObject) -> Int, 
 }
 
 /** Aktionen der Sicherungs-Karte. */
-class BackupUi(val export: () -> String, val restore: (org.json.JSONObject) -> Int, val last: Long, val onExported: () -> Unit)
+class BackupUi(val export: () -> String, val restore: (org.json.JSONObject) -> Int, val last: Long, val onExported: () -> Unit, /** Einheiten als Tabelle. */ val table: @Composable () -> Unit = {})
 
 /** Problem melden oder Idee schicken – per Mail mit Version und Gerät. */
 @Composable

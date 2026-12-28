@@ -71,6 +71,8 @@ object DayRing {
         val after = time(((now + 14) / 15) * 15)
         return list.map { s ->
             val sport = s.optString("sport"); val min = s.optDouble("targetDurationMin").takeIf { !it.isNaN() && it > 0 }?.toInt()?.coerceIn(10, 900) ?: 45
+            // Steht die Einheit mit Uhrzeit im Kalender, gilt die
+            CalendarPlan.of(s)?.takeIf { it.start.toLocalDate() == date }?.let { e -> busy += DayCheck.Event("", time(e.from - 45), time(e.from + min + 45), false); return@map Open(s.optString("title"), sport, min, e.from, s.optString("session_id"), null) }
             var free = DayCheck.free(busy, min.toLong(), after = after)
             if (Units.isSwim(sport) && pool.values.any { it.on }) free = DayCheck.intersect(free, Pool.slotsOn(pool, date), min.toLong())
             val room = free.map { w -> w.from.toSecondOfDay() / 60 to w.to.toSecondOfDay() / 60 - min }.filter { (a, b) -> b >= a }

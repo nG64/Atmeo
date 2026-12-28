@@ -81,6 +81,8 @@ internal fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
 fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
     val state by vm.plan.collectAsState()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val wantCheck by vm.weekCheckOpen.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(wantCheck) { if (wantCheck) { open = "check"; vm.weekCheckOpen.value = false } }
     // Aufgezeichnete Einheit zu einer erledigten geplanten (ID, Plan-Titel, gleich teilen?)
     var openActivity by androidx.compose.runtime.remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     LoadContent(state, modifier, onRetry = { vm.loadPlan(force = true) }) { data -> SlideNav(open to openActivity, open = open != null || openActivity != null) { (nav, act) ->
@@ -90,14 +92,15 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
             ActivityScreen(vm, act.first, null, act.second) { openActivity = null }
             return@SlideNav
         }
+        if (nav == "check") { WeekCheckScreen(vm) { open = null }; return@SlideNav }
         val push by vm.push.collectAsState()
         if (sel != null) {
             val swaps by vm.swapStatus.collectAsState()
             PlanSessionScreen(sel, data.onWatch, push[health.athletedata.app.WatchPush.key(sel)], vm::pushToWatch,
                 SwapUi(swaps[health.athletedata.app.WatchPush.key(sel)], onSwap = vm::swapSession),
-                onActivity = { id, share -> openActivity = Triple(id, sel.optString("title"), share) }) { open = null }
+                onActivity = { id, share -> openActivity = Triple(id, sel.optString("title"), share) }, calendar = calendarUi(vm, sel)) { open = null }
         }
-        else PlanContent(data) { open = it.optString("session_id") }
+        else PlanContent(data, onCheck = { open = "check" }) { open = it.optString("session_id") }
     } }
 }
 
@@ -105,6 +108,7 @@ fun PlanScreen(vm: AppViewModel, modifier: Modifier) {
 fun PlanContent(
     data: PlanData,
     today: LocalDate = LocalDate.now(),
+    onCheck: (() -> Unit)? = null,
     onOpen: (JSONObject) -> Unit = {},
 ) {
     val start = Season.monday(today)
@@ -118,6 +122,7 @@ fun PlanContent(
     if (twoColumns()) {
         CardScroll(spacing = 12.dp) {
             Box(Modifier.fullSpan()) { WeekSheet(data, start, today) }
+            onCheck?.let { Box(Modifier.fullSpan()) { CheckRow(today, it) } }
             if (past.isNotEmpty()) {
                 Box(Modifier.fullSpan()) { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
                 if (showPast) past.forEach { d -> PlanDay(d, start, today, byDay, data, longest, onOpen) }
@@ -134,6 +139,7 @@ fun PlanContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
     ) {
         item { WeekSheet(data, start, today) }
+        onCheck?.let { item(key = "check") { CheckRow(today, it) } }
         if (past.isNotEmpty()) {
             item(key = "past") { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
             if (showPast) past.forEach { d -> item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) } }
@@ -142,6 +148,31 @@ fun PlanContent(
             item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) }
         }
     }
+}
+
+/** Eingang zum Wochen-Check. */
+@Composable
+private fun CheckRow(today: LocalDate, onClick: () -> Unit) = Column {
+    val next = health.athletedata.app.WeekCheck.range(today).first.isAfter(today)
+    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(t("Wochen-Check", "Week check"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(if (next) t("Passt die nächste Woche zu deinen Terminen?", "Does next week fit your appointments?") else t("Passt der Rest der Woche zu deinen Terminen?", "Does the rest of the week fit your appointments?"), color = TextSecondary, fontSize = TextSize.Caption) }
+        Chevron()
+    }
+    Hairline()
+}
+
+/** Kalender-Karte für eine offene geplante Einheit ab heute; sonst null. */
+@Composable
+internal fun calendarUi(vm: AppViewModel, s: JSONObject): CalendarUi? {
+    val today = LocalDate.now(); val d = runCatching { LocalDate.parse(s.optString("date").take(10)) }.getOrNull() ?: return null
+    if (d.isBefore(today) || s.optString("status") != "planned" || s.optString("sport") == "Rest") return null
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadWeekCalendar() }
+    val cal by vm.weekCalendar.collectAsState(); val pool by vm.pool.collectAsState(); val entries by health.athletedata.app.CalendarPlan.entries.collectAsState(); val status by vm.calendarStatus.collectAsState()
+    if (cal.json == null && entries.isEmpty()) return null
+    val key = health.athletedata.app.CalendarPlan.key(s)
+    val start = androidx.compose.runtime.remember(s, cal, pool, entries) { val now = java.time.LocalTime.now(); health.athletedata.app.DayRing.open(JSONObject().put("sessions", org.json.JSONArray().put(s)), cal.json, pool, d, if (d == today) now.hour * 60 + now.minute else 0).firstOrNull()?.start }
+    return CalendarUi(entries.firstOrNull { it.key == key }, start, status[key], { vm.addToCalendar(s, it) }, { vm.removeFromCalendar(s) })
 }
 
 /** Eine Zeile für die schon vergangenen Tage der Woche, aufklappbar. */
@@ -359,7 +390,7 @@ fun WorkoutGraph(segs: List<Workout.Segment>, modifier: Modifier) {
 
 @Composable
 fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null,
-                      onActivity: ((id: String, share: Boolean) -> Unit)? = null, onBack: () -> Unit) {
+                      onActivity: ((id: String, share: Boolean) -> Unit)? = null, calendar: CalendarUi? = null, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     // Erledigt und mit aufgezeichneter Einheit verknüpft → teilen und ansehen direkt von hier
     val linked = linkedActivity(s).takeIf { onActivity != null }
@@ -371,7 +402,7 @@ fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? =
                 Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
             }
         }
-        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush, swap = swap,
+        PlanSessionContent(s, onWatch, pushStatus = pushStatus, onPush = onPush, swap = swap, calendar = calendar,
             onActivity = linked?.let { id -> { onActivity!!(id, false) } })
     }
 }
@@ -379,7 +410,7 @@ fun PlanSessionScreen(s: JSONObject, onWatch: Set<String>, pushStatus: String? =
 @Composable
 fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = LocalDate.now(),
                        pushStatus: String? = null, onPush: ((JSONObject) -> Unit)? = null, swap: SwapUi? = null,
-                       onActivity: (() -> Unit)? = null) {
+                       onActivity: (() -> Unit)? = null, calendar: CalendarUi? = null) {
     var swapOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(swap?.status != null) }
     val st = sport(s.optString("sport"))
     val segs = Workout.segments(s)
@@ -440,6 +471,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
                 }
             }
         }
+        calendar?.let { CalendarCard(it, health.athletedata.app.CalendarPlan.minutes(s)) }
         if (swap != null && swapOpen) SwapCard(s, swap) { swapOpen = false }
         if (s.optString("status") != "completed") SessionFueling(s)
 

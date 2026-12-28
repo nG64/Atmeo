@@ -189,8 +189,17 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 prefs.edit().putString("n_last_hist", today).apply()
             }
         }
-        // 6. Wochenrückblick am Sonntagabend
+        // 6. Wochen-Check und Wochenrückblick am Sonntag
         val date = LocalDate.now()
+        if (!vacation && s.weekCheck && date.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 17 && prefs.getString("n_last_week_check", null) != today) runCatching {
+            val z = java.time.ZoneId.systemDefault(); val (a, b) = health.athletedata.app.WeekCheck.range(date); val sessions = plan()?.optJSONArray("sessions")
+            if (sessions != null) {
+                health.athletedata.app.CalendarPlan.load(prefs)
+                val cal = call("calendar_14", "google_calendar_get_events", JSONObject().put("time_min", date.atStartOfDay(z).toOffsetDateTime().toString()).put("time_max", date.plusDays(14).atStartOfDay(z).toOffsetDateTime().toString()).put("max_results", 250))
+                val r = health.athletedata.app.WeekCheck.check((0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }, cal, health.athletedata.app.Pool.load(prefs), a, b, date, now.hour * 60 + now.minute)
+                NotificationPlanner.weekCheck(r)?.let { Notifier.show(applicationContext, it) }; prefs.edit().putString("n_last_week_check", today).apply()
+            }
+        }
         if (s.recap && date.monthValue == 12 && date.dayOfMonth >= 28 && now.hour >= 18 && prefs.getString("n_last_year", null) != date.year.toString()) {
             runCatching {
                 val summary = call("year_${date.year}", "get_analytics_summary", JSONObject().put("start", "${date.year}-01-01").put("end", today))

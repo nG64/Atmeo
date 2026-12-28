@@ -30,9 +30,9 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 
 ## Was die App kann
 
-- **Heute:** ein Satz zum Tag, Schlaf, Bereitschaft und Form, Einheiten, Termine und Wetter; Karten frei sortieren und ausblenden; Beschwerden auf einer Körperkarte antippen
-- **Einheiten:** Leistung, Puls, Pace und Bahnen als Diagramme zum Durchfahren, dazu Zonen, Leistungskurve und Vergleich mit früheren Einheiten
-- **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr senden
+- **Heute:** ein Satz zum Tag, Schlaf, Bereitschaft und Form, Einheiten, Termine und Wetter; Karten frei sortieren und ausblenden; Beschwerden auf einer Körperkarte antippen; Briefing zum Anhören
+- **Einheiten:** Leistung, Puls, Pace und Bahnen als Diagramme zum Durchfahren, dazu Zonen, Leistungskurve und Vergleich mit früheren Einheiten; Export als Tabelle oder GPX
+- **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr senden, Wochen-Check gegen deine Termine, Eintragen in den Google Kalender
 - **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen; häufiges Essen mit einem Tipp eintragen
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
 - **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story

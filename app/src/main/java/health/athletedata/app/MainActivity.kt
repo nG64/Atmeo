@@ -116,7 +116,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         Hidden.load(appPrefs(this))
         TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this)); Pins.load(appPrefs(this))
         Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
-        MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this)); Course.load(appPrefs(this)); OwnGoals.load(appPrefs(this)); Gut.load(appPrefs(this)); if (Tracks.entries.value.isEmpty()) Tracks.load(applicationContext)
+        MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this)); Course.load(appPrefs(this)); OwnGoals.load(appPrefs(this)); Gut.load(appPrefs(this)); CalendarPlan.load(appPrefs(this)); if (Tracks.entries.value.isEmpty()) Tracks.load(applicationContext)
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -204,6 +204,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         if (openRequest == "year") { showYear = true; tab = 0; onOpened() }
         if (openRequest == "sleep") { tab = 3; onOpened() }
         if (openRequest == "plan") { tab = 1; onOpened() }
+        if (openRequest == "weekcheck") { tab = 1; vm.weekCheckOpen.value = true; onOpened() }
+        if (openRequest == "listen") { tab = 0; vm.listenNow.value = true; onOpened() }
         if (openRequest == "season") { tab = 0; onOpened() }
         if (openRequest == "food") { tab = 2; vm.foodOpen.value = true; onOpened() }
         if (openRequest == "nutrition") { tab = 2; onOpened() }
@@ -372,6 +374,8 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                 "tab" -> tab = key.substringAfter(":").toInt()
                 "progress" -> { vm.progressSection.value = key.substringAfter(":").toInt(); tab = 4 }
                 "gallery" -> { vm.progressSection.value = 0; vm.trainingNav.value = "gallery"; tab = 4 }
+                "weekcheck" -> { tab = 1; vm.weekCheckOpen.value = true }
+                "export" -> { settingsPage = "backup"; showSettings = true }
                 "today" -> { tab = 0; vm.todayNav.value = key.substringAfter(":") }
                 else -> tab = 0
             }
@@ -384,7 +388,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
         SettingsDialog(
             onTools = { showSettings = false; showTools = true },
             onToday = if (ready) ({ showSettings = false; showTools = false; showRecap = false; showYear = false; tab = 0; vm.todayNav.value = "layout" }) else null,
-            backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported),
+            backup = health.athletedata.app.ui.BackupUi(vm::exportBackup, vm::restoreBackup, vm.lastBackup(), vm::markExported) { health.athletedata.app.ui.ExportCard(vm) },
             current = apiKey,
             notify = ns,
             start = settingsPage,

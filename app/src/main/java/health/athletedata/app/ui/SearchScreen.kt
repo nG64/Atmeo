@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Route
@@ -91,6 +92,8 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     page(t("Wochenrückblick", "Weekly recap"), "woche story teilen week share", Sym.Sparkle, SleepPurple, "recap")
     page(t("Jahresrückblick", "Year in review"), "jahr story year review", Sym.Sparkle, SleepPurple, "year")
     page(t("Galerie", "Gallery"), "teilen überflug jahresfilm duell rennfilm poster 3d karten video film story share flyover cards", Sym.Gallery, SleepPurple, "gallery")
+    page(t("Wochen-Check", "Week check"), "termine kalender google sonntag tauschen verschieben passt calendar appointments swap", Sym.Calendar, LoadBlue, "weekcheck")
+    page(t("Einheiten als Tabelle", "Sessions as a table"), "export csv excel gpx daten mitnehmen download data", Icons.Filled.FileDownload, TextSecondary, "export")
     page(t("Körperkarte", "Body map"), "schmerz wehwehchen verletzung knie wade rücken befinden pain injury niggle", Icons.Filled.Accessibility, RecYellow, "today:body")
     page(t("Schlüsseleinheiten", "Key sessions"), "intervalle vergleich watt puls schwelle vo2max intervals threshold compare", Icons.Filled.Repeat, LoadBlue, "progress:1")
     page(t("Rennstrecke und Tempoplan", "Race course and pacing plan"), "gpx tcx strecke höhenprofil pacing watt anstieg überflug rennen course climb flyover race", Icons.Filled.Route, RecGreen, "today:season")

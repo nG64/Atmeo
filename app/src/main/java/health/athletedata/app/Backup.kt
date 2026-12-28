@@ -55,6 +55,7 @@ object Backup {
             if (has("route_fav")) t("Lieblingsrunden", "Favourite routes") else null,
             if (has("own_routes")) t("Eigene Strecken", "Your own routes") else null,
             if (has("look_")) t("Dein Look", "Your look") else null,
+            if (has("calendar_plan")) t("Eingetragene Kalendertermine", "Calendar entries") else null,
             if (has("gut_log")) t("Was dein Magen verträgt", "What your stomach tolerates") else null,
             if (has("own_goals")) t("Eigene Ziele", "Your goals") else null,
             if (has("race_courses")) t("Rennstrecken", "Race courses") else null,

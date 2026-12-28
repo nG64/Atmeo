@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.63.0 – Wochen-Check, Kalender, Vorlesen und Export
+
+- **Wochen-Check:** Im Plan siehst du, ob die Einheiten der nächsten Woche zwischen deine Termine passen, mit Uhrzeit für jeden Tag. Findet eine keinen Platz, schlägt atmeo einen anderen Tag oder einen Tausch vor, den du mit einem Tipp dem Coach schickst. Sonntags kommt dazu auf Wunsch eine Nachricht
+- **Training im Google Kalender:** Einzelne Einheiten oder gleich die ganze Woche trägst du als Termine ein und nimmst sie genauso wieder heraus. Von selbst schreibt atmeo nichts in deinen Kalender
+- **Briefing anhören:** Auf „Heute“ liest dir dein Handy in etwa 30 Sekunden Bereitschaft, Training, nächsten Termin und Wetter vor
+- **Einheiten als Tabelle:** Unter Einstellungen → Sichern & übertragen speicherst du alle Einheiten als CSV-Datei, zum Beispiel für Excel
+- **Strecke als GPX:** Unten auf der Seite einer Einheit sicherst du ihre Strecke mit Zeit, Höhe, Puls und Leistung
+
 ## 3.62.0 – Essen mit einem Tipp, dein Magen und die Körperkarte
 
 - **Isst du oft:** Was du regelmäßig zu dieser Uhrzeit isst, steht in der Ernährung bereit und ist mit einem Tipp eingetragen. „Rückgängig“ nimmt es gleich wieder heraus

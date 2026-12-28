@@ -68,6 +68,7 @@ object Notifier {
                         .putExtra(MainActivity.EXTRA_OPEN, target)
                     addAction(0, t("Teilen", "Share"), PendingIntent.getActivity(ctx, m.id + 1, si, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
+                if (m.listen) addAction(0, t("Anhören", "Listen"), PendingIntent.getActivity(ctx, m.id + 2, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.EXTRA_OPEN, "listen"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 // Mit App-Sperre: auf dem Sperrbildschirm nur „atmeo – neue Nachricht“, keine Gesundheitswerte.
                 if (health.athletedata.app.AppLock.enabled(ctx)) {
                     setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

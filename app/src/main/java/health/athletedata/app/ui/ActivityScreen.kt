@@ -128,11 +128,18 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
             ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = id?.let { k -> same[k] }, plan = plan, sharedKey = idArg?.let { k -> "act-$k" }, trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it),
-                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, weather = weather, gut = gut) { rpe, feel ->
+                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, export = { if (act != null && id != null) GpxEntry(vm, act, id, source) }, weather = weather, gut = gut) { rpe, feel ->
                 act?.str("id")?.let { aid -> vm.saveFeedback(aid, idArg, rpe, feel) }
             }
         } }
     } }
+}
+
+/** Nur bei Einheiten mit eigener GPS-Aufzeichnung; eine zugeordnete Datei gehört nicht dazu. */
+@Composable
+private fun GpxEntry(vm: AppViewModel, a: JSONObject, id: String, source: String?) {
+    val routes by vm.routeShapes.collectAsState(); if (routes[id].orEmpty().size < 2 || health.athletedata.app.OwnRoute.route(id) != null) return
+    GpxRow(health.athletedata.app.Export.file(a.optString("date"), a.optString("name"), "gpx")) { vm.gpx(id, source ?: a.str("source"), a) }
 }
 
 /** Teilen-Studio für eine Einheit; Strecke zeigen, Start/Ziel kürzen (Schutz der Wohnadresse) und Karte dahinter. */
@@ -486,6 +493,8 @@ fun ActivityContent(
     addRoute: @Composable () -> Unit = {},
     /** Vorige und nächste Einheit am Ende der Seite. */
     neighbours: @Composable () -> Unit = {},
+    /** Strecke als GPX sichern, wenn es eine Aufzeichnung gibt. */
+    export: @Composable () -> Unit = {},
     /** Wetter während der Einheit und ein Satz, was es ausgemacht hat. */
     weather: Pair<health.athletedata.app.SessionWeather.At, String?>? = null,
     /** Magen-Frage nach langen Einheiten. */
@@ -686,6 +695,7 @@ fun ActivityContent(
         // Krafttraining
         a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> Jump("sets"); StrengthCard(ex, health.athletedata.app.Workout.strengthCompare(plan, ex)) }
 
+        export()
         neighbours()
         Spacer(Modifier.height(16.dp))
     }

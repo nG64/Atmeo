@@ -7,6 +7,8 @@
     <!-- Video weiter erstellen, wenn man die App verlässt -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Sprachausgabe des Handys finden (Briefing zum Anhören) -->
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application
         android:name=".AtmeoApp"
         android:enableOnBackInvokedCallback="true"
