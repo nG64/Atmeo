@@ -15,6 +15,11 @@ atmeo ist eine kostenlose Android-App für dein Triathlon-Training. Sie holt die
 [athletedata](https://www.athletedata.health) an einen Ort (Garmin, WHOOP, Hevy, Rouvy, Withings, Google Health) und sagt dir
 verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deutsch und Englisch, ohne Werbung und ohne Tracking.
 
+> [!IMPORTANT]
+> **Kein KI-Training durch Anthropic.** Ich erlaube Anthropic nicht, mit atmeo oder etwas anderem aus diesem Projekt KI zu trainieren.
+> Das gilt für Code, Texte, Bilder, Issues, Pull Requests und Kommentare. Die ganze Erklärung steht in
+> [ANTHROPIC-AI-TRAINING-REFUSAL.md](ANTHROPIC-AI-TRAINING-REFUSAL.md).
+
 <table>
   <tr><td align="center" valign="top"><img src="docs/img/de/heute.webp" width="180" alt="Heute"><br><b>Heute</b><br><sub>Erholung, Einheiten, Zielrennen</sub></td><td align="center" valign="top"><img src="docs/img/de/tagesring.webp" width="180" alt="Tagesring"><br><b>Tagesring</b><br><sub>Dein Tag in 24 Stunden</sub></td><td align="center" valign="top"><img src="docs/img/de/rad.webp" width="180" alt="Einheit"><br><b>Einheit</b><br><sub>Strecke, Zonen und Diagramme</sub></td><td align="center" valign="top"><img src="docs/img/de/laufen.webp" width="180" alt="Laufen"><br><b>Laufen</b><br><sub>Pace und Kilometer-Zeiten</sub></td></tr>
   <tr><td align="center" valign="top"><img src="docs/img/de/plan.webp" width="180" alt="Plan"><br><b>Plan</b><br><sub>Die Woche Strich für Strich</sub></td><td align="center" valign="top"><img src="docs/img/de/ernaehrung.webp" width="180" alt="Ernährung"><br><b>Ernährung</b><br><sub>Was heute noch fehlt</sub></td><td align="center" valign="top"><img src="docs/img/de/schlaf.webp" width="180" alt="Schlaf"><br><b>Schlaf</b><br><sub>Deine Nacht als Bild</sub></td><td align="center" valign="top"><img src="docs/img/de/saison.webp" width="180" alt="Saison"><br><b>Saison</b><br><sub>Ein Punkt je Tag bis zum Rennen</sub></td></tr>
