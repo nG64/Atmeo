@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.63.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Wochen-Check, Kalender, Vorlesen und Export",
+   "changes": [
+    "Wochen-Check: Im Plan siehst du, ob die Einheiten der nächsten Woche zwischen deine Termine passen, mit Uhrzeit für jeden Tag. Findet eine keinen Platz, schlägt atmeo einen anderen Tag oder einen Tausch vor, den du mit einem Tipp dem Coach schickst. Sonntags kommt dazu auf Wunsch eine Nachricht",
+    "Training im Google Kalender: Einzelne Einheiten oder gleich die ganze Woche trägst du als Termine ein und nimmst sie genauso wieder heraus. Von selbst schreibt atmeo nichts in deinen Kalender",
+    "Briefing anhören: Auf „Heute“ liest dir dein Handy in etwa 30 Sekunden Bereitschaft, Training, nächsten Termin und Wetter vor",
+    "Einheiten als Tabelle: Unter Einstellungen → Sichern & übertragen speicherst du alle Einheiten als CSV-Datei, zum Beispiel für Excel",
+    "Strecke als GPX: Unten auf der Seite einer Einheit sicherst du ihre Strecke mit Zeit, Höhe, Puls und Leistung"
+   ],
+   "title_en": "Week check, calendar, read aloud and export",
+   "changes_en": [
+    "Week check: In Plan you see whether next week's sessions fit between your appointments, with a time for each day. If one has no room, atmeo suggests another day or a swap that you send to the coach with one tap. On Sundays you can also get a notification",
+    "Training in Google Calendar: Add single sessions or the whole week as events, and remove them just as easily. atmeo never writes to your calendar on its own",
+    "Listen to your briefing: On Today your phone reads out readiness, training, next appointment and weather in about 30 seconds",
+    "Sessions as a table: Under Settings → Back up & transfer you save all sessions as a CSV file, for example for Excel",
+    "Route as GPX: At the bottom of a session's page you save its route with time, elevation, heart rate and power"
+   ]
+  },
+  {
    "version": "3.62.0",
    "name": "atmeo",
    "commit": null,
