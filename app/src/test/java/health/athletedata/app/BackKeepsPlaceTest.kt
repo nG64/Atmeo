@@ -115,6 +115,8 @@ class BackKeepsPlaceTest {
     private fun until(what: String, ok: () -> Boolean) { repeat(200) { rule.waitForIdle(); if (ok()) return; Thread.sleep(50) }; throw AssertionError("nicht erreicht: $what") }
     private fun shows(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     private val list get() = rule.onNode(hasScrollToNodeAction())
+    /** Kachel „Alle Einheiten“ in der Übersicht (die Überschrift der Liste heißt genauso, lässt sich aber nicht antippen). */
+    private val tile = hasText("Alle Einheiten") and androidx.compose.ui.test.hasClickAction()
     private fun back() { rule.onAllNodes(hasContentDescription("Zurück")).onFirst().performClick(); rule.waitForIdle() }
 
     /** Weit unten eine Einheit öffnen, ansehen, zurück: dieselbe Zeile an derselben Stelle. */
@@ -128,8 +130,8 @@ class BackKeepsPlaceTest {
 
     @Test fun allSessionsStayInAugust() {
         val vm = demo(); rule.setContent { AthleteTheme { health.athletedata.app.ui.TrainingScreen(vm, Modifier) } }
-        rule.runOnIdle { vm.loadTraining() }; until("Training") { shows(hasText("Liste mit Suche")) }
-        rule.onNodeWithText("Liste mit Suche").performClick()
+        rule.runOnIdle { vm.loadTraining() }; until("Training") { shows(tile) }
+        rule.onNode(tile).performClick()
         until("Einheiten") { vm.allSessions.value.let { it.list.size > 20 && !it.loading } }
         rule.runOnIdle { vm.loadAllSessions(more = true) }; until("ältere") { !vm.allSessions.value.loading }
         val all = vm.allSessions.value.list; val old = all[all.size * 3 / 4]
@@ -139,7 +141,7 @@ class BackKeepsPlaceTest {
         val runs = AllSessions.filter(all, "run", "") { "Laufen" }; openAndReturn(vm, runs[runs.size / 2])
         list.performScrollToIndex(0); rule.onAllNodes(hasText("Laufen")).onFirst().assertIsSelected()
         // Seite geschlossen und neu geöffnet: von oben, ohne Filter
-        back(); until("Training wieder da") { shows(hasText("Liste mit Suche")) }; rule.onNodeWithText("Liste mit Suche").performClick(); rule.waitForIdle()
+        back(); until("Training wieder da") { shows(tile) }; rule.onNode(tile).performClick(); rule.waitForIdle()
         rule.onNode(hasSetTextAction()).assertIsDisplayed(); rule.onAllNodes(hasText("Alle")).onFirst().assertIsSelected()
     }
 
