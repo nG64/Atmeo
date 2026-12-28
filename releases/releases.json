@@ -2,6 +2,54 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.62.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Essen mit einem Tipp, dein Magen und die Körperkarte",
+   "changes": [
+    "Isst du oft: Was du regelmäßig zu dieser Uhrzeit isst, steht in der Ernährung bereit und ist mit einem Tipp eingetragen. „Rückgängig“ nimmt es gleich wieder heraus",
+    "Was verträgst du? Nach langen Radfahrten und Läufen hältst du fest, wie es deinem Magen ging, was du dabei hattest und wie viele Kohlenhydrate pro Stunde es waren",
+    "Rennplan mit deiner Erfahrung: Der Verpflegungsplan in der Saison bleibt unter der Menge, die dir im Training Probleme gemacht hat, und nennt, was du gut verträgst",
+    "Zeig, wo es zwickt: Beim Eintragen tippst du die Stelle auf einer Figur an, von vorn oder hinten, links oder rechts",
+    "Körperkarte: Sie zeigt, was in den letzten zwölf Monaten wie oft gezwickt hat und ob du davor deutlich mehr trainiert hast oder deine Schuhe schon viele Kilometer hatten",
+    "Befinden: „Seit“ zählt jetzt ab dem letzten „wieder gut“ und nicht mehr ab dem allerersten Eintrag"
+   ],
+   "title_en": "One-tap meals, your stomach and the body map",
+   "changes_en": [
+    "You often eat: What you regularly eat at this time of day is ready in Nutrition and logged with one tap. “Undo” takes it right back out",
+    "What do you tolerate? After long rides and runs you note how your stomach was, what you had and how many carbs per hour it was",
+    "Race plan with your experience: The fuelling plan in Season stays below the amount that caused trouble in training and names what you tolerate well",
+    "Show where it niggles: When you add a note you tap the spot on a figure, from the front or back, left or right",
+    "Body map: It shows what niggled how often in the last twelve months, and whether you had trained much more just before or your shoes already had many kilometres",
+    "How you feel: “Since” now counts from the last “fine again” instead of the very first entry"
+   ]
+  },
+  {
+   "version": "3.61.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Rennstrecke, Tempoplan und eigene Ziele",
+   "changes": [
+    "Rennstrecke vorab abfliegen: In der Saison lädst du die GPX- oder TCX-Datei deines Rennens. Dann siehst du Karte und Höhenprofil und fliegst den Kurs ab, bevor du ihn fährst oder läufst",
+    "Tempoplan: Für jeden Anstieg, jedes Flachstück und jede Abfahrt steht da, wie viel Watt oder welche Pace passt, dazu wo du am besten isst. Er richtet sich nach deiner FTP, deinem Gewicht und deiner geschätzten Zielzeit",
+    "Was wäre, wenn? Bei der Form zum Renntag tippst du „1 Woche krank“, „2 h mehr“, „2 h weniger“ oder „2 Wochen Urlaub“ an und siehst, was das am Renntag ausmacht",
+    "Schlüsseleinheiten: Unter Bestwerte stehen gleiche Intervalle der letzten sechs Monate nebeneinander, umgerechnet auf denselben Puls",
+    "Eigene Ziele: Bis zu vier Wochen- oder Jahresziele mit Balken, zum Beispiel 8 Stunden pro Woche oder 5.000 Radkilometer im Jahr. Ein Strich zeigt, wo du heute stehen solltest",
+    "Wetter zur Einheit: Nach einer Einheit draußen siehst du Temperatur, Wind und Regen und was sie dich ungefähr gekostet haben",
+    "Zeitfenster ohne Regen: Der Vorschlag, wann du trainierst, weicht bei Radfahrten und Läufen draußen auch nassen Stunden aus"
+   ],
+   "title_en": "Race course, pacing plan and your own goals",
+   "changes_en": [
+    "Fly over your race course: In Season, load the GPX or TCX file of your race. You get the map and elevation profile and fly over the course before you ride or run it",
+    "Pacing plan: For every climb, flat section and descent you see which watts or pace fit, and where best to eat. It is based on your FTP, your weight and your estimated finish time",
+    "What if? In your form for race day, tap “1 week ill”, “2 h more”, “2 h less” or “2 weeks off” to see what it changes on race day",
+    "Key sessions: Under Bests, the same intervals from the last six months stand side by side, converted to the same heart rate",
+    "Your own goals: Up to four weekly or yearly goals with a bar, for example 8 hours a week or 5,000 km on the bike this year. A mark shows where you should be today",
+    "Weather for the session: After an outdoor session you see temperature, wind and rain and roughly what they cost you",
+    "Training window without rain: The suggested training time now also avoids wet hours for outdoor rides and runs"
+   ]
+  },
+  {
    "version": "3.60.0",
    "name": "atmeo",
    "commit": null,
