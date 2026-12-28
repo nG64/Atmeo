@@ -422,7 +422,7 @@ fun SeasonContent(
             val actualRamp = if (last4.size >= 2) (last4.last().ctl!! - last4.first().ctl!!) /
                 (ChronoUnit.DAYS.between(last4.first().date, last4.last().date) / 7.0).coerceAtLeast(1.0) else null
             MetricRow(
-                { m -> Metric(t("Nötig", "Needed"), need?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = t("CTL pro Woche", "CTL per week")) },
+                { m -> Metric(t("Nötig", "Needed"), need?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = if (health.athletedata.app.Detail.simple) t("Fitness pro Woche", "Fitness per week") else t("CTL pro Woche", "CTL per week")) },
                 { m -> Metric(t("Zuletzt", "Recently"), actualRamp?.let { (if (it > 0) "+" else "") + it.fmt(1) } ?: "–", m, size = 20, sub = t("Ø letzte 4 Wochen", "Avg last 4 weeks"),
                     color = if (actualRamp != null && need != null && actualRamp >= need) RecGreen else RecYellow) },
                 { m -> Metric(t("Abstand", "Gap"), cur?.let { (if (it - s.targetAt(today) > 0) "+" else "") + (it - s.targetAt(today)).fmt() } ?: "–", m, size = 20, sub = t("zum Soll", "to target")) },
@@ -457,7 +457,7 @@ private fun Legend() {
         }
     }
     androidx.compose.foundation.layout.FlowRow {
-        item(LoadBlue, "Fitness (CTL)")
+        item(LoadBlue, health.athletedata.app.Detail.fitnessTitle)
         item(LoadBlue.copy(alpha = 0.7f), t("Soll-Kurve", "Target curve"), dashed = true)
         item(LimeInk, t("Ziel", "Goal"), dashed = true)
         item(TextPrimary, t("Belastung/Woche", "Load/week"), bar = true)

@@ -144,7 +144,7 @@ object WeekRecap {
 
         pmc?.d("ctl")?.let { ctl ->
             val ramp = pmc.d("ramp_rate")
-            pages += RecapPage("Fitness", Math.round(ctl).toString(), "CTL", when {
+            pages += RecapPage("Fitness", Math.round(ctl).toString(), Detail.fitnessUnit, when {
                 ramp == null -> t("Deine aktuelle Fitness.", "Your current fitness.")
                 ramp > 0.3 -> t("Steigend (+${f1(ramp)} pro Woche) – du wirst fitter.", "Rising (+${f1(ramp)} per week) – you're getting fitter.")
                 ramp < -0.3 -> t("Leicht fallend (${f1(ramp)} pro Woche) – Erholung zahlt sich aus.", "Slightly falling (${f1(ramp)} per week) – recovery pays off.")

@@ -240,7 +240,7 @@ fun TrendsContent(data: JSONObject, months: Int, onMonths: (Int) -> Unit, today:
     val rows = arr.objects()
     val from = today.minusMonths(months.toLong())
     val series = listOf(
-        TrendSeries("Fitness (CTL)", "", LoadBlue, weekly(rows, "ctl", from), { it.fmt() }, true),
+        TrendSeries(health.athletedata.app.Detail.fitnessTitle, "", LoadBlue, weekly(rows, "ctl", from), { it.fmt() }, true),
         TrendSeries("HRV", "ms", RecGreen, weekly(rows, "hrv", from), { it.fmt() }, true),
         TrendSeries(t("Ruhepuls", "Resting HR"), "bpm", RecRed, weekly(rows, "restingHr", from), { it.fmt() }, false),
         TrendSeries(t("Schlaf", "Sleep"), "h", SleepPurple, weekly(rows, "sleepDurationMin", from, 1 / 60.0), { minutesToHm(it * 60) }, true),

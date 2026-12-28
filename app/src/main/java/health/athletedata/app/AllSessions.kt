@@ -56,6 +56,13 @@ object AllSessions {
             .map { (ym, s) -> Month(ym!!, s.sortedByDescending { it.date }) }
             .sortedByDescending { it.ym }
 
+    /** Die Einheiten davor und danach: (neuer, älter). Gleicher Tag und gleicher Name zählen als eine, [sport] bleibt in der Sportart. */
+    fun neighbours(list: List<Progress.Session>, date: String, name: String, sport: String? = null): Pair<Progress.Session?, Progress.Session?> {
+        val l = list.filter { sport == null || group(it) == sport }.distinctBy { it.date.take(10) to it.name }
+        val i = l.indexOfFirst { it.date.take(10) == date.take(10) && it.name == name }
+        return if (i < 0) null to null else l.getOrNull(i - 1) to l.getOrNull(i + 1)
+    }
+
     private val monthsDe = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
     private val monthsEn = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 

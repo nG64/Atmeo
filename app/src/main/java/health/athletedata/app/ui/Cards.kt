@@ -60,8 +60,8 @@ fun Modifier.fullSpan(): Modifier = this then FullSpan
 
 /** Scrollende Seite aus Karten: auf dem Handy untereinander, auf breiten Bildschirmen in zwei Spalten. */
 @Composable
-fun CardScroll(modifier: Modifier = Modifier, spacing: Dp = 12.dp, vertical: Dp = 0.dp, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+fun CardScroll(modifier: Modifier = Modifier, spacing: Dp = 12.dp, vertical: Dp = 0.dp, state: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize().verticalScroll(state), contentAlignment = Alignment.TopCenter) {
         CardColumn(Modifier.widthIn(max = MaxCards + 32.dp).padding(horizontal = 16.dp, vertical = vertical), spacing, content = content)
     }
 }
@@ -83,7 +83,7 @@ fun CardColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, columns: Int 
         val col = if (two) memory.columns(ps.map { it.height }, full, gap) else null
         val y = intArrayOf(0, 0); val at = IntArray(ps.size); val x = IntArray(ps.size)
         ps.forEachIndexed { i, p ->
-            if (p.height == 0) { at[i] = maxOf(y[0], y[1]); return@forEachIndexed }
+            if (p.height == 0) { at[i] = minOf(y[0], y[1]); return@forEachIndexed }
             val side = if (full[i]) -1 else col!![i]
             val from = if (side < 0) maxOf(y[0], y[1]) else y[side]
             at[i] = from; x[i] = if (side == 1) half + gap else 0

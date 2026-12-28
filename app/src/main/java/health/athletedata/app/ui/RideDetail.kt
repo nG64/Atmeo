@@ -413,14 +413,14 @@ fun RideCharts(a: org.json.JSONObject, json: org.json.JSONObject, ride: StreamUi
     if (d != null && d.has(d.watts)) {
         val watts = remember(d) { RideStream.buckets(d, d.watts, n) }
         val footer = listOfNotNull(w(a.num("avgPower"))?.let { t("Durchschn.", "Average") to it },
-            w(a.num("maxPower") ?: RideStream.peak(d.watts))?.let { t("Max.", "Max") to it }, w(a.num("normalizedPower"))?.let { "NP" to it })
+            w(a.num("maxPower") ?: RideStream.peak(d.watts))?.let { t("Max.", "Max") to it }, w(a.num("normalizedPower")).takeUnless { health.athletedata.app.Detail.simple }?.let { "NP" to it })
         StreamCard(t("Leistung", "Power"), footer = footer) {
             StreamChart(watts, PowerColor, "W", marks, where, avg = a.num("avgPower"), alt = alt, selected = sel, onSelect = pick,
                 exact = { RideStream.at(d, d.watts, it) },
                 desc = t("Leistungsverlauf", "Power over time") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }
-    PowerCurveCard(curve, ride.ftp)
+    if (!health.athletedata.app.Detail.simple) PowerCurveCard(curve, ride.ftp)
     if (d != null) HrCard(a, d, marks, where, alt, sel, pick)
     if (d != null && d.has(d.cad)) {
         val cad = remember(d) { RideStream.buckets(d, d.cad, n) }

@@ -110,37 +110,3 @@ fun SportSessionsContent(sportKey: String, days: Int, all: List<Progress.Session
         Spacer(Modifier.height(16.dp))
     }
 }
-
-/** Einheit-Details, gesucht über Datum und Namen. */
-@Composable
-fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, onBack: () -> Unit) {
-    DetailBack(onBack = onBack)
-    LaunchedEffect(date, name) { vm.loadActivityByDate(date, name); vm.resetFeedback() }
-    val state by vm.activity.collectAsState()
-    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    var comparing by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing != null }?.let { base ->
-        CompareScreen(vm, base, base.optJSONObject("activity")?.str("sourceActivityId"), null, direct = comparing?.ifEmpty { null }) { comparing = null }
-        return
-    }
-    val fb by vm.feedback.collectAsState()
-    pages.SaveableStateProvider("session") { Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
-            Caps(t("Einheiten", "Sessions"), Modifier.weight(1f))
-            ActivityActions(vm, state, null, null, onBack)
-        }
-        LoadContent(state, Modifier, onRetry = { vm.loadActivityByDate(date, name) }) {
-            val act = it.optJSONObject("activity")
-            val aid = act?.str("sourceActivityId")
-            LaunchedEffect(it) {
-                if (aid != null) vm.loadSameRoute(aid, act)
-            }
-            val same by vm.sameRoute.collectAsState()
-            val trace = rememberStreamUi(vm, it, aid, null)
-            ActivityContent(it, feedback = fb, sameRoute = aid?.let { k -> same[k] }, trace = trace, route = rememberRouteUi(vm, it, aid, null), line = oneLine(vm, it), onCompare = { comparing = it }, addRoute = { OwnRouteEntry(vm, act, aid) }) { rpe, feel ->
-                it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, null, rpe, feel) }
-            }
-        }
-    } }
-}

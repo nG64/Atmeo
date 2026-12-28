@@ -174,7 +174,7 @@ fun RunCharts(a: JSONObject, json: JSONObject, ui: StreamUi, shared: androidx.co
                 desc = t("Pace über die Einheit", "Pace over the session") + footer.joinToString(prefix = ": ") { "${it.first} ${it.second}" })
         }
     }
-    if (splits.count { it.full } >= 2) SplitsCard(splits)
+    if (splits.count { it.full } >= 2) { Jump("splits"); SplitsCard(splits) }
     FastestCard(json)
     HrCard(a, d, marks, where, alt, sel, pick)
     if (d.has(d.cad)) RideStream.steadyAxis(d.cad)?.let { ax ->
@@ -286,7 +286,7 @@ fun SwimCharts(a: JSONObject, ui: StreamUi, session: SwimWave.Session?) {
     val pick: (Float?) -> Unit = { sel = it }
     if (session != null) {
         SwimPaceCard(a, session)
-        if (session.reps.size >= 2) RepsCard(session)
+        if (session.reps.size >= 2) { Jump("laps"); RepsCard(session) }
         StrokesCard(a)
     } else if (d != null && d.has(d.speed)) RideStream.paceAxis(d.speed, per = 0.1, moving = 1.2)?.let { ax ->
         val speed = remember(d) { RideStream.buckets(d, d.speed, 160) }

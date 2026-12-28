@@ -2,6 +2,11 @@ package health.athletedata.app.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,21 +102,42 @@ fun CustomizeRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
     }
 }
 
+/** Klappt die übrigen Karten auf und sagt, was dort steht. */
+@Composable
+fun MoreCards(cards: List<TodayLayout.Card>, open: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(CardBg).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(if (open) t("Weniger anzeigen", "Show less") else t("Mehr anzeigen", "Show more"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            if (!open) Text(moreText(cards), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 1.dp))
+        }
+        Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** „Dein Tag, Befinden, Zielrennen und 3 weitere“. */
+internal fun moreText(cards: List<TodayLayout.Card>): String {
+    val names = cards.map { it.title }
+    return if (names.size <= 4) names.joinToString(" · ") else names.take(3).joinToString(" · ") + t(" und ${names.size - 3} weitere", " and ${names.size - 3} more")
+}
+
 /** Karten auf „Heute“ sortieren (am Griff ziehen) und ausblenden (Schalter). Jede Änderung gilt sofort. */
 @Composable
-fun TodayLayoutScreen(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null, auto: Boolean = false, onAuto: ((Boolean) -> Unit)? = null, onBack: () -> Unit) {
+fun TodayLayoutScreen(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null, auto: Boolean = false, onAuto: ((Boolean) -> Unit)? = null,
+    brief: Boolean = false, onBrief: ((Boolean) -> Unit)? = null, top: Set<TodayLayout.Card> = emptySet(), onTop: (TodayLayout.Card, Boolean) -> Unit = { _, _ -> }, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     Column(Modifier.fillMaxSize().readable()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Heute anpassen", "Customise Today"), Modifier.weight(1f))
         }
-        TodayLayoutList(items, onChange, ring, onRing, auto, onAuto)
+        TodayLayoutList(items, onChange, ring, onRing, auto, onAuto, brief, onBrief, top, onTop)
     }
 }
 
 @Composable
-fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null, auto: Boolean = false, onAuto: ((Boolean) -> Unit)? = null) {
+fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.Item>) -> Unit, ring: Boolean = false, onRing: ((Boolean) -> Unit)? = null, auto: Boolean = false, onAuto: ((Boolean) -> Unit)? = null,
+    brief: Boolean = false, onBrief: ((Boolean) -> Unit)? = null, top: Set<TodayLayout.Card> = emptySet(), onTop: (TodayLayout.Card, Boolean) -> Unit = { _, _ -> }) {
     val haptic = LocalHapticFeedback.current
     val report by rememberUpdatedState(onChange)
     // Eigener Stand: beim Ziehen kommen Bewegungen schneller an, als die Seite neu aufgebaut wird
@@ -126,15 +152,8 @@ fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.I
             Text(t("Schlaf, Bereitschaft und Form zeigen als", "Show sleep, readiness and form as"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
             SegmentedTabs(listOf(t("Kugeln", "Orbs"), t("Tagesring", "Day ring")), if (ring) 1 else 0, { set(it == 1) })
         }
-        onAuto?.let { set ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(CardBg).toggleable(auto, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = set).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(t("Nach Tageszeit sortieren", "Sort by time of day"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
-                    Text(t("Morgens Erholung und Plan, nach dem Training die Einheit, abends Essen und Schlaf.", "Recovery and plan in the morning, your session after training, food and sleep in the evening."), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp)
-                }
-                androidx.compose.material3.Switch(auto, null)
-            }
-        }
+        onBrief?.let { set -> LayoutSwitch(t("Kurz halten", "Keep it short"), t("Zuerst steht nur da, was eine gefüllte Stecknadel hat. Der Rest klappt unter „Mehr anzeigen“ auf.", "Only cards with a filled pin show at first. The rest opens under “Show more”."), brief, set) }
+        onAuto?.let { set -> LayoutSwitch(t("Nach Tageszeit sortieren", "Sort by time of day"), t("Morgens Erholung und Plan, nach dem Training die Einheit, abends Essen und Schlaf.", "Recovery and plan in the morning, your session after training, food and sleep in the evening."), auto, set) }
         Text(if (auto) t("Was gerade nicht oben steht, folgt in deiner Reihenfolge: am Griff ziehen. Ausgeschaltete Karten erscheinen nicht mehr auf „Heute“.",
             "Everything that isn't on top right now follows in your order: drag the handle. Cards you switch off no longer appear on Today.")
             else t("Zieh die Karten am Griff in deine Reihenfolge. Ausgeschaltete Karten erscheinen nicht mehr auf „Heute“.",
@@ -192,6 +211,12 @@ fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.I
                                     Text(t("Nur, wenn es welche gibt", "Only when there are any"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                             }
                         }
+                        if (brief && item.visible) { val on = item.card in top
+                            IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTop(item.card, !on) }) {
+                                Icon(if (on) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (on) t("${item.card.title}: sofort zu sehen", "${item.card.title}: shown right away") else t("${item.card.title}: unter „Mehr anzeigen“", "${item.card.title}: under “Show more”"),
+                                    tint = if (on) Accent else TextSecondary, modifier = Modifier.size(20.dp))
+                            }
+                        }
                         Switch(item.visible, onCheckedChange = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             change(TodayLayout.toggle(live.value, item.card))
@@ -209,3 +234,13 @@ fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.I
         Spacer(Modifier.height(20.dp))
     }
 }
+
+@Composable
+private fun LayoutSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card)).background(CardBg).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp)
+        }
+        Switch(on, null)
+    }

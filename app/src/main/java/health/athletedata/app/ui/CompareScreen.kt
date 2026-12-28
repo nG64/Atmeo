@@ -262,7 +262,7 @@ private fun CompareTable(a: JSONObject, b: JSONObject, kind: String) {
             val x = a.num(f)?.let { Math.round(it).toDouble() }; val y = b.num(f)?.let { Math.round(it).toDouble() }
             if (x != null && y != null) add(L(label, x.fmt(), y.fmt(), sign(x - y, abs(x - y).fmt()), if (x == y) null else good(x - y)))
         }
-        if (kind == "ride") { plain(t("Ø Watt", "Avg watts"), "avgPower") { it > 0 }; plain("NP", "normalizedPower") { it > 0 } }
+        if (kind == "ride") { plain(t("Ø Watt", "Avg watts"), "avgPower") { it > 0 }; if (!health.athletedata.app.Detail.simple) plain("NP", "normalizedPower") { it > 0 } }
         plain(t("Ø Puls", "Avg HR"), "avgHr"); if (!swim) plain(t("Höhenmeter", "Elevation"), "elevationGainM"); plain(t("Belastung", "Load"), "trainingLoad")
     }
     val pw = kind == "ride" && a.num("avgPower") != null && b.num("avgPower") != null

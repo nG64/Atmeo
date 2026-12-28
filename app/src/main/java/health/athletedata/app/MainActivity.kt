@@ -114,7 +114,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
-        TodayLayout.load(appPrefs(this))
+        TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this))
         Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
         MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this)); if (Tracks.entries.value.isEmpty()) Tracks.load(applicationContext)
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)

@@ -240,7 +240,7 @@ object WeekStory {
         summary.optJSONObject("pmc")?.optJSONObject("window")?.let { win ->
             val end = win.optJSONObject("end").d("ctl") ?: return@let
             val ch = win.d("ctl_change") ?: (win.optJSONObject("start").d("ctl")?.let { end - it })
-            pages += RecapPage("Fitness", end.roundToInt().toString(), "CTL", when {
+            pages += RecapPage("Fitness", end.roundToInt().toString(), Detail.fitnessUnit, when {
                 ch == null -> t("Deine Fitness am Monatsende.", "Your fitness at month end.")
                 ch >= 2 -> t("Deutlich fitter als zu Monatsbeginn.", "Clearly fitter than at the start of the month.")
                 ch <= -2 -> t("Etwas weniger als zu Monatsbeginn – Erholung gehört dazu.", "A bit lower than at the start – recovery is part of it.")

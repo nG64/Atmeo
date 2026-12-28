@@ -110,7 +110,7 @@ object YearRecap {
             val a = win.optJSONObject("start").d("ctl"); val b = win.optJSONObject("end").d("ctl")
             if (a != null && b != null) {
                 val high = summary.optJSONObject("pmc")?.optJSONObject("ctl_frame")?.optJSONObject("high")
-                pages += RecapPage("Fitness", (if (b - a >= 0) "+" else "") + Math.round(b - a), "CTL",
+                pages += RecapPage("Fitness", (if (b - a >= 0) "+" else "") + Math.round(b - a), Detail.fitnessUnit,
                     t("Von ${Math.round(a)} im Januar auf ${Math.round(b)} heute.", "From ${Math.round(a)} in January to ${Math.round(b)} today."),
                     listOfNotNull(high?.d("ctl")?.let { h -> t("Höchster Wert", "Peak") to (Math.round(h).toString() + (date(high.optString("date"))?.let { " · ${day(it)}" } ?: "")) }),
                     0xFF3FC1E8, key = "fitness")

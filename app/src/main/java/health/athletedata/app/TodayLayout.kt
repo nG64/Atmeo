@@ -58,9 +58,33 @@ object TodayLayout {
     /** Reihenfolge für jetzt: Ausgeblendetes bleibt weg, der Rest behält seine Reihenfolge. */
     fun arrange(list: List<Item>, hour: Int, trained: Boolean): List<Item> { val f = first(hour, trained); return list.sortedBy { i -> f.indexOf(i.card).let { if (it < 0) f.size else it } } }
 
-    fun setRing(p: SharedPreferences, on: Boolean) { ringState.value = on; p.edit().putBoolean(RING_KEY, on).apply() }
+    private const val BRIEF_KEY = "today_brief"
+    private val briefState = MutableStateFlow(true)
+    /** true: Zuerst steht nur das Wichtigste da, der Rest klappt unter „Mehr anzeigen“ auf. */
+    val brief: StateFlow<Boolean> = briefState
+    fun setBrief(p: SharedPreferences, on: Boolean) { briefState.value = on; p.edit().putBoolean(BRIEF_KEY, on).apply() }
+
+    private const val TOP_KEY = "today_top"
+    private val topState = MutableStateFlow(topDefault(false))
+    /** Karten, die auch dann sofort zu sehen sind. */
+    val top: StateFlow<Set<Card>> = topState
+    /** Training und Essen; wer sich den Tagesring eingeschaltet hat, will ihn auch sehen. */
+    fun topDefault(ring: Boolean): Set<Card> = setOfNotNull(Card.SESSIONS, Card.NUTRITION, Card.ORBS.takeIf { ring })
+    fun setTop(p: SharedPreferences, card: Card, on: Boolean) {
+        topState.value = if (on) topState.value + card else topState.value - card
+        p.edit().putString(TOP_KEY, topState.value.joinToString(",") { it.key }).apply()
+    }
+    /** Ohne eigene Wahl (null) gilt der Standard; eine leere Wahl bleibt leer. */
+    internal fun parseTop(s: String?, ring: Boolean): Set<Card> =
+        if (s == null) topDefault(ring) else s.split(",").mapNotNull { k -> Card.entries.firstOrNull { it.key == k } }.toSet()
+
+    /** Teilt in „sofort zu sehen“ und „unter Mehr anzeigen“; eine einzelne Karte zu verstecken lohnt nicht. */
+    fun <T> split(cards: List<T>, top: Set<T>): Pair<List<T>, List<T>> = cards.partition { it in top }.let { (a, b) -> if (b.size < 2) cards to emptyList() else a to b }
+
+    fun setRing(p: SharedPreferences, on: Boolean) { ringState.value = on; p.edit().putBoolean(RING_KEY, on).apply(); topState.value = parseTop(p.getString(TOP_KEY, null), on) }
 
     fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)); ringState.value = p.getBoolean(RING_KEY, false)
+        briefState.value = p.getBoolean(BRIEF_KEY, true); topState.value = parseTop(p.getString(TOP_KEY, null), ringState.value)
         // Wer seine Karten selbst sortiert hat, behält die eigene Reihenfolge
         autoState.value = p.getBoolean(AUTO_KEY, state.value.map { it.card } == Card.entries.toList()) }
 

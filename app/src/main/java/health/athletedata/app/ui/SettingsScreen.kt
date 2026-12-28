@@ -184,6 +184,7 @@ fun SettingsContent(
                             SettingsRow(Sym.Language, t("Sprache", "Language"), if (health.athletedata.app.I18n.lang == "en") "English" else "Deutsch") { page = "lang" }
                             SettingsRow(Sym.Palette, t("Design", "Design"), when (ThemeState.mode) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Automatisch", "Automatic") } +
                                 (if (ThemeState.dynamic) " · Material You" else "")) { page = "design" }
+                            SettingsRow(Sym.Simple, t("Anzeige", "Display"), if (health.athletedata.app.Detail.simple) t("Einfach", "Simple") else t("Ausführlich", "Detailed")) { page = "detail" }
                             onToday?.let { SettingsRow(Sym.Tune, t("Heute anpassen", "Customise Today"), health.athletedata.app.TodayLayout.items.collectAsState().value.count { c -> !c.visible }.let { n ->
                                 if (n > 0) t("$n ausgeblendet", "$n hidden") else null }, onClick = it) }
                             SettingsRow(Sym.Bell, t("Benachrichtigungen", "Notifications"),
@@ -279,6 +280,7 @@ fun SettingsContent(
                                 }
                             }
                         }
+                        "detail" -> DetailCard()
                         "sources" -> {
                             DarkCard {
                                 androidx.compose.runtime.LaunchedEffect(Unit) { onCheckData?.invoke() }
@@ -419,7 +421,7 @@ fun SettingsContent(
 }
 
 private fun pageTitle(page: String?): String = when (page) {
-    "lang" -> t("Sprache", "Language"); "design" -> t("Design", "Design"); "sources" -> t("Datenquellen", "Data sources")
+    "lang" -> t("Sprache", "Language"); "detail" -> t("Anzeige", "Display"); "design" -> t("Design", "Design"); "sources" -> t("Datenquellen", "Data sources")
     "connect" -> t("athletedata verbinden", "Connect athletedata"); "notify" -> t("Benachrichtigungen", "Notifications")
     "season" -> t("Saisonziel", "Season goal"); "pool" -> t("Schwimmbad-Zeiten", "Pool times"); "fuel" -> t("Meine Verpflegung", "My fueling")
     "privacy" -> t("App-Sperre", "App lock"); "backup" -> t("Sichern & übertragen", "Back up & transfer"); "widget" -> t("Countdown-Widget", "Countdown widget")
@@ -430,6 +432,7 @@ private fun pageTitle(page: String?): String = when (page) {
 /** Unterseiten für die Suche: Seite, Titel, Stichworte. Nur, was es in dieser Fassung gibt. */
 internal fun settingsPages(): List<Triple<String, String, String>> = listOf(
     "lang" to "deutsch englisch english german sprache language", "design" to "hell dunkel dunkelmodus dark light mode farben material you theme aussehen",
+    "detail" to "einfach ausführlich fachwerte abkürzungen np if ctl tsb simple detailed expert",
     "connect" to "key schlüssel api anmelden login konto account", "sources" to "garmin whoop withings strava quellen sources verbunden",
     "notify" to "nachrichten erinnerung briefing morgen urlaub push reminder holiday", "season" to "rennen ziel zielzeit race goal", "pool" to "schwimmen bad öffnungszeiten swim",
     "fuel" to "gel riegel kohlenhydrate getränk carbs drink", "privacy" to "fingerabdruck sperre datenschutz fingerprint lock privacy", "backup" to "sichern export wiederherstellen neues handy restore new phone",

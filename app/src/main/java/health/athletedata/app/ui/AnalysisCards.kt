@@ -69,6 +69,8 @@ private fun VerdictText(v: Analysis.Verdict?) {
 fun AnalysisCards(o: JSONObject?) {
     o ?: return
     Analysis.intensity(o.optJSONObject("intensity"))?.let { IntensityCard(it) }
+    // Die nächsten beiden sind Fachwerte: unter „Einfach“ genügt locker gegen hart
+    if (health.athletedata.app.Detail.simple) return
     Analysis.balance(o.optJSONObject("balance"))?.let { BalanceCard(it) }
     Analysis.efficiency(o.optJSONObject("efficiency")).takeIf { it.isNotEmpty() }?.let { EfficiencyCard(it) }
 }
@@ -290,7 +292,7 @@ fun GoalCheckCard(g: GoalUi, initialTarget: String = "") {
             MetricRow(
                 { m -> Metric(t("Pro Woche", "Per week"), (if (r.perWeekPct > 0) "+" else "") + r.perWeekPct.fmt(2) + " %", m, size = 18, color = col) },
                 { m -> Metric(t("Std./Woche", "Hrs/week"), r.hoursPerWeek?.let { it.fmt(1) + " h" } ?: "–", m, size = 18, sub = t("Ø 4 Wochen", "4-week avg")) },
-                { m -> Metric("CTL", r.ctl.fmt(), m, size = 18, sub = when (r.trend) { "rising" -> t("steigend", "rising"); "falling" -> t("fallend", "falling"); "stable" -> t("stabil", "stable"); else -> null }) },
+                { m -> Metric(if (health.athletedata.app.Detail.simple) "Fitness" else "CTL", r.ctl.fmt(), m, size = 18, sub = when (r.trend) { "rising" -> t("steigend", "rising"); "falling" -> t("fallend", "falling"); "stable" -> t("stabil", "stable"); else -> null }) },
             )
             if (r.evidence.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))

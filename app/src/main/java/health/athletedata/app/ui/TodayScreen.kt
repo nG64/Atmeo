@@ -142,7 +142,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             val ctxL = androidx.compose.ui.platform.LocalContext.current
             val items by TodayLayout.items.collectAsState()
             TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.ring.collectAsState().value, { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxL), it) },
-                TodayLayout.auto.collectAsState().value, { TodayLayout.setAuto(health.athletedata.app.appPrefs(ctxL), it) }) { open = null }
+                TodayLayout.auto.collectAsState().value, { TodayLayout.setAuto(health.athletedata.app.appPrefs(ctxL), it) },
+                TodayLayout.brief.collectAsState().value, { TodayLayout.setBrief(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.top.collectAsState().value, { c, on -> TodayLayout.setTop(health.athletedata.app.appPrefs(ctxL), c, on) }) { open = null }
         } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
@@ -173,6 +174,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 ring = ring, onRing = { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxW), it) },
                 night = (nightDate?.let { lastNights[it] } as? health.athletedata.app.Load.Ok)?.value,
                 layout = TodayLayout.items.collectAsState().value, auto = TodayLayout.auto.collectAsState().value,
+                // Die Tour zeigt auf Karten, die sonst eingeklappt wären
+                brief = TodayLayout.brief.collectAsState().value && !vm.tourPending.collectAsState().value, top = TodayLayout.top.collectAsState().value,
                 bedtime = if (java.time.LocalTime.now().hour >= 18) bedtimeTip(vm) else null,
                 lines = oneLines(vm, data.activities),
                 gear = gearDue(vm), onGear = { vm.progressSection.value = 7; vm.tabNav.value = AppViewModel.TAB_PROGRESS },
@@ -267,6 +270,8 @@ fun TodayContent(
     layout: List<TodayLayout.Item> = TodayLayout.DEFAULT,
     /** Nach Tageszeit sortieren; [bedtime] = Schlafenszeit für heute Abend, [lines] = ein Satz je Einheit. */
     auto: Boolean = false,
+    /** Kurzes „Heute“: Nur die Karten aus [top] stehen sofort da, der Rest klappt auf. */
+    brief: Boolean = false, top: Set<TodayLayout.Card> = TodayLayout.topDefault(ring = false), startOpen: Boolean = false,
     bedtime: health.athletedata.app.Bedtime.Tip? = null,
     lines: Map<String, String> = emptyMap(),
     /** Schuhe, Kette oder Rad, die bald fällig sind. */
@@ -310,7 +315,7 @@ fun TodayContent(
             if (auto) bedtime?.let { BedtimeCard(it, inList = true) }
             // Fehlt die Nacht, erklärt das eine eigene Karte – auch wenn nur die Kugeln ausgeblendet sind
             val missingAt = if (missing) shown.firstOrNull { it == TodayLayout.Card.ORBS } ?: shown.firstOrNull { it == TodayLayout.Card.RECOVERY } else null
-            shown.forEach { card -> androidx.compose.runtime.key(card) {
+            @Composable fun show(card: TodayLayout.Card) = androidx.compose.runtime.key(card) {
                 if (card == missingAt) Box(Modifier.tourTarget("orbs")) {
                     // auch beim Neuladen die Karte zeigen – sonst blitzen kurz alte Werte (die vorletzte Nacht) auf
                     MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload, noNight, data.pmc.num("tsb"))
@@ -359,9 +364,29 @@ fun TodayContent(
                     }
                     TodayLayout.Card.MILESTONES -> MilestonesCard(milestones)
                     TodayLayout.Card.STATUS -> data.pmc?.let { PmcCard(it) }
-                    TodayLayout.Card.ZONES -> if (!missing) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
+                    TodayLayout.Card.ZONES -> if (!missing && !health.athletedata.app.Detail.simple) data.readiness?.optJSONObject("adjusted_zones")?.let { ZonesCard(it) }
                 }
+            }
+            // Was gerade nichts zu zeigen hat, zählt nicht als eingeklappt
+            val filled = shown.filter { card -> when (card) {
+                TodayLayout.Card.RACE -> season != null
+                TodayLayout.Card.ORBS -> true
+                TodayLayout.Card.RECOVERY -> !missing && (data.readiness != null || data.sleep != null)
+                TodayLayout.Card.WEATHER -> commute != null && vacationUntil == null
+                TodayLayout.Card.MILESTONES -> milestones.isNotEmpty()
+                TodayLayout.Card.STATUS -> data.pmc != null
+                TodayLayout.Card.ZONES -> !missing && !health.athletedata.app.Detail.simple && data.readiness?.optJSONObject("adjusted_zones") != null
+                else -> true
             } }
+            // Offenes Befinden und eine fehlende Nacht verschwinden nie hinter „Mehr anzeigen“
+            val must = setOfNotNull(TodayLayout.Card.NOTES.takeIf { notes != null && (health.athletedata.app.Notes.advice(notes.notes, today) != null || health.athletedata.app.Notes.comeback(notes.notes, today) != null) }, missingAt)
+            val (first, later) = if (brief) TodayLayout.split(filled, top + must) else filled to emptyList()
+            first.forEach { show(it) }
+            if (later.isNotEmpty()) {
+                var open by rememberSaveable { mutableStateOf(startOpen) }
+                if (open) later.forEach { show(it) }
+                MoreCards(later, open, Modifier.fullSpan()) { open = !open }
+            }
             data.errors.forEach { Text(it, color = RecRed, fontSize = TextSize.Caption, modifier = Modifier.fullSpan()) }
             onCustomize?.let { CustomizeRow(Modifier.fullSpan(), it) }
             Spacer(Modifier.fullSpan().height(16.dp))
@@ -450,7 +475,8 @@ private fun RecoveryDetailCard(r: JSONObject?, sleep: JSONObject?, noteAdvice: S
             Text(it, color = RecYellow, fontSize = TextSize.Body, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(6.dp))
-        val comp = r?.optJSONObject("recovery_components")
+        val simple = health.athletedata.app.Detail.simple
+        val comp = r?.optJSONObject("recovery_components").takeUnless { simple }
         val (hrvCmp, hrvCol) = compareText(ctx.num("hrv"), ctx.num("hrv_baseline_60d"), higherIsBetter = true)
         val (rhrCmp, rhrCol) = compareText(ctx.num("resting_hr"), ctx.num("rhr_baseline_60d"), higherIsBetter = false)
         var first = true
@@ -469,7 +495,7 @@ private fun RecoveryDetailCard(r: JSONObject?, sleep: JSONObject?, noteAdvice: S
             line(Icons.Filled.HourglassBottom, t("Schlafschuld", "Sleep debt"), minutesToHm(it) + " h", t("Nachholbedarf", "to catch up"), TextSecondary, RecYellow, comp.num("sleepDebt"), KeyMetric.DEBT)
         }
         ctx.num("respiratory_rate")?.let { line(Icons.Filled.Air, t("Atemfrequenz", "Breathing rate"), "${it.fmt(1)} /min", null, TextSecondary, Teal, null, KeyMetric.RESP) }
-        if (comp != null && comp.length() > 0) {
+        if (comp != null && comp.length() > 0 && !simple) {
             Spacer(Modifier.height(4.dp))
             Caps(t("P. = Einfluss auf deine Erholung", "pts = effect on your recovery"), info = Info.INFLUENCES)
         }
@@ -553,6 +579,8 @@ private fun PmcCard(p: JSONObject) {
             Spacer(Modifier.height(16.dp))
             FormScale(tsb)
         }
+        // „Einfach“: Skala und Satz sagen alles, die drei Zahlen dahinter braucht es nicht
+        if (health.athletedata.app.Detail.simple) return@DarkCard
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             @Composable fun small(label: String, value: String, sub: String, m: Modifier) = Column(m) {

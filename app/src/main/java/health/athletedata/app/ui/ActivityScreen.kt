@@ -59,30 +59,56 @@ import org.json.JSONObject
 
 @Composable
 fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: String?, onBack: () -> Unit) {
+    // Zur Nachbar-Einheit gewischt: "datum|name"; Zurück führt trotzdem dahin, wo die erste geöffnet wurde
+    var other by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    other?.split("|", limit = 2)?.let { (d, n) -> ActivityByDateScreen(vm, d, n, onBack = onBack); return }
     DetailBack(onBack = onBack)
     LaunchedEffect(id) { vm.loadActivity(id, source) }
+    SessionPage(vm, id, source, planTitle, t("Einheit", "Session"), null, null, { vm.loadActivity(id, source) }, { vm.loadActivityByDate(it.date, it.name); other = "${it.date}|${it.name}" }, onBack)
+}
+
+/** Einheit-Details, gesucht über Datum und Namen; [within] hält das Wischen in einer Sportart. */
+@Composable
+fun ActivityByDateScreen(vm: AppViewModel, date: String, name: String, within: String? = null, onBack: () -> Unit) {
+    var at by androidx.compose.runtime.saveable.rememberSaveable(date, name) { androidx.compose.runtime.mutableStateOf("$date|$name") }
+    val (d, n) = at.split("|", limit = 2)
+    DetailBack(onBack = onBack)
+    LaunchedEffect(at) { vm.loadActivityByDate(d, n) }
+    // Jede Einheit beginnt oben und merkt sich ihren eigenen Vergleich
+    androidx.compose.runtime.key(at) {
+        SessionPage(vm, null, null, null, t("Einheiten", "Sessions"), d to n, within, { vm.loadActivityByDate(d, n) }, { vm.loadActivityByDate(it.date, it.name); at = "${it.date}|${it.name}" }, onBack)
+    }
+}
+
+/** Eine Einheit mit allem, was dazugehört. [idArg] fehlt, wenn sie über Datum und Namen gesucht wurde. */
+@Composable
+private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planTitle: String?, title: String, day: Pair<String, String>?, within: String?, onRetry: () -> Unit, onGo: (health.athletedata.app.Progress.Session) -> Unit, onBack: () -> Unit) {
     val state by vm.activity.collectAsState()
     // "" = Vergleich auswählen, "datum|name" = direkt mit dieser Einheit
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    var comparing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    (state as? health.athletedata.app.Load.Ok)?.value?.takeIf { comparing != null }?.let { base ->
-        CompareScreen(vm, base, id, source, direct = comparing?.ifEmpty { null }) { comparing = null }
+    var comparing by androidx.compose.runtime.saveable.rememberSaveable(idArg, day) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val open = (state as? health.athletedata.app.Load.Ok)?.value
+    open?.takeIf { comparing != null }?.let { base ->
+        CompareScreen(vm, base, idArg ?: base.optJSONObject("activity")?.str("sourceActivityId"), source, direct = comparing?.ifEmpty { null }) { comparing = null }
         return
     }
+    val a0 = open?.optJSONObject("activity")
+    val (newer, older) = rememberNeighbours(vm, day?.first ?: a0?.str("date"), day?.second ?: a0?.str("name"), within)
     pages.SaveableStateProvider("session") { Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
-            Caps(t("Einheit", "Session"), Modifier.weight(1f))
-            ActivityActions(vm, state, id, source, onBack)
+            Caps(title, Modifier.weight(1f))
+            ActivityActions(vm, state, idArg, source, onBack)
         }
         val fb by vm.feedback.collectAsState()
-        LaunchedEffect(id) { vm.resetFeedback() }
-        LoadContent(state, Modifier, onRetry = { vm.loadActivity(id, source) }) {
+        LaunchedEffect(idArg, day) { vm.resetFeedback() }
+        SwipeFrame(newer, older, onGo) { LoadContent(state, Modifier, onRetry = onRetry) {
             val act = it.optJSONObject("activity")
+            val id = idArg ?: act?.str("sourceActivityId")
             val plan = remember(it) { vm.planFor(act) }
             LaunchedEffect(it) {
                 act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
-                vm.loadSameRoute(id, act)
+                if (id != null) vm.loadSameRoute(id, act)
                 if (plan != null) vm.loadPerf()
             }
             val food by vm.sessionFood.collectAsState()
@@ -92,10 +118,11 @@ fun ActivityScreen(vm: AppViewModel, id: String, source: String?, planTitle: Str
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), health.athletedata.app.Units.seconds(act)) } }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
-            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = same[id], plan = plan, sharedKey = "act-$id", trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it), onCompare = { comparing = it }, addRoute = { OwnRouteEntry(vm, act, id) }) { rpe, feel ->
-                it.optJSONObject("activity")?.str("id")?.let { aid -> vm.saveFeedback(aid, id, rpe, feel) }
+            ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = id?.let { k -> same[k] }, plan = plan, sharedKey = idArg?.let { k -> "act-$k" }, trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it),
+                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }) { rpe, feel ->
+                act?.str("id")?.let { aid -> vm.saveFeedback(aid, idArg, rpe, feel) }
             }
-        }
+        } }
     } }
 }
 
@@ -424,6 +451,9 @@ internal fun OneLineCard(line: String, color: Color) {
     }
 }
 
+/** Kennzahlen, die nur unter „Ausführlich“ erscheinen. */
+private val expertStats = setOf("np", "if", "maxP")
+
 @Composable
 fun ActivityContent(
     json: JSONObject,
@@ -445,6 +475,8 @@ fun ActivityContent(
     line: String? = null,
     /** Strecke aus einer Datei zuordnen, bei Einheiten ohne GPS. */
     addRoute: @Composable () -> Unit = {},
+    /** Vorige und nächste Einheit am Ende der Seite. */
+    neighbours: @Composable () -> Unit = {},
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -461,7 +493,10 @@ fun ActivityContent(
     val sel = remember(stream) { androidx.compose.runtime.mutableStateOf<Float?>(null) }
     val hero = route?.takeIf { it.show }
     val wide = twoColumns()
-    CardScroll {
+    val marks = remember(json) { JumpMarks() }; val scroll = androidx.compose.foundation.rememberScrollState()
+    androidx.compose.runtime.CompositionLocalProvider(LocalJump provides marks) { Column(Modifier.fillMaxSize()) {
+    JumpBar(marks, scroll)
+    CardScroll(state = scroll) {
         // Kopf
         if (hero != null) {
             Box(Modifier.fullSpan()) { RouteHero(a, hero, stream, sel, planTitle, bleed = !wide, line = line) }
@@ -520,6 +555,7 @@ fun ActivityContent(
 
         // Verläufe je Sportart; sonst (Kraft, Gehen …) der Puls
         val ui = trace ?: StreamUi(null, false)
+        if (ui.loading || stream != null || isRide && curve.size >= 2 || swim != null) Jump("charts")
         when {
             isRide -> RideCharts(a, json, ui, curve, sel.takeIf { hero != null })
             isRun -> RunCharts(a, json, ui, sel.takeIf { hero != null })
@@ -561,7 +597,8 @@ fun ActivityContent(
             json.num("energy_kcal")?.let { add(Triple("kcal", t("Kalorien", "Calories"), "${it.fmt()} kcal")) }
             a.str("total_volume_display")?.let { add(Triple("vol", t("Volumen", "Volume"), it.replace(",", "."))) }
             a.num("totalSets")?.let { add(Triple("sets", t("Sätze", "Sets"), it.fmt())) }
-        }.filter { it.first !in shown }.map { it.second to it.third }
+        }.filter { it.first !in shown && !(health.athletedata.app.Detail.simple && it.first in expertStats) }.map { it.second to it.third }
+        if (stats.isNotEmpty()) Jump("values")
         if (stats.isNotEmpty()) DarkCard {
             Caps(t("Kennzahlen", "Key figures"), info = Info.ACTIVITY_METRICS)
             Spacer(Modifier.height(6.dp))
@@ -575,6 +612,7 @@ fun ActivityContent(
         }
 
         // Pulszonen
+        if (a.optJSONObject("hrZones")?.optJSONObject("zones") != null || a.optJSONObject("powerZones") != null) Jump("zones")
         a.optJSONObject("hrZones")?.optJSONObject("zones")?.let { z ->
             val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
             val names = listOf(t("Regeneration", "Recovery"), t("Grundlage", "Endurance"), "Tempo", t("Schwelle", "Threshold"), "Maximal")
@@ -626,13 +664,15 @@ fun ActivityContent(
         }
 
         // Wind
-        json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w -> WindCard(w) }
+        json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w -> Jump("wind"); WindCard(w) }
 
         // Krafttraining
-        a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> StrengthCard(ex, health.athletedata.app.Workout.strengthCompare(plan, ex)) }
+        a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> Jump("sets"); StrengthCard(ex, health.athletedata.app.Workout.strengthCompare(plan, ex)) }
 
+        neighbours()
         Spacer(Modifier.height(16.dp))
     }
+    } }
 }
 
 /** "45m30s" → "45:30" */
