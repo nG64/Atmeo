@@ -86,16 +86,20 @@ object OwnRoute {
         out += p.last(); return out
     }
 
+    /** Punkte einer Datei, wie sie dort stehen; [alt] = Höhe je Punkt, NaN = nicht angegeben. */
+    internal class Raw(val name: String?, val points: List<RouteShape.Point>, val alt: List<Double>)
+
     /** Liest GPX (Spur oder Route) und TCX. null = keine brauchbare Strecke. */
-    fun read(input: InputStream): File? = runCatching {
+    fun read(input: InputStream): File? = raw(input)?.let { File(it.name, even(it.points)) }
+    internal fun raw(input: InputStream): Raw? = runCatching {
         var left = MAX_BYTES
         val capped = object : java.io.FilterInputStream(input) {
             override fun read(): Int = if (left <= 0) throw java.io.IOException("zu groß") else super.read().also { left-- }
             override fun read(b: ByteArray, off: Int, len: Int): Int = if (left <= 0) throw java.io.IOException("zu groß") else super.read(b, off, len).also { if (it > 0) left -= it }
         }
         val x = android.util.Xml.newPullParser(); x.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true); x.setInput(capped, null)
-        val track = ArrayList<RouteShape.Point>(); val plan = ArrayList<RouteShape.Point>(); var name: String? = null; val path = ArrayList<String>(); var lat: Double? = null; var lng: Double? = null
-        fun add(to: MutableList<RouteShape.Point>, a: Double?, b: Double?) { if (a != null && b != null && abs(a) <= 90 && abs(b) <= 180 && (a != 0.0 || b != 0.0) && to.size < MAX_RAW) RouteShape.Point(a, b).let { if (to.lastOrNull() != it) to += it } }
+        val track = ArrayList<RouteShape.Point>(); val plan = ArrayList<RouteShape.Point>(); val up = java.util.IdentityHashMap<List<RouteShape.Point>, ArrayList<Double>>().apply { put(track, ArrayList()); put(plan, ArrayList()) }; var last: MutableList<RouteShape.Point> = track; var name: String? = null; val path = ArrayList<String>(); var lat: Double? = null; var lng: Double? = null
+        fun add(to: MutableList<RouteShape.Point>, a: Double?, b: Double?) { if (a != null && b != null && abs(a) <= 90 && abs(b) <= 180 && (a != 0.0 || b != 0.0) && to.size < MAX_RAW) RouteShape.Point(a, b).let { if (to.lastOrNull() != it) { to += it; up.getValue(to) += Double.NaN }; last = to } }
         while (true) when (x.next()) {
             XmlPullParser.END_DOCUMENT -> break
             XmlPullParser.START_TAG -> { path += x.name; val a = x.getAttributeValue(null, "lat")?.toDoubleOrNull(); val b = x.getAttributeValue(null, "lon")?.toDoubleOrNull()
@@ -104,11 +108,12 @@ object OwnRoute {
                 "name" -> if (name == null && path.getOrNull(path.size - 2) in setOf("trk", "rte", "metadata")) name = x.text.trim().take(60).ifBlank { null }
                 "LatitudeDegrees" -> lat = x.text.trim().toDoubleOrNull() ?: lat
                 "LongitudeDegrees" -> lng = x.text.trim().toDoubleOrNull() ?: lng
+                "ele", "AltitudeMeters" -> x.text.trim().toDoubleOrNull()?.takeIf { it in -500.0..9000.0 }?.let { h -> up.getValue(last).let { if (it.isNotEmpty()) it[it.lastIndex] = h } }
             }
             XmlPullParser.END_TAG -> { if (x.name == "Position") add(if ("Trackpoint" in path) track else plan, lat, lng); path.removeLastOrNull() }
         }
         val best = if (track.size >= 2) track else plan
-        if (best.size < 2 || length(best) < 300) null else File(name, even(best))
+        if (best.size < 2 || length(best) < 300) null else Raw(name, best, up.getValue(best))
     }.getOrNull()
 
     /** Linie als kurzer Text (Googles „encoded polyline“, fünf Nachkommastellen, etwa 1 m genau). */

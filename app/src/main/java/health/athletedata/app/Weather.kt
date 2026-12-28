@@ -110,6 +110,24 @@ object Weather {
             dailyTime("sunrise"), dailyTime("sunset"))
     }
 
+    // ---------- Trocken bleiben ----------
+
+    /** Stunden eines Tages, in denen es wahrscheinlich nass oder sehr windig ist; für den Vorschlag, wann eine Einheit draußen passt. */
+    class Wet(private val bad: Set<Int>, private val known: Set<Int>) {
+        /** Minuten mit schlechtem Wetter zwischen Minute [from] und [to] des Tages. */
+        fun minutes(from: Int, to: Int): Int = (from / 60..(to - 1) / 60).filter { it in bad }.sumOf { h -> minOf(to, h * 60 + 60) - maxOf(from, h * 60) }
+        val any get() = bad.isNotEmpty()
+        fun knows(from: Int, to: Int) = (from / 60..(to - 1) / 60).all { it in known }
+    }
+    fun wet(forecast: JSONObject?, date: java.time.LocalDate): Wet? {
+        val h = forecast?.optJSONObject("hourly") ?: return null; val times = h.optJSONArray("time") ?: return null; val prob = arr(h, "precipitation_probability"); val mm = arr(h, "precipitation"); val gust = arr(h, "wind_gusts_10m")
+        val bad = mutableSetOf<Int>(); val known = mutableSetOf<Int>()
+        for (i in 0 until times.length()) { val s = times.optString(i); if (!s.startsWith(date.toString())) continue; val hr = s.substringAfter('T').take(2).toIntOrNull() ?: continue; known += hr
+            val p = prob.getOrNull(i)?.takeIf { !it.isNaN() }; val r = mm.getOrNull(i)?.takeIf { !it.isNaN() } ?: 0.0
+            if (if (p != null) p >= 50 && r >= 0.1 || r >= 0.5 else r >= 0.3) bad += hr; if ((gust.getOrNull(i) ?: 0.0) >= 60) bad += hr }
+        return if (known.isEmpty()) null else Wet(bad, known)
+    }
+
     // ---------- Frühwarnung ----------
 
     data class Warning(val title: String, val text: String, val dates: List<String>)

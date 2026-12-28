@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
@@ -87,6 +90,9 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     page(t("Wochenrückblick", "Weekly recap"), "woche story teilen week share", Sym.Sparkle, SleepPurple, "recap")
     page(t("Jahresrückblick", "Year in review"), "jahr story year review", Sym.Sparkle, SleepPurple, "year")
     page(t("Galerie", "Gallery"), "teilen überflug jahresfilm duell rennfilm poster 3d karten video film story share flyover cards", Sym.Gallery, SleepPurple, "gallery")
+    page(t("Schlüsseleinheiten", "Key sessions"), "intervalle vergleich watt puls schwelle vo2max intervals threshold compare", Icons.Filled.Repeat, LoadBlue, "progress:1")
+    page(t("Rennstrecke und Tempoplan", "Race course and pacing plan"), "gpx tcx strecke höhenprofil pacing watt anstieg überflug rennen course climb flyover race", Icons.Filled.Route, RecGreen, "today:season")
+    page(t("Wochen- und Jahresziel", "Weekly and yearly goal"), "ziel kilometer stunden fortschritt goal distance hours target", Icons.Filled.Flag, RecGreen, "progress:0")
     page(t("Heute anpassen", "Customise Today"), "karten reihenfolge ausblenden tagesring kugeln tageszeit cards order hide", Sym.Tune, TextSecondary, "today:layout")
     KeyMetric.entries.forEach { m -> add(Finder.Entry(VALUES, m.title, "${m.titleDe} ${m.titleEn}", m.info, Hit(m.icon, m.color, t("Verlauf und Durchschnitt", "History and average"), SearchGo.Metric(m)))) }
     sessions.forEach { s -> val sp = sport(s.sport ?: "")

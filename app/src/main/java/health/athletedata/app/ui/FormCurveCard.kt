@@ -36,7 +36,8 @@ private fun signed(v: Double) = Math.round(v).let { if (it > 0) "+$it" else "$it
 
 /** Fitness (oben) und Form (unten) bis zum Renntag: durchgezogen gemessen, gestrichelt vorausgerechnet. */
 @Composable
-fun FormCurveCard(c: FormCurve.Curve, today: LocalDate) = DarkCard {
+fun FormCurveCard(plan: FormCurve.Curve, today: LocalDate, what: FormCurve.What = FormCurve.What.PLAN, other: FormCurve.Curve? = null, onWhat: ((FormCurve.What) -> Unit)? = null) = DarkCard {
+    val c = other ?: plan
     val now = c.points.last { it.real }
     Caps(t("Form zum Renntag", "Form on race day"), info = Info.FORM_CURVE)
     Text(t("Am Renntag: ${c.verdict}", "On race day: ${c.verdict}"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
@@ -44,6 +45,13 @@ fun FormCurveCard(c: FormCurve.Curve, today: LocalDate) = DarkCard {
         Metric("Fitness", "${Math.round(c.race.fitness)}", Modifier.weight(1f), sub = t("heute ${Math.round(now.fitness)}", "today ${Math.round(now.fitness)}"), color = LoadBlue)
         Metric("Form", signed(c.race.form), Modifier.weight(1f), sub = t("heute ${signed(now.form)}", "today ${signed(now.form)}"), color = RecGreen)
         Metric(t("Noch", "To go"), "${ChronoUnit.DAYS.between(today, c.race.date)}", Modifier.weight(1f), sub = t("Tage", "days"))
+    }
+    if (onWhat != null) {
+        Text(t("Was wäre, wenn?", "What if?"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 14.dp))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FormCurve.What.entries.forEach { w ->
+            androidx.compose.material3.FilterChip(selected = w == what, onClick = { onWhat(w) }, label = { Text(w.title) }, border = null, colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = CardBg2, labelColor = TextSecondary, selectedContainerColor = TextPrimary, selectedLabelColor = Bg)) } }
+        if (other != null) Text(FormCurve.compare(plan, other), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
     }
     Spacer(Modifier.height(14.dp))
     val label = t("Vorschau: Fitness ${Math.round(c.race.fitness)}, Form ${signed(c.race.form)} am Renntag", "Preview: fitness ${Math.round(c.race.fitness)}, form ${signed(c.race.form)} on race day")
@@ -60,7 +68,7 @@ fun FormCurveCard(c: FormCurve.Curve, today: LocalDate) = DarkCard {
                 drawPath(p, color, alpha = if (dash) 0.9f else 1f, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = if (dash) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())) else null)) }
             val real = c.points.filter { it.real }; line(real, false); line(listOf(real.last()) + c.points.filter { !it.real }, true); return y
         }
-        val fits = c.points.map { it.fitness }; val f0 = Math.floor((fits.min() - 6) / 10) * 10; val f1 = Math.ceil((maxOf(fits.max(), c.target) + 3) / 10) * 10
+        val fits = (c.points + plan.points).map { it.fitness }; val f0 = Math.floor((fits.min() - 6) / 10) * 10; val f1 = Math.ceil((maxOf(fits.max(), c.target) + 3) / 10) * 10
         // Einzelne Ruhetage würden die Linie zackig machen: Schnitt über eine Woche, zum Renntag hin immer genauer
         val forms = c.points.indices.map { i -> val r = minOf(3, c.points.lastIndex - i, i); c.points.subList(i - r, i + r + 1).map { it.form }.average() }; val soft = c.points.zip(forms).toMap()
         val b0 = minOf(-20.0, Math.floor(forms.min() / 10) * 10); val b1 = maxOf(30.0, Math.ceil(forms.max() / 10) * 10)
@@ -74,6 +82,8 @@ fun FormCurveCard(c: FormCurve.Curve, today: LocalDate) = DarkCard {
         nc.drawText(t("Ziel", "Goal") + " ${Math.round(c.target)}", left + 4.dp.toPx(), yf(c.target) - 4.dp.toPx(), text)
         val xt = x(today); drawLine(TextSecondary.copy(alpha = 0.6f), Offset(xt, top0 - 4.dp.toPx()), Offset(xt, low1), 1.dp.toPx())
         val w = text.measureText(t("Heute", "Today")); nc.drawText(t("Heute", "Today"), (xt - w / 2).coerceIn(left, right - w), 10.dp.toPx(), text)
+        // Zum Vergleich blass: der Weg nach Plan
+        if (other != null) plan.points.filter { !it.real }.let { l -> if (l.size >= 2) drawPath(Path().apply { l.forEachIndexed { i, q -> if (i == 0) moveTo(x(q.date), yf(q.fitness)) else lineTo(x(q.date), yf(q.fitness)) } }, TextSecondary, alpha = 0.55f, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)) }
         lane(top0, top1, f0, f1, LoadBlue) { it.fitness }; lane(low0, low1, b0, b1, RecGreen) { soft.getValue(it) }
         listOf(yf(c.race.fitness) to LoadBlue, yb(c.race.form) to RecGreen).forEach { (y, col) -> drawCircle(CardBg, 6.5.dp.toPx(), Offset(right, y)); drawCircle(col, 4.5.dp.toPx(), Offset(right, y)) }
         var m = a.withDayOfMonth(1).plusMonths(1); val fmt = DateTimeFormatter.ofPattern("MMM", I18n.locale); var lastX = -1e6f
@@ -82,6 +92,7 @@ fun FormCurveCard(c: FormCurve.Curve, today: LocalDate) = DarkCard {
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("● " + "Fitness", color = LoadBlue, fontSize = TextSize.Caption); Text("● " + t("Form, grün hinterlegt: ideal", "Form, green band: ideal"), color = RecGreen, fontSize = TextSize.Caption)
     }
-    Text(if (c.planned != null) t("Bis ${prettyDate(c.planned.toString())} nach deinem Plan, danach auf dem Weg zu deiner Ziel-Fitness.", "Based on your plan until ${prettyDate(c.planned.toString())}, then on the way to your target fitness.")
+    if (other != null) Text(what.note + t(" Grau: nach Plan.", " Grey: as planned."), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+    else Text(if (c.planned != null) t("Bis ${prettyDate(c.planned.toString())} nach deinem Plan, danach auf dem Weg zu deiner Ziel-Fitness.", "Based on your plan until ${prettyDate(c.planned.toString())}, then on the way to your target fitness.")
         else t("Ohne geplante Einheiten: gerechnet auf dem Weg zu deiner Ziel-Fitness.", "Without planned sessions: calculated on the way to your target fitness."), color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
 }

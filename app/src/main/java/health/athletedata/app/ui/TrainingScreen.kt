@@ -93,13 +93,19 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                 val values = androidx.compose.runtime.remember(pins, sessions.list, perf, days0, hiddenNow, health.athletedata.app.Detail.simple) {
                     val list = sessions.list.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hiddenNow) }
                     pins.map { it to if (list.isEmpty() && it.ordinal <= health.athletedata.app.Pins.Key.SWIM.ordinal) null else health.athletedata.app.Pins.of(it, days0, list, health.athletedata.app.TriEstimate.ftp(perf), java.time.LocalDate.now()) } }
+                // Jahresziele brauchen alle Einheiten seit Januar
+                val goals by health.athletedata.app.OwnGoals.entries.collectAsState(); var aiming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }; val today = java.time.LocalDate.now()
+                val lacks = goals.any { it.year } && !sessions.done && (sessions.oldest?.isAfter(today.withDayOfYear(1)) ?: true)
+                androidx.compose.runtime.LaunchedEffect(lacks, sessions.oldest, sessions.loading) { if (lacks && sessions.oldest != null && !sessions.loading && sessions.error == null) vm.loadAllSessions(more = true) }
+                val reached = androidx.compose.runtime.remember(goals, sessions.list, hiddenNow) { val list = sessions.list.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hiddenNow) }; goals.map { health.athletedata.app.OwnGoals.of(it, list, today) } }
+                if (aiming) GoalsDialog(goals, { w, y, v -> health.athletedata.app.OwnGoals.set(health.athletedata.app.appPrefs(ctx), w, y, v) }) { aiming = false }
                 if (pinning) PinsDialog(pins, { health.athletedata.app.Pins.toggle(health.athletedata.app.appPrefs(ctx), it) }) { pinning = false }
                 TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, pins = { PinsCard(values, { pinning = true }) { k -> when (k) {
                     health.athletedata.app.Pins.Key.HOURS -> openSport = "all"
                     health.athletedata.app.Pins.Key.RIDE, health.athletedata.app.Pins.Key.RUN, health.athletedata.app.Pins.Key.SWIM -> openSport = k.key
                     health.athletedata.app.Pins.Key.WEIGHT -> vm.progressSection.value = 3
                     health.athletedata.app.Pins.Key.FTP -> vm.progressSection.value = 1
-                    else -> vm.progressSection.value = 5 } } }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                    else -> vm.progressSection.value = 5 } }; GoalsCard(reached, today, lacks) { aiming = true } }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
                     yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value,

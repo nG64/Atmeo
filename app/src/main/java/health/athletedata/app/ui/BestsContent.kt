@@ -64,7 +64,7 @@ private fun mmss(sec: Double): String { val r = sec.roundToInt(); return if (r >
 
 /** Bestwerte: Highlights oben, Umschalter Rad · Laufen · Schwimmen, Kurve und Balken je Dauer. */
 @Composable
-fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Double? = null, weightKg: Double? = null, perf: JSONObject? = null, startSport: Int? = null) = Scroll {
+fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Double? = null, weightKg: Double? = null, perf: JSONObject? = null, startSport: Int? = null, onKeys: (() -> Unit)? = null) = Scroll {
     val ride = points(c, "power90", "power365")
     val run = points(c, "pace90", "pace365")
     val hasSwim = swim != null && swim.best365.isNotEmpty()
@@ -74,6 +74,7 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
         return@Scroll
     }
     Highlights(ride, run, swim, weightKg, perf)
+    onKeys?.let { KeySessionsRow(it) }
     var sel by rememberSaveable { mutableIntStateOf(startSport ?: sports.firstOrNull() ?: 2) }
     ChipRow(listOf(0 to t("Rad", "Bike"), 1 to t("Laufen", "Run"), 2 to t("Schwimmen", "Swim")), sel, { sel = it }, inset = 0.dp)
     when (sel) {

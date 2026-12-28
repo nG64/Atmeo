@@ -59,7 +59,7 @@ object RingWidgetSource {
         val ids = act?.optJSONArray("other_activities_on_date").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.optString("source_activity_id")?.takeIf { s -> s.isNotBlank() } } }
         val details = ids.mapNotNull { id -> j("kcal_$id")?.let { id to it } }.toMap()
         val done = DayRing.done(act, details, today, { id, n -> Hidden.isHidden(id, today.toString(), n, hidden) })
-        val open = DayRing.open(j("plan"), j("calendar"), Pool.load(appPrefs(context)), today, min).mapNotNull { o -> o.start?.let { DayRing.Arc(it, o.minutes, DayRing.Kind.PLANNED, o.sport, o.title) } }
+        val open = DayRing.open(j("plan"), j("calendar"), Pool.load(appPrefs(context)), today, min, health.athletedata.app.Weather.wet(j("weather"), today)).mapNotNull { o -> o.start?.let { DayRing.Arc(it, o.minutes, DayRing.Kind.PLANNED, o.sport, o.title) } }
         // Die Bereitschaft von gestern gehört nicht in den Ring von heute
         val r = j("readiness")?.takeIf { x -> x.optString("as_of").let { it.isBlank() || it.take(10) == today.toString() } }
         return Data(DayRing.Day(today, DayRing.sleep(sleep), done, open, min, sleep?.optDouble("asleep_min")?.takeIf { !it.isNaN() }), r?.optDouble("readiness_score")?.takeIf { !it.isNaN() }?.toInt())

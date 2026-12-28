@@ -18,7 +18,7 @@ object DayRing {
         fun covers(m: Int) = Math.floorMod(m - from, DAY) < minutes
     }
     /** Offene Einheit; [start] = vorgeschlagener Beginn, null = heute passt kein Fenster mehr. */
-    data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?, val id: String = "")
+    data class Open(val title: String, val sport: String, val minutes: Int, val start: Int?, val id: String = "", /** Warum gerade dann, wenn das Wetter mitgeredet hat. */ val note: String? = null)
 
     /** Ein ganzer Tag für Widget und Wochenansicht. [now] = Minute von heute; null = der Tag ist vorbei. [asleep] = geschlafene Minuten. */
     data class Day(val date: LocalDate, val sleep: Arc?, val done: List<Arc>, val open: List<Arc> = emptyList(), val now: Int? = null, val asleep: Double? = null) {
@@ -60,9 +60,10 @@ object DayRing {
 
     /**
      * Offene Einheiten von [date] mit einem Vorschlag, wann sie passen: ein freies Fenster zwischen den Terminen, beim Schwimmen
-     * nur zu den Bad-Zeiten, möglichst nah an 17 Uhr (am Wochenende an 10 Uhr) und mit Abstand zur nächsten Einheit.
+     * nur zu den Bad-Zeiten, möglichst nah an 17 Uhr (am Wochenende an 10 Uhr) und mit Abstand zur nächsten Einheit. Draußen
+     * weicht er Regen und Sturm aus ([wet]).
      */
-    fun open(plan: JSONObject?, calendar: JSONObject?, pool: Map<Int, Pool.Day>, date: LocalDate, now: Int): List<Open> {
+    fun open(plan: JSONObject?, calendar: JSONObject?, pool: Map<Int, Pool.Day>, date: LocalDate, now: Int, wet: Weather.Wet? = null): List<Open> {
         val list = plan?.optJSONArray("sessions").objects().filter { it.optString("date") == date.toString() && it.optString("status") == "planned" && it.optString("sport") != "Rest" }
         if (list.isEmpty()) return emptyList()
         val busy = DayCheck.events(calendar, date).filterNot { it.plan }.toMutableList()
@@ -72,14 +73,25 @@ object DayRing {
             val sport = s.optString("sport"); val min = s.optDouble("targetDurationMin").takeIf { !it.isNaN() && it > 0 }?.toInt()?.coerceIn(10, 900) ?: 45
             var free = DayCheck.free(busy, min.toLong(), after = after)
             if (Units.isSwim(sport) && pool.values.any { it.on }) free = DayCheck.intersect(free, Pool.slotsOn(pool, date), min.toLong())
-            val start = free.mapNotNull { w ->
-                val a = w.from.toSecondOfDay() / 60; val b = w.to.toSecondOfDay() / 60 - min
-                if (b < a) null else wish.coerceIn(a, b).let { x -> if (x == a) x else x / 5 * 5 }.coerceAtLeast(a)
-            }.minByOrNull { Math.abs(it - wish) }
+            val room = free.map { w -> w.from.toSecondOfDay() / 60 to w.to.toSecondOfDay() / 60 - min }.filter { (a, b) -> b >= a }
+            val usual = room.map { (a, b) -> wish.coerceIn(a, b).let { x -> if (x == a) x else x / 5 * 5 }.coerceAtLeast(a) }.minByOrNull { Math.abs(it - wish) }
+            // Eine nasse Viertelstunde wiegt so viel wie eine Stunde abseits der Wunschzeit
+            val rain = wet?.takeIf { it.any && usual != null && outside(s) && it.minutes(usual, usual + min) >= 15 }
+            val dry = rain?.let { w -> room.flatMap { (a, b) -> (listOf(a) + ((a + 14) / 15 * 15..b step 15) + b).distinct() }.minByOrNull { x -> Math.abs(x - wish) + 4 * w.minutes(x, x + min) } }
+            val start = dry ?: usual
+            val note = if (rain == null || start == null) null else rain.minutes(start, start + min).let { left -> when {
+                left >= min * 0.5 -> t("Regen wahrscheinlich, drinnen ist heute besser", "Rain is likely, indoors is better today")
+                start == usual -> null
+                left < 15 -> t("dann bleibt es wahrscheinlich trocken", "it will probably stay dry then")
+                else -> t("dann regnet es am wenigsten", "that's when it rains least") } }
             if (start != null) busy += DayCheck.Event("", time(start - 45), time(start + min + 45), false)
-            Open(s.optString("title"), sport, min, start, s.optString("session_id"))
+            Open(s.optString("title"), sport, min, start, s.optString("session_id"), note)
         }
     }
+
+    private val INDOOR = Regex("rolle|indoor|zwift|rouvy|laufband|treadmill|trainer|studio|halle|spinning", RegexOption.IGNORE_CASE)
+    /** Rad und Laufen, solange im Titel nichts von Rolle oder Laufband steht. */
+    private fun outside(s: JSONObject) = WeekShareBuilder.sportKey(s.optString("sport")).let { it == "ride" || it == "run" } && !INDOOR.containsMatchIn(s.optString("title") + " " + s.optString("description").take(200))
 
     /** Rückt Schilder auf der Uhr auseinander, bis zwischen Nachbarn mindestens [gap] Minuten liegen; die Reihenfolge bleibt. */
     fun spread(at: List<Int>, gap: Int): List<Int> {

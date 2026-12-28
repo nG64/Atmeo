@@ -100,7 +100,13 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     val s by vm.curves.collectAsState(); val sw by vm.swimBests.collectAsState(); val perf by vm.perf.collectAsState()
                     val season by vm.season.collectAsState()
                     val kg = (season as? health.athletedata.app.Load.Ok)?.value?.history?.lastOrNull { it.weight != null }?.weight
-                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { BestsContent(it, sw, health.athletedata.app.TriEstimate.swimCss(perf), kg, perf) }
+                    var keys by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                    // „“ = Liste der Schlüsseleinheiten, „datum|name“ = eine davon
+                    SlideNav(keys) { k -> when {
+                        k == null -> LoadContent(s, Modifier, { vm.loadProgress(true) }) { BestsContent(it, sw, health.athletedata.app.TriEstimate.swimCss(perf), kg, perf, onKeys = { keys = "" }) }
+                        k.isEmpty() -> KeySessionsScreen(vm, { keys = null }) { e -> keys = "${e.date}|${e.name}" }
+                        else -> k.split("|", limit = 2).let { p -> ActivityByDateScreen(vm, p[0], p[1]) { keys = "" } }
+                    } }
                 }
                 2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
                 3 -> {

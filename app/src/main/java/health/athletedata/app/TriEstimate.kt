@@ -51,6 +51,20 @@ object TriEstimate {
         return (lo + hi) / 2
     }
 
+    /**
+     * Wie [speed], dazu Steigung [grade] (0,05 = 5 %) und Gegenwind [wind] in m/s (negativ = Rückenwind).
+     * Bergab rollt es ohne Tritt, schneller als [max] m/s fährt niemand.
+     */
+    fun ride(p: Double, massKg: Double, grade: Double = 0.0, wind: Double = 0.0, cda: Double = 0.32, crr: Double = 0.005, rho: Double = 1.2, eff: Double = 0.97, max: Double = 17.0): Double {
+        var lo = 0.5; var hi = 30.0; val g = massKg * 9.81
+        repeat(60) {
+            val v = (lo + hi) / 2; val air = v + wind
+            val need = 0.5 * rho * cda * air * kotlin.math.abs(air) * v + (crr * kotlin.math.cos(kotlin.math.atan(grade)) + kotlin.math.sin(kotlin.math.atan(grade))) * g * v
+            if (need > p * eff) hi = v else lo = v
+        }
+        return ((lo + hi) / 2).coerceAtMost(max)
+    }
+
     private fun bikeTime(p: Double, mass: Double, km: Double, climbM: Double): Double {
         val flat = km * 1000 / speed(p, mass)
         // Höhenmeter: Hubarbeit bei gleicher Leistung; Abfahrten holen den Großteil zurück (Erfahrungswert ~20 % Verlust)

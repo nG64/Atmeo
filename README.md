@@ -37,7 +37,7 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
 - **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story
 - **Teilen:** Einheit, Woche und Rennen als Bild oder kurzes Video, Strecke in 3D, Überflug mit Luftbildern (in ganz Deutschland, für Indoor-Fahrten mit einer GPX- oder TCX-Datei) und eigenen Fotos, Werte über einem eigenen Video, Vergleich mit dem letzten Mal, alle Strecken als Bild oder als Flug durchs ganze Jahr, ältere aus dem Garmin-Export; Start und Ziel lassen sich kürzen
-- **Saison:** Trainingsbogen, Zielzeit, Verpflegungsplan, Packliste und Rennbericht
+- **Saison:** Trainingsbogen, Zielzeit, Rennstrecke zum Abfliegen mit Tempoplan, „Was wäre, wenn?“, Verpflegungsplan, Packliste und Rennbericht
 - **Drumherum:** Widgets (auch der Tagesring), Benachrichtigungen, App-Sperre, helles und dunkles Design, Tablet und Querformat
 
 ## Installation

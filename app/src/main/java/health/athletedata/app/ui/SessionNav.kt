@@ -89,7 +89,7 @@ class JumpMarks {
             "values" -> t("Werte", "Values")
             "zones" -> t("Zonen", "Zones")
             "sets" -> t("Übungen", "Exercises")
-            else -> "Wind"
+            else -> t("Wetter", "Weather")
         }
     }
 }

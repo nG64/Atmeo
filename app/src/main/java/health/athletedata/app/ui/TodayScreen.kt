@@ -189,6 +189,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 onEndDemo = { vm.endDemo(); (ctxW as? androidx.activity.ComponentActivity)?.let { health.athletedata.app.restartFresh(it) } },
                 onDismissWhatsNew = { whatsNew?.let { health.athletedata.app.WhatsNew.markSeen(health.athletedata.app.appPrefs(ctxW), it.version) }; whatsNew = null },
                 savedAt = (state as? health.athletedata.app.Load.Ok)?.savedAt,
+                wet = vm.forecast.collectAsState().value.let { f -> androidx.compose.runtime.remember(f) { health.athletedata.app.Weather.wet(f, java.time.LocalDate.now()) } },
                 season = (season as? health.athletedata.app.Load.Ok)?.value,
                 warning = warning,
                 onDismissWarning = vm::dismissWarning,
@@ -243,6 +244,7 @@ fun TodayContent(
     today: java.time.LocalDate = java.time.LocalDate.now(),
     hour: Int = java.time.LocalTime.now().hour,
     onSeason: () -> Unit = {},
+    /** Nasse und stürmische Stunden von heute, für die Vorschläge draußen. */ wet: health.athletedata.app.Weather.Wet? = null,
     onOpen: (Session, String?) -> Unit = { _, _ -> },
     onPlan: (JSONObject) -> Unit = {},
     onMetric: (KeyMetric) -> Unit = {},
@@ -329,10 +331,10 @@ fun TodayContent(
                         if (ring) {
                             val hidden by health.athletedata.app.Hidden.entries.collectAsState(); val now = hour * 60 + minute
                             val curve = androidx.compose.runtime.remember(night) { health.athletedata.app.NightCurve.parse(night, 160) }
-                            val d = androidx.compose.runtime.remember(sleep, data.activities, sessionDetails, data.plan, calendar, pool, today, now, hidden, curve) {
+                            val d = androidx.compose.runtime.remember(sleep, data.activities, sessionDetails, data.plan, calendar, pool, today, now, hidden, curve, wet) {
                                 DayRingData(health.athletedata.app.DayRing.sleep(sleep),
                                     health.athletedata.app.DayRing.done(data.activities, sessionDetails, today, { id, n -> health.athletedata.app.Hidden.isHidden(id, today.toString(), n, hidden) }),
-                                    health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, now), now, curve, today)
+                                    health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, now, wet), now, curve, today)
                             }
                             DayRingCard(data.readiness, data.pmc, sleep, d, trained, provisional, onRing, onMetric, ringDays)
                         } else Dials(data.readiness, data.pmc, sleep, trained, provisional, onRing)
@@ -350,8 +352,9 @@ fun TodayContent(
                             if (!hidden) SwapCard(s, swap(health.athletedata.app.WatchPush.key(s), reason)) { hidden = true }
                         }
                         // Der blasse Bogen im Tagesring ist ein Vorschlag; die Uhrzeit dazu steht hier bei der Einheit
-                        val suggest = if (!ring) emptyMap() else androidx.compose.runtime.remember(data.plan, calendar, pool, today, hour, minute) {
-                            health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, hour * 60 + minute).mapNotNull { o -> o.start?.let { o.id to it } }.toMap()
+                        // Ohne Ring nur dann, wenn das Wetter etwas dazu sagt
+                        val suggest = androidx.compose.runtime.remember(data.plan, calendar, pool, today, hour, minute, wet, ring) {
+                            health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, hour * 60 + minute, wet).filter { ring || it.note != null }.mapNotNull { o -> o.start?.let { s -> o.id to (s to o.note) } }.toMap()
                         }
                         SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails, today, suggest, lines)
                     }
@@ -724,7 +727,7 @@ private fun planStatus(p: JSONObject): Pair<String, Color> = when (p.str("status
 }
 
 @Composable
-private fun PlanRow(p: JSONObject, dateLabel: String? = null, suggest: Int? = null, onClick: (() -> Unit)? = null) {
+private fun PlanRow(p: JSONObject, dateLabel: String? = null, suggest: Pair<Int, String?>? = null, onClick: (() -> Unit)? = null) {
     val st = sport(p.str("sport") ?: "")
     val (label, color) = planStatus(p)
     val clickable = onClick != null && p.str("sport") != "Rest"
@@ -738,8 +741,9 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, suggest: Int? = nu
         Column(Modifier.weight(1f)) {
             Text(p.str("title") ?: st.name, color = TextPrimary, fontSize = TextSize.Body)
             val sub = listOfNotNull(dateLabel, p.num("targetDurationMin")?.let { t("Ziel ${prettyDuration(it)}", "Target ${prettyDuration(it)}") },
-                suggest?.let { t("Vorschlag ${health.athletedata.app.DayRing.clock(it)} Uhr", "suggested ${health.athletedata.app.DayRing.clock(it)}") }).joinToString(" · ")
+                suggest?.let { (at, _) -> t("Vorschlag ${health.athletedata.app.DayRing.clock(at)} Uhr", "suggested ${health.athletedata.app.DayRing.clock(at)}") }).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
+            suggest?.second?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = LoadBlue, fontSize = TextSize.Caption) }
             if (dateLabel != null) SwimHint(p, java.time.LocalDate.now())
         }
         if (dateLabel == null) { Spacer(Modifier.width(8.dp)); Pill(label, color) }
@@ -751,7 +755,7 @@ private fun PlanRow(p: JSONObject, dateLabel: String? = null, suggest: Int? = nu
 private fun SessionsCard(
     activities: JSONObject?, plan: JSONObject?, refreshing: Boolean,
     onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {}, details: Map<String, JSONObject> = emptyMap(),
-    day: java.time.LocalDate = java.time.LocalDate.now(), suggest: Map<String, Int> = emptyMap(), lines: Map<String, String> = emptyMap(),
+    day: java.time.LocalDate = java.time.LocalDate.now(), suggest: Map<String, Pair<Int, String?>> = emptyMap(), lines: Map<String, String> = emptyMap(),
 ) {
     val today = day.toString()
     val hidden by health.athletedata.app.Hidden.entries.collectAsState()

@@ -55,6 +55,8 @@ object Backup {
             if (has("route_fav")) t("Lieblingsrunden", "Favourite routes") else null,
             if (has("own_routes")) t("Eigene Strecken", "Your own routes") else null,
             if (has("look_")) t("Dein Look", "Your look") else null,
+            if (has("own_goals")) t("Eigene Ziele", "Your goals") else null,
+            if (has("race_courses")) t("Rennstrecken", "Race courses") else null,
             if (has("pins")) t("Angepinnte Werte", "Pinned values") else null,
             if (has("today_layout", "today_top")) t("Karten auf „Heute“", "Cards on Today") else null,
             if (has("tri_est_", "pred_hist_")) t("Verlauf der Schätzungen", "Estimate history") else null,

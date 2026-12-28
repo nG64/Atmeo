@@ -2,6 +2,16 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.61.0 – Rennstrecke, Tempoplan und eigene Ziele
+
+- **Rennstrecke vorab abfliegen:** In der Saison lädst du die GPX- oder TCX-Datei deines Rennens. Dann siehst du Karte und Höhenprofil und fliegst den Kurs ab, bevor du ihn fährst oder läufst
+- **Tempoplan:** Für jeden Anstieg, jedes Flachstück und jede Abfahrt steht da, wie viel Watt oder welche Pace passt, dazu wo du am besten isst. Er richtet sich nach deiner FTP, deinem Gewicht und deiner geschätzten Zielzeit
+- **Was wäre, wenn?** Bei der Form zum Renntag tippst du „1 Woche krank“, „2 h mehr“, „2 h weniger“ oder „2 Wochen Urlaub“ an und siehst, was das am Renntag ausmacht
+- **Schlüsseleinheiten:** Unter Bestwerte stehen gleiche Intervalle der letzten sechs Monate nebeneinander, umgerechnet auf denselben Puls
+- **Eigene Ziele:** Bis zu vier Wochen- oder Jahresziele mit Balken, zum Beispiel 8 Stunden pro Woche oder 5.000 Radkilometer im Jahr. Ein Strich zeigt, wo du heute stehen solltest
+- **Wetter zur Einheit:** Nach einer Einheit draußen siehst du Temperatur, Wind und Regen und was sie dich ungefähr gekostet haben
+- **Zeitfenster ohne Regen:** Der Vorschlag, wann du trainierst, weicht bei Radfahrten und Läufen draußen auch nassen Stunden aus
+
 ## 3.60.0 – Kürzer, übersichtlicher, eigene Werte
 
 - **Heute ist kürzer:** Oben stehen der Satz zum Tag, dein Training und dein Essen, der Rest klappt unter „Mehr anzeigen“ auf. Unter „Heute anpassen“ legst du mit der Stecknadel fest, was immer oben steht, oder schaltest „Kurz halten“ aus

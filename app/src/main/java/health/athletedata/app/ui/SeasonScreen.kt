@@ -275,8 +275,11 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     LaunchedEffect(Unit) { vm.loadSeason() }
     val state by vm.season.collectAsState()
+    // Geöffnete Rennstrecke; sie bringt ihre eigene Kopfzeile mit
+    var course by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (course == null) Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Zurück", "Back"), tint = TextPrimary) }
             Caps(t("Saison", "Season"))
         }
@@ -345,8 +348,13 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             val suggestion = (season.recentRaces.sortedByDescending { it.date } + main).firstOrNull { health.athletedata.app.Analysis.resultsCovered(it.name) }
                 ?.let { it.name to it.date.year }
             val results = ResultsUi(resState, resName, suggestion, vm::lookupRaceResult, vm::resetRaceResult)
-            SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports,
-                androidx.compose.runtime.remember(season, dists) { season.upcomingRaces.associateWith { vm.distancesFor(it) } }, goal, results)
+            // Rennstrecken: Hauptrennen zuerst, dann die übrigen, jeweils mit eigener Zeitschätzung
+            val courses = androidx.compose.runtime.remember(season, estimate, prep, fuel, dists) { season.upcomingRaces.sortedBy { it.date != season.raceDate }.map { r ->
+                if (r.date == season.raceDate) CourseRace(main, vm.distancesFor(main), estimate, fuel.main) else CourseRace(r, vm.distancesFor(r), prep[r]?.second, fuel.prep[r]) } }
+            if (course != null && courses.none { health.athletedata.app.Course.key(it.race, "") == course }) LaunchedEffect(course) { course = null }
+            courses.firstOrNull { health.athletedata.app.Course.key(it.race, "") == course }?.let { c -> CourseScreen(c) { course = null }; return@LoadContent }
+            pages.SaveableStateProvider("season") { SeasonContent(season, pred, estimate, history, prep, { r, d -> vm.setDistances(r, d) }, fuel, heat, vm::addHeatManual, vm::setHeatIndoor, reports,
+                androidx.compose.runtime.remember(season, dists) { season.upcomingRaces.associateWith { vm.distancesFor(it) } }, goal, results, courses, { course = health.athletedata.app.Course.key(it, "") }) }
         }
     }
 }
@@ -366,6 +374,8 @@ fun SeasonContent(
     raceDistances: Map<health.athletedata.app.Race, health.athletedata.app.Distances?> = emptyMap(),
     goal: GoalUi? = null,
     results: ResultsUi? = null,
+    courses: List<CourseRace> = emptyList(), onCourse: (health.athletedata.app.Race) -> Unit = {},
+    startWhat: health.athletedata.app.FormCurve.What = health.athletedata.app.FormCurve.What.PLAN,
 ) {
     val today = LocalDate.now()
     val cur = s.currentCtl
@@ -390,7 +400,9 @@ fun SeasonContent(
             Spacer(Modifier.height(12.dp))
             Legend()
         }
-        androidx.compose.runtime.remember(s, today) { health.athletedata.app.FormCurve.of(s, today) }?.let { FormCurveCard(it, today) }
+        androidx.compose.runtime.remember(s, today) { health.athletedata.app.FormCurve.of(s, today) }?.let { c ->
+            var what by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startWhat) }
+            FormCurveCard(c, today, what, androidx.compose.runtime.remember(s, today, what) { if (what == health.athletedata.app.FormCurve.What.PLAN) null else health.athletedata.app.FormCurve.whatIf(s, today, what) }) { what = it } }
         DarkCard {
             Caps(t("Phasen", "Phases"), info = Info.PHASES)
             s.phases.forEach { p ->
@@ -411,6 +423,7 @@ fun SeasonContent(
         AllRacesCard(s.upcomingRaces, today, raceDistances, onDistances)
         PrepRacesCard(s, today, prep, onDistances, fuel)
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
+        CoursesCard(courses, onCourse)
         RaceFuelCard(fuel)
         HeatCard(heat, today, onHeatAdd, onHeatIndoor)
         PredictionCard(prediction, s.raceName)

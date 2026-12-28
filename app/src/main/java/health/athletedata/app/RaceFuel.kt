@@ -41,7 +41,7 @@ object RaceFuel {
     fun personalFactor(tests: List<SweatTest>): Double? = tests.takeIf { it.isNotEmpty() }
         ?.map { (it.rateLph / modelSweat(it.kcalPerH ?: 600.0, it.tempC)).coerceIn(0.5, 2.0) }?.average()
 
-    data class Phase(val key: String, val title: String, val time: String, val rate: String, val lines: List<String>, val ticks: Int = 0, val sec: Double = 0.0)
+    data class Phase(val key: String, val title: String, val time: String, val rate: String, val lines: List<String>, val ticks: Int = 0, val sec: Double = 0.0, /** Kohlenhydrate je Stunde in g. */ val carbsPerH: Int = 0)
 
     data class Plan(
         val carbsG: Int, val fluidL: Double, val sodiumMg: Int,
@@ -126,13 +126,13 @@ object RaceFuel {
             if (withSalt) t("≈ $bikeNa mg Natrium pro Stunde", "≈ $bikeNa mg sodium per hour") +
                 (saltP?.let { p -> " → ${ceil(bikeNa * bikeH / p.sodiumMg!!).toInt()} × ${p.name} (${p.sodiumMg.roundToInt()} mg)" } ?: "") else null,
             if (bikeH >= 1.0) t("Alle 20 min etwas nehmen, ab der ersten Viertelstunde", "Take something every 20 min, from the first quarter hour on") else null,
-        ), ticks = max(1, (bike.time.mid / 1200).roundToInt()), sec = bike.time.mid)
+        ), ticks = max(1, (bike.time.mid / 1200).roundToInt()), sec = bike.time.mid, carbsPerH = bikeRate)
         phases += Phase("run", t("Laufen", "Run"), "${hm(run.time.low)}–${hm(run.time.high)}", "$runRate g/h", listOfNotNull(
             t("≈ $runCarbs g Kohlenhydrate – Gels, Cola oder Iso an den Verpflegungsstellen", "≈ $runCarbs g carbs – gels, cola or sports drink at the aid stations"),
             t("An jeder Station 150–250 ml trinken (≈ ${l1(runDrink)} l pro Stunde)", "Drink 150–250 ml at every station (≈ ${l1(runDrink)} l per hour)"),
             if (withSalt) t("≈ $runNa mg Natrium pro Stunde", "≈ $runNa mg sodium per hour") else null,
             if (runH > 1.5) t("Magen streikt? Auf Cola und Wasser umsteigen", "Stomach acting up? Switch to cola and water") else null,
-        ), ticks = stations, sec = run.time.mid)
+        ), ticks = stations, sec = run.time.mid, carbsPerH = runRate)
         e.leg("t1")?.let { phases.add(phases.indexOfFirst { it.key == "ride" }, Phase("t1", "", "", "", emptyList(), sec = it.time.mid)) }
         e.leg("t2")?.let { phases.add(phases.indexOfFirst { it.key == "run" }, Phase("t2", "", "", "", emptyList(), sec = it.time.mid)) }
 

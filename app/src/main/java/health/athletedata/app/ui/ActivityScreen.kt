@@ -110,7 +110,12 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
                 act?.optString("date")?.takeIf { d -> d.isNotBlank() }?.let { d -> vm.loadSessionFood(d) }
                 if (id != null) vm.loadSameRoute(id, act)
                 if (plan != null) vm.loadPerf()
+                vm.loadSessionWeather(act)
             }
+            val weathers by vm.sessionWeather.collectAsState(); val season by vm.season.collectAsState()
+            val weather = remember(it, weathers, id, season) { weathers[act?.str("sourceActivityId")]?.let { w -> val share = it.optJSONObject("stream_analysis")?.optJSONObject("wind")?.optJSONObject("distance_share")
+                val kg = (season as? health.athletedata.app.Load.Ok)?.value?.history?.lastOrNull { d -> d.weight != null }?.weight ?: 75.0
+                w to health.athletedata.app.SessionWeather.line(w, health.athletedata.app.WeekShareBuilder.sportKey(act?.str("sportType")), act?.num("distanceMeters")?.div(1000), health.athletedata.app.Units.seconds(act), act?.num("avgPower"), kg + 10, share.num("head"), share.num("tail")) } }
             val food by vm.sessionFood.collectAsState()
             val streams by vm.intervalStreams.collectAsState()
             val perf by vm.perf.collectAsState()
@@ -119,7 +124,7 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
             ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = id?.let { k -> same[k] }, plan = plan, sharedKey = idArg?.let { k -> "act-$k" }, trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it),
-                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }) { rpe, feel ->
+                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, weather = weather) { rpe, feel ->
                 act?.str("id")?.let { aid -> vm.saveFeedback(aid, idArg, rpe, feel) }
             }
         } }
@@ -477,6 +482,8 @@ fun ActivityContent(
     addRoute: @Composable () -> Unit = {},
     /** Vorige und nächste Einheit am Ende der Seite. */
     neighbours: @Composable () -> Unit = {},
+    /** Wetter während der Einheit und ein Satz, was es ausgemacht hat. */
+    weather: Pair<health.athletedata.app.SessionWeather.At, String?>? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -664,7 +671,10 @@ fun ActivityContent(
         }
 
         // Wind
-        json.optJSONObject("stream_analysis")?.optJSONObject("wind")?.let { w -> Jump("wind"); WindCard(w) }
+        val wind = json.optJSONObject("stream_analysis")?.optJSONObject("wind")
+        if (weather != null || wind != null) Jump("wind")
+        weather?.let { (w, l) -> WeatherCard(w, l) }
+        wind?.let { WindCard(it) }
 
         // Krafttraining
         a.optJSONArray("strengthExercises")?.takeIf { it.length() > 0 }?.let { ex -> Jump("sets"); StrengthCard(ex, health.athletedata.app.Workout.strengthCompare(plan, ex)) }
@@ -784,6 +794,19 @@ private val sourceLabels = mapOf(
 )
 
 fun sourceLabel(s: String?) = s?.let { sourceLabels[it] ?: it.replaceFirstChar { c -> c.uppercase() } }
+
+/** Wetter während der Einheit; [line] = was es ungefähr ausgemacht hat. */
+@Composable
+private fun WeatherCard(w: health.athletedata.app.SessionWeather.At, line: String?) = DarkCard {
+    Caps(t("Wetter", "Weather"))
+    line?.let { Text(it, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp)) }
+    Spacer(Modifier.height(12.dp))
+    MetricRow(
+        { m -> Metric(t("Temperatur", "Temperature"), "${w.temp.fmt()} °C".replace('-', '−'), m, size = 20, sub = if (Math.round(w.feels) != Math.round(w.temp)) t("gefühlt ${w.feels.fmt()} °C", "feels like ${w.feels.fmt()} °C").replace('-', '−') else null) },
+        { m -> Metric("Wind", "${w.wind.fmt()} km/h", m, size = 20) },
+        { m -> if (w.rain >= 0.1) Metric(t("Regen", "Rain"), "${w.rain.fmt(1)} mm", m, size = 20) else Metric(t("Himmel", "Sky"), health.athletedata.app.SessionWeather.sky(w.code) ?: t("trocken", "dry"), m, size = 20) },
+    )
+}
 
 @Composable
 private fun WindCard(w: JSONObject) {

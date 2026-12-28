@@ -178,7 +178,13 @@ class Demo(
                 val ch = args.optString("channels")
                 (if (!ch.contains("lat")) trace(id) else if (ch.contains("hr")) tracedRoute(id) else stream(id)).toString()
             }
-            "get_historical_weather" -> """{"daily":{"time":[],"temperature_2m_max":[]}}"""
+            "get_historical_weather" -> if (!args.optBoolean("include_hourly")) """{"daily":{"time":[],"temperature_2m_max":[]}}""" else {
+                // Erfundenes Wetter, jeden Tag ein wenig anders
+                val day = LocalDate.parse(args.optString("start_date")); val k = day.toEpochDay().toInt(); val base = 11 - 9 * kotlin.math.cos((day.dayOfYear - 15) / 365.0 * 2 * Math.PI) + (k * 7 % 5) - 2
+                val h = (0..23).toList(); JSONObject().put("timezone", java.time.ZoneId.systemDefault().id).put("hourly", JSONObject().put("time", JSONArray(h.map { "%sT%02d:00".format(day, it) }))
+                    .put("temperature_2m", JSONArray(h.map { base + 4 * kotlin.math.sin((it - 9) / 24.0 * 2 * Math.PI) })).put("apparent_temperature", JSONArray(h.map { base - 2 + 4 * kotlin.math.sin((it - 9) / 24.0 * 2 * Math.PI) }))
+                    .put("wind_speed_10m", JSONArray(h.map { 9 + k * 3 % 14 })).put("precipitation", JSONArray(h.map { 0 })).put("weather_code", JSONArray(h.map { k % 4 }))).toString()
+            }
             "get_daily_metrics" -> daily(args).toString()
             "get_analytics_summary" -> summary(args)
             "google_calendar_get_events" -> file("calendar.json")
@@ -409,8 +415,20 @@ class Demo(
             }
             a.put("trainingLoad", Math.round(sec / 3600.0 * (if (sport == "ride") 62 else 70)))
             if (sport == "run") base.remove("distance_bests")
+            intervals(s.optString("name"), sec, date)?.let { a.put("laps", it) }
         }
         return base
+    }
+
+    /** Runden für Einheiten wie „Schwelle 3 × 10 min“; über die Monate werden sie langsam stärker. */
+    private fun intervals(name: String, sec: Int, date: LocalDate): JSONArray? {
+        val (n, m) = Regex("(\\d+) × (\\d+) min").find(name)?.destructured ?: return null; val reps = n.toInt(); val work = m.toInt() * 60; val easy = if (work >= 1200) 300 else 180
+        val edge = (sec - reps * work - (reps - 1) * easy) / 2; if (edge < 120) return null
+        val r = java.util.Random(date.toEpochDay()); val ago = ChronoUnit.DAYS.between(date, today()).coerceIn(0, 400); val watts = (if (work <= 300) 286 else if (work >= 1200) 222 else 247) * (1 - ago * 0.0004) + r.nextInt(5) - 2; val hr = (if (work <= 300) 171 else if (work >= 1200) 157 else 164) + r.nextInt(5) - 2
+        val out = JSONArray(); var at = 0
+        fun lap(s: Int, w: Double, h: Int) { val v = Math.cbrt(w / 200) * 8.9; out.put(JSONObject().put("startSec", at).put("durationSec", s).put("distanceMeters", Math.round(s * v)).put("avgWatts", Math.round(w)).put("avgHr", h)); at += s }
+        lap(edge, 142.0, 124); repeat(reps) { i -> lap(work, watts + reps / 2 - i, hr + i); if (i < reps - 1) lap(easy, 118.0, 133) }; lap(edge, 126.0, 128)
+        return out
     }
 
     /** Verlauf zur Einheit; dieselbe Einheit liefert immer denselben Verlauf. */

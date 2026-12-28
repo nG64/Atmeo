@@ -324,6 +324,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Frühwarnung, nur wenn wirklich etwas auffällig ist. */
     val warning: StateFlow<Weather.Warning?> = _warning
 
+    private val _forecast = MutableStateFlow<JSONObject?>(null)
+    /** Vorhersage für zu Hause mit Stundenwerten, heute und morgen. */
+    val forecast: StateFlow<JSONObject?> = _forecast
+
     private fun weatherDate(): String {
         val now = java.time.LocalDateTime.now()
         return (if (now.hour < 9) now.toLocalDate() else now.toLocalDate().plusDays(1)).toString()
@@ -334,7 +338,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadWeather(force: Boolean = false) {
         if (!force && (_weather.value != null || weatherJob?.isActive == true)) return
         weatherJob = viewModelScope.launch {
-            cached("weather")?.first?.let { _weather.value = Weather.commute(it, weatherDate()); _now.value = Greeting.now(it) }
+            cached("weather")?.first?.let { _forecast.value = it; _weather.value = Weather.commute(it, weatherDate()); _now.value = Greeting.now(it) }
             runCatching {
                 val ctx = cached("location")?.first ?: fetch("location", "get_athlete_context",
                     JSONObject().put("include_metrics", false).put("topics", JSONArray().put("location")))
@@ -342,7 +346,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val args = JSONObject().put("units", "metric").put("forecast_days", 2).put("include_hourly", true)
                 if (place.lat != null && place.lon != null) args.put("latitude", place.lat).put("longitude", place.lon)
                 else args.put("location", place.city)
-                val f = fetch("weather", "get_weather_forecast", args)
+                val f = fetch("weather", "get_weather_forecast", args); _forecast.value = f
                 _weather.value = Weather.commute(f, weatherDate())
                 _now.value = Greeting.now(f)
             }
@@ -607,6 +611,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loadedAt = if (more) now.loadedAt else System.currentTimeMillis(),
                 )
             }, { e -> _allSessions.value = _allSessions.value.copy(loading = false, error = errMsg(e)) })
+        }
+    }
+
+    // ---------- Schlüsseleinheiten ----------
+
+    private val _keySessions = MutableStateFlow(KeySessions.State())
+    val keySessions: StateFlow<KeySessions.State> = _keySessions
+    private var keyJob: Job? = null
+
+    /** Sieht Rad- und Laufeinheiten der letzten sechs Monate auf Intervalle durch; schon Bekanntes kommt aus dem Speicher. */
+    fun loadKeySessions(force: Boolean = false) {
+        if (keyJob?.isActive == true || _keySessions.value.started && !force) return
+        keyJob = viewModelScope.launch {
+            _keySessions.value = _keySessions.value.copy(loading = true, started = true, error = null)
+            val known = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<KeySessions.Entry>>()
+            withContext(Dispatchers.IO) { KeySessions.read(cached("key_sessions")?.first) }.forEach { (k, v) -> known[k] = java.util.Optional.ofNullable(v) }
+            val today = java.time.LocalDate.now(); loadAllSessions()
+            withTimeoutOrNull(30_000) { _allSessions.first { !it.loading } }
+            // Sechs Monate Liste reichen; ältere Abschnitte nachladen
+            repeat(2) { val s = _allSessions.value; if (s.error == null && !s.done && s.oldest?.isAfter(today.minusMonths(6)) == true) { loadAllSessions(more = true); withTimeoutOrNull(30_000) { _allSessions.first { !it.loading } } } }
+            val all = _allSessions.value
+            if (all.list.isEmpty() && all.error != null) { _keySessions.value = _keySessions.value.copy(loading = false, started = false, error = all.error); return@launch }
+            val list = KeySessions.candidates(all.list.filterNot { Hidden.isHidden(null, it.date, it.name, Hidden.entries.value) }, today)
+            fun key(s: Progress.Session) = "${s.date.take(10)}|${s.name}"
+            fun show(loading: Boolean) { _keySessions.value = KeySessions.State(list.mapNotNull { known[key(it)]?.orElse(null) }.distinct(), list.count { known.containsKey(key(it)) }, list.size, loading, true) }
+            show(true)
+            val gate = kotlinx.coroutines.sync.Semaphore(3)
+            coroutineScope { list.filter { !known.containsKey(key(it)) }.forEach { s -> launch { gate.withPermit {
+                // Von heute fehlen Runden manchmal noch: erst ab morgen merken
+                try { val d = detailByDate(s.date.take(10), s.name); known[key(s)] = java.util.Optional.ofNullable(withContext(Dispatchers.Default) { KeySessions.of(d) }); show(true) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            } } } }
+            show(false)
+            withContext(Dispatchers.IO) { cache.put("key_sessions", KeySessions.save(known.filterKeys { !it.startsWith(today.toString()) }.mapValues { it.value.orElse(null) })) }
+        }
+    }
+
+    // ---------- Wetter zur Einheit ----------
+
+    private val _sessionWeather = MutableStateFlow<Map<String, SessionWeather.At?>>(emptyMap())
+    val sessionWeather: StateFlow<Map<String, SessionWeather.At?>> = _sessionWeather
+
+    /** Wetter am Start der Einheit; nur draußen mit GPS. */
+    fun loadSessionWeather(a: JSONObject?) {
+        val id = a?.optString("sourceActivityId")?.ifBlank { null } ?: return; if (id in _sessionWeather.value) return
+        val lat = a.optDouble("startLat").takeIf { !it.isNaN() } ?: return; val lng = a.optDouble("startLng").takeIf { !it.isNaN() } ?: a.optDouble("startLon").takeIf { !it.isNaN() } ?: return
+        val start = a.optDouble("startTimeSec").takeIf { !it.isNaN() && it > 0 }?.toLong() ?: return; val sec = Units.seconds(a) ?: return
+        viewModelScope.launch {
+            val day = java.time.Instant.ofEpochSecond(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate(); val end = java.time.Instant.ofEpochSecond(start + sec.toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            // Auf etwa einen Kilometer gerundet: genauer muss der Wetterdienst nicht wissen, wo es losging
+            val la = Math.round(lat * 100) / 100.0; val ln = Math.round(lng * 100) / 100.0; val key = "hour_weather_${day}_${la}_$ln"
+            val j = try { cached(key)?.first ?: fetch(key, "get_historical_weather", JSONObject().put("start_date", day.toString()).put("end_date", end.toString()).put("latitude", la).put("longitude", ln).put("units", "metric").put("include_hourly", true)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            _sessionWeather.update { it + (id to SessionWeather.of(j, start, sec)) }
         }
     }
 
