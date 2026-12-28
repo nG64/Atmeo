@@ -2,6 +2,29 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.62.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Essen mit einem Tipp, dein Magen und die Körperkarte",
+   "changes": [
+    "Isst du oft: Was du regelmäßig zu dieser Uhrzeit isst, steht in der Ernährung bereit und ist mit einem Tipp eingetragen. „Rückgängig“ nimmt es gleich wieder heraus",
+    "Was verträgst du? Nach langen Radfahrten und Läufen hältst du fest, wie es deinem Magen ging, was du dabei hattest und wie viele Kohlenhydrate pro Stunde es waren",
+    "Rennplan mit deiner Erfahrung: Der Verpflegungsplan in der Saison bleibt unter der Menge, die dir im Training Probleme gemacht hat, und nennt, was du gut verträgst",
+    "Zeig, wo es zwickt: Beim Eintragen tippst du die Stelle auf einer Figur an, von vorn oder hinten, links oder rechts",
+    "Körperkarte: Sie zeigt, was in den letzten zwölf Monaten wie oft gezwickt hat und ob du davor deutlich mehr trainiert hast oder deine Schuhe schon viele Kilometer hatten",
+    "Befinden: „Seit“ zählt jetzt ab dem letzten „wieder gut“ und nicht mehr ab dem allerersten Eintrag"
+   ],
+   "title_en": "One-tap meals, your stomach and the body map",
+   "changes_en": [
+    "You often eat: What you regularly eat at this time of day is ready in Nutrition and logged with one tap. “Undo” takes it right back out",
+    "What do you tolerate? After long rides and runs you note how your stomach was, what you had and how many carbs per hour it was",
+    "Race plan with your experience: The fuelling plan in Season stays below the amount that caused trouble in training and names what you tolerate well",
+    "Show where it niggles: When you add a note you tap the spot on a figure, from the front or back, left or right",
+    "Body map: It shows what niggled how often in the last twelve months, and whether you had trained much more just before or your shoes already had many kilometres",
+    "How you feel: “Since” now counts from the last “fine again” instead of the very first entry"
+   ]
+  },
+  {
    "version": "3.61.0",
    "name": "atmeo",
    "commit": null,
