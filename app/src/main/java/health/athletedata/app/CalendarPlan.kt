@@ -32,6 +32,11 @@ object CalendarPlan {
     fun parse(s: String?): List<Entry> = runCatching { org.json.JSONArray(s ?: return emptyList()) }.getOrNull().objects().mapNotNull { o ->
         runCatching { Entry(o.getString("key"), o.optString("id"), o.getString("title"), LocalDateTime.parse(o.getString("start")), o.getInt("min")) }.getOrNull() }
 
+    private fun plain(s: String) = s.replace(Regex("""\s*\(\d+\s*(?:min|h)[^)]*\)\s*$"""), "").trim().lowercase()
+    /** athletedata kann den Plan selbst in den Kalender schreiben. Uhrzeit, zu der [s] dort schon steht; null = nicht mit Uhrzeit eingetragen. */
+    fun mirrored(events: JSONObject?, s: JSONObject): java.time.LocalTime? { val d = runCatching { LocalDate.parse(s.optString("date").take(10)) }.getOrNull() ?: return null
+        return if (of(s) != null) null else DayCheck.events(events, d).firstOrNull { it.plan && plain(it.title) == plain(s.optString("title")) }?.start }
+
     /** Eingetragene Termine ab [today], deren Einheit nicht mehr so im Plan steht (verschoben oder gestrichen). [until] = so weit reicht der Plan. */
     fun orphans(list: List<Entry>, plan: List<JSONObject>, today: LocalDate, until: LocalDate): List<Entry> { val keys = plan.map(::key).toSet(); return if (plan.isEmpty()) emptyList() else list.filter { it.start.toLocalDate() in today..until && it.key !in keys }.sortedBy { it.start } }
 

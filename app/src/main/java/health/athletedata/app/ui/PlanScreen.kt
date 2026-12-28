@@ -172,7 +172,7 @@ internal fun calendarUi(vm: AppViewModel, s: JSONObject): CalendarUi? {
     if (cal.json == null && entries.isEmpty()) return null
     val key = health.athletedata.app.CalendarPlan.key(s)
     val start = androidx.compose.runtime.remember(s, cal, pool, entries) { val now = java.time.LocalTime.now(); health.athletedata.app.DayRing.open(JSONObject().put("sessions", org.json.JSONArray().put(s)), cal.json, pool, d, if (d == today) now.hour * 60 + now.minute else 0).firstOrNull()?.start }
-    return CalendarUi(entries.firstOrNull { it.key == key }, start, status[key], { vm.addToCalendar(s, it) }, { vm.removeFromCalendar(s) })
+    return CalendarUi(entries.firstOrNull { it.key == key }, start, status[key], { vm.addToCalendar(s, it) }, { vm.removeFromCalendar(s) }, health.athletedata.app.CalendarPlan.mirrored(cal.json, s))
 }
 
 /** Eine Zeile für die schon vergangenen Tage der Woche, aufklappbar. */

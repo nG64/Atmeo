@@ -32,7 +32,7 @@ object WeekCheck {
         fun on(l: List<JSONObject>, d: LocalDate) = l.filter { it.optString("date").take(10) == d.toString() }
         val out = days.map { d ->
             val list = on(sessions, d); val fit = open(list, calendar, pool, d, at(d)); val busy = DayCheck.events(calendar, d).count { !it.plan }
-            Day(d, list.mapIndexed { i, s -> val o = fit[i]; Slot(s, d, o.title, o.sport, o.minutes, o.start, if (o.start != null) null else why(s, pool, d, busy), CalendarPlan.of(s) != null) }, busy)
+            Day(d, list.mapIndexed { i, s -> val o = fit[i]; Slot(s, d, o.title, o.sport, o.minutes, o.start, if (o.start != null) null else why(s, pool, d, busy), CalendarPlan.of(s) != null || CalendarPlan.mirrored(calendar, s) != null) }, busy)
         }
         val moves = mutableListOf<Move>()
         out.flatMap { it.slots }.filter { it.start == null }.forEach { slot ->

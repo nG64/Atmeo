@@ -51,7 +51,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Eintragen in den Google Kalender für eine geplante Einheit. [status] = "sending", Fehlertext oder null. */
-class CalendarUi(val entry: CalendarPlan.Entry?, val suggested: Int?, val status: String?, val onAdd: (Int) -> Unit, val onRemove: () -> Unit)
+class CalendarUi(val entry: CalendarPlan.Entry?, val suggested: Int?, val status: String?, val onAdd: (Int) -> Unit, val onRemove: () -> Unit, /** Steht über athletedata schon um diese Zeit im Kalender. */ val mirrored: LocalTime? = null)
 
 @Composable
 fun WeekCheckScreen(vm: AppViewModel, onBack: () -> Unit) {
@@ -130,6 +130,7 @@ fun CalendarCard(u: CalendarUi, minutes: Int) = DarkCard {
         Column(Modifier.weight(1f)) { Text("${WeekCheck.clock(e.from)}–${WeekCheck.clock(e.from + e.minutes)}", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold); Text(t("Steht in deinem Kalender", "Is in your calendar"), color = TextSecondary, fontSize = TextSize.Caption) }
         if (u.status != "sending") Text(t("Entfernen", "Remove"), color = RecRed, fontSize = TextSize.Body, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable(role = Role.Button, onClick = u.onRemove).padding(12.dp))
     } else {
+        u.mirrored?.let { Text(t("athletedata hat die Einheit schon um ${WeekCheck.clock(it.hour * 60 + it.minute)} eingetragen. Ein eigener Termin käme dazu.", "athletedata has already added this session at ${WeekCheck.clock(it.hour * 60 + it.minute)}. Your own event would be a second one."), color = RecYellow, fontSize = TextSize.Caption, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)) }
         var at by remember(u.suggested) { mutableIntStateOf(u.suggested ?: (17 * 60)) }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             @Composable fun step(icon: ImageVector, label: String, by: Int) = Icon(icon, label, tint = TextPrimary, modifier = Modifier.clip(CircleShape).background(CardBg2).clickable(role = Role.Button) { at = ((at + by) / 15 * 15).coerceIn(0, 23 * 60 + 45) }.padding(11.dp).size(18.dp))

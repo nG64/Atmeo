@@ -77,6 +77,10 @@ class EverydayIdeaTest {
         CalendarPlan.remove(prefs, CalendarPlan.key(x)); assertTrue(CalendarPlan.entries.value.isEmpty()); assertTrue(CalendarPlan.parse("kaputt").isEmpty() && CalendarPlan.parse("[{\"key\":\"a\"}]").isEmpty())
     }
 
+    @Test fun vonAthletedataEingetragenZaehltAlsEingetragen() {
+        val x = s(0, "Run", "Lockerer Lauf", 45); val c = cal(e(0, "18:00", "18:45", "Lockerer Lauf (45 min)", mirror = true), e(1, "18:00", "19:00", "Lockerer Lauf", mirror = true)); assertEquals(LocalTime.of(18, 0), CalendarPlan.mirrored(c, x)); assertTrue(check(listOf(x), c).slots.single().entered)
+        assertNull("anderer Tag", CalendarPlan.mirrored(cal(e(1, "18:00", "19:00", "Lockerer Lauf", mirror = true)), x)); assertNull("fremder Termin", CalendarPlan.mirrored(cal(e(0, "18:00", "19:00", "Lockerer Lauf")), x)); assertFalse(check(listOf(x), cal()).slots.single().entered)
+    }
     @Test fun verwaisteTermine() {
         val a = CalendarPlan.Entry(CalendarPlan.key(week[0]), "1", "Lockerer Lauf", mon.atTime(17, 0), 45); val b = CalendarPlan.Entry("${mon.plusDays(3)}|Tempolauf", "2", "Tempolauf", mon.plusDays(3).atTime(17, 0), 50); val past = CalendarPlan.Entry("x", "3", "Alt", sunday.minusDays(1).atTime(9, 0), 30); val far = CalendarPlan.Entry("y", "4", "Fern", sunday.plusDays(20).atTime(9, 0), 30)
         assertEquals("Freitag statt Donnerstag", listOf("2"), CalendarPlan.orphans(listOf(a, b, past, far), week, sunday, sunday.plusDays(13)).map { it.id }); assertTrue("ohne geladenen Plan nichts vorschlagen", CalendarPlan.orphans(listOf(a, b), emptyList(), sunday, sunday.plusDays(13)).isEmpty())
