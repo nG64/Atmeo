@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.60.0 – Kürzer, übersichtlicher, eigene Werte
+
+- **Heute ist kürzer:** Oben stehen der Satz zum Tag, dein Training und dein Essen, der Rest klappt unter „Mehr anzeigen“ auf. Unter „Heute anpassen“ legst du mit der Stecknadel fest, was immer oben steht, oder schaltest „Kurz halten“ aus
+- **Galerie:** Im Fortschritt findest du jetzt alles zum Teilen an einem Ort: Überflug, Jahresfilm, Rennfilm, Duell, alle Karten und Rückblicke, mit kleinen Bildern aus deinen eigenen Einheiten. Du wählst erst den Stil und dann die passende Einheit
+- **Deine Werte:** Bis zu vier Werte stehen im Fortschritt ganz oben, zum Beispiel Wochenstunden, Fitness, Schlaf oder FTP, jeweils mit Verlauf und Vergleich
+- **Einfach oder ausführlich:** Unter Einstellungen → Anzeige blendest du Fachwerte wie NP, IF und Form (TSB) in der ganzen App aus
+- **Sprungleiste:** In einer Einheit springst du oben direkt zu Verlauf, Runden, Werten oder Zonen
+- **Wischen:** Seitlich wischen öffnet die nächste oder vorige Einheit, am Ende der Seite geht es auch per Tipp
+
 ## 3.59.4 – Jahresfilm leuchtet kräftiger
 
 - Farbiges leuchtet im Jahresfilm deutlich stärker: Höhepunkte und neue Strecken strahlen wie Neon mit hellem Kern und weichem Schein, auch Spur, Punkt und Titel glühen in ihrer Farbe

@@ -206,7 +206,7 @@ fun TodayLayoutList(items: List<TodayLayout.Item>, onChange: (List<TodayLayout.I
                             IconBadge(icon, color, 34.dp)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(item.card.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(item.card.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 19.sp)
                                 if (item.card == TodayLayout.Card.MILESTONES || item.card == TodayLayout.Card.ZONES)
                                     Text(t("Nur, wenn es welche gibt", "Only when there are any"), color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1)
                             }

@@ -131,9 +131,11 @@ fun GalleryContent(draw: (Look) -> ((Context) -> Bitmap)?, key: Any?, done: Bool
                         Box(Modifier.fillMaxWidth().aspectRatio(ShareFormat.FEED.ratio).clip(RoundedCornerShape(Corner.Card)).background(CardBg), contentAlignment = Alignment.Center) {
                             val p = pics[l]
                             if (p != null) Image(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else LookArt(l, Modifier.fillMaxSize())
-                            if (l.film) Icon(Icons.Filled.PlayArrow, t("Als Video", "As a video"), tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(28.dp).clip(CircleShape).background(Color(0x99000000)).padding(4.dp))
                         }
-                        Text(l.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
+                        Row(Modifier.padding(top = 8.dp, start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(l.title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (l.film) Icon(Icons.Filled.PlayArrow, t("Auch als Video", "Also as a video"), tint = TextSecondary, modifier = Modifier.size(20.dp).clip(CircleShape).background(CardBg2).padding(3.dp))
+                        }
                         Text(l.sub, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
                     }
                 }
@@ -184,7 +186,9 @@ private fun LookArt(l: Look, modifier: Modifier) {
             Look.YEARFILM, Look.ROUTES -> for (k in 0..4) way(loop.map { (x, y) -> (0.5f + (x - 0.5f) * (0.55f + 0.16f * k) + 0.05f * (k % 3 - 1)) to (0.5f + (y - 0.5f) * (0.6f + 0.2f * ((k * 2) % 5) / 2f)) }, (if (k % 2 == 0) main else Teal).copy(alpha = 0.35f + 0.12f * k))
             Look.DUEL, Look.LAP -> { way(loop, ink.copy(alpha = 0.5f)); way(loop.take(6), main); drawCircle(main, s * 2.2f, Offset(loop[5].first * w, loop[5].second * h)); drawCircle(ink, s * 2.2f, Offset(loop[3].first * w, loop[3].second * h)) }
             Look.RACE -> listOf(sport("swim").color to 0.18f, sport("ride").color to 0.44f, sport("run").color to 0.3f).fold(0.2f) { x, (c, len) -> drawLine(c, Offset(w * x, h / 2), Offset(w * (x + len * 0.6f), h / 2), w * 0.06f, StrokeCap.Round); x + len * 0.6f + 0.06f }
-            Look.PHOTO, Look.SERIES -> { val r = androidx.compose.ui.geometry.CornerRadius(w * 0.05f); drawRoundRect(ink.copy(alpha = 0.35f), Offset(w * 0.32f, h * 0.26f), Size(w * 0.46f, h * 0.44f), r, line); drawRoundRect(main, Offset(w * 0.22f, h * 0.32f), Size(w * 0.46f, h * 0.44f), r, line) }
+            Look.PHOTO -> { val r = androidx.compose.ui.geometry.CornerRadius(w * 0.05f); drawRoundRect(main, Offset(w * 0.2f, h * 0.3f), Size(w * 0.6f, h * 0.38f), r, line); drawCircle(ink.copy(alpha = 0.6f), w * 0.045f, Offset(w * 0.64f, h * 0.4f), style = line)
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.24f, h * 0.63f); lineTo(w * 0.4f, h * 0.45f); lineTo(w * 0.52f, h * 0.58f); lineTo(w * 0.6f, h * 0.51f); lineTo(w * 0.76f, h * 0.63f) }; drawPath(p, main, style = Stroke(s, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
+            Look.SERIES -> { val r = androidx.compose.ui.geometry.CornerRadius(w * 0.05f); drawRoundRect(ink.copy(alpha = 0.35f), Offset(w * 0.32f, h * 0.26f), Size(w * 0.46f, h * 0.44f), r, line); drawRoundRect(main, Offset(w * 0.22f, h * 0.32f), Size(w * 0.46f, h * 0.44f), r, line) }
             else -> { way(loop, main); drawCircle(main, s * 2.2f, Offset(loop.last().first * w, loop.last().second * h)) }
         }
     }

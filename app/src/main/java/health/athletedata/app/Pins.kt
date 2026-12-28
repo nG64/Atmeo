@@ -72,7 +72,7 @@ object Pins {
         fun show(v: Double) = when (digits) { -1 -> hm(v); 0 -> Math.round(v).toString(); else -> ShareReport.f1(v) }
         val d = before?.let { now - it }; val small = d != null && show(kotlin.math.abs(d)) == show(0.0)
         val line = (WEEKS - 1 downTo 0).mapNotNull { w -> val end = today.minusWeeks(w.toLong()); mean(end.minusDays(7), end) }
-        return Value(show(now), unit, when { d == null -> null; small -> t("wie im Vormonat", "same as last month"); else -> (if (d > 0) "▲ " else "▼ ") + show(kotlin.math.abs(d)) + t(" zum Vormonat", " vs last month") },
+        return Value(show(now), unit, when { d == null -> t("Ø 7 Tage", "7-day avg"); small -> t("wie im Vormonat", "same as last month"); else -> (if (d > 0) "▲ " else "▼ ") + show(kotlin.math.abs(d)) + t(" zum Vormonat", " vs last month") },
             if (d == null || small || up == null) null else (d > 0) == up, line)
     }
 }

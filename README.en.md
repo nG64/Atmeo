@@ -34,7 +34,7 @@ recovery, training and your target race are coming along. In English and German,
 - **Plan:** the next 14 days with intervals, carbs and fuelling; send sessions to your watch
 - **Nutrition:** energy balance, macros and fluids, matched to today’s and tomorrow’s training
 - **Sleep:** stages, sleep debt and every night in detail
-- **Progress:** all sessions, bests, strength, body and trends; weekly and yearly recap as a story
+- **Progress:** your own values on top, all sessions, bests, strength, body and trends; weekly and yearly recap as a story
 - **Sharing:** session, week and race as an image or short video, route in 3D, flyover with aerial images (all of Germany), all routes in one picture; the start and end can be cut off
 - **Season:** training arc, target time, fuelling plan, packing list and race report
 - **And:** widgets (including the day ring), notifications, app lock, light and dark design, tablet and landscape

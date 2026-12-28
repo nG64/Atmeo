@@ -494,6 +494,7 @@ class Demo(
             val load = r.optDouble("dailyLoad", 0.0).let { if (it.isNaN()) 0.0 else it }
             r.put("bmrKcal", 1745).put("activeKcal", (650 + load * 6).toInt()).put("burnKcal", (1745 + 650 + load * 6).toInt())
             if (!r.has("weight")) r.put("weight", JSONObject.NULL)
+            if (!r.has("sleepDurationMin")) r.put("sleepDurationMin", 415 + (d.hashCode() and 0x7fffffff) % 60)
             if (d == today.toString()) r.put("burnPartial", true)
             r
         }
