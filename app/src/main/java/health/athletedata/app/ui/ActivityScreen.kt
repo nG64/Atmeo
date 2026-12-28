@@ -120,11 +120,15 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
             val streams by vm.intervalStreams.collectAsState()
             val perf by vm.perf.collectAsState()
             val fuel = remember(it, food) { health.athletedata.app.TrainingFuel.eval(act, food[act?.optString("date")]) }
+            val guts by health.athletedata.app.Gut.entries.collectAsState(); val prefs = health.athletedata.app.appPrefs(androidx.compose.ui.platform.LocalContext.current)
+            val gut = act?.let { a -> val sp = health.athletedata.app.WeekShareBuilder.sportKey(a.str("sportType")); val min = health.athletedata.app.Units.seconds(a)?.div(60); val day = runCatching { java.time.LocalDate.parse(a.optString("date").take(10)) }.getOrNull()
+                if (day == null || min == null || !health.athletedata.app.Gut.asks(sp, min)) null else { val key = "$day|${a.optString("name")}"
+                    GutUi(key, day, sp, min.toInt(), guts.firstOrNull { it.id == key }, health.athletedata.app.Gut.rate(fuel), health.athletedata.app.Gut.summary(guts, sp), { health.athletedata.app.Gut.put(prefs, it) }, { health.athletedata.app.Gut.remove(prefs, key) }) } }
             val intervals = remember(it, streams, perf, plan) { plan?.let { p -> health.athletedata.app.Intervals.compare(p, streams[id], vm.ftp(), health.athletedata.app.Units.seconds(act)) } }
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
             ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = id?.let { k -> same[k] }, plan = plan, sharedKey = idArg?.let { k -> "act-$k" }, trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it),
-                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, weather = weather) { rpe, feel ->
+                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, weather = weather, gut = gut) { rpe, feel ->
                 act?.str("id")?.let { aid -> vm.saveFeedback(aid, idArg, rpe, feel) }
             }
         } }
@@ -484,6 +488,8 @@ fun ActivityContent(
     neighbours: @Composable () -> Unit = {},
     /** Wetter während der Einheit und ein Satz, was es ausgemacht hat. */
     weather: Pair<health.athletedata.app.SessionWeather.At, String?>? = null,
+    /** Magen-Frage nach langen Einheiten. */
+    gut: GutUi? = null,
     onRate: ((Int?, Int?) -> Unit)? = null,
 ) {
     val a = json.optJSONObject("activity") ?: JSONObject()
@@ -559,6 +565,7 @@ fun ActivityContent(
         intervals?.let { IntervalCard(it) }
         sameRoute?.let { c -> SameRouteCard(c, onCompare?.let { go -> { go("${c.then.date}|${c.then.name}") } }) }
         fuel?.let { TrainingFuelCard(it) }
+        gut?.let { GutCard(it) }
 
         // Verläufe je Sportart; sonst (Kraft, Gehen …) der Puls
         val ui = trace ?: StreamUi(null, false)

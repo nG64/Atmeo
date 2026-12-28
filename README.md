@@ -30,14 +30,14 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 
 ## Was die App kann
 
-- **Heute:** ein Satz zum Tag, Schlaf, Bereitschaft und Form, Einheiten, Termine und Wetter; Karten frei sortieren und ausblenden
+- **Heute:** ein Satz zum Tag, Schlaf, Bereitschaft und Form, Einheiten, Termine und Wetter; Karten frei sortieren und ausblenden; Beschwerden auf einer Körperkarte antippen
 - **Einheiten:** Leistung, Puls, Pace und Bahnen als Diagramme zum Durchfahren, dazu Zonen, Leistungskurve und Vergleich mit früheren Einheiten
 - **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr senden
-- **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen
+- **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen; häufiges Essen mit einem Tipp eintragen
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
 - **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story
 - **Teilen:** Einheit, Woche und Rennen als Bild oder kurzes Video, Strecke in 3D, Überflug mit Luftbildern (in ganz Deutschland, für Indoor-Fahrten mit einer GPX- oder TCX-Datei) und eigenen Fotos, Werte über einem eigenen Video, Vergleich mit dem letzten Mal, alle Strecken als Bild oder als Flug durchs ganze Jahr, ältere aus dem Garmin-Export; Start und Ziel lassen sich kürzen
-- **Saison:** Trainingsbogen, Zielzeit, Rennstrecke zum Abfliegen mit Tempoplan, „Was wäre, wenn?“, Verpflegungsplan, Packliste und Rennbericht
+- **Saison:** Trainingsbogen, Zielzeit, Rennstrecke zum Abfliegen mit Tempoplan, „Was wäre, wenn?“, Verpflegungsplan nach dem, was dein Magen verträgt, Packliste und Rennbericht
 - **Drumherum:** Widgets (auch der Tagesring), Benachrichtigungen, App-Sperre, helles und dunkles Design, Tablet und Querformat
 
 ## Installation

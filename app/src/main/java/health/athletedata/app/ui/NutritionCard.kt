@@ -73,6 +73,8 @@ class NutritionUi(
     val onDelete: (String, (Boolean) -> Unit) -> Unit = { _, _ -> },
     /** Blatt sofort öffnen (z. B. aus der Eiweiß-Erinnerung). */
     val openSheet: Boolean = false,
+    /** Oft gegessen, passend zur Uhrzeit. */
+    val frequent: List<health.athletedata.app.Frequent.Meal> = emptyList(),
     val onSheetOpened: () -> Unit = {},
 )
 
@@ -169,6 +171,7 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
         }
     } else {
         OpenToday(d, hour, ui.favorites)
+        FrequentCard(ui)
         // Energie
         DarkCard {
             Caps(t("Energie heute", "Energy today"), info = Info.NUTRITION, area = Area.NUTRITION)

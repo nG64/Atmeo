@@ -39,7 +39,7 @@ import health.athletedata.app.t
 import java.time.LocalDate
 
 /** Daten und Aktionen der Befinden-Karte. */
-class NotesUi(val notes: List<Notes.Note>, val onAdd: (Notes.Note, Boolean) -> Unit = { _, _ -> }, val onRemove: (Notes.Note) -> Unit = {})
+class NotesUi(val notes: List<Notes.Note>, val onAdd: (Notes.Note, Boolean) -> Unit = { _, _ -> }, val onRemove: (Notes.Note) -> Unit = {}, /** Körperkarte öffnen. */ val onBody: (() -> Unit)? = null)
 
 internal fun sevColor(s: Int) = when { s == 0 -> RecGreen; s <= 2 -> RecYellow; s <= 3 -> Color(0xFFFF8A3D); else -> RecRed }
 
@@ -100,6 +100,9 @@ fun NotesCard(ui: NotesUi?, today: LocalDate = LocalDate.now()) {
                 if (n.kind != Notes.Kind.OTHER && recent.size > 1) SevBars(recent)
             }
         }
+        if (ui.onBody != null && ui.notes.any { it.kind == Notes.Kind.PAIN && it.area != null }) Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(Corner.Tile)).clickable(onClick = ui.onBody).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Körperkarte: was wie oft gezwickt hat", "Body map: what niggled how often"), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f)); Chevron()
+        }
     }
     if (adding) NoteDialog(edit, ui.notes.filter { edit != null && it.topic == edit!!.topic }, { n, send -> ui.onAdd(n, send); adding = false }, { adding = false }, today = today)
 }
@@ -116,6 +119,7 @@ fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note
     val todays = if (base != null) days.firstOrNull { it.date == today.toString() } else null
     var kind by remember { mutableStateOf(base?.kind ?: draft?.kind ?: Notes.Kind.PAIN) }
     var area by remember { mutableStateOf(base?.area ?: draft?.area) }
+    var side by remember { mutableStateOf(base?.side ?: draft?.side.orEmpty()) }
     var sev by remember { mutableStateOf(todays?.severity ?: draft?.severity?.takeIf { it > 0 } ?: base?.severity?.takeIf { it > 0 } ?: 2) }
     var text by remember { mutableStateOf(todays?.text ?: draft?.text.orEmpty()) }
     var send by remember { mutableStateOf(true) }
@@ -135,10 +139,13 @@ fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note
                 }
                 if (kind == Notes.Kind.PAIN) {
                     Spacer(Modifier.height(10.dp))
-                    Text(t("Wo?", "Where?"), color = TextSecondary, fontSize = TextSize.Caption)
-                    Spacer(Modifier.height(4.dp))
+                    Text(t("Wo? Tipp auf die Figur oder in die Liste.", "Where? Tap the figure or the list."), color = TextSecondary, fontSize = TextSize.Caption)
+                    BodyPicker(area, side, sevColor(sev), Modifier.padding(vertical = 8.dp)) { a, s -> area = a; side = s }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Notes.areas.forEach { (de, _) -> chip(Notes.areaName(de), area == de) { area = de } }
+                        Notes.areas.forEach { (de, _) -> chip(Notes.areaName(de), area == de) { if (area != de) side = ""; area = de } }
+                    }
+                    if (Notes.paired(area)) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("L" to t("Links", "Left"), "R" to t("Rechts", "Right"), "" to t("Beide", "Both")).forEach { (k, l) -> chip(l, side == k) { side = k } }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -186,7 +193,7 @@ fun NoteDialog(base: Notes.Note?, history: List<Notes.Note>, onSave: (Notes.Note
                     modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).background(if (ok) RecGreen else CardBg2).clickable(enabled = ok) {
                         val k = base?.kind ?: kind
                         val n = Notes.Note(System.currentTimeMillis().toString(), today.toString(), k, base?.area ?: area.takeIf { kind == Notes.Kind.PAIN },
-                            if (k == Notes.Kind.OTHER) 0 else sev, text.trim())
+                            if (k == Notes.Kind.OTHER) 0 else sev, text.trim(), side = if (k == Notes.Kind.PAIN) side else "")
                         if (n.kind != Notes.Kind.OTHER || n.text.isNotBlank()) onSave(n, send)
                     }.padding(horizontal = 16.dp, vertical = 8.dp))
             }

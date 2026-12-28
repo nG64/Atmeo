@@ -2057,6 +2057,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val nutrition: StateFlow<Nutrition.Day?> = _nutrition
     private val _recentFood = MutableStateFlow<List<Pair<java.time.LocalDate, Nutrition.Favorite>>>(emptyList())
     val recentFood: StateFlow<List<Pair<java.time.LocalDate, Nutrition.Favorite>>> = _recentFood
+    private val _frequentFood = MutableStateFlow<List<Frequent.Meal>>(emptyList())
+    /** Oft gegessen, passend zur Uhrzeit. */
+    val frequentFood: StateFlow<List<Frequent.Meal>> = _frequentFood
     val favorites = MutableStateFlow(Nutrition.loadFavorites(prefs))
     val foodOpen = MutableStateFlow(false)
     /** Seite auf „Heute“, die eine Benachrichtigung öffnen soll (z. B. "id|quelle|" für eine Einheit, "plan:id"). */
@@ -2100,11 +2103,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 updateHydrationGoal(daily, sessions, td?.plan, day)
                 refreshNutritionWidget()
                 _recentFood.value = Nutrition.recent(log, day)
+                _frequentFood.value = runCatching { Frequent.of(log, day, java.time.LocalTime.now().hour, favorites.value, zone = zone) }.getOrDefault(emptyList())
             }
             if (weightHistory == null) weightHistory = cached("history")?.first
             // Zuerst den Zwischenspeicher zeigen
             build(cached("food")?.first, cached("food_targets")?.first, cached("daily30")?.first, emptyMap())
-            val log = async { runCatching { fetch("food", "food_log_get", JSONObject().put("start_date", day.minusDays(14).toString())
+            val log = async { runCatching { fetch("food", "food_log_get", JSONObject().put("start_date", day.minusDays(28).toString())
                 .put("end_date", day.toString()).put("timezone", zone.id).put("limit", 250)) }.getOrNull() }
             val targets = async { runCatching { fetch("food_targets", "nutrition_targets_get") }.getOrNull() }
             val daily = async { runCatching { fetch("daily30", "get_daily_metrics", JSONObject().put("days", 30)) }.getOrNull() }

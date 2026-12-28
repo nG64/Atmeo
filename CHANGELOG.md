@@ -2,6 +2,15 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.62.0 – Essen mit einem Tipp, dein Magen und die Körperkarte
+
+- **Isst du oft:** Was du regelmäßig zu dieser Uhrzeit isst, steht in der Ernährung bereit und ist mit einem Tipp eingetragen. „Rückgängig“ nimmt es gleich wieder heraus
+- **Was verträgst du?** Nach langen Radfahrten und Läufen hältst du fest, wie es deinem Magen ging, was du dabei hattest und wie viele Kohlenhydrate pro Stunde es waren
+- **Rennplan mit deiner Erfahrung:** Der Verpflegungsplan in der Saison bleibt unter der Menge, die dir im Training Probleme gemacht hat, und nennt, was du gut verträgst
+- **Zeig, wo es zwickt:** Beim Eintragen tippst du die Stelle auf einer Figur an, von vorn oder hinten, links oder rechts
+- **Körperkarte:** Sie zeigt, was in den letzten zwölf Monaten wie oft gezwickt hat und ob du davor deutlich mehr trainiert hast oder deine Schuhe schon viele Kilometer hatten
+- **Befinden:** „Seit“ zählt jetzt ab dem letzten „wieder gut“ und nicht mehr ab dem allerersten Eintrag
+
 ## 3.61.0 – Rennstrecke, Tempoplan und eigene Ziele
 
 - **Rennstrecke vorab abfliegen:** In der Saison lädst du die GPX- oder TCX-Datei deines Rennens. Dann siehst du Karte und Höhenprofil und fliegst den Kurs ab, bevor du ihn fährst oder läufst

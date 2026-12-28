@@ -18,19 +18,24 @@ object Notes {
     val areas = listOf("Achillessehne" to "Achilles", "Wade" to "Calf", "Knie" to "Knee", "Schienbein" to "Shin", "Fuß" to "Foot",
         "Hüfte" to "Hip", "Oberschenkel" to "Thigh", "Rücken" to "Back", "Nacken" to "Neck", "Schulter" to "Shoulder", "Sonstiges" to "Other")
     fun areaName(a: String) = if (I18n.en) areas.firstOrNull { it.first == a }?.second ?: a else a
+    private fun low(a: String) = areaName(a).let { if (it == "Achilles") it else it.lowercase() }
+    /** Gibt es die Stelle links und rechts? */
+    fun paired(a: String?) = a != null && a != "Rücken" && a != "Nacken" && a != "Sonstiges"
+    /** Stelle mit Seite: „Wade links“ bzw. „Left calf“; [side] = L, R oder leer. */
+    fun areaName(a: String, side: String) = when (side) { "L" -> t("${areaName(a)} links", "Left ${low(a)}"); "R" -> t("${areaName(a)} rechts", "Right ${low(a)}"); else -> areaName(a) }
 
-    /** [severity] 0 = wieder gut … 5 = stark. */
-    data class Note(val id: String, val date: String, val kind: Kind, val area: String?, val severity: Int, val text: String, val synced: Boolean = false) {
+    /** [severity] 0 = wieder gut … 5 = stark; [side] = L, R oder leer (beide bzw. nicht angegeben). */
+    data class Note(val id: String, val date: String, val kind: Kind, val area: String?, val severity: Int, val text: String, val synced: Boolean = false, val side: String = "") {
         fun toJson(): JSONObject = JSONObject().put("id", id).put("date", date).put("kind", kind.name).put("area", area ?: JSONObject.NULL)
-            .put("sev", severity).put("text", text).put("synced", synced)
+            .put("sev", severity).put("text", text).put("synced", synced).apply { if (side.isNotEmpty()) put("side", side) }
 
-        /** Thema für den Verlauf: Schmerz je Körperstelle, sonst die Art. */
-        val topic get() = if (kind == Kind.PAIN && area != null) "PAIN:$area" else kind.name
-        val label get() = if (kind == Kind.PAIN && area != null) areaName(area) else kind.title
+        /** Thema für den Verlauf: Schmerz je Körperstelle und Seite, sonst die Art. */
+        val topic get() = if (kind == Kind.PAIN && area != null) "PAIN:$area" + (if (side.isEmpty()) "" else ":$side") else kind.name
+        val label get() = if (kind == Kind.PAIN && area != null) areaName(area, side) else kind.title
 
         companion object {
             fun fromJson(o: JSONObject) = Note(o.optString("id"), o.optString("date"), runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.OTHER),
-                o.optString("area").takeIf { o.has("area") && !o.isNull("area") && it.isNotBlank() }, o.optInt("sev"), o.optString("text"), o.optBoolean("synced"))
+                o.optString("area").takeIf { o.has("area") && !o.isNull("area") && it.isNotBlank() }, o.optInt("sev"), o.optString("text"), o.optBoolean("synced"), o.optString("side").takeIf { it == "L" || it == "R" }.orEmpty())
         }
     }
 
@@ -65,7 +70,8 @@ object Notes {
     /** Ein Thema mit seinem Verlauf (neueste Notiz zuerst). */
     data class Issue(val topic: String, val notes: List<Note>) {
         val latest get() = notes.first()
-        val since get() = notes.last().date
+        /** Beginn der laufenden Phase: alles seit dem letzten „wieder gut“. */
+        val since get() = if (latest.kind == Kind.OTHER) notes.last().date else notes.drop(1).takeWhile { it.severity > 0 }.lastOrNull()?.date ?: latest.date
         /** −1 besser, 0 gleich, +1 schlechter (gegenüber der vorigen Notiz). */
         val trend get() = notes.getOrNull(1)?.let { prev -> Integer.signum(latest.severity - prev.severity) } ?: 0
         val resolved get() = latest.severity == 0
@@ -132,7 +138,7 @@ object Notes {
     /** Text für coaching_note_create – sachlich, mit Datum, Stärke und Verlauf. */
     fun coachingArgs(n: Note, previous: Note?): JSONObject {
         val what = when (n.kind) {
-            Kind.PAIN -> "Beschwerden ${n.area ?: ""}".trim()
+            Kind.PAIN -> "Beschwerden ${n.area ?: ""}".trim() + when (n.side) { "L" -> " links"; "R" -> " rechts"; else -> "" }
             Kind.ILL -> "Krank"
             Kind.TIRED -> "Müde / schlapp"
             Kind.OTHER -> "Notiz"

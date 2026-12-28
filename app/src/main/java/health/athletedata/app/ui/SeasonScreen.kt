@@ -318,9 +318,11 @@ fun SeasonScreen(vm: AppViewModel, onBack: () -> Unit) {
             val cands by vm.sweatCandidates.collectAsState()
             val weathers by vm.raceWeather.collectAsState()
             val fuelSettings by vm.fuel.collectAsState()
-            val fuel = androidx.compose.runtime.remember(estimate, prep, tests, cands, weathers, fuelSettings) {
+            val gutLog by health.athletedata.app.Gut.entries.collectAsState()
+            val fuel = androidx.compose.runtime.remember(estimate, prep, tests, cands, weathers, fuelSettings, gutLog) {
+                val guts = listOf("ride", "run").mapNotNull { sp -> health.athletedata.app.Gut.summary(gutLog, sp)?.let { sp to it } }.toMap()
                 fun planFor(r: health.athletedata.app.Race, e: health.athletedata.app.TriEstimate.Result?) = e?.let {
-                    health.athletedata.app.RaceFuel.plan(it, vm.weatherFor(r).tempC, tests, fuelSettings.products, fuelSettings.sweatSodium)
+                    health.athletedata.app.RaceFuel.plan(it, vm.weatherFor(r).tempC, tests, fuelSettings.products, fuelSettings.sweatSodium, guts)
                 }
                 FuelUi(
                     mainRace = main, main = planFor(main, estimate),

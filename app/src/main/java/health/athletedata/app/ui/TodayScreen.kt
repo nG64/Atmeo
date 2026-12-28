@@ -144,6 +144,8 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
             TodayLayoutScreen(items, { TodayLayout.save(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.ring.collectAsState().value, { TodayLayout.setRing(health.athletedata.app.appPrefs(ctxL), it) },
                 TodayLayout.auto.collectAsState().value, { TodayLayout.setAuto(health.athletedata.app.appPrefs(ctxL), it) },
                 TodayLayout.brief.collectAsState().value, { TodayLayout.setBrief(health.athletedata.app.appPrefs(ctxL), it) }, TodayLayout.top.collectAsState().value, { c, on -> TodayLayout.setTop(health.athletedata.app.appPrefs(ctxL), c, on) }) { open = null }
+        } else if (nav == "body") {
+            BodyScreen(vm) { open = null }
         } else if (nav == "season") {
             SeasonScreen(vm) { open = null }
         } else if (metric != null) {
@@ -208,7 +210,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 infection = vm.infection.collectAsState().value,
                 sessionDetails = vm.sessionDetails.collectAsState().value,
                 raceWeek = vm.raceWeek.collectAsState().value.also { androidx.compose.runtime.LaunchedEffect(season) { vm.buildRaceWeek() } },
-                notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote),
+                notes = NotesUi(vm.notes.collectAsState().value, vm::addNote, vm::removeNote) { open = "body" },
                 vacationUntil = vm.notifySettings.collectAsState().value.vacationEnd(),
                 raceReport = (season as? health.athletedata.app.Load.Ok)?.value?.let { se ->
                     val fresh = se.recentRaces.filter { health.athletedata.app.RaceReport.showOnToday(it, java.time.LocalDate.now()) }

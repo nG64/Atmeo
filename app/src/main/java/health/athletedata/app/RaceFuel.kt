@@ -68,6 +68,7 @@ object RaceFuel {
     fun plan(
         e: TriEstimate.Result, tempC: Double, tests: List<SweatTest> = emptyList(),
         products: List<Fueling.Product> = emptyList(), sweatSodiumMgPerL: Double? = null,
+        /** Was der Magen im Training vertragen hat, je Sportart. */ gut: Map<String, Gut.Summary> = emptyMap(),
     ): Plan? {
         val bike = e.leg("ride") ?: return null
         val run = e.leg("run") ?: return null
@@ -84,7 +85,7 @@ object RaceFuel {
         val bikeKcal = watts * 3.6
         val iF = watts / ftp
         val bikeBurn = bikeKcal * (0.45 + (iF - 0.55) * 1.5).coerceIn(0.4, 0.95) / 4
-        val bikeRate = r5(minOf(bikeBurn, cap(bikeH, false)).coerceAtLeast(30.0))
+        val bikeRate = r5(minOf(bikeBurn, cap(bikeH, false), gut["ride"]?.limit?.toDouble() ?: 999.0).coerceAtLeast(30.0))
         val bikeCarbs = r10(bikeRate * bikeH)
         val bikeSweat = modelSweat(bikeKcal, tempC) * (factor ?: 1.0)
         val bikeDrink = (bikeSweat * 0.75).coerceIn(0.4, 1.0)
@@ -94,7 +95,7 @@ object RaceFuel {
         val runH = run.time.mid / 3600
         val runKcal = kg * (e.runKm / runH)
         val runBurn = runKcal * 0.7 / 4
-        val runRate = r5(minOf(runBurn, cap(runH, true)).coerceAtLeast(30.0))
+        val runRate = r5(minOf(runBurn, cap(runH, true), gut["run"]?.limit?.toDouble() ?: 999.0).coerceAtLeast(30.0))
         val runCarbs = r10(runRate * runH)
         val runSweat = modelSweat(runKcal, tempC) * (factor ?: 1.0)
         val runDrink = (runSweat * 0.55).coerceIn(0.3, 0.8)
@@ -126,12 +127,14 @@ object RaceFuel {
             if (withSalt) t("≈ $bikeNa mg Natrium pro Stunde", "≈ $bikeNa mg sodium per hour") +
                 (saltP?.let { p -> " → ${ceil(bikeNa * bikeH / p.sodiumMg!!).toInt()} × ${p.name} (${p.sodiumMg.roundToInt()} mg)" } ?: "") else null,
             if (bikeH >= 1.0) t("Alle 20 min etwas nehmen, ab der ersten Viertelstunde", "Take something every 20 min, from the first quarter hour on") else null,
+            gut["ride"]?.let { Gut.advice(it, bikeRate) },
         ), ticks = max(1, (bike.time.mid / 1200).roundToInt()), sec = bike.time.mid, carbsPerH = bikeRate)
         phases += Phase("run", t("Laufen", "Run"), "${hm(run.time.low)}–${hm(run.time.high)}", "$runRate g/h", listOfNotNull(
             t("≈ $runCarbs g Kohlenhydrate – Gels, Cola oder Iso an den Verpflegungsstellen", "≈ $runCarbs g carbs – gels, cola or sports drink at the aid stations"),
             t("An jeder Station 150–250 ml trinken (≈ ${l1(runDrink)} l pro Stunde)", "Drink 150–250 ml at every station (≈ ${l1(runDrink)} l per hour)"),
             if (withSalt) t("≈ $runNa mg Natrium pro Stunde", "≈ $runNa mg sodium per hour") else null,
             if (runH > 1.5) t("Magen streikt? Auf Cola und Wasser umsteigen", "Stomach acting up? Switch to cola and water") else null,
+            gut["run"]?.let { Gut.advice(it, runRate) },
         ), ticks = stations, sec = run.time.mid, carbsPerH = runRate)
         e.leg("t1")?.let { phases.add(phases.indexOfFirst { it.key == "ride" }, Phase("t1", "", "", "", emptyList(), sec = it.time.mid)) }
         e.leg("t2")?.let { phases.add(phases.indexOfFirst { it.key == "run" }, Phase("t2", "", "", "", emptyList(), sec = it.time.mid)) }

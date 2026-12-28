@@ -44,7 +44,7 @@ fun NutritionScreen(vm: AppViewModel, modifier: Modifier) {
     val ui = NutritionUi(vm.nutrition.collectAsState().value, vm.recentFood.collectAsState().value, vm.favorites.collectAsState().value,
         onLog = { f, m, fav, cb -> vm.logFood(f, m, fav, cb) }, onRemoveFavorite = vm::removeFavorite,
         onUpdate = { id, f, cb -> vm.updateFood(id, f, cb) }, onDelete = { id, cb -> vm.deleteFood(id, cb) },
-        openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false })
+        frequent = vm.frequentFood.collectAsState().value, openSheet = vm.foodOpen.collectAsState().value, onSheetOpened = { vm.foodOpen.value = false })
     val raceWeek by vm.raceWeek.collectAsState()
     val trend by vm.nutritionTrend.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadNutritionTrend() }

@@ -29,14 +29,14 @@ recovery, training and your target race are coming along. In English and German,
 
 ## What it does
 
-- **Today:** one sentence for the day, sleep, readiness and form, sessions, appointments and weather; sort and hide cards as you like
+- **Today:** one sentence for the day, sleep, readiness and form, sessions, appointments and weather; sort and hide cards as you like; point to niggles on a body map
 - **Sessions:** power, heart rate, pace and lengths as charts you can scrub through, plus zones, power curve and comparison with earlier sessions
 - **Plan:** the next 14 days with intervals, carbs and fuelling; send sessions to your watch
-- **Nutrition:** energy balance, macros and fluids, matched to today’s and tomorrow’s training
+- **Nutrition:** energy balance, macros and fluids, matched to today’s and tomorrow’s training; log frequent meals with one tap
 - **Sleep:** stages, sleep debt and every night in detail
 - **Progress:** your own values on top, all sessions, bests, strength, body and trends; weekly and yearly recap as a story
 - **Sharing:** session, week and race as an image or short video, route in 3D, flyover with aerial images (all of Germany), all routes in one picture; the start and end can be cut off
-- **Season:** training arc, target time, race course flyover with a pacing plan, “what if?”, fuelling plan, packing list and race report
+- **Season:** training arc, target time, race course flyover with a pacing plan, “what if?”, fuelling plan based on what your stomach tolerates, packing list and race report
 - **And:** widgets (including the day ring), notifications, app lock, light and dark design, tablet and landscape
 
 ## Installation
