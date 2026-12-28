@@ -61,16 +61,24 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
     // Geöffnete Sportart ("ride") bzw. Einheit ("datum|name")
     var openSport by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var openSession by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Aus der Galerie geöffnet: Zurück führt wieder dorthin
+    var fromGallery by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val want by vm.trainingNav.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(want) { want?.let { openSession = null; openSport = it; vm.trainingNav.value = null } }
+    fun close(to: String? = null) { openSport = if (fromGallery) "gallery" else to; fromGallery = false }
     SlideNav(openSport to openSession, open = openSport != null || openSession != null) { (navSport, navSession) ->
     val sess = navSession?.split("|", limit = 2)
     when {
-        navSport == "recap" -> RecapScreen(vm) { openSport = null }
-        navSport == "year" -> YearRecapScreen(vm) { openSport = null }
-        navSport == "month" -> { DetailBack { openSport = null }; MonthRecapScreen(vm, health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())) { openSport = null } }
+        navSport == "recap" -> RecapScreen(vm) { close() }
+        navSport == "year" -> YearRecapScreen(vm) { close() }
+        navSport == "month" -> { DetailBack { close() }; MonthRecapScreen(vm, health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())) { close() } }
         sess != null -> ActivityByDateScreen(vm, sess[0], sess[1], within = navSport?.takeIf { it in health.athletedata.app.AllSessions.MAIN }) { openSession = null }
         navSport == "diary" -> DiaryScreen(vm, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         navSport == "all" -> AllSessionsScreen(vm, { openSport = null }, onRoutes = { openSport = "routes" }) { s -> openSession = "${s.date}|${s.name}" }
-        navSport == "routes" -> RoutesPictureScreen(vm) { openSport = "all" }
+        navSport == "routes" -> RoutesPictureScreen(vm) { close("all") }
+        navSport == "film" -> RoutesPictureScreen(vm, film = true) { close("all") }
+        navSport == "gallery" -> GalleryScreen(vm, { openSport = null }, { l -> fromGallery = true; openSport = when (l) {
+            health.athletedata.app.Gallery.Look.WEEK -> "recap"; health.athletedata.app.Gallery.Look.MONTH -> "month"; health.athletedata.app.Gallery.Look.YEAR -> "year"; health.athletedata.app.Gallery.Look.YEARFILM -> "film"; else -> "routes" } }) { s -> openSession = "${s.date}|${s.name}" }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
             ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) })
@@ -78,11 +86,24 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
                 val analysis by vm.analysis.collectAsState()
-                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                val pins by health.athletedata.app.Pins.items.collectAsState(); var pinning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadAllSessions(); vm.loadPerf() }
+                val sessions by vm.allSessions.collectAsState(); val perf by vm.perf.collectAsState(); val hiddenNow by health.athletedata.app.Hidden.entries.collectAsState()
+                val days0 = (season as? health.athletedata.app.Load.Ok)?.value?.history.orEmpty()
+                val values = androidx.compose.runtime.remember(pins, sessions.list, perf, days0, hiddenNow, health.athletedata.app.Detail.simple) {
+                    val list = sessions.list.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hiddenNow) }
+                    pins.map { it to if (list.isEmpty() && it.ordinal <= health.athletedata.app.Pins.Key.SWIM.ordinal) null else health.athletedata.app.Pins.of(it, days0, list, health.athletedata.app.TriEstimate.ftp(perf), java.time.LocalDate.now()) } }
+                if (pinning) PinsDialog(pins, { health.athletedata.app.Pins.toggle(health.athletedata.app.appPrefs(ctx), it) }) { pinning = false }
+                TrainingContent(data, (season as? health.athletedata.app.Load.Ok)?.value, pins = { PinsCard(values, { pinning = true }) { k -> when (k) {
+                    health.athletedata.app.Pins.Key.HOURS -> openSport = "all"
+                    health.athletedata.app.Pins.Key.RIDE, health.athletedata.app.Pins.Key.RUN, health.athletedata.app.Pins.Key.SWIM -> openSport = k.key
+                    health.athletedata.app.Pins.Key.WEIGHT -> vm.progressSection.value = 3
+                    health.athletedata.app.Pins.Key.FTP -> vm.progressSection.value = 1
+                    else -> vm.progressSection.value = 5 } } }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
                     yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value,
-                    onAll = { openSport = "all" }, onDiary = { openSport = "diary" }) { openSport = it }
+                    onAll = { openSport = "all" }, onDiary = { openSport = "diary" }, onGallery = { openSport = "gallery" }) { openSport = it }
             }
         }
     }
@@ -96,12 +117,13 @@ fun TrainingContent(
     onRecap: (() -> Unit)? = null, onYear: (() -> Unit)? = null,
     yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
     onMonthStory: (() -> Unit)? = null,
-    onAll: (() -> Unit)? = null, onDiary: (() -> Unit)? = null,
+    onAll: (() -> Unit)? = null, onDiary: (() -> Unit)? = null, onGallery: (() -> Unit)? = null, pins: @Composable () -> Unit = {},
     onSport: (String) -> Unit = {},
 ) {
             CardScroll {
-                // Eingang zur Liste aller Einheiten ganz oben, damit man alte Trainings schnell findet
-                onAll?.let { AllSessionsRow(onDiary, it) }
+                pins()
+                // Eingang zur Liste aller Einheiten weit oben, damit man alte Trainings schnell findet
+                onAll?.let { AllSessionsRow(onDiary, onGallery, it) }
                 onYear?.let {
                     val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, icon = Sym.Sparkle)

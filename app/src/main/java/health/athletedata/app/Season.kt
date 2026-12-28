@@ -28,6 +28,7 @@ data class DayPoint(
     val weight: Double? = null,
     val restingHr: Double? = null,
     val hrv: Double? = null,
+    val sleepMin: Double? = null,
 )
 
 /** Ein Rennen aus den Zielen (Priorität A = Hauptrennen, B/C = Vorbereitung). */
@@ -155,7 +156,7 @@ data class Season(
             fun n(k: String) = r.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
             val w = n("weight")?.takeIf { r.optString("weightSource") != "whoop_profile" }
             // Unmögliche Werte weglassen: Sie würden Achsen und Summen sprengen
-            DayPoint(d, n("ctl")?.takeIf { it in 0.0..400.0 }, n("dailyLoad")?.takeIf { it in 0.0..5000.0 }, w?.takeIf { it in 20.0..400.0 }, n("restingHr"), n("hrv"))
+            DayPoint(d, n("ctl")?.takeIf { it in 0.0..400.0 }, n("dailyLoad")?.takeIf { it in 0.0..5000.0 }, w?.takeIf { it in 20.0..400.0 }, n("restingHr"), n("hrv"), n("sleepDurationMin")?.takeIf { it in 30.0..1200.0 })
         }.distinctBy { it.date }.sortedBy { it.date }
 
         fun plannedWeekly(plan: JSONObject?): Map<LocalDate, Double> = plannedDaily(plan).entries.groupBy({ monday(it.key) }, { it.value }).mapValues { it.value.sum() }

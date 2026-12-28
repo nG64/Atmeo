@@ -86,6 +86,7 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     page(t("Was dir guttut", "What helps you"), "zusammenhänge einfluss insights", Sym.Idea, RecGreen, "progress:6")
     page(t("Wochenrückblick", "Weekly recap"), "woche story teilen week share", Sym.Sparkle, SleepPurple, "recap")
     page(t("Jahresrückblick", "Year in review"), "jahr story year review", Sym.Sparkle, SleepPurple, "year")
+    page(t("Galerie", "Gallery"), "teilen überflug jahresfilm duell rennfilm poster 3d karten video film story share flyover cards", Sym.Gallery, SleepPurple, "gallery")
     page(t("Heute anpassen", "Customise Today"), "karten reihenfolge ausblenden tagesring kugeln tageszeit cards order hide", Sym.Tune, TextSecondary, "today:layout")
     KeyMetric.entries.forEach { m -> add(Finder.Entry(VALUES, m.title, "${m.titleDe} ${m.titleEn}", m.info, Hit(m.icon, m.color, t("Verlauf und Durchschnitt", "History and average"), SearchGo.Metric(m)))) }
     sessions.forEach { s -> val sp = sport(s.sport ?: "")

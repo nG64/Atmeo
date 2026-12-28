@@ -11,12 +11,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -1210,6 +1213,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
     }
 
+    // ---------- Galerie ----------
+
+    private val _gallery = MutableStateFlow(Gallery.Sample())
+    val gallery: StateFlow<Gallery.Sample> = _gallery
+    private var galleryJob: Job? = null
+
+    private suspend fun galleryPart(detail: JSONObject): Gallery.Part? {
+        val a = detail.optJSONObject("activity") ?: return null; val id = a.optString("sourceActivityId").ifBlank { return null }
+        val source = a.optString("source").ifBlank { null }; val sec = Units.seconds(a)
+        // Dieselben Zwischenspeicher wie im Studio: Was hier geladen ist, steht dort sofort bereit
+        if (!a.isNull("startLat") && a.has("startLat") || OwnRoute.of(id) != null) loadRoute(id, source, sec)
+        else _routeShapes.update { if (id in it) it else it + (id to emptyList()) }
+        loadIntervalStream(id, source, sec)
+        withTimeoutOrNull(20_000) { combine(_routeShapes, _intervalStreams) { r, s -> id in r && id in s }.first { it } }
+        return Gallery.Part(detail, id, _routeShapes.value[id], withContext(Dispatchers.Default) { RideStream.parse(_intervalStreams.value[id]) })
+    }
+
+    /** Sucht die jüngste Einheit mit Strecke und den jüngsten Koppeltag für die Bilder der Galerie; einmal je App-Start. */
+    fun loadGallery() {
+        if (galleryJob?.isActive == true || _gallery.value.done) return
+        galleryJob = viewModelScope.launch {
+            loadAllSessions()
+            val hidden = Hidden.entries.value
+            val list = withTimeoutOrNull(20_000) { _allSessions.first { !it.loading } }?.list.orEmpty().filterNot { Hidden.isHidden(null, it.date, it.name, hidden) }
+            var main: Gallery.Part? = null
+            for (s in Gallery.sessions(Gallery.Look.FLIGHT, list) { _minis.value[MiniArt.key(it)]?.let { m -> m.kind != MiniArt.Kind.ROUTE } == true }.take(6)) {
+                val p = try { galleryPart(detailByDate(s.date.take(10), s.name)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } ?: continue
+                if (main == null) main = p
+                if ((p.route?.size ?: 0) >= 8) { main = p; break }
+            }
+            _gallery.value = Gallery.Sample(main)
+            val races = SeasonHistory.races(prefs)
+            val day = Gallery.sessions(Gallery.Look.RACE, list).let { l -> l.firstOrNull { s -> races.keys.any { it.toString() == s.date.take(10) } } ?: l.firstOrNull() }
+            val chain = if (day == null) emptyList() else try { brickChain(detailByDate(day.date.take(10), day.name)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            val legs = chain.mapNotNull { c -> galleryPart(c.json)?.let { c to it } }.takeIf { it.size == chain.size }.orEmpty()
+            val event = day?.let { d -> races.entries.firstOrNull { it.key.toString() == d.date.take(10) }?.value }
+            _gallery.value = Gallery.Sample(main, null, legs, event)
+            val last = main?.takeIf { !it.route.isNullOrEmpty() }?.let { lastSameWay(it.json, it.route!!) }
+            _gallery.value = Gallery.Sample(main, last, legs, event, done = true)
+        }
+    }
+
     // ---------- Alle Strecken in einem Bild ----------
 
     private val _routeBook = MutableStateFlow(RouteBook.State())
@@ -1964,6 +2009,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Vom Teilen-Widget: Teilen-Dialog der geöffneten Einheit gleich mit dem Sticker öffnen. */
     /** Teilen-Dialog beim Öffnen der Einheit sofort zeigen, in diesem Stil (null = nicht). */
     val autoShare = MutableStateFlow<OverlayStyle?>(null)
+    /** Karte, mit der das Studio dabei aufgeht (aus der Galerie); null = der Lieblingsstil. */
+    val autoCard = MutableStateFlow<String?>(null)
+    /** Seite in Fortschritt → Übersicht, die von außen geöffnet werden soll. */
+    val trainingNav = MutableStateFlow<String?>(null)
     private var nutritionJob: Job? = null
 
     /** Läuft gerade ein Neuladen der Ernährung (für „Ziehen zum Aktualisieren“). */

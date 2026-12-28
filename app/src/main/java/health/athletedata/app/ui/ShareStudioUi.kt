@@ -197,6 +197,14 @@ fun quickShare(ctx: Context, content: ShareContent): Pair<Bitmap, String>? {
     return ShareStudio.compose(draw(ctx, content, sl, sel, f, false), sl.style.transparent, f, null, Placement.default(sl.style, f)) to content.caption(sel.copy(stats = picked.take(3)))
 }
 
+/** Warum die in der Galerie gewählte Karte hier fehlt. */
+private fun missingNote(key: String): String? = when (key) {
+    "duel", "lap" -> t("Diese Strecke bist du noch kein zweites Mal gefahren oder gelaufen.", "You haven't ridden or run this route a second time yet.")
+    "flight", "relief" -> t("Diese Einheit hat keine passende Strecke.", "This session has no suitable route.")
+    "brick" -> t("Hier folgte keine zweite Sportart direkt danach.", "No second sport followed directly here.")
+    else -> null
+}
+
 /** Die vier Bereiche unter der Vorschau. */
 private enum class Tool(val icon: androidx.compose.ui.graphics.vector.ImageVector) { STYLE(Icons.Filled.GridView), FORMAT(Icons.Filled.AspectRatio), CONTENT(Icons.Filled.Tune), PHOTO(Icons.Filled.Image);
     val title get() = when (this) { STYLE -> t("Stil", "Style"); FORMAT -> "Format"; CONTENT -> t("Inhalt", "Content"); PHOTO -> t("Foto", "Photo") }
@@ -257,6 +265,11 @@ fun ShareStudio(
     // Kommen Karten dazu (Verlauf oder zweite Einheit fertig geladen), bleibt die gewählte Karte stehen
     val names = slots.map { it.title }
     var shownName by remember { mutableStateOf(slot.title) }
+    // Aus der Galerie gewünschte Karte: Sie kommt oft erst dazu, wenn Strecke oder zweite Einheit geladen sind
+    var want by remember { mutableStateOf(initialCard?.takeIf { k -> slots.none { it.card?.key == k } }) }
+    LaunchedEffect(names, settled) { want?.let { k -> val at = slots.indexOfFirst { it.card?.key == k }
+        if (at >= 0) { want = null; shownName = names[at]; pager.scrollToPage(at) }
+        else if (settled) { want = null; missingNote(k)?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show() } } } }
     LaunchedEffect(names) { names.indexOf(shownName).takeIf { it >= 0 && it != pager.currentPage }?.let { pager.scrollToPage(it) } }
     LaunchedEffect(pager.settledPage) { names.getOrNull(pager.settledPage)?.let { shownName = it } }
     val style = slot.style
@@ -287,7 +300,7 @@ fun ShareStudio(
     /** Karte, für die gerade ein Film entsteht oder gefragt wird. */
     var filmSlot by remember { mutableStateOf<Slot?>(null) }
     var gate by remember { mutableStateOf<StudioGate?>(null) }
-    var picking by remember { mutableStateOf(tips && initialStyle == null && content.tips.isNotEmpty()) }
+    var picking by remember { mutableStateOf(tips && initialStyle == null && initialCard == null && content.tips.isNotEmpty()) }
     // Einmal gewählt, bleiben die Vorschläge stehen: Was später noch lädt, ändert nur die Bilder, nie die Anordnung
     var fixed by remember { mutableStateOf<List<StudioTip>?>(null) }
     var late by remember { mutableStateOf(false) }

@@ -60,7 +60,7 @@ import java.time.LocalDate
 
 /** „Alle Strecken“: sammelt die eigenen Strecken eines Zeitraums und zeichnet sie übereinander. */
 @Composable
-fun RoutesPictureScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun RoutesPictureScreen(vm: AppViewModel, film: Boolean = false, onBack: () -> Unit) {
     DetailBack(onBack = onBack)
     var span by rememberSaveable { mutableStateOf(RouteBook.Span.YEAR) }
     var again by remember { mutableIntStateOf(0) }
@@ -68,12 +68,12 @@ fun RoutesPictureScreen(vm: AppViewModel, onBack: () -> Unit) {
     // Nach dem Einlesen des Garmin-Exports noch einmal sammeln
     LaunchedEffect(span, again, tracks.size, reading?.running == true) { if (reading?.running != true) vm.collectRoutes(span) }
     val state by vm.routeBook.collectAsState()
-    RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack,
+    RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack, film = film,
         extra = { if (!vm.demo.collectAsState().value) TracksEntry(vm, state.missing) })
 }
 
 @Composable
-fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (RouteBook.Span) -> Unit = {}, onRetry: () -> Unit = {}, onBack: () -> Unit = {}, today: LocalDate = LocalDate.now(), extra: @Composable () -> Unit = {}) {
+fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (RouteBook.Span) -> Unit = {}, onRetry: () -> Unit = {}, onBack: () -> Unit = {}, today: LocalDate = LocalDate.now(), /** Den Jahresfilm öffnen, sobald alles geladen ist. */ film: Boolean = false, extra: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     var sport by rememberSaveable { mutableStateOf<String?>(null) }
     val hidden by Hidden.entries.collectAsState()
@@ -86,6 +86,8 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
     var img by remember { mutableStateOf<ImageBitmap?>(null) }
     // Erst teilen, wenn alles da ist: Sonst stünde „Mein Jahr“ mit zu wenig Kilometern im Bild
     val ready = set != null && !state.busy
+    var opened by rememberSaveable { mutableStateOf(!film) }
+    LaunchedEffect(ready) { if (ready && !opened && set?.year != null) { opened = true; card = YEAR_FILM; share = set } }
     // Neue Strecken kommen im Sekundentakt dazu: höchstens gut drei Bilder je Sekunde zeichnen
     val input by rememberUpdatedState(Triple(state, want, hidden))
     val paper = ThemeState.light

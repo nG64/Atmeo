@@ -54,7 +54,8 @@ import health.athletedata.app.t
 
 /** Eingang im Training-Tab: Liste und Tagebuch nebeneinander. */
 @Composable
-fun AllSessionsRow(onDiary: (() -> Unit)? = null, onClick: () -> Unit) {
+fun AllSessionsRow(onDiary: (() -> Unit)? = null, onGallery: (() -> Unit)? = null, onClick: () -> Unit) {
+    if (onDiary != null && onGallery != null) { EntryTiles(onClick, onDiary, onGallery); return }
     @Composable
     fun entry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, modifier: Modifier, go: () -> Unit) =
         Row(modifier.card().clickable(onClick = go).padding(horizontal = 14.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -68,6 +69,21 @@ fun AllSessionsRow(onDiary: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         entry(Icons.AutoMirrored.Filled.ViewList, t("Alle Einheiten", "All sessions"), t("Liste mit Suche", "List with search"), Modifier.weight(1f).fillMaxHeight(), onClick)
         onDiary?.let { entry(Sym.Calendar, t("Tagebuch", "Diary"), t("Monate als Kalender", "Months as a calendar"), Modifier.weight(1f).fillMaxHeight(), it) }
+    }
+}
+
+/** Drei Eingänge gleich breit nebeneinander. */
+@Composable
+private fun EntryTiles(onAll: () -> Unit, onDiary: () -> Unit, onGallery: () -> Unit) {
+    Row(Modifier.fullSpan().fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        @Composable fun tile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, tint: Color, go: () -> Unit) =
+            Column(Modifier.weight(1f).fillMaxHeight().card().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go).padding(horizontal = 6.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)); Spacer(Modifier.height(6.dp))
+                Text(title, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+            }
+        tile(Icons.AutoMirrored.Filled.ViewList, t("Alle Einheiten", "All sessions"), LoadBlue, onAll)
+        tile(Sym.Calendar, t("Tagebuch", "Diary"), Teal, onDiary)
+        tile(Sym.Gallery, t("Galerie", "Gallery"), SleepPurple, onGallery)
     }
 }
 

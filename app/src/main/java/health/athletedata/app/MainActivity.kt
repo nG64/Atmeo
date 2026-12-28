@@ -114,7 +114,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
-        TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this))
+        TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this)); Pins.load(appPrefs(this))
         Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
         MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this)); if (Tracks.entries.value.isEmpty()) Tracks.load(applicationContext)
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
@@ -371,6 +371,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
             when (key.substringBefore(":")) {
                 "tab" -> tab = key.substringAfter(":").toInt()
                 "progress" -> { vm.progressSection.value = key.substringAfter(":").toInt(); tab = 4 }
+                "gallery" -> { vm.progressSection.value = 0; vm.trainingNav.value = "gallery"; tab = 4 }
                 "today" -> { tab = 0; vm.todayNav.value = key.substringAfter(":") }
                 else -> tab = 0
             }

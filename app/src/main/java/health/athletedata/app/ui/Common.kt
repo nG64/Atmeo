@@ -310,6 +310,7 @@ object Sym {
     val Language get() = Icons.Filled.Language
     val Palette get() = Icons.Filled.Palette
     val Tune get() = Icons.Filled.Tune
+    val Gallery get() = Icons.Filled.PhotoLibrary
     val Simple get() = Icons.Filled.Visibility
     val Bell get() = Icons.Filled.Notifications
     val Key get() = Icons.Filled.Key

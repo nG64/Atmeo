@@ -131,7 +131,7 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
 fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.RouteShape.Point>?,
     initialStyle: health.athletedata.app.OverlayStyle? = null, badges: List<String> = emptyList(), triathlete: Boolean = false,
     trace: health.athletedata.app.RideStream.Data? = null, ftp: Double? = null, brick: BrickUi? = null,
-    last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, /** Ist alles geladen, wonach sich die Vorschläge richten? */ settled: Boolean = true, /** Einheit ohne GPS: Strecke aus einer Datei hinzufügen. */ onAddRoute: (() -> Unit)? = null, onDismiss: () -> Unit) {
+    last: Pair<JSONObject, health.athletedata.app.RideStream.Data>? = null, /** Ist alles geladen, wonach sich die Vorschläge richten? */ settled: Boolean = true, /** Einheit ohne GPS: Strecke aus einer Datei hinzufügen. */ onAddRoute: (() -> Unit)? = null, /** Karte, mit der das Studio aufgeht. */ initialCard: String? = null, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { health.athletedata.app.appPrefs(ctx) }
     var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(SHOW_ROUTE, true)) }
@@ -148,7 +148,7 @@ fun ActivityShareDialog(json: JSONObject, route: List<health.athletedata.app.Rou
     val content = remember(json, route, show, trimM, badges, trace, ftp, map, brick, air, last) {
         activityShareContent(json, route, show, trimM, badges, triathlete, trace, ftp, if (map) health.athletedata.app.MapTiles.online(ctx) else null, brick, air, last, taste) { fly(true) }
     }
-    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss, settled = settled,
+    ShareStudioDialog(content, initialStyle, extraKey = listOf(show, trimM, route?.size, trace?.t?.size, ftp, map, brick, air, last != null), onDismiss = onDismiss, settled = settled, initialCard = initialCard,
         notice = { if (ask && show && !route.isNullOrEmpty()) MapQuestion(::choose) else if (onAddRoute != null && route?.isEmpty() == true) OwnRouteHint(onAddRoute) }) {
         if (onAddRoute != null && route?.isEmpty() == true) OwnRouteHint(onAddRoute)
         RouteOptions(route, show, trimM, map, map && mapFailed, { show = it; prefs.edit().putBoolean(SHOW_ROUTE, it).apply() }, { trimM = it }, ::choose)
@@ -1003,10 +1003,11 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     else Icon(Icons.Filled.Share, t("Teilen", "Share"), tint = TextPrimary)
                 }
                 val auto by vm.autoShare.collectAsState()
+                var firstCard by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
                 var initial by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<health.athletedata.app.OverlayStyle?>(null) }
                 LaunchedEffect(auto) {
                     auto?.let { style ->
-                        vm.autoShare.value = null
+                        vm.autoShare.value = null; firstCard = vm.autoCard.value; vm.autoCard.value = null
                         initial = style; open()
                     }
                 }
@@ -1050,7 +1051,7 @@ internal fun androidx.compose.foundation.layout.RowScope.ActivityActions(
                     val settled = searched && chained && (chain.size < 2 || brick != null) && (sportKey == "strength" || streams.containsKey(id))
                     var adding by remember(id) { androidx.compose.runtime.mutableStateOf(false) }
                     // Mit einer neuen Strecke gibt es neue Karten: Auswahl und Vorschläge beginnen von vorn
-                    if (sharing) androidx.compose.runtime.key(own) { ActivityShareDialog(json, if (gps) way else emptyList(), initial, badges, tri, trace, ftp, brick, last, settled, if (canAddRoute(a)) { { adding = true } } else null) { sharing = false; initial = null } }
+                    if (sharing) androidx.compose.runtime.key(own) { ActivityShareDialog(json, if (gps) way else emptyList(), initial, badges, tri, trace, ftp, brick, last, settled, if (canAddRoute(a)) { { adding = true } } else null, firstCard) { sharing = false; firstCard = null; initial = null } }
                     if (adding) OwnRouteDialog(vm, a, id) { adding = false }
                     if (quick) {
                         val ready = (!gps || routes.containsKey(id)) && (sportKey == "strength" || streams.containsKey(id))
