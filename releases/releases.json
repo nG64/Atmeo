@@ -2,6 +2,29 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.60.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Kürzer, übersichtlicher, eigene Werte",
+   "changes": [
+    "Heute ist kürzer: Oben stehen der Satz zum Tag, dein Training und dein Essen, der Rest klappt unter „Mehr anzeigen“ auf. Unter „Heute anpassen“ legst du mit der Stecknadel fest, was immer oben steht, oder schaltest „Kurz halten“ aus",
+    "Galerie: Im Fortschritt findest du jetzt alles zum Teilen an einem Ort: Überflug, Jahresfilm, Rennfilm, Duell, alle Karten und Rückblicke, mit kleinen Bildern aus deinen eigenen Einheiten. Du wählst erst den Stil und dann die passende Einheit",
+    "Deine Werte: Bis zu vier Werte stehen im Fortschritt ganz oben, zum Beispiel Wochenstunden, Fitness, Schlaf oder FTP, jeweils mit Verlauf und Vergleich",
+    "Einfach oder ausführlich: Unter Einstellungen → Anzeige blendest du Fachwerte wie NP, IF und Form (TSB) in der ganzen App aus",
+    "Sprungleiste: In einer Einheit springst du oben direkt zu Verlauf, Runden, Werten oder Zonen",
+    "Wischen: Seitlich wischen öffnet die nächste oder vorige Einheit, am Ende der Seite geht es auch per Tipp"
+   ],
+   "title_en": "Shorter, clearer, your own values",
+   "changes_en": [
+    "Today is shorter: The day in one sentence, your training and your food come first, the rest opens under “Show more”. Under “Customise Today” the pin decides what always stays on top, or you switch off “Keep it short”",
+    "Gallery: Progress now has everything you can share in one place: flyover, year film, race film, duel, all cards and recaps, with small previews from your own sessions. Pick the style first, then the session",
+    "Your values: Up to four values sit at the very top of Progress, such as weekly hours, fitness, sleep or FTP, each with a trend and a comparison",
+    "Simple or detailed: Under Settings → Display you can hide expert values such as NP, IF and form (TSB) across the whole app",
+    "Jump bar: At the top of a session you jump straight to charts, laps, values or zones",
+    "Swipe: Swiping sideways opens the next or previous session, at the end of the page a tap does the same"
+   ]
+  },
+  {
    "version": "3.59.4",
    "name": "atmeo",
    "commit": null,
