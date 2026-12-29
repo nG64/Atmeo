@@ -171,6 +171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _minis.value = emptyMap()
         _lastNights.value = emptyMap(); nightKeys.clear()
         _ringItems.value = emptyMap(); _routeBook.value = RouteBook.State(); SeasonHistory.forgetRaces(prefs)
+        trainingKit.reset(); raceKit.reset(); everydayKit.reset()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -611,10 +612,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Ohne [more]: die letzten 3 Monate (neu, wenn älter als 2 Minuten); ältere Abschnitte bleiben stehen.
      * Mit [more]: die 3 Monate vor dem ältesten geladenen Abschnitt dazu.
      */
-    fun loadAllSessions(more: Boolean = false) {
+    fun loadAllSessions(more: Boolean = false, force: Boolean = false) {
         val cur = _allSessions.value
         if (cur.loading || more && (cur.oldest == null || cur.done)) return
-        if (!more && cur.error == null && cur.oldest != null && System.currentTimeMillis() - cur.loadedAt < 120_000) return
+        if (!more && !force && cur.error == null && cur.oldest != null && System.currentTimeMillis() - cur.loadedAt < 120_000) return
         val (start, end) = AllSessions.chunk(if (more) cur.oldest!!.minusDays(1) else java.time.LocalDate.now())
         _allSessions.value = cur.copy(loading = true, error = null)
         viewModelScope.launch {

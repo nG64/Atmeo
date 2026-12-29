@@ -62,7 +62,7 @@ class TrainingKit(private val vm: AppViewModel, private val prefs: SharedPrefere
                     else LogSession.Reply(false, t("Keine Antwort vom Server. Ob die Einheit gespeichert ist, ist unklar – nochmal senden legt sie nicht doppelt an.", "No answer from the server. It is unclear whether the session was saved – sending again will not duplicate it."), false)
                 }
             _log.value = cur.copy(sending = false, reply = reply)
-            if (reply.ok) { vm.loadPlan(force = true); vm.loadAllSessions() }
+            if (reply.ok) { vm.loadPlan(force = true); vm.loadAllSessions(force = true) }
         }
     }
 
@@ -112,6 +112,9 @@ class TrainingKit(private val vm: AppViewModel, private val prefs: SharedPrefere
         val (a, b) = PlanDiff.weekMinutes(old, sessions, today, monday)
         _changes.value = Changes(list, a, b, monday)
     }
+
+    /** Anderes Konto: nichts vom alten zeigen. */
+    fun reset() { prefs.edit().remove("plan_seen").apply(); demoSeen = null; current = null; _changes.value = null; _months.value = emptyMap(); _companion.value = null }
 
     /** „Verstanden“: der jetzige Plan ist der neue Stand. */
     fun accept() { current?.let { seen = PlanDiff.format(it) }; _changes.value = null }

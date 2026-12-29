@@ -121,4 +121,9 @@ class RideLogicTest {
         assertEquals(270.0, TestDay.best20(d)!!, 1.0)
         assertNull(TestDay.best20(d.copy(t = d.t.take(100), watts = d.watts.take(100))))
     }
+
+    @Test fun refusedAnswersAreNotSaved() {
+        listOf("Error: out of range", "Not saved: 300 sec/km is far slower than what you have held.", "FTP unchanged, 250 W is athlete-confirmed.").forEach { assertTrue(it, RideKit.refused(it)) }
+        listOf("FTP set to 258 W.", "{\"ok\":true,\"ftp_watts\":258}", "Saved: run threshold pace 4:30/km.").forEach { assertFalse(it, RideKit.refused(it)) }
+    }
 }

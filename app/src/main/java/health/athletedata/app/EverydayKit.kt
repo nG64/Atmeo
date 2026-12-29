@@ -34,6 +34,8 @@ class EverydayKit(private val vm: AppViewModel, private val prefs: SharedPrefere
         }
     }
 
+    fun reset() { _workouts.value = Load.Idle }
+
     // ---------- Einkaufsliste ----------
     private val _done = MutableStateFlow(Shopping.done(prefs.getString("shopping_done", null), LocalDate.now()))
     val done: StateFlow<Set<String>> = _done

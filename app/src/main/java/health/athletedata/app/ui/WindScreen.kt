@@ -56,7 +56,7 @@ internal fun WindScreen(vm: AppViewModel, arg: String, onBack: () -> Unit) {
     val bike by vm.rideKit.tyres.collectAsState()
     WindContent(
         routes.map { (r, x) -> WindRoute(key(r), r.name, r.km, r.run, shapes[x!!.id], if (r.run) null else r.rides.mapNotNull { it.avgWatts }.takeLast(5).takeIf { it.isNotEmpty() }?.average() ?: ftp?.times(0.7)) },
-        sel?.let { key(it.first) }.orEmpty(), { selected = it }, vm.rideKit.withWind(forecast), (bike.riderKg ?: weight)?.plus(bike.bikeKg), LocalDateTime.now(),
+        sel?.let { key(it.first) }.orEmpty(), { selected = it }, forecast, (bike.riderKg ?: weight)?.plus(bike.bikeKg), LocalDateTime.now(),
         if (failed) t("Deine Runden konnten nicht geladen werden.", "Your routes couldn't be loaded.") else if (list == null) t("Runden werden geladen …", "Loading routes …") else null, onBack)
 }
 

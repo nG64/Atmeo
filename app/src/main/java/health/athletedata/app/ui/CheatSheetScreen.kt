@@ -95,7 +95,7 @@ internal fun sheetDrawing(slips: List<CheatSheet.Slip>, wide: Boolean): Drawing 
             fill.color = ink; c.drawRect(x, y, x + inner, y + 1.5f, fill); y += 2f
             val c2 = x + 30f * k; val c3 = x + 66f * k
             val hp = paint(7.5f * k, grey, true)
-            c.drawText("km", x, y + 10f * k, hp); c.drawText(s.unit, c2, y + 10f * k, hp); c.drawText(t("Essen", "Food"), c3, y + 10f * k, hp); y += 14f * k
+            c.drawText(t("ab km", "from"), x, y + 10f * k, hp); c.drawText(s.unit, c2, y + 10f * k, hp); c.drawText(t("Essen", "Food"), c3, y + 10f * k, hp); y += 14f * k
             s.rows.forEachIndexed { i, r ->
                 if (i % 2 == 0) { fill.color = 0xFFEBEBEB.toInt(); c.drawRect(m, y, m + w, y + row, fill) }
                 val by = y + row - 4.2f * k

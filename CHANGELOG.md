@@ -2,6 +2,20 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.64.0 – 20 neue Helfer für Training, Rad, Rennen und Alltag
+
+- **Trainings-Begleiter und Monatsplan:** Eine geplante Einheit führt dich Schritt für Schritt mit Uhr, Ziel und Ansage. Der Monatsplan zeigt alle Wochen mit Stunden und Entlastung auf einen Blick
+- **Einheit nachtragen:** Training ohne Uhr trägst du mit Dauer, Strecke, Übungen und Gefühl ein. Es steht danach auch bei athletedata
+- **Soll und Ist, Planänderungen:** Nach einer Einheit siehst du, welche Schritte im Zielbereich lagen und ab wann es kippte. Ändert dein Coach den Plan, zeigt atmeo vorher und nachher
+- **Anstiege und eigene Abschnitte:** Jeder Anstieg deiner Fahrt mit Steigung, Zeit und Watt. Dazu markierst du eigene Abschnitte und sammelst deine Zeiten, nur für dich auf dem Handy
+- **Wind und Reifendruck:** Vor der Runde siehst du, wo Gegenwind wartet und welche Richtung besser ist. Der Reifendruck kommt als Startwert aus Gewicht, Reifen und Untergrund
+- **Testtag:** Ablauf und Auswertung für Rad, Laufen und Schwimmen. Neue Werte gehen erst nach deiner Bestätigung an athletedata
+- **Spickzettel und Karte für deine Fans:** Tempo und Essen zum Ausdrucken und Aufkleben, dazu ein Bild für Familie und Freunde, wann sie dich ungefähr wo sehen
+- **Vergleiche:** Deine Vorbereitung gegen ein früheres Rennen, dein Jahr als Kurve gegen die beiden davor und zu welchen Zeiten du am liebsten trainierst
+- **Muskelkarte und Einkaufsliste:** Welche Muskeln wie viele Sätze bekommen haben, und was du für die nächsten Einheiten und deine üblichen Mahlzeiten brauchst
+- **Einfach einsprechen:** „Zwei Brötchen, ein Glas Wasser und das Knie zwickt“ wird zu fertigen Einträgen. Du prüfst sie und tippst auf „Eintragen“
+- **Gemerkte Einheiten und Mitteilungen:** Einheiten bekommen Stern, Stichwort und Notiz. Alle Benachrichtigungen findest du hinter der Glocke auf „Heute“ wieder
+
 ## 3.63.0 – Wochen-Check, Kalender, Vorlesen und Export
 
 - **Wochen-Check:** Im Plan siehst du, ob die Einheiten der nächsten Woche zwischen deine Termine passen, mit Uhrzeit für jeden Tag. Findet eine keinen Platz, schlägt atmeo einen anderen Tag oder einen Tausch vor, den du mit einem Tipp dem Coach schickst. Sonntags kommt dazu auf Wunsch eine Nachricht

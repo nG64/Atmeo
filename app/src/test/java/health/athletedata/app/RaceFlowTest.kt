@@ -59,7 +59,7 @@ class RaceFlowTest : IdeaBase() {
         until("km") { sees("km in diesem Jahr") }
         back()
         click("Wann du trainierst")
-        until("Zeiten") { sees("Uhrzeit") || sees("Am liebsten") }
+        until("Zeiten") { sees("Am liebsten") }
         back()
         until("zurück") { sees("Dein Jahr als Kurve") }
     }

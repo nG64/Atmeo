@@ -148,7 +148,7 @@ class Demo(
                     val a = h.getJSONArray(k)
                     for (i in 0 until n) a.put(if (k == "time") LocalDate.parse(a.getString(i).take(10)).plusDays(1).toString() + a.getString(i).drop(10) else a.get(i))
                 }
-                put("current", JSONObject().put("temperature_2m", 7.0).put("weather_code", 3))
+                put("current", JSONObject().put("temperature_2m", 7.0).put("weather_code", 3).put("wind_direction_10m", 315).put("wind_speed_10m", 22.0).put("wind_gusts_10m", 38.0))
             }.toString()
             "get_anomalies" -> file("anomalies.json")
             "list_workouts_on_watch" -> watch(args).toString()
@@ -379,7 +379,7 @@ class Demo(
             val km = Units.km(s.optString("distance")) ?: 0.0
             val id = madeId(s, LocalDate.parse(s.optString("date")))
             JSONObject().put("activityId", id).put("activityName", s.optString("name")).put("activityType", if (s.optString("sport") == "ride") "ROAD_BIKING" else "RUNNING")
-                .put("local_date", s.optString("date")).put("distanceInMeters", km * 1000).put("durationInSeconds", seconds(s.optString("duration"))).put("totalElevationGainInMeters", Math.round(km * 5.8)).put("startingLatitudeInDegree", 50.0).put("startingLongitudeInDegree", 8.0).apply {
+                .put("local_date", s.optString("date")).put("startTimeInSeconds", startOf(LocalDate.parse(s.optString("date")), s)).put("distanceInMeters", km * 1000).put("durationInSeconds", seconds(s.optString("duration"))).put("totalElevationGainInMeters", Math.round(km * 5.8)).put("startingLatitudeInDegree", 50.0).put("startingLongitudeInDegree", 8.0).apply {
                     // Puls und Leistung nur für kurze Zeiträume ausrechnen, ein ganzes Jahr dauert zu lange
                     if (java.time.temporal.ChronoUnit.DAYS.between(from, to) <= 95) RideStream.parse(trace(id))?.let { d -> d.hr.filterNotNull().takeIf { it.isNotEmpty() }?.let { put("averageHeartRateInBeatsPerMinute", Math.round(it.average())) }
                         if (s.optString("sport") == "ride") d.watts.filterNotNull().takeIf { it.isNotEmpty() }?.let { put("power", JSONObject().put("avg_watts", Math.round(it.average()))) } } }

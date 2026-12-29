@@ -127,15 +127,6 @@ class RideKit(private val vm: AppViewModel, private val prefs: SharedPreferences
 
     fun setTyres(s: TyrePressure.Setup) { _tyres.value = s; prefs.edit().putString("tyre_setup", TyrePressure.toJson(s)).apply() }
 
-    // ---------- Wind ----------
-
-    /** Vorhersage; in der Demo kommt die Windrichtung aus den erfundenen Werten in weather.json. */
-    fun withWind(forecast: JSONObject?): JSONObject? {
-        if (forecast == null || !vm.demo.value || WindLoop.current(forecast) != null) return forecast
-        val c = runCatching { JSONObject(vm.getApplication<android.app.Application>().assets.open("demo/weather.json").bufferedReader().use { it.readText() }).optJSONObject("current") }.getOrNull() ?: return forecast
-        return JSONObject(forecast.toString()).put("current", c)
-    }
-
     // ---------- Testtag ----------
 
     data class Suggestion(val date: String, val name: String, val watts: Int)
@@ -163,7 +154,9 @@ class RideKit(private val vm: AppViewModel, private val prefs: SharedPreferences
         _saved.value = null
         scope.launch {
             try {
-                vm.client.callTool(tool, args.put("athlete_directed", true))
+                val answer = vm.client.callToolText(tool, args.put("athlete_directed", true)).trim()
+                // Abgelehnt wird manchmal nur im Text, das darf nicht als gespeichert gelten
+                if (refused(answer)) throw McpException(answer.removePrefix("Error:").trim().take(300))
                 _saved.value = ""
                 // Gespeicherte Antwort erneuern, sonst zeigt die App einen Tag lang den alten Wert
                 runCatching { vm.ask("perf", "get_performance_estimates", maxAgeMs = 0) }
@@ -172,5 +165,8 @@ class RideKit(private val vm: AppViewModel, private val prefs: SharedPreferences
         }
     }
 
-    companion object { const val SEARCH_MAX = 40 }
+    companion object {
+        const val SEARCH_MAX = 40
+        fun refused(answer: String) = Regex("^error|\\bnot (saved|set|stored|changed|updated)\\b|\\brefused\\b|\\brejected\\b|\\bunchanged\\b|nothing (was )?(saved|stored|changed)", RegexOption.IGNORE_CASE).containsMatchIn(answer)
+    }
 }

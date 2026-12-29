@@ -76,6 +76,8 @@ class RaceKit(private val vm: AppViewModel, private val prefs: SharedPreferences
     private val _times = MutableStateFlow<Load<WhenTrain.Data>>(Load.Idle)
     val times: StateFlow<Load<WhenTrain.Data>> = _times
 
+    fun reset() { prepJob?.cancel(); _prep.value = Load.Idle; _times.value = Load.Idle }
+
     fun loadTimes(today: LocalDate = LocalDate.now()) {
         if (_times.value is Load.Loading) return
         if (_times.value !is Load.Ok) _times.value = Load.Loading
