@@ -75,6 +75,7 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
     }
     Highlights(ride, run, swim, weightKg, perf)
     onKeys?.let { KeySessionsRow(it) }
+    LocalVm.current?.let { RideBestsSlot(it) }
     var sel by rememberSaveable { mutableIntStateOf(startSport ?: sports.firstOrNull() ?: 2) }
     ChipRow(listOf(0 to t("Rad", "Bike"), 1 to t("Laufen", "Run"), 2 to t("Schwimmen", "Swim")), sel, { sel = it }, inset = 0.dp)
     when (sel) {

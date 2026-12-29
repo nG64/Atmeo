@@ -99,6 +99,7 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     page(t("Rennstrecke und Tempoplan", "Race course and pacing plan"), "gpx tcx strecke höhenprofil pacing watt anstieg überflug rennen course climb flyover race", Icons.Filled.Route, RecGreen, "today:season")
     page(t("Wochen- und Jahresziel", "Weekly and yearly goal"), "ziel kilometer stunden fortschritt goal distance hours target", Icons.Filled.Flag, RecGreen, "progress:0")
     page(t("Heute anpassen", "Customise Today"), "karten reihenfolge ausblenden tagesring kugeln tageszeit cards order hide", Sym.Tune, TextSecondary, "today:layout")
+    extraHits().forEach { page(it.title, it.words, it.icon, it.color, "x:${it.key}") }
     KeyMetric.entries.forEach { m -> add(Finder.Entry(VALUES, m.title, "${m.titleDe} ${m.titleEn}", m.info, Hit(m.icon, m.color, t("Verlauf und Durchschnitt", "History and average"), SearchGo.Metric(m)))) }
     sessions.forEach { s -> val sp = sport(s.sport ?: "")
         add(Finder.Entry(SESSIONS, s.name.ifBlank { sp.name }, "${sp.name} ${s.sport.orEmpty()} ${prettyDate(s.date)} ${s.date}", value = Hit(sp.icon, sp.color, listOfNotNull(prettyDate(s.date), s.km?.let { "${it.fmt(1)} km" }, s.minutes?.let { prettyDuration(it) }).joinToString(" · "), SearchGo.Session(s.date, s.name)))) }

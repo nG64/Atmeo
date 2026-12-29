@@ -185,6 +185,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Verlauf einer Einheit; hat athletedata keinen, kommt er aus dem eigenen Garmin-Export. */
     private suspend fun stream(args: JSONObject): JSONObject { val res = client.callTool("get_activity_stream", args); return if (demo.value) res else withContext(Dispatchers.IO) { Tracks.fill(args, res) } }
 
+    // ---------- Zusätzliche Seiten und ausgelagerte Funktionspakete ----------
+
+    /** Stapel der zusätzlichen Seiten („name“ oder „name:argument“), die oberste ist sichtbar. */
+    val extra = MutableStateFlow<List<String>>(emptyList())
+    fun openExtra(key: String) = extra.update { if (it.lastOrNull() == key) it else it + key }
+    fun closeExtra() = extra.update { it.dropLast(1) }
+    fun closeExtras() { extra.value = emptyList() }
+    val trainingKit by lazy { TrainingKit(this, prefs, viewModelScope) }
+    val rideKit by lazy { RideKit(this, prefs, viewModelScope) }
+    val raceKit by lazy { RaceKit(this, prefs, viewModelScope) }
+    val everydayKit by lazy { EverydayKit(this, prefs, viewModelScope) }
+
+    /** Lesende Abfrage mit Zwischenspeicher; älter als [maxAgeMs] wird neu geholt. Ohne Netz gilt der alte Stand. */
+    internal suspend fun ask(cacheKey: String, tool: String, args: JSONObject = JSONObject(), maxAgeMs: Long = 6 * 3600_000L): JSONObject {
+        val old = cached(cacheKey); if (old != null && System.currentTimeMillis() - old.second < maxAgeMs) return old.first
+        return try { fetch(cacheKey, tool, args) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { old?.first ?: throw e }
+    }
+    /** Einheit und Verlauf für die Funktionspakete; der Verlauf nutzt auch den eigenen Garmin-Export. */
+    internal suspend fun detailOf(id: String, source: String?): JSONObject = detailById(id, source)
+    internal suspend fun detailOn(date: String, name: String): JSONObject = detailByDate(date, name)
+    internal suspend fun streamOf(id: String, source: String?, everySec: Int, channels: String = "lat,lng,watts,hr,cadence,velocity,altitude,distance"): JSONObject =
+        stream(JSONObject().put("source_activity_id", id).put("channels", channels).put("sample_seconds", everySec).apply { source?.takeIf { it.isNotBlank() }?.let { put("source", it) } })
+
     private suspend fun cached(key: String): Pair<JSONObject, Long>? = if (demo.value) null else withContext(Dispatchers.IO) {
         cache.get(key)?.let { (txt, t) -> runCatching { JSONObject(txt) to t }.getOrNull() }
     }

@@ -427,6 +427,7 @@ fun SeasonContent(
         TriEstimateCard(estimate, s.goalHours, estimateHistory)
         CoursesCard(courses, onCourse)
         RaceFuelCard(fuel)
+        LocalVm.current?.let { RaceSeasonSlot(it) }
         HeatCard(heat, today, onHeatAdd, onHeatIndoor)
         PredictionCard(prediction, s.raceName)
         DarkCard {

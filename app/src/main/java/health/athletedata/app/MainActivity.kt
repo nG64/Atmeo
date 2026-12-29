@@ -158,7 +158,17 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, onLockChanged: () -> Unit = {}) {
+fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, onLockChanged: () -> Unit = {}) =
+    androidx.compose.runtime.CompositionLocalProvider(health.athletedata.app.ui.LocalVm provides vm) {
+        AppBody(vm, openRequest, onOpened, onLockChanged)
+        // „x:seite“ aus einer Benachrichtigung öffnet eine zusätzliche Seite; jeder andere Sprung schließt sie
+        LaunchedEffect(openRequest) { if (openRequest != null) { vm.closeExtras(); if (openRequest.startsWith("x:")) { vm.openExtra(openRequest.removePrefix("x:")); onOpened() } } }
+        health.athletedata.app.ui.ExtraHost(vm)
+    }
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AppBody(vm: AppViewModel, openRequest: String?, onOpened: () -> Unit, onLockChanged: () -> Unit) {
     val onboarded by vm.onboarded.collectAsState()
     health.athletedata.app.ui.CrashPrompt()
     if (!onboarded) {
@@ -377,6 +387,7 @@ fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: (
                 "weekcheck" -> { tab = 1; vm.weekCheckOpen.value = true }
                 "export" -> { settingsPage = "backup"; showSettings = true }
                 "today" -> { tab = 0; vm.todayNav.value = key.substringAfter(":") }
+                "x" -> vm.openExtra(key.substringAfter(":"))
                 else -> tab = 0
             }
         }

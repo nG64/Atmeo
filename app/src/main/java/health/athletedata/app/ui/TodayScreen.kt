@@ -300,7 +300,8 @@ fun TodayContent(
         CardScroll(spacing = 14.dp) {
             // Oben, über beide Spalten: Hinweise und was heute zählt. Sie erscheinen nur bei Bedarf und lassen sich nicht verschieben.
             CardColumn(Modifier.fullSpan(), spacing = 14.dp, columns = 1) {
-                if (greeting) GreetingHeader(name, now, data.plan, today, hour)
+                if (greeting) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { Box(Modifier.weight(1f)) { GreetingHeader(name, now, data.plan, today, hour) }; LocalVm.current?.let { EverydayTodaySlot(it) } }
+                LocalVm.current?.let { TrainingTodaySlot(it) }
                 whatsNew?.let { WhatsNewCard(it, onDismissWhatsNew) }
                 if (demo) DemoHintCard(onEndDemo)
                 vacationUntil?.let { VacationBanner(it) }

@@ -130,6 +130,7 @@ fun TrainingContent(
                 pins()
                 // Eingang zur Liste aller Einheiten weit oben, damit man alte Trainings schnell findet
                 onAll?.let { AllSessionsRow(onDiary, onGallery, it) }
+                LocalVm.current?.let { RaceProgressSlot(it) }
                 onYear?.let {
                     val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
                     RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, icon = Sym.Sparkle)

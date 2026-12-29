@@ -72,13 +72,14 @@ fun NutritionContent(
         CardScroll {
             when (section) {
                 0 -> {
+                    LocalVm.current?.let { EverydayFoodSlot(it) }
                     raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }
                     NutritionToday(ui, today, hour, openExplain)
                     hydration?.let { HydrationCard(it) }
                     // Trend auch hier unten, damit er nicht hinter dem Knopf „Trend“ versteckt ist
                     if (trend.any { it.eaten != null }) NutritionTrendCard(trend, null)
                 }
-                1 -> WeekCarbs(plan, today)
+                1 -> { LocalVm.current?.let { EverydayFoodWeekSlot(it) }; WeekCarbs(plan, today) }
                 else -> {
                     if (trend.none { it.eaten != null }) EmptyCard(androidx.compose.material.icons.Icons.Filled.Restaurant, t("Noch keine Wochen mit Einträgen", "No weeks with entries yet"),
                         t("Sobald du Mahlzeiten einträgst, siehst du hier Bilanz, Gewicht, Eiweiß und Kohlenhydrate über 8 Wochen.",

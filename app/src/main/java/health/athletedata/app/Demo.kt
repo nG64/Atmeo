@@ -189,6 +189,8 @@ class Demo(
             }
             "get_daily_metrics" -> daily(args).toString()
             "get_analytics_summary" -> summary(args)
+            "log_completed_workout" -> JSONObject().put("result", "Logged ${args.optString("title")} on ${args.optString("date")} (activity_id demo-logged-1)").toString()
+            "set_ftp", "set_thresholds" -> """{"ok":true}"""
             "google_calendar_get_events" -> calendar(args).toString()
             "google_calendar_create_event" -> JSONObject().put("id", "demo-event-${++eventCount}").also { e -> events += JSONObject().put("id", e.getString("id")).put("summary", args.optString("summary")).put("start", JSONObject().put("dateTime", args.optString("start_time"))).put("end", JSONObject().put("dateTime", args.optString("end_time"))); onWrite() }.toString()
             "withings_get_measurements" -> weights().toString()

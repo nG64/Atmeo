@@ -86,6 +86,7 @@ fun GearContent(use: List<Gear.Use>, loading: Boolean = false, error: String? = 
             Spacer(Modifier.height(12.dp))
             AppOutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Add, null, tint = TextPrimary, modifier = Modifier.size(18.dp)); Text(t("Schuhe, Kette oder Rad hinzufügen", "Add shoes, chain or bike"), color = TextPrimary, modifier = Modifier.padding(start = 8.dp)) }
         }
+        LocalVm.current?.let { RideGearSlot(it) }
         if (loading) LoadingBar(Modifier.fillMaxWidth())
         error?.let { Text(it, color = RecYellow, fontSize = TextSize.Footnote, modifier = Modifier.padding(horizontal = 4.dp)) }
         use.filter { it.item.until == null }.sortedByDescending { it.part }.forEach { GearCard(it, loading) { edit = it } }

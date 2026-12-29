@@ -108,7 +108,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                         else -> k.split("|", limit = 2).let { p -> ActivityByDateScreen(vm, p[0], p[1]) { keys = "" } }
                     } }
                 }
-                2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) } }
+                2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) { EverydayStrengthSlot(vm) } } }
                 3 -> {
                     val s by vm.season.collectAsState(); val perf by vm.perf.collectAsState(); val target by vm.weightTarget.collectAsState()
                     LaunchedEffect(Unit) { vm.loadPerf() }
@@ -171,7 +171,7 @@ private fun paceText(sec: Double) = "${sec.toInt() / 60}:${"%02d".format(Math.ro
 // ---------- Kraft ----------
 
 @Composable
-fun StrengthContent(list: List<Progress.Exercise>) {
+fun StrengthContent(list: List<Progress.Exercise>, top: @Composable () -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val sel = list.firstOrNull { it.name == open }
@@ -187,6 +187,7 @@ fun StrengthContent(list: List<Progress.Exercise>) {
         return
     }
     pages.SaveableStateProvider("list") { Scroll {
+        top()
         val sugg = health.athletedata.app.Progress.suggestions(list)
         if (sugg.isNotEmpty()) DarkCard {
             Caps(t("Nächstes Mal", "Next time"), info = Info.STRENGTH_NEXT)
@@ -462,6 +463,7 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
     }
     pages.SaveableStateProvider("list") { Scroll {
         onPicture?.let { RoutesPictureRow(it) }
+        LocalVm.current?.let { RideRoutesSlot(it) }
         DarkCard {
             Caps(t("Streckenbuch · 12 Monate", "Route book · 12 months"), info = Info.ROUTES)
             Spacer(Modifier.height(6.dp))

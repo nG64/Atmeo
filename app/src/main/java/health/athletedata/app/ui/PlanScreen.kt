@@ -123,6 +123,7 @@ fun PlanContent(
         CardScroll(spacing = 12.dp) {
             Box(Modifier.fullSpan()) { WeekSheet(data, start, today) }
             onCheck?.let { Box(Modifier.fullSpan()) { CheckRow(today, it) } }
+            LocalVm.current?.let { v -> CardColumn(Modifier.fullSpan(), spacing = 12.dp, columns = 1) { TrainingPlanSlot(v) } }
             if (past.isNotEmpty()) {
                 Box(Modifier.fullSpan()) { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
                 if (showPast) past.forEach { d -> PlanDay(d, start, today, byDay, data, longest, onOpen) }
@@ -140,6 +141,7 @@ fun PlanContent(
     ) {
         item { WeekSheet(data, start, today) }
         onCheck?.let { item(key = "check") { CheckRow(today, it) } }
+        item(key = "extra") { LocalVm.current?.let { v -> CardColumn(Modifier.padding(vertical = 10.dp), spacing = 10.dp, columns = 1) { TrainingPlanSlot(v) } } }
         if (past.isNotEmpty()) {
             item(key = "past") { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
             if (showPast) past.forEach { d -> item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) } }
@@ -473,6 +475,7 @@ fun PlanSessionContent(s: JSONObject, onWatch: Set<String>, today: LocalDate = L
         }
         calendar?.let { CalendarCard(it, health.athletedata.app.CalendarPlan.minutes(s)) }
         if (swap != null && swapOpen) SwapCard(s, swap) { swapOpen = false }
+        LocalVm.current?.let { TrainingSessionSlot(it, s); RideSessionSlot(it, s) }
         if (s.optString("status") != "completed") SessionFueling(s)
 
         if (segs.size > 1) {

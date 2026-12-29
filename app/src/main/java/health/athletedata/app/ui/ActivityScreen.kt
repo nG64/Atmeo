@@ -568,10 +568,12 @@ fun ActivityContent(
         }
 
         if (hero == null) line?.let { OneLineCard(it, st.color) }
+        LocalVm.current?.let { EverydayActivitySlot(it, json) }
         if (onRate != null && a.str("id") != null) RatingCard(a.num("rpe")?.toInt(), a.num("feel")?.toInt(), feedback, onRate)
         if (onCompare != null && (isRide || isRun || isSwim)) CompareRow { onCompare("") }
         addRoute()
         intervals?.let { IntervalCard(it) }
+        LocalVm.current?.let { TrainingActivitySlot(it, json, plan); RideActivitySlot(it, json) }
         sameRoute?.let { c -> SameRouteCard(c, onCompare?.let { go -> { go("${c.then.date}|${c.then.name}") } }) }
         fuel?.let { TrainingFuelCard(it) }
         gut?.let { GutCard(it) }

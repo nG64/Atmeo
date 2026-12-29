@@ -148,6 +148,7 @@ fun AllSessionsContent(st: AllSessions.State, onMore: () -> Unit = {}, onRetry: 
                 }
             }
         }
+        if (query.isBlank()) item(key = "extra") { LocalVm.current?.let { v -> CardColumn(Modifier.padding(bottom = 12.dp), spacing = 10.dp, columns = 1) { TrainingListSlot(v); EverydayListSlot(v) } } }
         if (query.isNotBlank() && oldestLabel != null) item(key = "hint") {
             Text(t("Sucht in den geladenen Monaten ab $oldestLabel", "Searching the loaded months since $oldestLabel"),
                 color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(start = 4.dp))
