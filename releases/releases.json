@@ -2,6 +2,23 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.65.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Deine Radeinheiten in Rouvy",
+   "changes": [
+    "Für Rouvy: In jeder geplanten Radeinheit mit Watt-Zielen speicherst du die Einheit als Workout-Datei (.zwo) oder schickst sie an ein anderes Gerät. In Rouvy lädst du sie mit „Import from file“. Die Rampen, Pausen und Trittfrequenzen aus deinem Plan sind dabei",
+    "Automatisch über Intervals.icu: Einmal eingeschaltet, hält atmeo deine Radeinheiten im Kalender von Intervals.icu aktuell, und Rouvy holt sich dort jeden Tag die Einheit von heute. Dafür muss Intervals.icu mit athletedata und mit Rouvy verbunden sein",
+    "Nichts doppelt: Steht an dem Tag schon eine Radeinheit im Kalender, kommt keine zweite dazu. Verschiebt dein Coach etwas, zieht atmeo seinen Eintrag mit um"
+   ],
+   "title_en": "Your rides in ROUVY",
+   "changes_en": [
+    "For ROUVY: in every planned ride with power targets you save the session as a workout file (.zwo) or send it to another device. Load it in ROUVY with “Import from file”. The ramps, rests and cadences from your plan are included",
+    "Automatic via Intervals.icu: once switched on, atmeo keeps your rides up to date in the Intervals.icu calendar, and ROUVY picks up today's ride there every day. Intervals.icu needs to be connected to athletedata and to ROUVY",
+    "No duplicates: if there is already a ride in the calendar that day, atmeo doesn't add a second one. If your coach moves something, atmeo moves its entry too"
+   ]
+  },
+  {
    "version": "3.64.0",
    "name": "atmeo",
    "commit": null,
