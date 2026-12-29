@@ -14,7 +14,7 @@ Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 - **Vergleiche:** Deine Vorbereitung gegen ein früheres Rennen, dein Jahr als Kurve gegen die beiden davor und zu welchen Zeiten du am liebsten trainierst
 - **Muskelkarte und Einkaufsliste:** Welche Muskeln wie viele Sätze bekommen haben, und was du für die nächsten Einheiten und deine üblichen Mahlzeiten brauchst
 - **Einfach einsprechen:** „Zwei Brötchen, ein Glas Wasser und das Knie zwickt“ wird zu fertigen Einträgen. Du prüfst sie und tippst auf „Eintragen“
-- **Gemerkte Einheiten und Mitteilungen:** Einheiten bekommen Stern, Stichwort und Notiz. Alle Benachrichtigungen findest du hinter der Glocke auf „Heute“ wieder
+- **Gemerkte Einheiten und Mitteilungen:** Einheiten bekommen Stern, Schlagwort und Notiz. Alle Benachrichtigungen findest du hinter der Glocke auf „Heute“ wieder
 
 ## 3.63.0 – Wochen-Check, Kalender, Vorlesen und Export
 
