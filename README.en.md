@@ -31,7 +31,7 @@ recovery, training and your target race are coming along. In English and German,
 
 - **Today:** one sentence for the day, sleep, readiness and form, sessions, appointments and weather; sort and hide cards as you like; point to niggles on a body map; listen to your briefing
 - **Sessions:** power, heart rate, pace and lengths as charts you can scrub through, plus zones, power curve and comparison with earlier sessions; plan vs. actual, climbs and your own segments; log training done without a watch; export as a table or GPX
-- **Plan:** the next 14 days with intervals, carbs and fuelling; send sessions to your watch, check the week against your appointments, add sessions to Google Calendar; month plan, plan changes and a guide with voice prompts
+- **Plan:** the next 14 days with intervals, carbs and fuelling; send sessions to your watch or to ROUVY, check the week against your appointments, add sessions to Google Calendar; month plan, plan changes and a guide with voice prompts
 - **Nutrition:** energy balance, macros and fluids, matched to today’s and tomorrow’s training; log frequent meals with one tap or just say them; shopping list
 - **Sleep:** stages, sleep debt and every night in detail
 - **Progress:** your own values on top, all sessions, bests, strength, body and trends; weekly and yearly recap as a story; muscle map, year curve, test day, wind and tyre pressure

@@ -171,7 +171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _minis.value = emptyMap()
         _lastNights.value = emptyMap(); nightKeys.clear()
         _ringItems.value = emptyMap(); _routeBook.value = RouteBook.State(); SeasonHistory.forgetRaces(prefs)
-        trainingKit.reset(); raceKit.reset(); everydayKit.reset()
+        trainingKit.reset(); raceKit.reset(); everydayKit.reset(); rouvyKit.reset()
     }
 
     private fun errMsg(t: Throwable) = t.message ?: t.javaClass.simpleName
@@ -195,6 +195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeExtras() { extra.value = emptyList() }
     val trainingKit by lazy { TrainingKit(this, prefs, viewModelScope) }
     val rideKit by lazy { RideKit(this, prefs, viewModelScope) }
+    val rouvyKit by lazy { RouvyKit(this, prefs, viewModelScope) }
     val raceKit by lazy { RaceKit(this, prefs, viewModelScope) }
     val everydayKit by lazy { EverydayKit(this, prefs, viewModelScope) }
 

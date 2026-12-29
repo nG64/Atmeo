@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.65.0 – Deine Radeinheiten in Rouvy
+
+- **Für Rouvy:** In jeder geplanten Radeinheit mit Watt-Zielen speicherst du die Einheit als Workout-Datei (.zwo) oder schickst sie an ein anderes Gerät. In Rouvy lädst du sie mit „Import from file“. Die Rampen, Pausen und Trittfrequenzen aus deinem Plan sind dabei
+- **Automatisch über Intervals.icu:** Einmal eingeschaltet, hält atmeo deine Radeinheiten im Kalender von Intervals.icu aktuell, und Rouvy holt sich dort jeden Tag die Einheit von heute. Dafür muss Intervals.icu mit athletedata und mit Rouvy verbunden sein
+- **Nichts doppelt:** Steht an dem Tag schon eine Radeinheit im Kalender, kommt keine zweite dazu. Verschiebt dein Coach etwas, zieht atmeo seinen Eintrag mit um
+
 ## 3.64.0 – 20 neue Helfer für Training, Rad, Rennen und Alltag
 
 - **Trainings-Begleiter und Monatsplan:** Eine geplante Einheit führt dich Schritt für Schritt mit Uhr, Ziel und Ansage. Der Monatsplan zeigt alle Wochen mit Stunden und Entlastung auf einen Blick

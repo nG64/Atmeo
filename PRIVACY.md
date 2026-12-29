@@ -15,7 +15,7 @@ atmeo hat keinen eigenen Server. Die App zeigt Daten an, die du bei athletedata.
 • Wetter: Die App fragt das Wetter für deinen bei athletedata hinterlegten Ort oder einen von dir eingegebenen Rennort über athletedata ab.
 
 4. Was die App an athletedata sendet
-Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Notizen mit aktivierter Option „An den athletedata-Coach senden“, Mahlzeiten, die du einträgst, Einheiten, die du nachträgst, Schwellenwerte aus dem Testtag, Termine, die du in deinen Google Kalender einträgst, und Workouts, die du auf deine Uhr schickst. Für die Verarbeitung bei athletedata gilt deren Datenschutzerklärung (athletedata.health).
+Nur, wenn du es auslöst: Bewertungen von Einheiten (Gefühl, Anstrengung), Notizen mit aktivierter Option „An den athletedata-Coach senden“, Mahlzeiten, die du einträgst, Einheiten, die du nachträgst, Schwellenwerte aus dem Testtag, Termine, die du in deinen Google Kalender einträgst, und Workouts, die du auf deine Uhr schickst. Schaltest du „Automatisch über Intervals.icu“ ein, trägt athletedata deine geplanten Radeinheiten in deinen Kalender bei Intervals.icu ein. Für die Verarbeitung bei athletedata gilt deren Datenschutzerklärung (athletedata.health).
 
 5. Sicherung
 Nur wenn du in den Einstellungen „Exportieren“ wählst: Die App schreibt deine eigenen Eingaben (z. B. Favoriten, Packliste, Schwimmzeiten, Benachrichtigungs-Einstellungen) in eine Datei an einem Ort, den du auswählst. Der API-Key ist nicht enthalten. Was mit der Datei passiert, bestimmst du.
@@ -56,7 +56,7 @@ atmeo has no server of its own. The app shows data you stored at athletedata.hea
 • Weather: the app asks athletedata for the weather at the place stored in athletedata or a race location you enter.
 
 4. What the app sends to athletedata
-Only when you trigger it: session ratings (feel, effort), notes with “Send to the athletedata coach” switched on, meals you log, sessions you add afterwards, threshold values from the test day, appointments you add to your Google Calendar, and workouts you send to your watch. Processing at athletedata is covered by their privacy policy (athletedata.health).
+Only when you trigger it: session ratings (feel, effort), notes with “Send to the athletedata coach” switched on, meals you log, sessions you add afterwards, threshold values from the test day, appointments you add to your Google Calendar, and workouts you send to your watch. If you switch on “Automatic via Intervals.icu”, athletedata adds your planned rides to your Intervals.icu calendar. Processing at athletedata is covered by their privacy policy (athletedata.health).
 
 5. Backup
 Only if you choose “Export” in Settings: the app writes your own entries (e.g. favourites, packing list, swim times, notification settings) to a file at a place you choose. The API key is not included. What happens to the file is up to you.

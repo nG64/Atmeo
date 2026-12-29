@@ -29,6 +29,7 @@ internal val ridePages: Map<String, ExtraPage> = mapOf(
     "newsegment" to { vm, arg, back -> NewSegmentScreen(vm, arg, back) },
     "tyres" to { vm, _, back -> TyreScreen(vm, back) },
     "wind" to { vm, arg, back -> WindScreen(vm, arg, back) },
+    "rouvy" to { vm, arg, back -> RouvyScreen(vm, arg, back) },
     "testday" to { vm, arg, back -> TestDayScreen(vm, arg, back) },
 )
 
@@ -36,6 +37,7 @@ internal fun rideHits(): List<ExtraHit> = listOf(
     ExtraHit(t("Eigene Abschnitte", "My segments"), "segment abschnitt bestzeit strecke zeit anstieg", Icons.Filled.Flag, Teal, "segments"),
     ExtraHit(t("Reifendruck", "Tyre pressure"), "reifen druck bar tubeless schlauch tyre pressure", Icons.Filled.Speed, Teal, "tyres"),
     ExtraHit(t("Wind auf deiner Runde", "Wind on your loop"), "wind gegenwind rückenwind runde wetter startzeit", Sym.Wind, LoadBlue, "wind"),
+    ExtraHit(t("Für Rouvy", "For ROUVY"), "rouvy zwift workout datei zwo rolle indoor intervals.icu senden export", Icons.Filled.DirectionsBike, Teal, "rouvy"),
     ExtraHit(t("Testtag", "Test day"), "test ftp schwelle css zonen leistungstest threshold", Sym.Lab, RecYellow, "testday"),
 )
 
@@ -45,6 +47,9 @@ internal fun rideHits(): List<ExtraHit> = listOf(
 
 /** In einer geplanten Einheit [s]. */
 @Composable internal fun RideSessionSlot(vm: AppViewModel, s: JSONObject) {
+    if (health.athletedata.app.Rouvy.offers(s, java.time.LocalDate.now(), vm.ftp())) EntryRow(Icons.Filled.DirectionsBike, Teal, t("Für Rouvy", "For ROUVY"), t("Als Workout-Datei oder automatisch", "As a workout file or automatically")) {
+        vm.openExtra("rouvy:" + health.athletedata.app.Rouvy.key(s))
+    }
     val title = s.optString("title")
     if (!s.optString("sport").equals("Ride", true) || s.optString("status") != "planned" || s.optString("date").take(10) != java.time.LocalDate.now().toString()) return
     if (Regex("(?i)rolle|indoor|zwift|rouvy|trainer").containsMatchIn(title)) return

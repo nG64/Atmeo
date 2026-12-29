@@ -32,7 +32,7 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 
 - **Heute:** ein Satz zum Tag, Schlaf, Bereitschaft und Form, Einheiten, Termine und Wetter; Karten frei sortieren und ausblenden; Beschwerden auf einer Körperkarte antippen; Briefing zum Anhören
 - **Einheiten:** Leistung, Puls, Pace und Bahnen als Diagramme zum Durchfahren, dazu Zonen, Leistungskurve und Vergleich mit früheren Einheiten; Soll und Ist, Anstiege und eigene Abschnitte; Training ohne Uhr nachtragen; Export als Tabelle oder GPX
-- **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr senden, Wochen-Check gegen deine Termine, Eintragen in den Google Kalender; Monatsplan, Planänderungen und ein Begleiter mit Ansage
+- **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr oder nach Rouvy senden, Wochen-Check gegen deine Termine, Eintragen in den Google Kalender; Monatsplan, Planänderungen und ein Begleiter mit Ansage
 - **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen; häufiges Essen mit einem Tipp eintragen oder einfach einsprechen; Einkaufsliste
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
 - **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story; Muskelkarte, Jahreskurve, Testtag, Wind und Reifendruck

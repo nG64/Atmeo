@@ -99,6 +99,7 @@ class Demo(
     /** Lokal gemerkte Aktionen der Demo (gehen beim Beenden verloren). */
     private val events = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
     private var eventCount = 0
+    private val rouvyAdded = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
     private val foodAdded = mutableListOf<JSONObject>()
     private val watchAdded = mutableListOf<JSONObject>()
 
@@ -190,6 +191,14 @@ class Demo(
             "get_daily_metrics" -> daily(args).toString()
             "get_analytics_summary" -> summary(args)
             "log_completed_workout" -> JSONObject().put("result", "Logged ${args.optString("title")} on ${args.optString("date")} (activity_id demo-logged-1)").toString()
+            "intervals_get_events" -> JSONObject().put("events", JSONArray(rouvyAdded.toList())).toString()
+            "intervals_upsert_workout" -> {
+                val id = args.optString("session_id").ifBlank { "demo-ride-${rouvyAdded.size + 1}" }
+                rouvyAdded.removeAll { it.optString("id") == id }
+                rouvyAdded += JSONObject().put("id", id).put("start_date_local", args.optString("date") + "T00:00:00").put("type", args.optString("sport")).put("name", args.optString("title")).put("category", "WORKOUT")
+                "Created intervals.icu workout (id=$id)"
+            }
+            "intervals_delete_workout" -> { rouvyAdded.removeAll { it.optString("id") == args.optString("session_id") }; "Deleted intervals.icu workout (id=${args.optString("session_id")})" }
             "set_ftp", "set_thresholds" -> """{"ok":true}"""
             "google_calendar_get_events" -> calendar(args).toString()
             "google_calendar_create_event" -> JSONObject().put("id", "demo-event-${++eventCount}").also { e -> events += JSONObject().put("id", e.getString("id")).put("summary", args.optString("summary")).put("start", JSONObject().put("dateTime", args.optString("start_time"))).put("end", JSONObject().put("dateTime", args.optString("end_time"))); onWrite() }.toString()

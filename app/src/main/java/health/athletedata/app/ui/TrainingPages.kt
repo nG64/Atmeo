@@ -61,7 +61,7 @@ internal fun trainingHits(): List<ExtraHit> = listOf(
 }
 /** Oben auf „Heute“, nur bei Bedarf. */
 @Composable internal fun TrainingTodaySlot(vm: AppViewModel) {
-    vm.trainingKit
+    vm.trainingKit; vm.rouvyKit
     LaunchedEffect(Unit) { vm.loadPlan() }
     PlanChangesHint(vm)
 }
