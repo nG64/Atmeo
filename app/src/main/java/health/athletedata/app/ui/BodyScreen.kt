@@ -56,7 +56,7 @@ private const val ASPECT = 0.44f
 private val HALF = listOf(0.052f to 0.118f, 0.058f to 0.152f, 0.15f to 0.178f, 0.232f to 0.198f, 0.272f to 0.245f, 0.292f to 0.32f, 0.325f to 0.40f, 0.355f to 0.475f, 0.372f to 0.525f, 0.338f to 0.538f, 0.312f to 0.485f, 0.262f to 0.40f, 0.222f to 0.325f, 0.192f to 0.272f,
     0.172f to 0.34f, 0.158f to 0.395f, 0.18f to 0.455f, 0.194f to 0.515f, 0.186f to 0.60f, 0.148f to 0.70f, 0.142f to 0.735f, 0.15f to 0.79f, 0.112f to 0.87f, 0.09f to 0.925f, 0.135f to 0.962f, 0.128f to 0.98f, 0.052f to 0.978f, 0.045f to 0.925f, 0.04f to 0.86f, 0.036f to 0.79f, 0.044f to 0.72f, 0.03f to 0.62f, 0.012f to 0.525f)
 
-private fun figure(size: Size): Path {
+internal fun figure(size: Size): Path {
     val pts = HALF.map { (x, y) -> Offset((0.5f + x) * size.width, y * size.height) }; val all = pts + pts.reversed().map { Offset(size.width - it.x, it.y) }
     fun mid(a: Offset, b: Offset) = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
     // Weiche Kurve durch die Mitten der Kanten

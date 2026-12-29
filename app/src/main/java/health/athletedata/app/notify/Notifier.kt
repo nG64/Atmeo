@@ -96,6 +96,8 @@ object Notifier {
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(m.id, n)
+            // Zum Nachlesen unter der Glocke auf „Heute“
+            health.athletedata.app.Inbox.add(health.athletedata.app.appPrefs(ctx), m.channel, m.title, m.text, m.open)
         } catch (_: SecurityException) {
         }
     }
