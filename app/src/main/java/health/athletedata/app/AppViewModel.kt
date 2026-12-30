@@ -2093,15 +2093,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (_yearRecap.value !is Load.Ok) {
                 val c = cached("year_$year")?.first
-                _yearRecap.value = if (c != null) Load.Ok(build(c, cached("year_${year}_older")?.first), refreshing = true) else Load.Loading
+                _yearRecap.value = if (c != null) Load.Ok(build(c, cached("year_${year}_weeks")?.first), refreshing = true) else Load.Loading
             }
             runCatching {
                 val summary = fetch("year_$year", "get_analytics_summary", JSONObject().put("start", "$year-01-01").put("end", end.toString()))
                 // Das ganze Jahr passt nicht in eine Antwort: ältere Wochen separat holen
-                val older = if (summary.has("_volume_coverage")) runCatching {
-                    fetch("year_${year}_older", "get_analytics_summary", JSONObject().put("start", "$year-01-01").put("end", "$year-06-30")
-                        .put("include", JSONArray().put("volume")))
-                }.getOrNull() else null
+                val older = if (summary.has("_volume_coverage")) YearRecap.collect(java.time.LocalDate.of(year, 1, 1), end) { a, b ->
+                    client.callTool("get_analytics_summary", JSONObject().put("start", a.toString()).put("end", b.toString()).put("include", JSONArray().put("volume")))
+                }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put("year_${year}_weeks", w.toString()) } } ?: cached("year_${year}_weeks")?.first else null
                 if (_curves.value !is Load.Ok) cached("curves")?.first?.let { _curves.value = Load.Ok(it) }
                 if (_swimBests.value == null) cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
                     _swimBests.value = SwimBests.summary(a.objects().map { SwimBests.Swim.fromJson(it) }, today, 1, 1)

@@ -551,15 +551,29 @@ class Demo(
         val s = runCatching { LocalDate.parse(start) }.getOrNull()
         val e = runCatching { LocalDate.parse(args.optString("end")) }.getOrNull()
         if (s != null && e != null && args.has("include") && ChronoUnit.DAYS.between(s, e) in 60..120) return recapContext(s, e).toString()
+        val only = args.optJSONArray("include")?.let { it.length() == 1 && it.optString(0) == "volume" } == true
+        if (s != null && e != null && only) return yearWeeks(s, e, 6).toString()
         return when {
-            start.endsWith("-01-01") && args.optString("end").endsWith("-06-30") -> file("year_older.json")
-            start.endsWith("-01-01") -> file("year.json")
+            start.endsWith("-01-01") -> { val y = obj("year.json"); if (s != null && e != null) yearWeeks(s, e, 5).let { w -> y.put("weekly_volume", w.getJSONArray("weekly_volume")); if (!w.has("_volume_coverage")) y.remove("_volume_coverage") }; y.toString() }
             s != null && s.isBefore(today().minusDays(300)) -> yearAgo()
             else -> file("training.json")
         }
     }
 
     /** Dieselbe Woche im Vorjahr: gut halb so viel Training. */
+    /** Erfundene Wochen eines Jahres, zusammen so viel wie in year.json. Wie athletedata: höchstens die [cap] neuesten, sonst mit Hinweis. */
+    private fun yearWeeks(from: LocalDate, to: LocalDate, cap: Int): JSONObject {
+        val first = LocalDate.of(from.year, 1, 1).with(java.time.DayOfWeek.MONDAY); val last = minOf(today(), LocalDate.of(from.year, 12, 31))
+        val n = (ChronoUnit.WEEKS.between(first, last) + 1).toInt().coerceIn(1, 53)
+        val raw = List(n) { i -> val rnd = (i * 37 % 11) / 11.0; if (i == n / 2) 15.0 else (3.4 + 4.6 * kotlin.math.sin(Math.PI * (i + 4) / 60) + 2.0 * rnd) * (if (i % 4 == 3) 0.6 else 1.0) }
+        val total = JSONObject(read("year.json")).getJSONObject("range_totals"); val scale = if (n < 40) 1.0 else total.getDouble("hours") / raw.sum()
+        fun r1(v: Double) = Math.round(v * 10) / 10.0
+        val rows = raw.mapIndexed { i, h -> first.plusWeeks(i.toLong()) to r1(h * scale) }.filter { (d, _) -> d <= to && d.plusDays(6) >= from }
+        val out = JSONArray(); rows.takeLast(cap).forEach { (d, h) -> out.put(JSONObject().put("week", d.toString()).put("hours", h).put("sessions", (h / 1.15).toInt().coerceAtLeast(1))
+            .put("by_sport", JSONObject().put("Ride", r1(h * 0.63)).put("Run", r1(h * 0.18)).put("Swim", r1(h * 0.1)).put("Strength", r1(h * 0.07)))) }
+        return JSONObject().put("weekly_volume", out).apply { if (rows.size > cap) put("_volume_coverage", "PARTIAL") }
+    }
+
     private fun yearAgo(): String {
         val d = obj("training.json"); val r = d.getJSONObject("range_totals")
         fun less(v: Double) = Math.round(v * 5.5) / 10.0

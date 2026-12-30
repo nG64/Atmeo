@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.66.1 – Jahresrückblick ohne Lücke
+
+- **Behoben:** Im Jahresrückblick fehlten Wochen, meist von Juli bis November. Jetzt sind alle Wochen da, auch in der Monatsübersicht und bei der stärksten Woche. Kann die App einmal nicht alle Wochen laden, lässt sie den Verlauf weg, statt Wochen ohne Training zu zeigen
+
 ## 3.66.0 – Jahresrückblick als Reel
 
 - **Drei Stile:** Der Jahresrückblick ist neu gezeichnet, und du wählst, wie er aussieht: „Leuchtspur“ mit deinen leuchtenden Strecken, „Magazin“ mit ruhigen Farbflächen und großen Zahlen oder „Jahresuhr“ mit allen Wochen als Ring

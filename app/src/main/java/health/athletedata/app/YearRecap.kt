@@ -2,7 +2,15 @@ package health.athletedata.app
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** Jahresrückblick als Story – gleiche Karten wie der Wochenrückblick, nur fürs ganze Jahr. */
 object YearRecap {
@@ -23,6 +31,26 @@ object YearRecap {
 
     private val sportName get() = mapOf("Ride" to t("Rad", "Bike"), "Run" to t("Laufen", "Run"), "Swim" to t("Schwimmen", "Swim"),
         "Strength" to t("Kraft", "Strength"), "Walk" to t("Gehen", "Walk"), "Hike" to t("Wandern", "Hike"), "Yoga" to "Yoga", "Row" to t("Rudern", "Row"))
+
+    /** Alle Wochen des Jahres. Fehlen welche, lieber gar keine: Lücken sähen aus wie Wochen ohne Training. */
+    private fun all(summary: JSONObject?, older: JSONObject?) = if (summary?.has("_volume_coverage") == true && older == null) emptyList() else weeks(summary, older)
+
+    /**
+     * Holt die Wochen von [from] bis [to] in Abschnitten zu acht Wochen. athletedata kürzt lange Antworten auf die neuesten Wochen,
+     * und wie viele das sind, schwankt: Dann wird der Rest davor nachgefragt, bis alles da ist. null, wenn etwas fehlt.
+     */
+    suspend fun collect(from: LocalDate, to: LocalDate, load: suspend (LocalDate, LocalDate) -> JSONObject): JSONObject? = coroutineScope {
+        val gate = Semaphore(3); val parts = mutableListOf<Pair<LocalDate, LocalDate>>(); var a = from
+        while (a <= to) { val b = minOf(to, a.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(8).minusDays(1)); parts += a to b; a = b.plusDays(1) }
+        suspend fun ask(x: LocalDate, y: LocalDate): JSONObject? { repeat(2) { try { return gate.withPermit { load(x, y) } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }; return null }
+        suspend fun part(x: LocalDate, y: LocalDate): List<JSONObject>? { val out = mutableListOf<JSONObject>(); var end = y
+            while (end >= x) { val r = ask(x, end) ?: return null; val rows = weeks(r); out += rows
+                if (!r.has("_volume_coverage")) break
+                val first = rows.firstOrNull()?.let { date(it.optString("week")) }?.takeIf { it <= end } ?: return null; end = first.minusDays(1) }
+            return out }
+        val got = parts.map { (x, y) -> async { part(x, y) } }.awaitAll()
+        if (got.any { it == null }) null else weeksJson(got.flatMap { it!! })
+    }
 
     /** Wochen aus beiden Abfragen (das Jahr passt nicht in eine Antwort), ohne Doppelte. */
     fun weeks(vararg summaries: JSONObject?): List<JSONObject> = summaries.flatMap { s ->
@@ -60,7 +88,7 @@ object YearRecap {
                         .takeIf { it > 0 }?.let { t("Kilometer", "Kilometres") to int(it) },
                     t.d("load")?.let { t("Belastung", "Load") to int(it) },
                 ),
-                stairs = yearStairs(weeks(older, summary).map { it.d("hours") ?: 0.0 }),
+                stairs = yearStairs(all(summary, older).map { it.d("hours") ?: 0.0 }),
             ))
 
         // Kilometer pro Sportart, dazu „um die Erde“
@@ -95,7 +123,7 @@ object YearRecap {
         }
 
         // Beste Woche
-        weeks(older, summary).maxByOrNull { it.d("hours") ?: 0.0 }?.let { w ->
+        all(summary, older).maxByOrNull { it.d("hours") ?: 0.0 }?.let { w ->
             val start = date(w.optString("week"))
             val bs = w.optJSONObject("by_sport")
             pages += RecapPage(t("Stärkste Woche", "Biggest week"), f1(w.d("hours") ?: 0.0), "h",
@@ -177,7 +205,7 @@ object YearRecap {
         val km = listOf("Ride", "Run", "Swim").mapNotNull { s -> km(dist?.optString(s))?.let { WeekShareBuilder.sportKey(s) to it } }
         // Monate: Wochenstunden dem Monat des Wochenbeginns zuordnen
         val months = List(12) { mutableMapOf<String, Double>() }
-        weeks(older, summary).forEach { w ->
+        all(summary, older).forEach { w ->
             val d = date(w.optString("week")) ?: return@forEach
             if (d.year != year) return@forEach
             val bs = w.optJSONObject("by_sport") ?: return@forEach
@@ -188,14 +216,14 @@ object YearRecap {
             val b = rec?.optJSONObject(k)?.optJSONObject("best_day") ?: return@mapNotNull null
             km(b.optString("distance_display"))?.let { k to it }
         }.firstOrNull()
-        val best = weeks(older, summary).maxByOrNull { it.d("hours") ?: 0.0 }?.d("hours")
+        val best = all(summary, older).maxByOrNull { it.d("hours") ?: 0.0 }?.d("hours")
         val win = summary.optJSONObject("pmc")?.optJSONObject("window")
         val p20 = curves?.optJSONObject("power365")?.optJSONArray("points")?.let { a -> a.objects() }
             ?.firstOrNull { it.optInt("durationSec") == 1200 }?.d("bestValue")
         val w = summary.optJSONObject("wellness")
         return YearShare(year, tot.d("hours") ?: 0.0, tot.optInt("sessions"), tot.d("hours_per_week"), sports, km, months,
             longest?.first, longest?.second, best, win?.optJSONObject("start").d("ctl"), win?.optJSONObject("end").d("ctl"), p20,
-            w.d("sleep_avg_hours")?.times(60), w.d("hrv_avg"), byWeek(weeks(older, summary), year))
+            w.d("sleep_avg_hours")?.times(60), w.d("hrv_avg"), byWeek(all(summary, older), year))
     }
 
     /** Stunden je Sportart für jede Woche des Jahres, ab der Woche mit dem 1. Januar; Wochen ohne Training bleiben leer. */
