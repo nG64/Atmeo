@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.66.1",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Jahresrückblick ohne Lücke",
+   "changes": [
+    "Behoben: Im Jahresrückblick fehlten Wochen, meist von Juli bis November. Jetzt sind alle Wochen da, auch in der Monatsübersicht und bei der stärksten Woche. Kann die App einmal nicht alle Wochen laden, lässt sie den Verlauf weg, statt Wochen ohne Training zu zeigen"
+   ],
+   "title_en": "Year in review without the gap",
+   "changes_en": [
+    "Fixed: Weeks were missing from the year in review, usually from July to November. All weeks are there now, also in the monthly overview and for your biggest week. If the app cannot load every week, it leaves the chart out instead of showing weeks without training"
+   ]
+  },
+  {
    "version": "3.66.0",
    "name": "atmeo",
    "commit": null,
