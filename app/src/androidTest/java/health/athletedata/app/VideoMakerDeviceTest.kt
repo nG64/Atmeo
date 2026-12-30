@@ -95,6 +95,20 @@ class VideoMakerDeviceTest {
         val (mean, bad) = diff(YearFilm.picture(ctx, set.year!!, 1350), got); assertTrue("Schlussbild: $mean, $bad", mean < 8 && bad < 0.02)
     }
 
+    /** Jahresrückblick als Reel, in jedem Stil: Der Video-Baustein nimmt ihn an, und das letzte Bild stimmt. */
+    @Test fun yearReelInEveryStyle() {
+        val weeks = List(50) { mapOf("ride" to 3.0 + it % 5, "run" to 1.0 + it % 3) }
+        val share = YearShare(2026, 312.0, 240, 6.2, listOf("ride" to 230.0, "run" to 82.0), listOf("ride" to 5100.0, "run" to 640.0), List(12) { emptyMap() }, "ride", 142.0, 11.0, null, null, null, null, null, weeks)
+        val way = List(80) { RouteShape.Point(50 + Math.sin(it / 80.0 * 6.283) * 0.1, 10 + Math.cos(it / 80.0 * 6.283) * 0.2) }
+        val legs = List(20) { YearFilm.Leg(java.time.LocalDate.of(2026, 1, 1).plusDays(it * 9L), if (it % 3 == 0) "run" else "ride", 20.0 + it * 6, 90.0, 300.0, way) }
+        val d = YearReel.Data(2026, share, listOf(RecapPage("Dein Jahr 2026", "312", "h", "240 Einheiten", color = 0, key = "year"), RecapPage("Kilometer", "5.740", "km", "Das sind 14,3 %", color = 0, key = "km")), legs)
+        val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF557799.toInt()) }; val all = YearReel.scenes(d, listOf(photo)); val scenes = listOf(all.first(), all.first { it.photo != null }, all.last())
+        YearReel.Style.entries.forEach { st -> val film = YearReel.film(ctx, d, st, scenes); val file = out; val t0 = System.nanoTime(); var last: Bitmap? = null
+            VideoMaker.make(film, file) { i, b -> if (i == film.frames - 1) last = b.copy(Bitmap.Config.ARGB_8888, false); true }
+            println("REEL ${st.key} ${film.frames} ${(System.nanoTime() - t0) / 1_000_000 / film.frames} ms je Bild ${file.length() / 1024} KB"); assertTrue(file.length() > 60_000)
+            val (mean, _) = diff(YearReel.picture(ctx, d, st, scenes.last()), last!!); assertTrue("$st $mean", mean < 6) }
+    }
+
     @Test fun cancelLeavesNoFile() {
         val file = out
         try { VideoMaker.make(film("Poster", ShareFormat.FEED), file) { i, _ -> i < 20 }; fail("hätte abbrechen müssen") } catch (_: VideoMaker.Stopped) {}

@@ -134,8 +134,9 @@ fun YearRecapScreen(vm: AppViewModel, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().readable(560.dp)) {
         LoadContent(state, Modifier.weight(1f), onRetry = { vm.loadYearRecap(force = true) }) { pages ->
             val y = health.athletedata.app.YearRecap.year(LocalDate.now())
-            RecapStory(pages, onClose, title = t("Jahresrückblick $y", "Year in review $y"), year = vm.yearShare.collectAsState().value,
-                footer = t("Mein Jahr $y · getrackt mit atmeo", "My $y · tracked with atmeo"))
+            val share = vm.yearShare.collectAsState().value
+            if (share == null) RecapStory(pages, onClose, title = t("Jahresrückblick $y", "Year in review $y"), footer = t("Mein Jahr $y · getrackt mit atmeo", "My $y · tracked with atmeo"))
+            else YearReelHost(vm, share, pages, onClose)
         }
         if (state !is Load.Ok) {
             Row(Modifier.padding(8.dp)) { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("Schließen", "Close"), tint = TextPrimary) } }
@@ -156,6 +157,12 @@ fun RecapStory(
     loadRings: (suspend () -> List<health.athletedata.app.DayRing.Day>?)? = null,
     /** Nur für Vorschaubilder: Fortschritt der aktuellen Seite festhalten. */
     previewProgress: Float? = null,
+    /** Eigene Darstellung der Seite (Nummer, sichtbar?); null = die übliche Karte. */
+    view: (@Composable (Int, Boolean, Modifier) -> Unit)? = null,
+    /** Eigener Inhalt des Teilen-Studios für diese Seite. */
+    content: ((Int) -> ShareContent)? = null,
+    /** Zeile unter der Seite statt des Hinweises. */
+    bottom: (@Composable () -> Unit)? = null,
 ) {
     var choose by remember { mutableStateOf(shareNow) }
     var rings by remember(week) { mutableStateOf<List<health.athletedata.app.DayRing.Day>?>(null) }
@@ -199,10 +206,10 @@ fun RecapStory(
         if (choose) {
             val page = pages[pager.currentPage.coerceIn(0, pages.lastIndex)]
             if (week != null && loadRings != null) LaunchedEffect(week) { if (rings == null) rings = loadRings() }
-            ShareStudioDialog(remember(page, week, year, rings) { recapShareContent(pages, page, week, year, footer, rings) }, onDismiss = { choose = false })
+            ShareStudioDialog(remember(page, week, year, rings) { content?.invoke(pager.currentPage) ?: recapShareContent(pages, page, week, year, footer, rings) }, onDismiss = { choose = false })
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
-            RecapPageView(pages[i], pager.currentPage == i, onShare = { choose = true }, modifier = Modifier.pointerInput(i) {
+            val touch = Modifier.pointerInput(i) {
                 detectTapGestures(
                     onPress = { paused = true; tryAwaitRelease(); paused = false },
                     onTap = { o ->
@@ -212,8 +219,10 @@ fun RecapStory(
                         }
                     },
                 )
-            })
+            }
+            if (view != null) view(i, pager.currentPage == i, touch) else RecapPageView(pages[i], pager.currentPage == i, onShare = { choose = true }, modifier = touch)
         }
+        if (bottom != null) { bottom(); return@Column }
         Text(
             when {
                 paused -> t("Pausiert – loslassen zum Weiterlaufen", "Paused – release to continue")
@@ -610,7 +619,7 @@ fun RecapReveal(p: RecapPage, h: health.athletedata.app.RecapHero, visible: Bool
 }
 
 /** Zwischenwert beim Hochzählen ([f] 0..1) – Zeiten (6:05), Kommazahlen (4,2) und Tausender (5.490). */
-private fun countShown(value: String, f: Float): String {
+internal fun countShown(value: String, f: Float): String {
     if (f >= 1f) return value
     val time = Regex("^(\\d+):(\\d{2})$").find(value)
     val dec = Regex("^(\\d+)([.,])(\\d)$").find(value)

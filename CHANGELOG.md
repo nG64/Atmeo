@@ -2,6 +2,13 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.66.0 – Jahresrückblick als Reel
+
+- **Drei Stile:** Der Jahresrückblick ist neu gezeichnet, und du wählst, wie er aussieht: „Leuchtspur“ mit deinen leuchtenden Strecken, „Magazin“ mit ruhigen Farbflächen und großen Zahlen oder „Jahresuhr“ mit allen Wochen als Ring
+- **Als Reel posten:** Aus dem Rückblick wird ein Video im Hochformat, meist gut 20 Sekunden lang. Du bestimmst, welche Szenen vorkommen. Werte wie Schlaf und Fitness sind zuerst ausgeschaltet
+- **Eigene Fotos:** Bis zu drei Fotos kommen als eigene Szenen dazu
+- **Titelbild:** Beim Speichern landet ein passendes Titelbild für dein Profil mit in der Galerie, einzeln geht es auch
+
 ## 3.65.0 – Deine Radeinheiten in Rouvy
 
 - **Für Rouvy:** In jeder geplanten Radeinheit mit Watt-Zielen speicherst du die Einheit als Workout-Datei (.zwo) oder schickst sie an ein anderes Gerät. In Rouvy lädst du sie mit „Import from file“. Die Rampen, Pausen und Trittfrequenzen aus deinem Plan sind dabei

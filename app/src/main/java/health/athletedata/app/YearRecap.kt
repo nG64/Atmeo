@@ -195,7 +195,17 @@ object YearRecap {
         val w = summary.optJSONObject("wellness")
         return YearShare(year, tot.d("hours") ?: 0.0, tot.optInt("sessions"), tot.d("hours_per_week"), sports, km, months,
             longest?.first, longest?.second, best, win?.optJSONObject("start").d("ctl"), win?.optJSONObject("end").d("ctl"), p20,
-            w.d("sleep_avg_hours")?.times(60), w.d("hrv_avg"))
+            w.d("sleep_avg_hours")?.times(60), w.d("hrv_avg"), byWeek(weeks(older, summary), year))
+    }
+
+    /** Stunden je Sportart für jede Woche des Jahres, ab der Woche mit dem 1. Januar; Wochen ohne Training bleiben leer. */
+    internal fun byWeek(weeks: List<JSONObject>, year: Int): List<Map<String, Double>> {
+        val first = LocalDate.of(year, 1, 1).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)); val out = List(53) { mutableMapOf<String, Double>() }; var last = -1
+        weeks.forEach { w -> val i = date(w.optString("week"))?.let { (java.time.temporal.ChronoUnit.DAYS.between(first, it) / 7).toInt() }?.takeIf { it in 0..52 } ?: return@forEach
+            val by = w.optJSONObject("by_sport"); by?.keys()?.forEach { k -> val h = by.d(k) ?: 0.0; if (h > 0) out[i].merge(WeekShareBuilder.sportKey(k), h, Double::plus) }
+            if (out[i].isEmpty()) w.d("hours")?.takeIf { it > 0 }?.let { out[i]["other"] = it }
+            last = maxOf(last, i) }
+        return if (last < 0) emptyList() else out.take(maxOf(52, last + 1))
     }
 
     /** Liste der Wochen für Tests/Cache. */
@@ -216,6 +226,7 @@ data class YearShare(
     val ctlStart: Double?, val ctlEnd: Double?,
     val best20W: Double?,
     val sleepAvgMin: Double?, val hrvAvg: Double?,
+    /** Stunden je Sportart, Woche für Woche. */ val weeks: List<Map<String, Double>> = emptyList(),
 ) {
     val totalKm get() = km.sumOf { it.second }
 }

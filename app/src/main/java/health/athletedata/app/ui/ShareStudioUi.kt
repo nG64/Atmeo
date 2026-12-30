@@ -701,7 +701,7 @@ private fun StudioSwitch(label: String, sub: String?, on: Boolean, onChange: (Bo
 private fun StudioCaps(s: String) = Caps(s, Modifier.padding(top = 10.dp))
 
 @Composable
-private fun StudioChip(label: String, on: Boolean, onClick: () -> Unit) = FilterChip(
+internal fun StudioChip(label: String, on: Boolean, onClick: () -> Unit) = FilterChip(
     selected = on, onClick = onClick, label = { Text(label, maxLines = 1) },
     colors = FilterChipDefaults.filterChipColors(containerColor = CardBg2, labelColor = TextPrimary, selectedContainerColor = TextPrimary, selectedLabelColor = OnText),
     border = null,

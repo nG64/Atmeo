@@ -35,7 +35,7 @@ verständlich, wie es um Erholung, Training und dein Zielrennen steht. Auf Deuts
 - **Plan:** die nächsten 14 Tage mit Intervallen, Kohlenhydraten und Verpflegung; Einheiten auf die Uhr oder nach Rouvy senden, Wochen-Check gegen deine Termine, Eintragen in den Google Kalender; Monatsplan, Planänderungen und ein Begleiter mit Ansage
 - **Ernährung:** Energiebilanz, Makros und Trinken, abgestimmt auf das Training von heute und morgen; häufiges Essen mit einem Tipp eintragen oder einfach einsprechen; Einkaufsliste
 - **Schlaf:** Phasen, Schlafschuld und jede Nacht im Detail
-- **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochen- und Jahresrückblick als Story; Muskelkarte, Jahreskurve, Testtag, Wind und Reifendruck
+- **Fortschritt:** eigene Werte ganz oben, alle Einheiten, Bestwerte, Kraft, Körper und Trends; Wochenrückblick als Story, Jahresrückblick in drei Stilen und als Reel; Muskelkarte, Jahreskurve, Testtag, Wind und Reifendruck
 - **Teilen:** Einheit, Woche und Rennen als Bild oder kurzes Video, Strecke in 3D, Überflug mit Luftbildern (in ganz Deutschland, für Indoor-Fahrten mit einer GPX- oder TCX-Datei) und eigenen Fotos, Werte über einem eigenen Video, Vergleich mit dem letzten Mal, alle Strecken als Bild oder als Flug durchs ganze Jahr, ältere aus dem Garmin-Export; Start und Ziel lassen sich kürzen
 - **Saison:** Trainingsbogen, Zielzeit, Rennstrecke zum Abfliegen mit Tempoplan, „Was wäre, wenn?“, Verpflegungsplan nach dem, was dein Magen verträgt, Packliste und Rennbericht; Spickzettel fürs Rad und Karte für deine Fans
 - **Drumherum:** Widgets (auch der Tagesring), Benachrichtigungen, App-Sperre, helles und dunkles Design, Tablet und Querformat

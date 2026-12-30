@@ -54,6 +54,7 @@ object Backup {
             if (has("gear_")) t("Schuhe und Rad", "Shoes and bike") else null,
             if (has("route_fav")) t("Lieblingsrunden", "Favourite routes") else null,
             if (has("own_routes")) t("Eigene Strecken", "Your own routes") else null,
+            if (has("year_")) t("Stil des Jahresrückblicks", "Year in review style") else null,
             if (has("look_")) t("Dein Look", "Your look") else null,
             if (has("calendar_plan")) t("Eingetragene Kalendertermine", "Calendar entries") else null,
             if (has("gut_log")) t("Was dein Magen verträgt", "What your stomach tolerates") else null,

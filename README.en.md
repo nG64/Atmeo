@@ -34,7 +34,7 @@ recovery, training and your target race are coming along. In English and German,
 - **Plan:** the next 14 days with intervals, carbs and fuelling; send sessions to your watch or to ROUVY, check the week against your appointments, add sessions to Google Calendar; month plan, plan changes and a guide with voice prompts
 - **Nutrition:** energy balance, macros and fluids, matched to today’s and tomorrow’s training; log frequent meals with one tap or just say them; shopping list
 - **Sleep:** stages, sleep debt and every night in detail
-- **Progress:** your own values on top, all sessions, bests, strength, body and trends; weekly and yearly recap as a story; muscle map, year curve, test day, wind and tyre pressure
+- **Progress:** your own values on top, all sessions, bests, strength, body and trends; weekly recap as a story, year in review in three styles and as a reel; muscle map, year curve, test day, wind and tyre pressure
 - **Sharing:** session, week and race as an image or short video, route in 3D, flyover with aerial images (all of Germany), all routes in one picture; the start and end can be cut off
 - **Season:** training arc, target time, race course flyover with a pacing plan, “what if?”, fuelling plan based on what your stomach tolerates, packing list and race report; cheat sheet for the bike and a card for your fans
 - **And:** widgets (including the day ring), notifications, app lock, light and dark design, tablet and landscape
