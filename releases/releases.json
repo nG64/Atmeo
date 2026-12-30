@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.67.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Fortschritt aufgeräumt",
+   "changes": [
+    "Übersicht: Der Tab „Fortschritt“ ist kürzer und klarer sortiert: deine Werte, Einheiten und Rückblicke, dann dein Training. Alles Weitere liegt unter „Mehr Auswertungen“ und in einer Liste am Ende",
+    "Zeitraum: Die Auswahl „2, 4 oder 12 Wochen“ steht jetzt direkt über den Zahlen, für die sie gilt",
+    "Vollständige Zahlen beim Teilen: Jahresfilm, Streckenfilm und „Alle Strecken“ zählen jetzt alle Einheiten draußen mit. Gezeichnet werden weiterhin die mit GPS",
+    "Behoben: In der Ansicht über 12 Wochen und im Wochenrückblick konnten ältere Wochen fehlen",
+    "Behoben: Unter „Deine Werte“ blieb die Kachel „Schlaf“ leer"
+   ],
+   "title_en": "A tidier Progress tab",
+   "changes_en": [
+    "Overview: The Progress tab is shorter and clearly ordered: your values, sessions and recaps, then your training. Everything else sits under “More analysis” and in a list at the end",
+    "Time range: The choice of 2, 4 or 12 weeks now sits right above the numbers it applies to",
+    "Complete numbers when sharing: Year film, route film and “Every route” now count every outdoor session. Those with GPS are still the ones drawn",
+    "Fixed: Older weeks could be missing in the 12-week view and in the weekly recap",
+    "Fixed: The “Sleep” tile under “Your values” stayed empty"
+   ]
+  },
+  {
    "version": "3.66.2",
    "name": "atmeo",
    "commit": null,
