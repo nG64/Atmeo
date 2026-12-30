@@ -1,5 +1,8 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,36 +51,48 @@ class HydrationUi(
     val onRemoveSize: (Hydration.Size) -> Unit = {},
 )
 
-/** Trinken: Tagesziel, Fortschritt in Tropfen-Kästchen und typische Mengen zum Antippen. */
+/** Trinken als eine Zeile: Stand, zwei Mengen zum Antippen, Balken. Ein Tipp auf den Stand zeigt alle Größen. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun HydrationCard(ui: HydrationUi) {
+fun HydrationCard(ui: HydrationUi, startOpen: Boolean = false) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startOpen) }
+    // Nach einem schnellen Tipp lässt er sich gleich hier zurücknehmen
+    var tapped by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
     val drank = ui.today.sumOf { it.ml }
     DarkCard {
-        Caps(t("Trinken", "Drinks"), info = Info.HYDRATION)
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(Hydration.litres(drank), color = DrinkCyan, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-            Text(ui.goal?.let { t(" / ${Hydration.litres(it.ml)} l", " / ${Hydration.litres(it.ml)} l") } ?: " l", color = TextSecondary, fontSize = TextSize.Body,
-                modifier = Modifier.padding(bottom = 5.dp).weight(1f))
-            ui.goal?.takeIf { it.trainingMl > 0 }?.let {
-                Text(t("davon Training ${Hydration.litres(it.trainingMl)} l", "incl. training ${Hydration.litres(it.trainingMl)} l"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(bottom = 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (open) t("Zuklappen", "Collapse") else t("Alle Größen", "All sizes")) { open = !open }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(Sym.Drop, t("Trinken", "Drinks"), tint = DrinkCyan, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                Text(Hydration.litres(drank), color = TextPrimary, fontSize = TextSize.Title, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(ui.goal?.let { " / ${Hydration.litres(it.ml)} l" } ?: " l", color = TextSecondary, fontSize = TextSize.Footnote, maxLines = 1, softWrap = false)
             }
+            if (!open) listOf("glass", "bottle").mapNotNull { k -> Hydration.sizes.firstOrNull { it.key == k } }.forEach { s ->
+                Column(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(Corner.Tile)).background(DrinkCyan.copy(alpha = 0.14f)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = t("${s.name} eintragen", "Log ${s.name}")) { ui.onAdd(s); tapped = true }
+                    .padding(horizontal = 12.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("+ ${s.name}", color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    Text("${s.ml} ml", color = TextSecondary, fontSize = TextSize.Label, maxLines = 1, softWrap = false)
+                }
+            } else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null, tint = TextSecondary)
         }
         ui.goal?.let { g ->
-            // Ein Kästchen je 250 ml
-            val boxes = (g.ml / 250).coerceIn(4, 20)
-            val full = (drank / 250).coerceAtMost(boxes)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(boxes) { i ->
-                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(Corner.Bar))
-                        .background(if (i < full) DrinkCyan else Track))
-                }
+            ProgressBar((drank / g.ml.toFloat().coerceAtLeast(1f)), DrinkCyan, Modifier.padding(top = 8.dp), height = 8.dp)
+        }
+        val last = ui.today.maxByOrNull { it.at }
+        @Composable fun lastRow() = Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(last?.let {
+                val time = java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                t("Zuletzt: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}", "Last: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}")
+            } ?: t("Heute noch nichts eingetragen", "Nothing logged today"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
+            if (last != null) TextButton(onClick = ui.onUndo) { Text(t("Rückgängig", "Undo"), fontSize = TextSize.Caption) }
+        }
+        if (!open) { if (tapped && last != null) lastRow(); return@DarkCard }
+        ui.goal?.let { g ->
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(listOfNotNull(g.reason, g.trainingMl.takeIf { it > 0 }?.let { t("davon Training ${Hydration.litres(it)} l", "incl. training ${Hydration.litres(it)} l") }).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f, fill = false))
+                InfoIcon(Info.HYDRATION)
             }
-            Spacer(Modifier.height(4.dp))
-            Text(g.reason, color = TextSecondary, fontSize = TextSize.Label)
         }
         Spacer(Modifier.height(12.dp))
         val all = Hydration.sizes + ui.custom
@@ -99,14 +114,7 @@ fun HydrationCard(ui: HydrationUi) {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        val last = ui.today.maxByOrNull { it.at }
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(last?.let {
-                val time = java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                t("Zuletzt: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}", "Last: ${it.name} ${it.ml} ml · ${health.athletedata.app.Pool.fmt(time)}")
-            } ?: t("Heute noch nichts eingetragen", "Nothing logged today"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
-            if (last != null) TextButton(onClick = ui.onUndo) { Text(t("Rückgängig", "Undo"), fontSize = TextSize.Caption) }
-        }
+        lastRow()
         TextButton(onClick = { custom = true }) { Text(t("＋ Eigene Menge", "＋ Custom amount")) }
         ui.tip?.let { Spacer(Modifier.height(4.dp)); Text(it, color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 16.sp) }
     }

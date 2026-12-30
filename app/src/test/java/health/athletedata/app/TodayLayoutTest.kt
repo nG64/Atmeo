@@ -10,7 +10,7 @@ import org.junit.Test
 /** Eigene Reihenfolge auf „Heute“ und die Verteilung auf zwei Spalten. */
 class TodayLayoutTest {
     @Test fun roundTrip() {
-        val l = TodayLayout.toggle(TodayLayout.move(TodayLayout.DEFAULT, 3, 0), Card.NOTES)
+        val l = TodayLayout.toggle(TodayLayout.move(TodayLayout.DEFAULT, 4, 0), Card.NOTES)
         assertEquals(l, TodayLayout.parse(TodayLayout.format(l)))
         assertEquals(Card.SESSIONS, l[0].card)
         assertFalse(l.first { it.card == Card.NOTES }.visible)
@@ -26,7 +26,8 @@ class TodayLayoutTest {
     @Test fun newCardsFollowTheirPredecessor() {
         val l = TodayLayout.parse("status,-nutrition,orbs,sessions,day,notes,milestones,zones")
         assertEquals(Card.entries.size, l.size)
-        assertEquals(Card.RACE, l[0].card)
+        assertEquals(listOf(Card.WEEK, Card.RACE), l.take(2).map { it.card })
+        assertEquals(l.indexOfFirst { it.card == Card.SESSIONS } + 1, l.indexOfFirst { it.card == Card.TOMORROW })
         assertEquals(l.indexOfFirst { it.card == Card.ORBS } + 1, l.indexOfFirst { it.card == Card.RECOVERY })
         assertFalse(l.first { it.card == Card.NUTRITION }.visible)
         assertTrue(l.first { it.card == Card.RACE }.visible)

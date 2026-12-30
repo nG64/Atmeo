@@ -278,7 +278,7 @@ object Nutrition {
             when {
                 status(d.eatenProtein, tg.grams, hour) in setOf(Status.LOW, Status.OPEN) && open >= 20 -> {
                     val ideas = favorites.filter { it.protein >= 10 }.sortedByDescending { it.protein }.take(2).joinToString(t(" und ", " and ")) { "${it.name} (${it.protein.roundToInt()} g)" }
-                    t("Noch ${open.roundToInt()} g offen.", "${open.roundToInt()} g still to go.") + if (ideas.isNotEmpty()) t(" Zum Beispiel $ideas.", " For example $ideas.") else t(" Zum Beispiel Quark, Joghurt, Eier oder ein Shake.", " For example quark, yoghurt, eggs or a shake.")
+                    t("Noch ${open.roundToInt()} g Eiweiß offen.", "${open.roundToInt()} g of protein still to go.") + if (ideas.isNotEmpty()) t(" Zum Beispiel $ideas.", " For example $ideas.") else t(" Zum Beispiel Quark, Joghurt, Eier oder ein Shake.", " For example quark, yoghurt, eggs or a shake.")
                 }
                 status(d.eatenProtein, tg.grams, hour) == Status.HIGH -> t("Heute schon reichlich Eiweiß – beim Abendessen lieber Kohlenhydrate und Gemüse.", "Plenty of protein today already – go for carbs and vegetables at dinner.")
                 else -> null
@@ -287,8 +287,8 @@ object Nutrition {
         "carbs" -> d.carbs?.let { tg ->
             val open = tg.grams - d.eatenCarbs
             if (status(d.eatenCarbs, tg.grams, hour) == Status.LOW && open >= 50)
-                (d.tip?.takeIf { it.contains(t("Morgen", "Tomorrow")) } ?: t("Heute fehlen noch etwa ${((open / 10).roundToInt() * 10)} g. Leere Speicher machen die nächste Einheit schwer – Reis, Nudeln, Brot oder Obst helfen.",
-                    "About ${((open / 10).roundToInt() * 10)} g still missing today. Empty stores make the next session hard – rice, pasta, bread or fruit help."))
+                (d.tip?.takeIf { it.contains(t("Morgen", "Tomorrow")) } ?: t("Heute fehlen noch etwa ${((open / 10).roundToInt() * 10)} g Kohlenhydrate. Leere Speicher machen die nächste Einheit schwer – Reis, Nudeln, Brot oder Obst helfen.",
+                    "About ${((open / 10).roundToInt() * 10)} g of carbs still missing today. Empty stores make the next session hard – rice, pasta, bread or fruit help."))
             else null
         }
         "fat" -> d.fat?.let { tg -> if (status(d.eatenFat, tg.grams, hour, 1.4) == Status.HIGH) t("Viel Fett heute – das macht satt und lässt weniger Platz für Kohlenhydrate.", "Lots of fat today – it fills you up and leaves less room for carbs.") else null }

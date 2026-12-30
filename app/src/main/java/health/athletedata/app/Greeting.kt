@@ -43,7 +43,7 @@ object Greeting {
         else -> t("trocken", "dry")
     }
 
-    fun weather(now: Now?) = now?.let { "${kotlin.math.round(it.temp).toInt()} °C, ${sky(it.code)}" }
+    fun weather(now: Now?) = now?.let { "${kotlin.math.round(it.temp).toInt()}\u00A0°C, ${sky(it.code)}" }
 
     /** Kurzer Titel einer Einheit ("Lockerer Lauf – 40 min" → "Lockerer Lauf"). */
     private fun short(title: String) = title.substringBefore(" – ").substringBefore(" - ").trim()
@@ -66,7 +66,8 @@ object Greeting {
             todays.isNotEmpty() -> t("Heute alles erledigt", "All done today")
             else -> t("Ruhetag – gönn dir Erholung", "Rest day – enjoy the recovery")
         }
-        return listOfNotNull(day, weather(now)).joinToString(" · ")
+        // Training und Wetter je in einer eigenen Zeile
+        return listOfNotNull(day, weather(now)).joinToString("\n")
     }
 
     /** Die eine Antwort für heute aus Erholung und Plan. [tone]: 0 = los, 1 = ruhiger, 2 = Pause. */

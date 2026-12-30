@@ -113,7 +113,7 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                     health.athletedata.app.Pins.Key.RIDE, health.athletedata.app.Pins.Key.RUN, health.athletedata.app.Pins.Key.SWIM -> openSport = k.key
                     health.athletedata.app.Pins.Key.WEIGHT -> vm.progressSection.value = 3
                     health.athletedata.app.Pins.Key.FTP -> vm.progressSection.value = 1
-                    else -> vm.progressSection.value = 5 } }; if (goals.isNotEmpty()) GoalsCard(reached, today, lacks) { aiming = true } }, onGoal = if (goals.isEmpty()) ({ aiming = true }) else null,
+                    else -> { vm.trendOpen.value = when (k) { health.athletedata.app.Pins.Key.SLEEP -> "SLEEP"; health.athletedata.app.Pins.Key.HRV -> "HRV"; health.athletedata.app.Pins.Key.RHR -> "RHR"; else -> "FITNESS" }; vm.progressSection.value = 5 } } }; if (goals.isNotEmpty()) GoalsCard(reached, today, lacks) { aiming = true } }, onGoal = if (goals.isEmpty()) ({ aiming = true }) else null,
                     range = { ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) }, inset = 0.dp) }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,

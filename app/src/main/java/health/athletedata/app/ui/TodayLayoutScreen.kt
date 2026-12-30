@@ -3,6 +3,8 @@ package health.athletedata.app.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PushPin
@@ -77,6 +79,8 @@ import kotlin.math.roundToInt
 private val RowHeight = 60.dp
 
 private fun iconOf(c: TodayLayout.Card): Pair<ImageVector, Color> = when (c) {
+    TodayLayout.Card.WEEK -> Icons.Filled.CalendarMonth to LoadBlue
+    TodayLayout.Card.TOMORROW -> Icons.Filled.Bedtime to SleepPurple
     TodayLayout.Card.RACE -> Icons.Filled.EmojiEvents to RecYellow
     TodayLayout.Card.ORBS -> Icons.Filled.TrackChanges to RecGreen
     TodayLayout.Card.RECOVERY -> Icons.Filled.Favorite to RecRed

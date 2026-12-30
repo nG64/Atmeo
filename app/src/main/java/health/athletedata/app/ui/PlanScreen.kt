@@ -44,7 +44,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -122,8 +121,7 @@ fun PlanContent(
     if (twoColumns()) {
         CardScroll(spacing = 12.dp) {
             Box(Modifier.fullSpan()) { WeekSheet(data, start, today) }
-            onCheck?.let { Box(Modifier.fullSpan()) { CheckRow(today, it) } }
-            LocalVm.current?.let { v -> CardColumn(Modifier.fullSpan(), spacing = 12.dp, columns = 1) { TrainingPlanSlot(v) } }
+            CardColumn(Modifier.fullSpan(), spacing = 10.dp, columns = 1) { TrainingPlanSlot(LocalVm.current, today, onCheck) }
             if (past.isNotEmpty()) {
                 Box(Modifier.fullSpan()) { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
                 if (showPast) past.forEach { d -> PlanDay(d, start, today, byDay, data, longest, onOpen) }
@@ -140,8 +138,7 @@ fun PlanContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
     ) {
         item { WeekSheet(data, start, today) }
-        onCheck?.let { item(key = "check") { CheckRow(today, it) } }
-        item(key = "extra") { LocalVm.current?.let { v -> CardColumn(Modifier.padding(vertical = 10.dp), spacing = 10.dp, columns = 1) { TrainingPlanSlot(v) } } }
+        item(key = "extra") { CardColumn(Modifier.padding(vertical = 10.dp), spacing = 10.dp, columns = 1) { TrainingPlanSlot(LocalVm.current, today, onCheck) } }
         if (past.isNotEmpty()) {
             item(key = "past") { PastDays(past.flatMap { byDay[it.toString()].orEmpty() }, showPast) { showPast = !showPast } }
             if (showPast) past.forEach { d -> item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) } }
@@ -150,18 +147,6 @@ fun PlanContent(
             item(key = d.toString()) { PlanDay(d, start, today, byDay, data, longest, onOpen) }
         }
     }
-}
-
-/** Eingang zum Wochen-Check. */
-@Composable
-private fun CheckRow(today: LocalDate, onClick: () -> Unit) = Column {
-    val next = health.athletedata.app.WeekCheck.range(today).first.isAfter(today)
-    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text(t("Wochen-Check", "Week check"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
-            Text(if (next) t("Passt die nächste Woche zu deinen Terminen?", "Does next week fit your appointments?") else t("Passt der Rest der Woche zu deinen Terminen?", "Does the rest of the week fit your appointments?"), color = TextSecondary, fontSize = TextSize.Caption) }
-        Chevron()
-    }
-    Hairline()
 }
 
 /** Kalender-Karte für eine offene geplante Einheit ab heute; sonst null. */
@@ -232,7 +217,8 @@ private fun PlanDay(d: LocalDate, start: LocalDate, today: LocalDate, byDay: Map
                     // Hart: mindestens 10 Minuten im Schwellen- oder VO2max-Bereich
                     val hard = next.any { s -> Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
                     val (lv, g, why) = health.athletedata.app.Nutrition.carbLevel(minutesOf(list), minutesOf(next), hard)
-                    CarbPill(lv, g, why, plain = true, next = shortWeekday(d.plusDays(1).toString()))
+                    // Nur wenn es darauf ankommt: An normalen Tagen reicht normales Essen
+                    if (lv == health.athletedata.app.Nutrition.CarbLevel.HIGH) CarbPill(lv, g, why, plain = true, next = shortWeekday(d.plusDays(1).toString()))
                 }
             }
         }
@@ -261,40 +247,13 @@ private fun WeekSheet(data: PlanData, monday: LocalDate, today: LocalDate) {
     }
     val doneList = week.filter { it.optString("status") == "completed" }
     val days = (0 until 7).map { i -> val d = monday.plusDays(i.toLong()); d to week.filter { it.optString("date") == d.toString() } }
-    val max = days.maxOf { minutesOf(it.second) }.coerceAtLeast(1.0)
     Column(Modifier.padding(horizontal = 4.dp).padding(top = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Diese Woche", "This week"), Modifier.weight(1f))
             Text(weekRange(monday), color = TextSecondary, fontSize = TextSize.Caption)
         }
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth()) {
-            days.forEach { (d, ss) ->
-                val min = minutesOf(ss)
-                val words = if (ss.isEmpty()) t("kein Training", "no training") else "${prettyDuration(min)}, ${ss.count { it.optString("status") == "completed" }}/${ss.size} ${t("erledigt", "done")}"
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${prettyDate(d.toString())}: $words" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.width(24.dp).height(62.dp)) {
-                        if (ss.isEmpty()) { drawCircle(Track, 2.5.dp.toPx(), Offset(size.width / 2, size.height - 3.dp.toPx())); return@Canvas }
-                        val full = (size.height * (min / max)).toFloat().coerceAtLeast(10.dp.toPx())
-                        val shape = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, size.height - full, size.width, size.height, CornerRadius(5.dp.toPx()))) }
-                        clipPath(shape) {
-                            var y = size.height; val gap = 1.5.dp.toPx()
-                            // Erledigtes unten, damit der Balken sich im Lauf des Tages füllt
-                            ss.sortedBy { if (it.optString("status") == "completed") 0 else 1 }.forEach { s ->
-                                val share = if (min > 0) (s.optDouble("targetDurationMin").takeIf { !it.isNaN() } ?: 0.0) / min else 1.0 / ss.size
-                                val h = (full * share).toFloat()
-                                val c = sport(s.optString("sport")).color
-                                drawRect(when (s.optString("status")) { "completed" -> c; "skipped" -> Track; else -> c.copy(alpha = 0.32f) }, Offset(0f, y - h), Size(size.width, (h - gap).coerceAtLeast(1f)))
-                                y -= h
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(7.dp))
-                    Text(shortWeekday(d.toString()), color = if (d == today) TextPrimary else TextSecondary, fontSize = TextSize.Caption, maxLines = 1, softWrap = false,
-                        fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
-        }
+        WeekBars(days, today)
         Spacer(Modifier.height(18.dp))
         MetricRow(
             { m -> Metric(t("Geplant", "Planned"), prettyDuration(minutesOf(week)), m, size = 21) },
@@ -313,17 +272,18 @@ private fun PlanRow(s: JSONObject, onWatch: Set<String>, today: LocalDate, longe
     val status = s.optString("status")
     val done = status == "completed"
     val pill = statusPill(s, today).takeIf { !done }
+    val (title, far) = health.athletedata.app.PlanGlance.title(s)
     val watch = "${s.optString("date")}|${s.optString("title")}" in onWatch
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).alpha(if (done || status == "skipped") 0.62f else 1f)) {
         Row(verticalAlignment = Alignment.Top) {
             // Zahl und Einheit bleiben beim Umbruch zusammen („1.500 m“)
-            Text(s.optString("title").ifBlank { st.name }.replace(Regex("(\\d) (?=(m|km|h|min|s|W|×|x)\\b)"), "$1\u00A0"), color = TextPrimary, fontSize = 19.sp, lineHeight = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold,
+            Text(title.ifBlank { st.name }.replace(Regex("(\\d) (?=(m|km|h|min|s|W|×|x)\\b)"), "$1\u00A0"), color = TextPrimary, fontSize = 19.sp, lineHeight = 22.sp, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold,
                 maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (watch) { Icon(Icons.Filled.Watch, t("Auf der Uhr", "On watch"), tint = TextSecondary, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(5.dp)) }
                 val dur = s.optDouble("targetDurationMin").takeIf { !it.isNaN() }?.let { prettyDuration(it) }
-                Text(listOfNotNull("✓".takeIf { done }, dur).joinToString(" "), color = TextSecondary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold,
+                Text(listOfNotNull("✓".takeIf { done }, listOfNotNull(far, dur).joinToString(" · ").ifEmpty { null }).joinToString(" "), color = TextSecondary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, softWrap = false, modifier = if (done) Modifier.semantics { contentDescription = t("Erledigt", "Done") + " " + dur.orEmpty() } else Modifier)
             }
         }

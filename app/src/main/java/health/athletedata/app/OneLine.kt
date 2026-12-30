@@ -40,7 +40,7 @@ object OneLine {
         val day = runCatching { LocalDate.parse(a.optString("date").take(10)) }.getOrNull() ?: return null
         val km = a.d("distanceMeters")?.div(1000) ?: return null; val min = Units.seconds(a)?.div(60) ?: return null
         val before = past.filter { it.sport == sport && it.date < day && it.date >= day.minusWeeks(WEEKS) && it.minutes >= 10 }
-        val feel = feel(json, a)?.let { name(sport, it) }; val fact = pulse(sport, a.d("avgHr"), a.d("avgPower"), km / min, before) ?: length(sport, km, before)
+        val feel = feel(json, a)?.let { name(sport, it) }; val fact = pulse(sport, a.d("avgHr"), a.d("avgPower"), km / min, before) ?: length(sport, km, min, before)
         if (fact == null && before.size < 3) return null
         val rest = fact ?: t("im üblichen Rahmen der letzten Wochen", "in line with your recent weeks")
         return if (feel != null) "$feel, $rest" else rest.replaceFirstChar { it.uppercase() }
@@ -57,11 +57,19 @@ object OneLine {
         return if (d < 0) t("Puls ${-d} Schläge niedriger als sonst $same", "heart rate ${-d} beats lower than usual $same") else t("Puls $d Schläge höher als sonst $same", "heart rate $d beats higher than usual $same")
     }
 
-    private fun length(sport: String, km: Double, before: List<Past>): String? {
+    /** Gegen Einheiten ähnlicher Länge (±20 %): Ein Arbeitsweg misst sich am Arbeitsweg, nicht an der langen Ausfahrt. */
+    private fun length(sport: String, km: Double, min: Double, before: List<Past>): String? {
         if (before.size < 4) return null
         val what = if (sport == "ride") t("deine längste seit $WEEKS Wochen", "your longest in $WEEKS weeks") else t("dein längster seit $WEEKS Wochen", "your longest in $WEEKS weeks")
         if (km > before.maxOf { it.km } * 1.01) return what
+        val like = before.filter { abs(it.km - km) <= km * 0.2 }
+        if (like.size >= 3) {
+            val d = min - km / like.map { it.speed }.median(); val n = Math.round(abs(d)).toInt()
+            return if (n < 1 || abs(d) < min * 0.04) t("wie meistens auf ähnlicher Länge", "as usual for this distance")
+                else if (d < 0) t("$n min schneller als sonst auf ähnlicher Länge", "$n min faster than usual for this distance") else t("$n min länger unterwegs als sonst auf ähnlicher Länge", "$n min longer than usual for this distance")
+        }
         val x = km / before.map { it.km }.median(); val pct = Math.round(abs(x - 1) * 20).toInt() * 5
-        return if (x >= 1.25) t("$pct % länger als üblich", "$pct% longer than usual") else if (x <= 0.7) t("$pct % kürzer als üblich", "$pct% shorter than usual") else null
+        return if (x >= 1.25) t("$pct % länger als üblich", "$pct% longer than usual") else if (x <= 0.7)
+            if (sport == "ride") t("kürzer als deine meisten Fahrten", "shorter than most of your rides") else t("kürzer als deine meisten Läufe", "shorter than most of your runs") else null
     }
 }

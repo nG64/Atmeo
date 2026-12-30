@@ -1,5 +1,9 @@
 package health.athletedata.app.ui
 
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,9 +52,16 @@ internal fun trainingHits(): List<ExtraHit> = listOf(
 
 // ---------- Einbauplätze ----------
 /** Unter dem Wochenblatt im Plan. */
-@Composable internal fun TrainingPlanSlot(vm: AppViewModel) {
-    PlanChangesHint(vm)
-    EntryRow(Icons.Filled.CalendarMonth, LoadBlue, t("Monatsplan", "Month plan"), t("Alle Wochen auf einen Blick", "All weeks at a glance")) { vm.openExtra("monthplan") }
+@Composable internal fun TrainingPlanSlot(vm: AppViewModel?, today: java.time.LocalDate = java.time.LocalDate.now(), onCheck: (() -> Unit)? = null) {
+    vm?.let { PlanChangesHint(it) }
+    val next = health.athletedata.app.WeekCheck.range(today).first.isAfter(today)
+    val tiles = listOfNotNull<@Composable (Modifier) -> Unit>(
+        onCheck?.let { go -> { m -> EntryTile(Icons.Filled.EventAvailable, RecGreen, t("Wochen-Check", "Week check"), if (next) t("Passt die nächste Woche?", "Does next week fit?") else t("Passt es zu Terminen?", "Fits your appointments?"), m, go) } },
+        vm?.let { v -> { m -> EntryTile(Icons.Filled.CalendarMonth, LoadBlue, t("Monatsplan", "Month plan"), t("Alle Wochen", "All weeks"), m) { v.openExtra("monthplan") } } })
+    if (tiles.isEmpty()) return
+    // Bei sehr großer Schrift untereinander statt gequetscht
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f) tiles.forEach { it(Modifier.fillMaxWidth()) }
+    else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
 }
 /** In einer geplanten Einheit [s]. */
 @Composable internal fun TrainingSessionSlot(vm: AppViewModel, s: JSONObject) {

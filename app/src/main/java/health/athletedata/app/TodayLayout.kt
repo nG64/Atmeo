@@ -11,10 +11,12 @@ import kotlinx.coroutines.flow.StateFlow
 object TodayLayout {
     /** Verschiebbare Karten in der Standard-Reihenfolge; [key] steht in den Einstellungen und darf sich nicht ändern. */
     enum class Card(val key: String) {
-        RACE("race"), ORBS("orbs"), RECOVERY("recovery"), SESSIONS("sessions"), DAY("day"), WEATHER("weather"),
+        WEEK("week"), RACE("race"), ORBS("orbs"), RECOVERY("recovery"), SESSIONS("sessions"), TOMORROW("tomorrow"), DAY("day"), WEATHER("weather"),
         NUTRITION("nutrition"), NOTES("notes"), MILESTONES("milestones"), STATUS("status"), ZONES("zones");
 
         val title get() = when (this) {
+            WEEK -> t("Deine Woche", "Your week")
+            TOMORROW -> t("Morgen vorbereiten", "Prepare tomorrow")
             RACE -> t("Zielrennen", "Goal race")
             ORBS -> t("Schlaf, Bereitschaft, Form", "Sleep, readiness, form")
             RECOVERY -> t("Deine Erholung", "Your recovery")
@@ -49,8 +51,8 @@ object TodayLayout {
     fun setAuto(p: SharedPreferences, on: Boolean) { autoState.value = on; p.edit().putBoolean(AUTO_KEY, on).apply() }
 
     /** Was um diese Zeit oben steht; [trained] = heute ist schon eine Einheit aufgezeichnet. */
-    internal fun first(hour: Int, trained: Boolean): List<Card> = when {
-        hour >= 18 || hour < 3 -> if (trained) listOf(Card.NUTRITION, Card.SESSIONS, Card.NOTES) else listOf(Card.SESSIONS, Card.NUTRITION, Card.NOTES)
+    internal fun first(hour: Int, trained: Boolean): List<Card> = listOf(Card.WEEK) + when {
+        hour >= 18 || hour < 3 -> if (trained) listOf(Card.TOMORROW, Card.NUTRITION, Card.SESSIONS, Card.NOTES) else listOf(Card.SESSIONS, Card.TOMORROW, Card.NUTRITION, Card.NOTES)
         trained -> listOf(Card.SESSIONS, Card.NUTRITION, Card.ORBS)
         hour < 11 -> listOf(Card.ORBS, Card.RECOVERY, Card.SESSIONS, Card.WEATHER)
         else -> listOf(Card.SESSIONS, Card.DAY, Card.ORBS)
@@ -68,12 +70,14 @@ object TodayLayout {
     private val topState = MutableStateFlow(topDefault(false))
     /** Karten, die auch dann sofort zu sehen sind. */
     val top: StateFlow<Set<Card>> = topState
-    /** Training und Essen; wer sich den Tagesring eingeschaltet hat, will ihn auch sehen. */
-    fun topDefault(ring: Boolean): Set<Card> = setOfNotNull(Card.SESSIONS, Card.NUTRITION, Card.ORBS.takeIf { ring })
+    /** Woche, Training, der nächste Tag und Essen; wer sich den Tagesring eingeschaltet hat, will ihn auch sehen. */
+    fun topDefault(ring: Boolean): Set<Card> = setOfNotNull(Card.WEEK, Card.SESSIONS, Card.TOMORROW, Card.NUTRITION, Card.ORBS.takeIf { ring })
     fun setTop(p: SharedPreferences, card: Card, on: Boolean) {
         topState.value = if (on) topState.value + card else topState.value - card
-        p.edit().putString(TOP_KEY, topState.value.joinToString(",") { it.key }).apply()
+        p.edit().putString(TOP_KEY, topState.value.joinToString(",") { it.key }).putBoolean(TOP_NEW, true).apply()
     }
+    /** Seit 3.68.0 gibt es „Deine Woche“ und „Morgen vorbereiten“: Wer vorher gewählt hat, bekommt sie einmal dazu. */
+    private const val TOP_NEW = "today_top_v2"
     /** Ohne eigene Wahl (null) gilt der Standard; eine leere Wahl bleibt leer. */
     internal fun parseTop(s: String?, ring: Boolean): Set<Card> =
         if (s == null) topDefault(ring) else s.split(",").mapNotNull { k -> Card.entries.firstOrNull { it.key == k } }.toSet()
@@ -85,6 +89,7 @@ object TodayLayout {
 
     fun load(p: SharedPreferences) { state.value = parse(p.getString(KEY, null)); ringState.value = p.getBoolean(RING_KEY, false)
         briefState.value = p.getBoolean(BRIEF_KEY, true); topState.value = parseTop(p.getString(TOP_KEY, null), ringState.value)
+        if (p.contains(TOP_KEY) && !p.getBoolean(TOP_NEW, false)) { setTop(p, Card.WEEK, true); setTop(p, Card.TOMORROW, true) }
         // Wer seine Karten selbst sortiert hat, behält die eigene Reihenfolge
         autoState.value = p.getBoolean(AUTO_KEY, state.value.map { it.card } == Card.entries.toList()) }
 

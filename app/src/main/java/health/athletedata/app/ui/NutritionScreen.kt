@@ -74,8 +74,7 @@ fun NutritionContent(
                 0 -> {
                     LocalVm.current?.let { EverydayFoodSlot(it) }
                     raceWeek?.takeIf { it.carbLoad.isNotEmpty() }?.let { rw -> CarbLoadCard(rw, today) }
-                    NutritionToday(ui, today, hour, openExplain)
-                    hydration?.let { HydrationCard(it) }
+                    NutritionToday(ui, today, hour, openExplain) { hydration?.let { HydrationCard(it) } }
                     // Trend auch hier unten, damit er nicht hinter dem Knopf „Trend“ versteckt ist
                     if (trend.any { it.eaten != null }) NutritionTrendCard(trend, null)
                 }

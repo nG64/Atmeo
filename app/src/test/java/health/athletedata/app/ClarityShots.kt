@@ -86,13 +86,13 @@ class ClarityShots {
                         selectedLabelColor = health.athletedata.app.ui.OnText), border = null)
             }
         }
-        health.athletedata.app.ui.BodyContent(season())
+        health.athletedata.app.ui.TrendsContent(health.athletedata.app.ui.TrendsUi(JSONObject().put("rows", json("history.json").getJSONArray("rows")), 3, today = season().history.last().date, days = season().history, ftp = 248.0))
     }
 
     /** Neu: vier Bereiche, darunter die zweite Ebene. */
     @Test fun progressNew() = shot("150c_fortschritt") {
         health.athletedata.app.ui.ProgressTabs(3) {}
-        health.athletedata.app.ui.BodyContent(season())
+        health.athletedata.app.ui.TrendsContent(health.athletedata.app.ui.TrendsUi(JSONObject().put("rows", json("history.json").getJSONArray("rows")), 3, today = season().history.last().date, days = season().history, ftp = 248.0))
     }
 
     @Test fun progressNewTrends() = shot("150c2_fortschritt_trends") {

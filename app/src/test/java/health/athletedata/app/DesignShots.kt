@@ -163,7 +163,7 @@ class DesignShots {
 
     @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
     @Test fun todayLayout() {
-        val items = TodayLayout.toggle(TodayLayout.move(TodayLayout.DEFAULT, 3, 0), TodayLayout.Card.MILESTONES)
+        val items = TodayLayout.toggle(TodayLayout.move(TodayLayout.DEFAULT, 4, 0), TodayLayout.Card.MILESTONES)
         rule.setContent { AthleteTheme { Box(Modifier.fillMaxSize().background(Bg)) { health.athletedata.app.ui.TodayLayoutScreen(items, {}) {} } } }
         rule.waitForIdle()
         shot("174_heute_anpassen")
@@ -177,7 +177,7 @@ class DesignShots {
             down(center); repeat(12) { moveBy(Offset(0f, 12.dp.toPx())) }; up()
         }
         rule.waitForIdle()
-        org.junit.Assert.assertEquals(TodayLayout.Card.RACE, st.value[2].card)
+        org.junit.Assert.assertEquals(TodayLayout.Card.RACE, st.value[3].card)
         rule.onNodeWithContentDescription("Meilensteine anzeigen").performTouchInput { click() }
         rule.waitForIdle()
         org.junit.Assert.assertFalse(st.value.first { it.card == TodayLayout.Card.MILESTONES }.visible)

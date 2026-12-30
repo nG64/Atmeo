@@ -298,7 +298,7 @@ fun CarbPill(level: Nutrition.CarbLevel, gkg: Int, forTomorrow: Boolean, plain: 
     val (dot, txt) = when (level) {
         Nutrition.CarbLevel.LOW -> RecGreen to t("wenig KH", "low carb")
         Nutrition.CarbLevel.MID -> RecYellow to t("mittel KH", "mid carb")
-        Nutrition.CarbLevel.HIGH -> Color(0xFFFF8A3D) to t("viel KH", "high carb")
+        Nutrition.CarbLevel.HIGH -> Color(0xFFFF8A3D) to if (plain) t("viel Kohlenhydrate", "high carb") else t("viel KH", "high carb")
     }
     Row((if (plain) Modifier else Modifier.clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 8.dp, vertical = 3.dp))
         .semantics { contentDescription = "$txt $gkg g/kg" + if (forTomorrow) t(", wegen morgen", ", because of tomorrow") else "" },

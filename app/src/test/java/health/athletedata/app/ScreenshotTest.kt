@@ -159,7 +159,10 @@ class ScreenshotTest {
     @Test fun strength() = shot("19_kraft") {
         health.athletedata.app.ui.StrengthContent(Progress.strength(json("hevy.json").getJSONArray("workouts")))
     }
-    @Test fun body() = shot("20_koerper") { health.athletedata.app.ui.BodyContent(season()) }
+    /** Gewicht mit Watt pro kg und Wunschbereich, Tage aus der Saison. */
+    @androidx.compose.runtime.Composable private fun bodyPage(ftp: Double?, target: Pair<Double, Double>?) = season().let { s ->
+        health.athletedata.app.ui.TrendDetail(health.athletedata.app.ui.TrendsUi(JSONObject(), 3, today = s.history.last().date, days = s.history, ftp = ftp, target = target), "WEIGHT") {} }
+    @Test fun body() = shot("20_koerper") { bodyPage(null, null) }
     @Test fun routesList() = shot("21_strecken") { health.athletedata.app.ui.RoutesContent(Progress.routes(json("routes.json"))) }
 
     @Test fun rideWithRating() = shot("22_bewerten") {
@@ -600,7 +603,7 @@ class ScreenshotTest {
             next = when (load) { 250.0 -> 46.0; 0.0 -> 54.0; else -> 50.0 }
         }
         shot("57_erkenntnisse") { health.athletedata.app.ui.InsightsContent(Insights.all(JSONObject().put("rows", tr)), 160) }
-        shot("58_koerper") { health.athletedata.app.ui.BodyContent(season(), 248.0, 76.1 to 77.0) }
+        shot("58_koerper") { bodyPage(248.0, 76.1 to 77.0) }
         val hevy = JSONObject(javaClass.classLoader!!.getResource("hevy.json")!!.readText()).getJSONArray("workouts")
         shot("59_kraft") { health.athletedata.app.ui.StrengthContent(Progress.strength(hevy)) }
         shot("60_urlaub") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { health.athletedata.app.ui.VacationBanner(java.time.LocalDate.now().plusDays(10)) } }
@@ -679,7 +682,7 @@ class ScreenshotTest {
                 .put("restingHr", 55 - i * 0.015 + Math.sin(i / 4.0)).put("sleepDurationMin", 420 + 25 * Math.sin(i / 5.0))
             rows.put(r)
         }
-        health.athletedata.app.ui.TrendsContent(JSONObject().put("rows", rows), 6, {})
+        health.athletedata.app.ui.TrendsContent(health.athletedata.app.ui.TrendsUi(JSONObject().put("rows", rows), 6))
     }
 
     @Test fun widgetOrbs() {

@@ -138,9 +138,16 @@ fun SleepContent(data: JSONObject, sleepNeedMin: Double? = null, regularity: hea
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Caps(t("Alle Nächte", "All nights"), Modifier.padding(start = 4.dp, top = 8.dp))
                         DarkCard(padding = 6.dp) {
-                            list.forEachIndexed { i, n ->
+                            // Die letzten drei stehen da, der Rest klappt auf
+                            var all by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                            val short = if (list.size > 4) 3 else list.size
+                            (if (all) list else list.take(short)).forEachIndexed { i, n ->
                                 if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                                 NightRow(n) { n.str("date")?.let(onOpen) }
+                            }
+                            if (short < list.size) {
+                                HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                                InlineFold(if (all) t("Weniger anzeigen", "Show less") else t("${list.size - short} weitere Nächte", "${list.size - short} more nights"), all, Modifier.padding(horizontal = 12.dp)) { all = !all }
                             }
                         }
                     }

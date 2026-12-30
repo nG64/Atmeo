@@ -58,18 +58,18 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Vier Bereiche oben statt sieben Chips; zusammengehörige Seiten liegen als zweite Ebene darunter.
- * Die Seiten-Nummern (0–6) bleiben, weil das Laden daran hängt; 7 ist das Material.
+ * Drei Bereiche oben; zusammengehörige Seiten liegen als zweite Ebene darunter.
+ * Die Seiten-Nummern (0–6) bleiben, weil das Laden daran hängt; 7 ist das Material, 3 führt zum Gewicht unter „Werte“.
  */
 private val groups get() = listOf(
     t("Übersicht", "Overview") to listOf(0 to ""),
     t("Bestwerte", "Bests") to listOf(1 to t("Leistung", "Performance"), 4 to t("Strecken", "Routes"), 7 to t("Material", "Gear")),
-    t("Körper", "Body") to listOf(3 to t("Körper", "Body"), 2 to t("Kraft", "Strength")),
-    "Trends" to listOf(5 to t("Verlauf", "History"), 6 to t("Was dir guttut", "What helps you")),
+    t("Körper und Trends", "Body and trends") to listOf(5 to t("Werte", "Values"), 2 to t("Kraft", "Strength"), 6 to t("Was dir guttut", "What helps you")),
 )
 
 @Composable
-fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
+fun ProgressTabs(at: Int, onSelect: (Int) -> Unit) {
+    val section = if (at == 3) 5 else at
     val gi = groups.indexOfFirst { g -> g.second.any { it.first == section } }.coerceAtLeast(0)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         SegmentedTabs(groups.map { it.first }, gi, { onSelect(groups[it].second.first().first) })
@@ -90,9 +90,9 @@ fun ProgressTabs(section: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
     val section by vm.progressSection.collectAsState()
-    LaunchedEffect(section) { vm.onShow(AppViewModel.TAB_PROGRESS) }
+    LaunchedEffect(section) { if (section == 3) { vm.trendOpen.value = "WEIGHT"; vm.progressSection.value = 5 } else vm.onShow(AppViewModel.TAB_PROGRESS) }
     Column(modifier.fillMaxSize()) {
-        ProgressTabs(section) { vm.progressSection.value = it }
+        ProgressTabs(section) { vm.trendOpen.value = null; vm.progressSection.value = it }
         Box(Modifier.weight(1f)) {
             when (section) {
                 0 -> TrainingScreen(vm, Modifier)
@@ -109,11 +109,6 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     } }
                 }
                 2 -> { val s by vm.strength.collectAsState(); LoadContent(s, Modifier, { vm.loadProgress(true) }) { StrengthContent(Progress.strength(it.optJSONArray("workouts"))) { EverydayStrengthSlot(vm) } } }
-                3 -> {
-                    val s by vm.season.collectAsState(); val perf by vm.perf.collectAsState(); val target by vm.weightTarget.collectAsState()
-                    LaunchedEffect(Unit) { vm.loadPerf() }
-                    LoadContent(s, Modifier, { vm.loadProgress(true) }) { BodyContent(it, health.athletedata.app.TriEstimate.ftp(perf), target, vm::saveWeightTarget) }
-                }
                 4 -> {
                     var picture by rememberSaveable { mutableStateOf(false) }; val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                     val s by vm.routes.collectAsState()
@@ -132,10 +127,12 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     }
                 }
                 5 -> {
-                    val s by vm.trends.collectAsState()
+                    val s by vm.trends.collectAsState(); val season by vm.season.collectAsState(); val perf by vm.perf.collectAsState(); val target by vm.weightTarget.collectAsState(); val open by vm.trendOpen.collectAsState()
                     var months by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
-                    LoadContent(s, Modifier, { vm.loadTrends(true) }) {
-                        TrendsContent(it, months, { m -> months = m }, loading = (s as? health.athletedata.app.Load.Ok)?.refreshing == true)
+                    val days = (season as? health.athletedata.app.Load.Ok)?.value?.history.orEmpty()
+                    LoadContent(s, Modifier, { vm.loadTrends(true) }) { d ->
+                        val ui = TrendsUi(d, months, { m -> months = m }, days = days, ftp = health.athletedata.app.TriEstimate.ftp(perf), target = target, onTarget = vm::saveWeightTarget, loading = (s as? health.athletedata.app.Load.Ok)?.refreshing == true)
+                        SlideNav(open) { o -> if (o == null) TrendsContent(ui) { vm.trendOpen.value = it } else TrendDetail(ui, o) { vm.trendOpen.value = null } }
                     }
                 }
             }
@@ -255,91 +252,6 @@ private fun ExerciseDetail(e: Progress.Exercise) = Scroll {
     }
 }
 
-// ---------- Körper ----------
-
-private data class Weekly(val monday: LocalDate, val weight: Double?, val rhr: Double?, val hrv: Double?)
-
-@Composable
-fun BodyContent(s: Season, ftp: Double? = null, target: Pair<Double, Double>? = null, onTarget: (Pair<Double, Double>?) -> Unit = {},
-                trend: List<health.athletedata.app.Nutrition.TrendWeek> = emptyList()) = Scroll {
-    val weeks = s.history.groupBy { Season.monday(it.date) }.toSortedMap().map { (m, d) ->
-        fun avg(f: (health.athletedata.app.DayPoint) -> Double?) = d.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
-        Weekly(m, avg { it.weight }, avg { it.restingHr }, avg { it.hrv })
-    }.takeLast(13)
-    PowerToWeightCard(weeks.map { it.weight }, s.history.lastOrNull { it.weight != null }?.weight, ftp, target, onTarget)
-    // Nur jede vierte Woche beschriften, damit es lesbar bleibt
-    val labels = weeks.mapIndexed { i, w -> if ((weeks.size - 1 - i) % 4 == 0) "${w.monday.dayOfMonth}.${w.monday.monthValue}." else "" }
-    val lastWeight = s.history.lastOrNull { it.weight != null }
-    BodyCard(
-        t("Gewicht", "Weight"), Info.BODY, Color(0xFF9BD34C), weeks.map { it.weight }, labels, unit = "kg", decimals = 1, higherIsBetter = null,
-        headline = lastWeight?.weight, headlineSub = lastWeight?.let { t("zuletzt gewogen ${prettyDate(it.date.toString())}", "last weighed ${prettyDate(it.date.toString())}") },
-        empty = t("Keine Waagen-Messungen in den letzten 13 Wochen.", "No scale readings in the last 13 weeks."),
-    )
-    BodyCard(t("Ruhepuls", "Resting HR"), null, RecRed, weeks.map { it.rhr }, labels, unit = "bpm", decimals = 0, higherIsBetter = false)
-    BodyCard("HRV", null, RecGreen, weeks.map { it.hrv }, labels, unit = "ms", decimals = 0, higherIsBetter = true)
-    Text(t("Wochenschnitte der letzten 13 Wochen – rechts ist diese Woche.", "Weekly averages of the last 13 weeks – this week on the right."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 4.dp))
-}
-
-/** Gewicht und Watt pro kg (FTP ÷ Gewicht), optional mit Wunschgewicht-Bereich. */
-@Composable
-private fun PowerToWeightCard(weekly: List<Double?>, latest: Double?, ftp: Double?, target: Pair<Double, Double>?, onTarget: (Pair<Double, Double>?) -> Unit) {
-    if (latest == null) return
-    var edit by remember { mutableStateOf(false) }
-    val first = weekly.firstOrNull { it != null }
-    DarkCard {
-        Caps(t("Gewicht & Watt pro kg", "Weight & watts per kg"), info = Info.POWER_WEIGHT)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Column {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(latest.fmt(1), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(" kg", color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.padding(bottom = 6.dp))
-                }
-                first?.let { f -> val d = latest - f
-                    Text((if (d > 0) "+" else if (d < 0) "−" else "±") + kotlin.math.abs(d).fmt(1) + t(" kg in ${weekly.size} Wochen", " kg in ${weekly.size} weeks"), color = TextSecondary, fontSize = TextSize.Caption) }
-            }
-            ftp?.let { f ->
-                Column {
-                    Text(String.format(health.athletedata.app.I18n.locale, "%.2f", f / latest), color = LoadBlue, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(t("W/kg (FTP ${f.fmt()} W)", "W/kg (FTP ${f.fmt()} W)"), color = TextSecondary, fontSize = TextSize.Caption)
-                }
-            }
-        }
-        val vals = weekly.filterNotNull()
-        if (vals.size >= 2) {
-            Spacer(Modifier.height(10.dp))
-            val lo = minOf(vals.min(), target?.first ?: vals.min()) - 0.8; val hi = maxOf(vals.max(), target?.second ?: vals.max()) + 0.8
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(110.dp)) {
-                fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
-                target?.let { (a, b) -> drawRect(RecGreen.copy(alpha = 0.13f), androidx.compose.ui.geometry.Offset(0f, y(b)), androidx.compose.ui.geometry.Size(size.width, y(a) - y(b))) }
-                val pts = weekly.mapIndexedNotNull { i, v -> v?.let { androidx.compose.ui.geometry.Offset(size.width * i / (weekly.size - 1).coerceAtLeast(1), y(it)) } }
-                for (k in 1 until pts.size) drawLine(TextPrimary, pts[k - 1], pts[k], 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                pts.lastOrNull()?.let { drawCircle(TextPrimary, 4.dp.toPx(), it) }
-            }
-            target?.let { (a, b) -> Text(t("Wunschgewicht ${a.fmt(1)}–${b.fmt(1)} kg", "Target weight ${a.fmt(1)}–${b.fmt(1)} kg"), color = RecGreen, fontSize = TextSize.Label) }
-        }
-        if (edit) {
-            var a by remember { mutableStateOf(target?.first?.fmt(1) ?: "") }; var b by remember { mutableStateOf(target?.second?.fmt(1) ?: "") }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(t("von kg", "from kg") to a, t("bis kg", "to kg") to b).forEachIndexed { i, (l, v) ->
-                    androidx.compose.material3.OutlinedTextField(v, { if (i == 0) a = it else b = it }, label = { Text(l) }, singleLine = true, modifier = Modifier.weight(1f),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
-                }
-                Text("OK", color = RecGreen, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(Corner.Tile)).clickable {
-                    val x = a.replace(',', '.').toDoubleOrNull(); val y = b.replace(',', '.').toDoubleOrNull()
-                    onTarget(if (x != null && y != null && x in 30.0..200.0 && y >= x) x to y else null); edit = false
-                }.padding(8.dp))
-            }
-        }
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(if (target == null) t("Wunschgewicht festlegen (optional)", "Set a target weight (optional)") else t("Wunschgewicht ändern", "Change target weight"),
-                color = LoadBlue, fontSize = TextSize.Caption, modifier = Modifier.clickable { edit = !edit })
-            if (target != null) Text(t("entfernen", "remove"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.clickable { onTarget(null) })
-        }
-        Text(t("Eine Orientierung, kein Muss – die Leistung pro kg zählt mehr als die Waage.", "A guide, not a must – power per kg matters more than the scale."), color = TextSecondary, fontSize = TextSize.Label)
-    }
-}
-
 /** Erkenntnisse aus den eigenen Daten. */
 @Composable
 fun InsightsContent(
@@ -387,41 +299,6 @@ fun InsightsContent(
         color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(start = 4.dp))
 }
 
-@Composable
-private fun BodyCard(
-    title: String, info: Info?, color: Color, values: List<Double?>, labels: List<String>,
-    unit: String, decimals: Int, higherIsBetter: Boolean?,
-    headline: Double? = null, headlineSub: String? = null, empty: String = t("Keine Werte.", "No values."),
-) {
-    val present = values.filterNotNull()
-    DarkCard {
-        Caps(t("$title · Wochenschnitt", "$title · weekly average"), info = info)
-        if (present.isEmpty()) {
-            Spacer(Modifier.height(8.dp)); Text(empty, color = TextSecondary, fontSize = TextSize.Footnote); return@DarkCard
-        }
-        val now = headline ?: values.lastOrNull { it != null }
-        val first = values.firstOrNull { it != null }
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("${now.fmt(decimals)} $unit", color = TextPrimary, fontSize = TextSize.Title1, fontWeight = FontWeight.Black)
-            Spacer(Modifier.width(10.dp))
-            val diff = if (now != null && first != null) now - first else null
-            val sub = headlineSub ?: diff?.let { d ->
-                if (Math.abs(d) < 0.5 * Math.pow(10.0, -decimals.toDouble())) t("gleich wie vor 3 Monaten", "same as 3 months ago")
-                else (if (d > 0) "▲ " else "▼ ") + t("${Math.abs(d).fmt(decimals)} ggü. vor 3 Monaten", "${Math.abs(d).fmt(decimals)} vs. 3 months ago")
-            }
-            val subColor = when {
-                headlineSub != null || diff == null || higherIsBetter == null -> TextSecondary
-                (diff > 0) == higherIsBetter -> RecGreen
-                else -> RecYellow
-            }
-            if (sub != null) Text(sub, color = subColor, fontSize = TextSize.Caption, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        if (headline == null) Text(t("Schnitt dieser Woche", "This week's average"), color = TextSecondary, fontSize = TextSize.Label)
-        Spacer(Modifier.height(10.dp))
-        LineChart(values, labels, color, format = { it.fmt(decimals) })
-    }
-}
 
 // ---------- Strecken ----------
 

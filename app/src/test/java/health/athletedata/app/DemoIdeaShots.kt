@@ -102,6 +102,23 @@ class DemoIdeaShots {
         tap(hasText("Mehr Auswertungen") and hasClickAction(), scroll = true); settle(10); shot("8_fortschritt_offen"); assertTrue("aufgeklappt", count(hasText("PULSZONEN", substring = true)) > 0)
     }
 
+    /** Alle Bereiche am Stück: Woche und Morgen auf Heute, eine Nährwert-Karte, Trinken mit einem Tipp, Werte mit großer Kurve, gefaltete Nächte. */
+    @Config(qualifiers = "w400dp-h2600dp-xhdpi")
+    @Test fun calmPages() = app {
+        await("Deine Woche", hasText("DEINE WOCHE")); settle(10); shot("20_heute")
+        if (java.time.LocalTime.now().hour >= 18) await("Morgen", hasText("MORGEN, ", substring = true))
+        tap(hasText("Plan") and hasClickAction()); await("Kacheln", hasText("Wochen-Check")); settle(10); shot("20_plan"); assertTrue("Monatsplan daneben", count(hasText("Monatsplan")) == 1)
+        tap(hasText("Ernährung") and hasClickAction()); await("eine Karte", hasText("ENERGIE UND NÄHRWERTE")); settle(10); shot("20_ernaehrung")
+        assertTrue(count(hasText("ENERGIEBILANZ", substring = true)) == 0); tap(hasText("So wird gerechnet")); await("Rechnung", hasText("ENERGIEBILANZ", substring = true))
+        assertTrue(count(hasText("Rückgängig")) == 0); tap(hasText("+ Glas") and hasClickAction()); await("zurücknehmen", hasText("Rückgängig")); shot("20_ernaehrung_offen"); tap(hasText("Rückgängig"))
+        tap(hasText(" l", substring = true) and hasClickAction() and hasContentDescription("Trinken")); await("alle Größen", hasText("Radflasche")); shot("20_trinken")
+        tap(hasText("Schlaf") and hasClickAction()); await("Nächte", hasText("weitere Nächte", substring = true)); settle(10); shot("20_schlaf"); tap(hasText("weitere Nächte", substring = true)); await("alle", hasText("Weniger anzeigen"))
+        tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Körper und Trends")); await("Gewicht", hasText("Gewicht")); await("Watt", hasText("Watt pro kg")); settle(20); shot("20_werte")
+        tap(hasText("HRV") and hasClickAction()); await("Kurve", hasText("diese Woche", substring = true)); settle(6); shot("20_hrv"); tap(desc("Zurück"))
+        tap(hasText("Schlaf") and hasText("h", substring = true) and hasClickAction()); settle(6); shot("20_schlafkurve"); tap(desc("Zurück"))
+        tap(hasText("Wunschgewicht festlegen") and hasClickAction()); await("Felder", hasText("von kg")); shot("20_gewicht")
+    }
+
     @Test fun weekHasRings() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Wochenrückblick"), scroll = true); await("Story", desc("Teilen")); tap(desc("Teilen"))
         style("Ringe"); await("Ringe gewählt", hasText("Ringe")); shot("5_woche_ringe")

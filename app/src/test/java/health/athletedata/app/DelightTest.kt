@@ -30,13 +30,13 @@ class DelightTest {
 
     @Test fun currentWeather() {
         val f = JSONObject("""{"current":{"temperature_2m":-1.5,"weather_code":3}}""")
-        assertEquals("-2 °C, bewölkt, trocken", Greeting.weather(Greeting.now(f)))
+        assertEquals("-2\u00A0°C, bewölkt, trocken", Greeting.weather(Greeting.now(f)))
     }
 
     @Test fun sentenceForOpenSession() {
         val d = LocalDate.parse("2026-11-28")
         val plan = JSONObject("""{"sessions":[{"date":"2026-11-28","title":"Lockerer Lauf – 40 min","status":"planned"}]}""")
-        assertEquals("Lockerer Lauf steht an · 2 °C, klar", Greeting.sentence(plan, d, Greeting.Now(2.0, 0), 7))
+        assertEquals("Lockerer Lauf steht an\n2\u00A0°C, klar", Greeting.sentence(plan, d, Greeting.Now(2.0, 0), 7))
         val done = JSONObject("""{"sessions":[{"date":"2026-11-28","title":"Rad","status":"completed"},{"date":"2026-11-29","title":"Langer Lauf – 1:30 h"}]}""")
         assertEquals("Heute alles erledigt. Morgen: Langer Lauf", Greeting.sentence(done, d, null, 18))
         assertEquals("Ruhetag – gönn dir Erholung", Greeting.sentence(JSONObject(), d, null, 9))

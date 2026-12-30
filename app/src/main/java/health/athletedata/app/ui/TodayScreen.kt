@@ -181,6 +181,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 // Die Tour zeigt auf Karten, die sonst eingeklappt wären
                 brief = TodayLayout.brief.collectAsState().value && !vm.tourPending.collectAsState().value, top = TodayLayout.top.collectAsState().value,
                 bedtime = if (java.time.LocalTime.now().hour >= 18) bedtimeTip(vm) else null,
+                week = (vm.plan.collectAsState().value as? health.athletedata.app.Load.Ok)?.value?.sessions, onWeek = { vm.tabNav.value = AppViewModel.TAB_PLAN },
                 lines = oneLines(vm, data.activities),
                 gear = gearDue(vm), onGear = { vm.progressSection.value = 7; vm.tabNav.value = AppViewModel.TAB_PROGRESS },
                 onCustomize = { open = "layout" },
@@ -279,6 +280,7 @@ fun TodayContent(
     /** Kurzes „Heute“: Nur die Karten aus [top] stehen sofort da, der Rest klappt auf. */
     brief: Boolean = false, top: Set<TodayLayout.Card> = TodayLayout.topDefault(ring = false), startOpen: Boolean = false,
     bedtime: health.athletedata.app.Bedtime.Tip? = null,
+    /** Alle Einheiten dieser und der nächsten Woche für „Deine Woche“ und „Morgen vorbereiten“. */ week: List<JSONObject>? = null, onWeek: () -> Unit = {},
     lines: Map<String, String> = emptyMap(),
     /** Schuhe, Kette oder Rad, die bald fällig sind. */
     gear: List<health.athletedata.app.Gear.Use> = emptyList(), onGear: (() -> Unit)? = null,
@@ -321,7 +323,10 @@ fun TodayContent(
             gear.forEach { GearHint(it, onGear) }
             val trainedToday = sessionsOf(data.activities, today = today.toString()).isNotEmpty()
             val shown = (if (auto) TodayLayout.arrange(layout, hour, trainedToday) else layout).filter { it.visible }.map { it.card }
-            if (auto) bedtime?.let { BedtimeCard(it, inList = true) }
+            val glance = androidx.compose.runtime.remember(week, today) { week?.let { health.athletedata.app.PlanGlance.week(it, today) }?.takeIf { !it.isEmpty } }
+            // Abends der Blick auf morgen; die Schlafenszeit steht dann dort
+            val next = androidx.compose.runtime.remember(week, data.plan, today, hour) { if (hour < 18) null else (week ?: data.plan?.optJSONArray("sessions")?.objects())?.let { health.athletedata.app.PlanGlance.next(it, today.plusDays(1)) } }
+            if (auto && (next == null || TodayLayout.Card.TOMORROW !in shown)) bedtime?.let { BedtimeCard(it, inList = true) }
             // Fehlt die Nacht, erklärt das eine eigene Karte – auch wenn nur die Kugeln ausgeblendet sind
             val missingAt = if (missing) shown.firstOrNull { it == TodayLayout.Card.ORBS } ?: shown.firstOrNull { it == TodayLayout.Card.RECOVERY } else null
             @Composable fun show(card: TodayLayout.Card) = androidx.compose.runtime.key(card) {
@@ -330,6 +335,8 @@ fun TodayContent(
                     MissingNightCard(health.athletedata.app.MorningData.previous(data.readiness), onReload, noNight, data.pmc.num("tsb"))
                 }
                 when (card) {
+                    TodayLayout.Card.WEEK -> glance?.let { WeekCard(it, today, onWeek) }
+                    TodayLayout.Card.TOMORROW -> next?.let { TomorrowCard(it, commute?.takeIf { vacationUntil == null }, pool, bedtime, onPlan) }
                     TodayLayout.Card.RACE -> season?.let { Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
                     TodayLayout.Card.ORBS -> if (!missing) Box(Modifier.tourTarget("orbs")) {
                         val sleep = health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString())
@@ -379,6 +386,8 @@ fun TodayContent(
             }
             // Was gerade nichts zu zeigen hat, zählt nicht als eingeklappt
             val filled = shown.filter { card -> when (card) {
+                TodayLayout.Card.WEEK -> glance != null
+                TodayLayout.Card.TOMORROW -> next != null
                 TodayLayout.Card.RACE -> season != null
                 TodayLayout.Card.ORBS -> true
                 TodayLayout.Card.RECOVERY -> !missing && (data.readiness != null || data.sleep != null)

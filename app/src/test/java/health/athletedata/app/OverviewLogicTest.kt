@@ -28,8 +28,15 @@ class OverviewLogicTest {
         assertEquals("Harte Fahrt, Puls 8 Schläge höher als sonst bei gleicher Leistung", OneLine.of(ride(40.0, 80, 148, 182, 0.95), before(4)))
         // Andere Leistung: kein Pulsvergleich, dafür die Länge
         assertEquals("Ruhige Fahrt, deine längste seit 8 Wochen", OneLine.of(ride(90.0, 180, 135, 240), before(5)))
-        assertEquals("Ruhige Fahrt, 50 % kürzer als üblich", OneLine.of(ride(20.0, 40, 141, 240), before(5)))
-        assertEquals("Ruhige Fahrt, im üblichen Rahmen der letzten Wochen", OneLine.of(ride(40.0, 80, 141, 181), before(5)))
+        assertEquals("Ruhige Fahrt, kürzer als deine meisten Fahrten", OneLine.of(ride(20.0, 40, 141, 240), before(5)))
+        assertEquals("Ruhige Fahrt, wie meistens auf ähnlicher Länge", OneLine.of(ride(40.0, 80, 141, 181), before(5)))
+    }
+    /** Arbeitswege zwischen langen Ausfahrten messen sich an Arbeitswegen. */
+    @Test fun lineComparesSimilarLengths() {
+        val past = before(5) + (1..4).map { OneLine.Past(day.minusDays(it * 2L), "ride", 11.0 + it * 0.1, 30.0 + it * 0.2, 130.0, 170.0) }
+        assertEquals("Ruhige Fahrt, 3 min schneller als sonst auf ähnlicher Länge", OneLine.of(ride(11.2, 27, null, null), past))
+        assertEquals("Ruhige Fahrt, 5 min länger unterwegs als sonst auf ähnlicher Länge", OneLine.of(ride(11.2, 35, null, null), past))
+        assertEquals("Ruhige Fahrt, wie meistens auf ähnlicher Länge", OneLine.of(ride(11.2, 31, null, null), past))
     }
     @Test fun lineStaysSilentWithoutEvidence() {
         assertNull(OneLine.of(ride(40.0, 80, 135, 182), emptyList())); assertNull(OneLine.of(ride(40.0, 80, 135, 182), before(2)))
@@ -45,8 +52,8 @@ class OverviewLogicTest {
 
     // ---------- Heute nach Tageszeit ----------
     @Test fun orderFollowsTheDay() {
-        fun top(h: Int, trained: Boolean) = TodayLayout.arrange(TodayLayout.DEFAULT, h, trained).take(3).map { it.card }
-        assertEquals(listOf(Card.ORBS, Card.RECOVERY, Card.SESSIONS), top(7, false)); assertEquals(Card.SESSIONS, top(9, true)[0]); assertEquals(Card.SESSIONS, top(14, false)[0]); assertEquals(Card.NUTRITION, top(20, true)[0]); assertEquals(Card.SESSIONS, top(20, false)[0])
+        fun top(h: Int, trained: Boolean) = TodayLayout.arrange(TodayLayout.DEFAULT, h, trained).also { assertEquals(Card.WEEK, it[0].card) }.drop(1).take(3).map { it.card }
+        assertEquals(listOf(Card.ORBS, Card.RECOVERY, Card.SESSIONS), top(7, false)); assertEquals(Card.SESSIONS, top(9, true)[0]); assertEquals(Card.SESSIONS, top(14, false)[0]); assertEquals(listOf(Card.TOMORROW, Card.NUTRITION), top(20, true).take(2)); assertEquals(Card.SESSIONS, top(20, false)[0])
         for (h in 0..23) for (tr in listOf(true, false)) TodayLayout.arrange(TodayLayout.DEFAULT, h, tr).let { l -> assertEquals(TodayLayout.DEFAULT.map { it.card }.toSet(), l.map { it.card }.toSet()); val f = TodayLayout.first(h, tr)
             assertEquals("Rest in eigener Reihenfolge", TodayLayout.DEFAULT.filter { it.card !in f }, l.filter { it.card !in f }) }
         val hidden = TodayLayout.toggle(TodayLayout.DEFAULT, Card.NUTRITION); assertFalse(TodayLayout.arrange(hidden, 20, true).first { it.card == Card.NUTRITION }.visible)

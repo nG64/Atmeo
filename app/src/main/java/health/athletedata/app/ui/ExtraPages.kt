@@ -1,5 +1,8 @@
 package health.athletedata.app.ui
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -68,6 +71,23 @@ fun ExtraFrame(title: String, onBack: () -> Unit, content: @Composable () -> Uni
     }
     CardScroll(spacing = 12.dp, content = content)
 }
+
+/** Eingang als Kachel, zwei nebeneinander. */
+@Composable
+fun EntryTile(icon: ImageVector, color: Color, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Column(modifier.card().clickable(role = Role.Button, onClick = onClick).padding(14.dp)) {
+        IconBadge(icon, color); Spacer(Modifier.height(10.dp))
+        Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+        Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
+    }
+
+/** Zeile zum Auf- und Zuklappen innerhalb einer Karte. */
+@Composable
+fun InlineFold(title: String, open: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) t("Zuklappen", "Collapse") else t("Aufklappen", "Expand"), onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.rotate(if (open) 180f else 0f))
+    }
 
 /** Eingang zu einer zusätzlichen Seite: Symbol, Titel, eine Zeile Erklärung. */
 @Composable

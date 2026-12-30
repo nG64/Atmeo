@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.68.0 – Ruhiger und mit Blick auf morgen
+
+- **Deine Woche:** Auf „Heute“ siehst du, wie viel von deiner Trainingswoche geschafft ist und was noch kommt. Ein Tipp öffnet den Plan
+- **Morgen vorbereiten:** Ab 18 Uhr zeigt „Heute“ die Einheiten von morgen, Kleidung fürs Wetter, deinen Bedarf an Kohlenhydraten und die Schlafenszeit. Beide neuen Karten lassen sich unter „Heute anpassen“ ausblenden
+- **Ernährung in einer Karte:** Energie und Nährwerte stehen zusammen, Rechnung und Erklärungen klappen auf. Trinken liegt direkt darunter, Glas und Flasche trägst du mit einem Tipp ein
+- **Körper und Trends:** Fitness, HRV, Ruhepuls, Schlaf, Gewicht und Watt pro kg stehen in einer Liste. Ein Tipp öffnet die große Kurve, oben steht jetzt der Wert dieser Woche
+- **Plan:** Die Dauer steht nur noch einmal da, der Hinweis auf Kohlenhydrate erscheint nur bei hohem Bedarf, und Wochen-Check und Monatsplan liegen nebeneinander
+- **Fairer Vergleich:** Der Satz zu einer Einheit vergleicht sie mit Einheiten ähnlicher Länge. Ein Arbeitsweg gilt nicht mehr als „70 % kürzer als üblich“
+- **Schlaf:** „Alle Nächte“ zeigt zuerst drei Nächte, der Rest klappt auf
+- **Behoben:** Zahlen über den Kurven berühren sich nicht mehr, und in der Begrüßung bricht die Temperatur nicht mehr um
+
 ## 3.67.0 – Fortschritt aufgeräumt
 
 - **Übersicht:** Der Tab „Fortschritt“ ist kürzer und klarer sortiert: deine Werte, Einheiten und Rückblicke, dann dein Training. Alles Weitere liegt unter „Mehr Auswertungen“ und in einer Liste am Ende

@@ -326,7 +326,7 @@ class LandingShots {
         for (i in 0 until 200) rows.put(JSONObject().put("date", start.plusDays(i.toLong()).toString())
             .put("ctl", 30 + i * 0.2 + 3 * Math.sin(i / 9.0)).put("hrv", 58 + i * 0.02 + 2 * Math.sin(i / 3.0))
             .put("restingHr", 55 - i * 0.015 + Math.sin(i / 4.0)).put("sleepDurationMin", 420 + 25 * Math.sin(i / 5.0)))
-        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.TrendsContent(JSONObject().put("rows", rows), 6, {}) }
+        androidx.compose.foundation.layout.Box(m) { health.athletedata.app.ui.TrendsContent(health.athletedata.app.ui.TrendsUi(JSONObject().put("rows", rows), 6)) }
     }
 
     @Test fun rueckblick() = captureRoboImage("build/$dir/8_rueckblick.png") {

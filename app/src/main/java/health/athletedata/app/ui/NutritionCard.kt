@@ -156,9 +156,9 @@ fun NutritionSummaryRow(d: Nutrition.Day?, onOpen: () -> Unit) {
     }
 }
 
-/** Der ganze Tag im Ernährungs-Tab: Energie, Makros mit Status und Folgen, Mahlzeiten, Eintragen. */
+/** Der ganze Tag im Ernährungs-Tab: Energie und Nährwerte, [drinks], Mahlzeiten, Eintragen. */
 @Composable
-fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), hour: Int = java.time.LocalTime.now().hour, openExplain: String? = null) {
+fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.LocalDate.now(), hour: Int = java.time.LocalTime.now().hour, openExplain: String? = null, drinks: @Composable () -> Unit = {}) {
     val d = ui.day
     var sheet by remember { mutableStateOf(false) }
     var mealSel by remember { mutableStateOf<Nutrition.Meal?>(null) }
@@ -169,54 +169,11 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
                 "No nutrition data yet. Log your first meal or connect a nutrition app at athletedata."), color = TextSecondary, fontSize = TextSize.Footnote)
             Spacer(Modifier.height(10.dp)); AddButton { sheet = true }
         }
+        drinks()
     } else {
-        OpenToday(d, hour, ui.favorites)
+        EnergyCard(d, hour, ui.favorites, openExplain)
+        drinks()
         FrequentCard(ui)
-        // Energie
-        DarkCard {
-            Caps(t("Energie heute", "Energy today"), info = Info.NUTRITION, area = Area.NUTRITION)
-            Spacer(Modifier.height(8.dp))
-            val need = d.need
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(kcal(d.eatenKcal), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                Text(need?.let { t(" von ${kcal(it)} kcal", " of ${kcal(it)} kcal") } ?: " kcal", color = TextSecondary, fontSize = TextSize.Body,
-                    modifier = Modifier.padding(bottom = 5.dp).weight(1f))
-                need?.let { StatusChip(Nutrition.status(d.eatenKcal, it, hour, 1.15), d.eatenKcal - it, "kcal") }
-            }
-            need?.let { Spacer(Modifier.height(8.dp)); Bar((d.eatenKcal / it).toFloat(), RecGreen) }
-            Explain("energy", openExplain == "energy", t("Was bedeutet zu wenig oder zu viel Energie?", "What does too little or too much energy mean?"), null)
-            Spacer(Modifier.height(14.dp))
-            Balance(d)
-        }
-        // Makros
-        DarkCard {
-            Caps(t("Makros: Bedarf und Aufnahme", "Macros: need and intake"), area = Area.NUTRITION)
-            listOf(Triple("protein", t("Eiweiß", "Protein"), Triple(d.eatenProtein, d.protein, ProteinColor)),
-                Triple("carbs", t("Kohlenhydrate", "Carbohydrates"), Triple(d.eatenCarbs, d.carbs, RecYellow)),
-                Triple("fat", t("Fett", "Fat"), Triple(d.eatenFat, d.fat, FatColor))).forEachIndexed { i, (kind, label, v) ->
-                val (eaten, target, color) = v
-                if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(Track)) else Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
-                    Text(g(eaten), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
-                    Text(target?.let { " / ${g(it.grams)} g" } ?: " g", color = TextSecondary, fontSize = TextSize.Footnote)
-                    target?.let {
-                        // Fett: „zu wenig“ erst unter der Untergrenze, „viel“ gegen das Ziel
-                        val st = Nutrition.status(eaten, it.grams, hour, if (kind == "fat") 1.4 else 1.3).let { st0 ->
-                            if (it.min != null && st0 in setOf(Nutrition.Status.LOW, Nutrition.Status.OPEN) && eaten >= it.min * 0.85) Nutrition.Status.OK else st0 }
-                        Spacer(Modifier.width(8.dp)); StatusChip(st, eaten - it.grams, "g") }
-                }
-                target?.let {
-                    Spacer(Modifier.height(5.dp)); Bar((eaten / it.grams).toFloat(), color)
-                    Text(it.reason, color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
-                }
-                Explain(kind, openExplain == kind, when (kind) {
-                    "protein" -> t("Was bedeutet zu wenig oder zu viel Eiweiß?", "What does too little or too much protein mean?")
-                    "carbs" -> t("Was bedeutet zu wenig oder zu viel Kohlenhydrate?", "What does too little or too much carbs mean?")
-                    else -> t("Was bedeutet zu wenig oder zu viel Fett?", "What does too little or too much fat mean?")
-                }, null)
-            }
-        }
         DarkCard {
             if (d.meals.isNotEmpty()) { Meals(d.meals) { mealSel = it }; Spacer(Modifier.height(12.dp)) }
             else Text(t("Noch keine Mahlzeiten eingetragen. Trag sie hier ein, über den WhatsApp-Coach oder eine verbundene Ernährungs-App.",
@@ -224,49 +181,72 @@ fun NutritionToday(ui: NutritionUi, today: java.time.LocalDate = java.time.Local
             AddButton { sheet = true }
             d.tip?.let { Spacer(Modifier.height(12.dp)); Tip(it) }
         }
-        Text(t("Grundumsatz und Aktivität kommen von deiner Uhr, die Mahlzeiten aus deinem Ernährungsprotokoll.", "Resting energy and activity come from your watch, meals from your food log.") +
-            (if (d.ownTargets) t(" Es gelten deine Ziele aus athletedata.", " Your targets from athletedata apply.")
-            else t(" Solange keine eigenen Ziele hinterlegt sind, rechnet atmeo mit Richtwerten aus Gewicht und Training.", " Until you set your own targets, atmeo uses guide values from weight and training.")) +
-            t(" Die Hinweise ersetzen keine ärztliche Beratung.", " The hints do not replace medical advice."),
-            color = TextSecondary, fontSize = TextSize.Label, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
     if (sheet) FoodSheet(ui, today) { sheet = false }
     mealSel?.let { m -> MealSheet(m, ui) { mealSel = null } }
 }
 
-/** Oben im Tab: was heute noch fehlt, in einer Zeile, darunter die Tipps zu deinem Tag. */
+/** Energie und Nährwerte in einer Karte: was offen ist groß, je Nährwert ein Balken; Rechnung und Erklärungen klappen auf. */
 @Composable
-private fun OpenToday(d: Nutrition.Day, hour: Int, favorites: List<Nutrition.Favorite>) {
-    val items = listOfNotNull(
-        d.need?.let { n -> (n - d.eatenKcal).takeIf { it >= 100 }?.let { Triple(kcal(it), "kcal", RecGreen) } },
-        d.protein?.let { tg -> (tg.grams - d.eatenProtein).takeIf { it >= 10 }?.let { Triple("${g(it)} g", t("Eiweiß", "Protein"), ProteinColor) } },
-        d.carbs?.let { tg -> (tg.grams - d.eatenCarbs).takeIf { it >= 20 }?.let { Triple("${g(it)} g", t("KH", "Carbs"), RecYellow) } },
-        d.fat?.let { tg -> (tg.grams - d.eatenFat).takeIf { it >= 10 }?.let { Triple("${g(it)} g", t("Fett", "Fat"), FatColor) } },
-    )
-    val hints = listOf("carbs", "protein", "energy", "fat").mapNotNull { Nutrition.dayHint(it, d, hour, favorites) }.distinct()
-    DarkCard {
-        Caps(if (items.isEmpty()) t("Heute", "Today") else t("Heute noch offen", "Still to go today"), area = Area.NUTRITION)
-        Spacer(Modifier.height(10.dp))
-        if (items.isEmpty()) Text(t("Alles drin – dein Bedarf für heute ist gedeckt.", "All in – today's needs are covered."), color = TextPrimary, fontSize = TextSize.Body)
-        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { (v, l, c) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).background(c.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text(v, color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    Text(l, color = c, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
+private fun EnergyCard(d: Nutrition.Day, hour: Int, favorites: List<Nutrition.Favorite>, openExplain: String?) = DarkCard {
+    var how by rememberSaveable { mutableStateOf(openExplain != null) }
+    val macros = listOf(Macro("protein", t("Eiweiß", "Protein"), d.eatenProtein, d.protein, ProteinColor),
+        Macro("carbs", t("Kohlenhydrate", "Carbohydrates"), d.eatenCarbs, d.carbs, RecYellow), Macro("fat", t("Fett", "Fat"), d.eatenFat, d.fat, FatColor))
+    Caps(t("Energie und Nährwerte", "Energy and nutrients"), info = Info.NUTRITION, area = Area.NUTRITION)
+    Spacer(Modifier.height(8.dp))
+    val need = d.need
+    Row(verticalAlignment = Alignment.Bottom) {
+        val left = need?.let { it - d.eatenKcal }
+        Text(kcal(kotlin.math.abs(left ?: d.eatenKcal)), color = TextPrimary, fontSize = TextSize.Display, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(if (left == null) t(" kcal gegessen", " kcal eaten") else if (left >= 0) t(" kcal offen", " kcal to go") else t(" kcal darüber", " kcal over"), color = TextSecondary, fontSize = TextSize.Body, modifier = Modifier.padding(bottom = 5.dp))
+        need?.let { Text(t("${kcal(d.eatenKcal)} von ${kcal(it)}", "${kcal(d.eatenKcal)} of ${kcal(it)}"), color = TextSecondary, fontSize = TextSize.Footnote, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 5.dp)) }
+    }
+    need?.let { Spacer(Modifier.height(8.dp)); Bar((d.eatenKcal / it).toFloat(), RecGreen) }
+    macros.forEach { m ->
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(m.label, color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f))
+            Text(g(m.eaten), color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+            Text(m.target?.let { " / ${g(it.grams)} g" } ?: " g", color = TextSecondary, fontSize = TextSize.Footnote)
+            m.target?.let {
+                // Fett: „zu wenig“ erst unter der Untergrenze, „viel“ gegen das Ziel
+                val st = Nutrition.status(m.eaten, it.grams, hour, if (m.kind == "fat") 1.4 else 1.3).let { st0 ->
+                    if (it.min != null && st0 in setOf(Nutrition.Status.LOW, Nutrition.Status.OPEN) && m.eaten >= it.min * 0.85) Nutrition.Status.OK else st0 }
+                Spacer(Modifier.width(8.dp)); StatusChip(st, m.eaten - it.grams, "g")
             }
         }
-        hints.take(2).forEach {
-            Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+        m.target?.let { Spacer(Modifier.height(5.dp)); Bar((m.eaten / it.grams).toFloat(), m.color) }
+    }
+    listOf("carbs", "protein", "energy", "fat").firstNotNullOfOrNull { Nutrition.dayHint(it, d, hour, favorites) }
+        ?.let { Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(top = 14.dp)) }
+    Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(Track))
+    InlineFold(t("So wird gerechnet", "How this is calculated"), how) { how = !how }
+    AnimatedVisibility(how) {
+        Column {
+            Balance(d)
+            Spacer(Modifier.height(10.dp))
+            macros.forEach { m -> m.target?.let { Text("${m.label}: ${it.reason}", color = TextSecondary, fontSize = TextSize.Caption, lineHeight = 17.sp) } }
+            Explain("energy", openExplain == "energy", t("Was bedeutet zu wenig oder zu viel Energie?", "What does too little or too much energy mean?"))
+            macros.forEach { m -> Explain(m.kind, openExplain == m.kind, when (m.kind) {
+                "protein" -> t("Was bedeutet zu wenig oder zu viel Eiweiß?", "What does too little or too much protein mean?")
+                "carbs" -> t("Was bedeutet zu wenig oder zu viel Kohlenhydrate?", "What does too little or too much carbs mean?")
+                else -> t("Was bedeutet zu wenig oder zu viel Fett?", "What does too little or too much fat mean?")
+            }) }
+            Text(t("Grundumsatz und Aktivität kommen von deiner Uhr, die Mahlzeiten aus deinem Ernährungsprotokoll.", "Resting energy and activity come from your watch, meals from your food log.") +
+                (if (d.ownTargets) t(" Es gelten deine Ziele aus athletedata.", " Your targets from athletedata apply.")
+                else t(" Solange keine eigenen Ziele hinterlegt sind, rechnet atmeo mit Richtwerten aus Gewicht und Training.", " Until you set your own targets, atmeo uses guide values from weight and training.")) +
+                t(" Die Hinweise ersetzen keine ärztliche Beratung.", " The hints do not replace medical advice."),
+                color = TextSecondary, fontSize = TextSize.Label, lineHeight = 15.sp, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
+private class Macro(val kind: String, val label: String, val eaten: Double, val target: Nutrition.Target?, val color: Color)
 
 @Composable
 private fun StatusChip(s: Nutrition.Status, diff: Double, unit: String) {
     val (label, color) = when (s) {
-        Nutrition.Status.OPEN -> t("noch offen", "to go") to TextSecondary
-        Nutrition.Status.LOW -> t("zu wenig", "too little") to RecYellow
+        Nutrition.Status.OPEN -> t("${g(-diff)} $unit offen", "${g(-diff)} $unit to go") to TextSecondary
+        Nutrition.Status.LOW -> t("${g(-diff)} $unit offen", "${g(-diff)} $unit to go") to RecYellow
         Nutrition.Status.OK -> t("passt", "on track") to RecGreen
         Nutrition.Status.HIGH -> t("viel", "a lot") to FatColor
     }
@@ -275,9 +255,9 @@ private fun StatusChip(s: Nutrition.Status, diff: Double, unit: String) {
             .semantics { contentDescription = "$label, " + (if (diff >= 0) "+" else "") + "${diff.roundToInt()} $unit" })
 }
 
-/** Aufklappbar: Folgen von zu wenig und zu viel, darunter ein Hinweis zu deinem Tag. */
+/** Aufklappbar: Folgen von zu wenig und zu viel. */
 @Composable
-private fun Explain(kind: String, startOpen: Boolean, question: String, hint: String?) {
+private fun Explain(kind: String, startOpen: Boolean, question: String) {
     var open by rememberSaveable(kind) { mutableStateOf(startOpen) }
     val (low, high) = Nutrition.effects(kind)
     Column(Modifier.padding(top = 8.dp)) {
@@ -293,10 +273,6 @@ private fun Explain(kind: String, startOpen: Boolean, question: String, hint: St
                     }
                 }
             }
-        }
-        hint?.let {
-            Text(t("Dein Tag: ", "Your day: ") + it, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp,
-                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(Corner.Tile)).background(RecYellow.copy(alpha = 0.13f)).padding(10.dp))
         }
     }
 }

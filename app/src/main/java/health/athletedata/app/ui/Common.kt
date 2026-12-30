@@ -1114,6 +1114,21 @@ fun prettyDuration(min: Double?): String = when {
 
 // ---------- Liniendiagramm ----------
 
+/** Zahlen über den Punkten. Passen nicht alle nebeneinander, steht nur jede dritte (oder weniger) da, die hervorgehobene [strong] immer. */
+@Composable
+private fun PointValues(texts: List<String>, strong: Int) = androidx.compose.ui.layout.Layout({
+    texts.forEachIndexed { i, x -> Text(x, color = if (i == strong) TextPrimary else TextSecondary, fontSize = TextSize.Label, fontWeight = if (i == strong) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false) }
+}, Modifier.fillMaxWidth()) { ms, c ->
+    val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints()) }; val gap = 5.dp.roundToPx(); val n = ps.size
+    val col = c.maxWidth / n.coerceAtLeast(1).toFloat(); val need = (ps.maxOfOrNull { it.width } ?: 0) + gap
+    val step = if (need <= col) 1 else maxOf(3, kotlin.math.ceil(need / col).toInt())
+    layout(c.maxWidth, ps.maxOfOrNull { it.height } ?: 0) {
+        fun x(i: Int) = (col * i + col / 2 - ps[i].width / 2).toInt()
+        ps.indices.filter { it == strong || (n - 1 - it) % step == 0 && (step == 1 || strong !in ps.indices || x(it) + ps[it].width + gap <= x(strong) || x(strong) + ps[strong].width + gap <= x(it)) }
+            .forEach { ps[it].place(x(it), 0) }
+    }
+}
+
 /**
  * Liniendiagramm für einige Tage. [values] darf Lücken (null) haben.
  * [reference] zeichnet eine gestrichelte Linie, z. B. deinen 60-Tage-Durchschnitt.
@@ -1161,13 +1176,14 @@ fun LineChart(
     height: Dp = 170.dp,
     /** Werte über den Punkten – bei vielen Punkten nur der letzte, sonst wird es unlesbar. */
     showValues: Boolean = values.size <= 16,
+    /** Wunschbereich als blasses Band. */ band: Pair<Double, Double>? = null,
 ) {
     val present = values.filterNotNull()
     if (present.isEmpty()) {
         Text(t("Keine Werte im Zeitraum.", "No values in this period."), color = TextSecondary, fontSize = TextSize.Footnote)
         return
     }
-    val all = present + listOfNotNull(reference)
+    val all = present + listOfNotNull(reference, band?.first, band?.second)
     var lo = all.min(); var hi = all.max()
     if (hi - lo < 1e-6) { lo -= 1; hi += 1 }
     val pad = (hi - lo) * 0.18
@@ -1186,20 +1202,8 @@ fun LineChart(
     val tipStyle = TextStyle(color = OnText, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     val tipBg = TextPrimary
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
-        // Werte über den Punkten
-        Row(Modifier.fillMaxWidth()) {
-            // Hervorgehoben: angetippter Punkt, sonst der letzte; ohne Wertezeile übernimmt beim Antippen die Blase
-            val hi = sel ?: (n - 1)
-            values.forEachIndexed { i, v ->
-                Text(
-                    if (showValues || (sel == null && i == n - 1)) v?.let(format) ?: "" else "",
-                    color = if (i == hi) TextPrimary else TextSecondary,
-                    fontSize = TextSize.Label, fontWeight = if (i == hi) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
-                )
-            }
-        }
+        // Werte über den Punkten; ohne Wertezeile übernimmt beim Antippen die Blase
+        PointValues(values.mapIndexed { i, v -> if (showValues || (sel == null && i == n - 1)) v?.let(format) ?: "" else "" }, sel ?: (n - 1))
         Spacer(Modifier.height(4.dp))
         Canvas(Modifier.fillMaxWidth().height(height).chartTouch(n, sel) { i ->
             if (i != sel && i != null) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -1210,6 +1214,7 @@ fun LineChart(
             fun x(i: Int) = step * i + step / 2
             fun y(v: Double) = (h - ((v - lo) / (hi - lo) * h)).toFloat()
 
+            band?.let { (a, b) -> drawRect(RecGreen.copy(alpha = 0.13f), androidx.compose.ui.geometry.Offset(0f, y(b)), androidx.compose.ui.geometry.Size(w, y(a) - y(b))) }
             // Hilfslinien
             for (k in 0..3) {
                 val yy = h * k / 3f

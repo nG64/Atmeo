@@ -575,6 +575,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bereiche im Fortschritt-Tab; jeder lädt erst, wenn er geöffnet wird. */
     val progressSection = MutableStateFlow(0)
+    /** Geöffneter Wert unter „Körper und Trends“ (Name aus Trend, „WEIGHT:edit“ = Wunschgewicht), null = Liste. */
+    val trendOpen = MutableStateFlow<String?>(null)
     private val _sportSessions = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     /** Einheiten einer Sportart im Zeitraum (analyze_pattern sessions). */
     val sportSessions: StateFlow<Load<JSONObject>> = _sportSessions
@@ -846,8 +848,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 JSONObject().put("workouts", all).also { withContext(Dispatchers.IO) { cache.put("hevy", it.toString()) } }
             }
-            3 -> loadSeason(force)
-            5 -> loadTrends(force)
+            5 -> { loadTrends(force); loadSeason(force); loadPerf() }
             6 -> { loadTrends(force); loadPatterns(force) }
             4 -> loadCachedOnce(_routes, "routes", force) {
                 // Zwölf Monate in Stücken: Eine Antwort enthält höchstens 500 Einheiten
@@ -1888,7 +1889,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (trendsJob?.isActive == true) return
         trendsJob = viewModelScope.launch {
             val c = cached("trends365")
-            val fresh = c != null && c.second > System.currentTimeMillis() - 86_400_000L
+            // Ohne Gewicht: noch vor 3.68.0 gespeichert
+            val fresh = c != null && c.second > System.currentTimeMillis() - 86_400_000L && rowsOf(c.first).lastOrNull()?.has("weight") != false
             if (c != null) _trends.value = Load.Ok(c.first, refreshing = !fresh || force, savedAt = c.second)
             else if (_trends.value !is Load.Ok) _trends.value = Load.Loading
             if (fresh && !force) return@launch
@@ -1901,6 +1903,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             fun slim(r: JSONObject) = JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("hrv", r.opt("hrv"))
                 .put("rdy", r.opt("readinessScoreV2")).put("load", r.opt("dailyLoad"))
                 .put("restingHr", r.opt("restingHr")).put("sleepDurationMin", r.opt("sleepDurationMin"))
+                .put("weight", r.opt("weight")?.takeIf { r.optString("weightSource") != "whoop_profile" } ?: JSONObject.NULL)
             fun merged() = JSONObject().put("rows", JSONArray(results.values.flatten().distinctBy { it.optString("date") }.sortedBy { it.optString("date") }))
             val gate = kotlinx.coroutines.sync.Semaphore(5)
             val failures = java.util.concurrent.atomic.AtomicInteger()
