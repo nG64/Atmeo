@@ -6,6 +6,8 @@ alles Wichtige ab. Ein Screenshot hilft fast immer. Sicherheitslücken bitte ver
 **Code beitragen?** Der Quellcode ist einsehbar, aber nicht frei lizenziert (siehe [LICENSE](LICENSE)). Sprich eine Änderung
 deshalb bitte zuerst in einem Issue ab, bevor du Zeit in einen Pull Request steckst.
 
+Wo was im Code liegt, steht in der [Projektkarte](PROJEKTKARTE.md).
+
 Für Änderungen gilt:
 
 - Alle Texte gibt es auf Deutsch und Englisch (`t("…", "…")`), ein Test prüft das.
@@ -19,4 +21,4 @@ Für Änderungen gilt:
 Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 **Want to contribute code?** The source is public but not openly licensed (see [LICENSE](LICENSE)), so please discuss a change in an
-issue before you put time into a pull request.
+issue before you put time into a pull request. The [project map](PROJEKTKARTE.md) (in German) shows where things live in the code.
