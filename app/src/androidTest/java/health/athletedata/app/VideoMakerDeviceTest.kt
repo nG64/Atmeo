@@ -95,7 +95,7 @@ class VideoMakerDeviceTest {
         val (mean, bad) = diff(YearFilm.picture(ctx, set.year!!, 1350), got); assertTrue("Schlussbild: $mean, $bad", mean < 8 && bad < 0.02)
     }
 
-    /** Jahresrückblick als Reel, in jedem Stil: Der Video-Baustein nimmt ihn an, und das letzte Bild stimmt. */
+    /** Jahresrückblick als Reel, in jedem Stil: Der Video-Baustein nimmt ihn an, und das Bild kurz vor Schluss stimmt (das Knäuel dreht sich bis zuletzt). */
     @Test fun yearReelInEveryStyle() {
         val weeks = List(50) { mapOf("ride" to 3.0 + it % 5, "run" to 1.0 + it % 3) }
         val share = YearShare(2026, 312.0, 240, 6.2, listOf("ride" to 230.0, "run" to 82.0), listOf("ride" to 5100.0, "run" to 640.0), List(12) { emptyMap() }, "ride", 142.0, 11.0, null, null, null, null, null, weeks)
@@ -107,7 +107,7 @@ class VideoMakerDeviceTest {
             Log.i(TAG, "Reel ${st.key}: ${x.w}x${x.h}, ${x.ms} ms, ${x.frames} Bilder, ${file.length() / 1024} KB, ${(System.nanoTime() - t0) / 1_000_000 / film.frames} ms je Bild")
             assertEquals(1080 to 1920, x.w to x.h); assertEquals(film.frames, x.frames)
             val r = MediaMetadataRetriever(); r.setDataSource(file.path); val got = r.getFrameAtTime(((film.seconds - 0.3) * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!; r.release()
-            val (mean, bad) = diff(YearReel.picture(ctx, d, st, scenes.last()), got); assertTrue("$st: $mean, $bad", mean < 8 && bad < 0.02) }
+            val (mean, bad) = diff(YearReel.Reel(ctx, d, st, scenes).frame(film.seconds - 0.3, Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)), got); assertTrue("$st: $mean, $bad", mean < 8 && bad < 0.02) }
     }
 
     @Test fun cancelLeavesNoFile() {
