@@ -246,19 +246,19 @@ class ShareIdeaLogicTest {
         assertEquals(listOf("a" to 42.1, "b" to 8.0), RouteBook.ofDay(d, day).map { it.id to it.km }); assertTrue(RouteBook.ofDay(JSONObject(), day).isEmpty())
     }
 
-    @Test fun routeSetCountsOnlyWhatIsDrawn() {
+    @Test fun routeSetCountsEverySessionOutside() {
         val items = listOf(RouteBook.Item("1", null, day, "ride", "A", 60.0, 7200.0, 500.0), RouteBook.Item("2", null, day, "run", "B", 10.0, 3000.0, 60.0), RouteBook.Item("3", null, day, "ride", "Rolle", 30.0, 3600.0, 0.0))
         val s = RouteBook.State(RouteBook.Span.YEAR, items, mapOf("1" to listOf(loop(60.0)), "2" to listOf(loop(10.0)), "3" to emptyList()))
         assertFalse(s.busy); assertEquals(listOf("ride", "run"), RouteBook.sports(s))
-        val all = RouteBook.set(s, null, day)!!; assertEquals(70.0, all.km, 0.01); assertEquals("2026", all.period); assertEquals(listOf("ride", "run"), all.keys)
-        assertEquals(listOf("1", "1", "560", "60"), all.stats.map { it.value }); assertEquals("Fahrt", all.stats[0].unit)
+        val all = RouteBook.set(s, null, day)!!; assertEquals("auch ohne Strecke", 100.0, all.km, 0.01); assertEquals("2026", all.period); assertEquals(listOf("ride", "run"), all.keys)
+        assertEquals(listOf("2", "1", "560", "60"), all.stats.map { it.value }); assertEquals("Fahrten", all.stats[0].unit)
         assertEquals(10.0, RouteBook.set(s, "run", day)!!.km, 0.01); assertTrue(RouteBook.set(s, "run", day)!!.keys.isEmpty())
-        assertEquals("ausgeblendet", 10.0, RouteBook.set(s, null, day) { it.id == "1" }!!.km, 0.01); assertNull(RouteBook.set(RouteBook.State(), null, day))
+        assertEquals("ausgeblendet", 40.0, RouteBook.set(s, null, day) { it.id == "1" }!!.km, 0.01); assertNull(RouteBook.set(RouteBook.State(), null, day))
         assertEquals("Meine Runden", all.titled("Meine Runden").title); assertEquals(all.title, all.titled(" ").title)
-        // Ohne Aufzeichnung vor September: Das Bild sagt, ab wann es zählt
+        // Ohne Aufzeichnung vor September: Gezählt wird trotzdem das ganze Jahr
         val old = items + RouteBook.Item("4", null, LocalDate.parse("2026-03-01"), "ride", "Früher", 80.0, 9000.0, 0.0); val sep = items.map { if (it.id == "1") it.copy(date = LocalDate.parse("2026-09-15")) else it }
         val late = RouteBook.State(RouteBook.Span.YEAR, sep + old.last(), s.ways + ("4" to emptyList()), setOf("4")); assertEquals(1, late.missing); assertEquals(1, late.close)
-        RouteBook.set(late, null, day)!!.let { assertEquals("Unterwegs seit September", it.title); assertTrue(it.period, it.period.startsWith("Sep") && it.period.endsWith("Dez 2026")) }
+        RouteBook.set(late, null, day)!!.let { assertEquals("Mein Jahr auf der Straße", it.title); assertEquals("2026", it.period); assertEquals(180.0, it.km, 0.01) }
         assertEquals("2026", RouteBook.set(late.copy(none = emptySet()), null, day)!!.period)
         // Weit weg: zählt bei den Zahlen, ist aber nicht im Bild
         val away = RouteBook.State(RouteBook.Span.YEAR, items, mapOf("1" to listOf(loop(60.0)), "2" to listOf(loop(10.0)), "3" to listOf(loop(30.0, at = 3.0))))
@@ -371,13 +371,13 @@ class ShareIdeaLogicTest {
         val y = YearFilm.Year("2026", rides, race); assertTrue(y.named); assertEquals("Rennen", y.marks.last().facts.last()); assertEquals(0, y.marks.last().tint); assertFalse(YearFilm.Year("2026", rides).named)
     }
 
-    /** Der Film zählt dieselben Einheiten wie das Bild und verspricht kein ganzes Jahr, wenn die Strecken erst später beginnen. */
+    /** Der Film zählt dieselben Einheiten wie das Bild, auch die ohne Strecke. */
     @Test fun yearFilmMatchesThePicture() {
         val today = LocalDate.parse("2026-12-20"); val items = List(8) { RouteBook.Item("$it", null, LocalDate.parse("2026-0${it + 2}-10"), "ride", "Runde", 40.0 + it, 5400.0, 300.0) }; val ways = items.associate { it.id to listOf(loop(it.km)) }
         val s = RouteBook.State(RouteBook.Span.YEAR, items, ways, races = mapOf(LocalDate.parse("2026-06-10") to "Musterstadt-Rundfahrt"))
         val y = RouteBook.set(s, null, today)!!.year!!; assertEquals("2026", y.title); assertEquals("Mein Jahr im Sport", y.caption); assertEquals(items.sumOf { it.km }, y.legs.sumOf { it.km }, 0.01); assertEquals(90.0, y.legs[0].minutes, 0.01); assertTrue(y.named)
         val first = items.take(3).map { it.id }.toSet(); val late = s.copy(ways = ways.mapValues { (k, v) -> if (k in first) emptyList() else v }, none = first)
-        RouteBook.set(late, null, today)!!.let { assertEquals("Unterwegs seit Mai", it.year!!.caption); assertEquals(it.km, it.year!!.legs.sumOf { l -> l.km }, 0.01) }
+        RouteBook.set(late, null, today)!!.let { val y2 = it.year!!; assertEquals("Mein Jahr im Sport", y2.caption); assertEquals(items.sumOf { i -> i.km }, it.km, 0.01); assertEquals(5, y2.legs.size); assertEquals(3, y2.unseen.size); assertEquals(it.km, (y2.legs + y2.unseen).sumOf { l -> l.km }, 0.01) }
         assertEquals("Streckenfilm", RouteBook.set(s.copy(span = RouteBook.Span.QUARTER), null, today)!!.year!!.name)
         assertNull("zu wenige", RouteBook.set(s.copy(items = items.take(4)), null, today)!!.year); assertEquals("Eigener Titel", RouteBook.set(s, null, today)!!.titled("Eigener Titel").let { assertNotNull(it.year); it.title })
     }

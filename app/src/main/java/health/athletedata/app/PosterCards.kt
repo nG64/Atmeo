@@ -166,8 +166,8 @@ object PosterCards {
         private val span = maxOf(1f, n / 24f)
         fun part(leg: Int) = ((x - leg * (n - span) / maxOf(1, n - 1)) / span).coerceIn(0f, 1f)
         fun glow(leg: Int): Float { val p = part(leg); if (p < 1f) return if (p > 0f) 1f else 0f; val since = (x - leg * (n - span) / maxOf(1, n - 1)) / span - 1f; return (1f - since / 1.5f).coerceIn(0f, 1f) }
-        val km = s.legs.withIndex().sumOf { (i, l) -> l.second * part(i) }
-        val share = (km / s.legs.sumOf { it.second }.coerceAtLeast(1e-6)).toFloat()
+        val share = (s.legs.withIndex().sumOf { (i, l) -> l.second * part(i) } / s.legs.sumOf { it.second }.coerceAtLeast(1e-6)).toFloat()
+        /** Einheiten ohne Strecke zählen anteilig mit, am Ende stimmt die Summe. */ val km = s.km * share
         val month: String = s.legs[(0 until n).lastOrNull { part(it) > 0f } ?: 0].first.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", I18n.locale))
     }
 

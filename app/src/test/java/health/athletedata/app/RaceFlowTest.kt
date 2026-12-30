@@ -52,7 +52,7 @@ class RaceFlowTest : IdeaBase() {
     }
 
     @Test fun jahrUndZeiten() {
-        val vm = demo(); show(vm) { androidx.compose.foundation.layout.Column { RaceProgressSlot(vm) } }
+        val vm = demo(); show(vm) { androidx.compose.foundation.layout.Column { TrainingContent(org.json.JSONObject()) } }
         click("Dein Jahr als Kurve")
         until("Kurve") { sees("in diesem Jahr") }
         click("Rad")

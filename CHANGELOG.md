@@ -2,6 +2,14 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.67.0 – Fortschritt aufgeräumt
+
+- **Übersicht:** Der Tab „Fortschritt“ ist kürzer und klarer sortiert: deine Werte, Einheiten und Rückblicke, dann dein Training. Alles Weitere liegt unter „Mehr Auswertungen“ und in einer Liste am Ende
+- **Zeitraum:** Die Auswahl „2, 4 oder 12 Wochen“ steht jetzt direkt über den Zahlen, für die sie gilt
+- **Vollständige Zahlen beim Teilen:** Jahresfilm, Streckenfilm und „Alle Strecken“ zählen jetzt alle Einheiten draußen mit. Gezeichnet werden weiterhin die mit GPS
+- **Behoben:** In der Ansicht über 12 Wochen und im Wochenrückblick konnten ältere Wochen fehlen
+- **Behoben:** Unter „Deine Werte“ blieb die Kachel „Schlaf“ leer
+
 ## 3.66.2 – Wieder alle Strecken
 
 - **Behoben:** Im Jahresfilm, im Jahresrückblick und bei „Alle Strecken“ fehlten viele Einheiten, weil athletedata lange Listen inzwischen verkürzt schickt. Die App holt sie jetzt in kleineren Stücken und vollständig. Das hilft auch bei Lieblingsstrecken, Trainingszeiten und dem Vergleich mit früheren Runden

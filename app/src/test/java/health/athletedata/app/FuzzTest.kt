@@ -140,7 +140,7 @@ class FuzzTest {
                 }
             }
         }
-        variants("training.json").forEach { (l, j) -> show(l) { health.athletedata.app.ui.TrainingContent(j) } }
+        variants("training.json").forEach { (l, j) -> show(l) { health.athletedata.app.ui.TrainingContent(j, expanded = true) } }
         listOf("ride_detail.json", "strength_detail.json", "swim_detail.json").forEach { n ->
             variants(n).forEach { (l, j) -> show(l) { health.athletedata.app.ui.ActivityContent(j) } }
         }

@@ -396,17 +396,3 @@ fun YearAgoCard(y: YearAgo, week: Int, partial: Boolean = false) {
     }
 }
 
-@Composable
-fun MonthReportRow(label: String, busy: Boolean, error: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().card().clickable(enabled = !busy, onClick = onClick).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(Sym.Report, LoadBlue, 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t("Monatsbericht", "Monthly report"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
-            Text(if (busy) t("Wird erstellt …", "Creating …") else error ?: t("$label als PDF teilen", "Share $label as PDF"),
-                color = if (!busy && error != null) RecYellow else TextSecondary, fontSize = TextSize.Caption)
-        }
-        Chevron()
-    }
-}

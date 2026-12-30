@@ -126,6 +126,7 @@ fun RoutesPictureContent(state: RouteBook.State, span: RouteBook.Span, onSpan: (
                     { sport = listOf(null, "ride", "run")[it] }, inset = 0.dp)
                 Text(t("Ohne Straßen und Ortsnamen. Anfang und Ende jeder Strecke fehlen, damit niemand sieht, wo du wohnst.",
                     "No streets or place names. The start and end of every route are cut so nobody can see where you live.") +
+                    (if (state.missing > 0) t(" Die Zahlen zählen alle Einheiten draußen, gezeichnet sind die mit GPS.", " The numbers count every outdoor session; those with GPS are drawn.") else "") +
                     (if (ready && set?.year?.named == true) t(" Im Film stehen die Namen deiner Rennen.", " The film shows the names of your races.") else ""), color = TextSecondary, fontSize = TextSize.Footnote, lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp))
                 if (ready) AppButton(onClick = { card = null; share = set }, modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RecGreen, contentColor = OnText)) {

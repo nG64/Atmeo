@@ -1042,7 +1042,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val histJson = JSONObject().put("rows", JSONArray(all.map { r ->
                     JSONObject().put("date", r.optString("date")).put("ctl", r.opt("ctl")).put("dailyLoad", r.opt("dailyLoad"))
                         .put("weight", r.opt("weight")).put("weightSource", r.opt("weightSource"))
-                        .put("restingHr", r.opt("restingHr")).put("hrv", r.opt("hrv"))
+                        .put("restingHr", r.opt("restingHr")).put("hrv", r.opt("hrv")).put("sleepDurationMin", r.opt("sleepDurationMin"))
                 }))
                 withContext(Dispatchers.IO) { cache.put("history", histJson.toString()) }
                 buildSeason(goals, rowsOf(histJson), plan)
@@ -2085,27 +2085,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val today = java.time.LocalDate.now()
             val year = YearRecap.year(today)
             val end = minOf(today, java.time.LocalDate.of(year, 12, 31))
-            fun build(summary: JSONObject?, older: JSONObject?): List<RecapPage> {
+            fun build(summary: JSONObject?): List<RecapPage> {
                 val cd = runCatching { health.athletedata.app.widget.CountdownDataSource.read(getApplication()) }.getOrNull()
                 val swim = _swimBests.value
-                _yearShare.value = runCatching { YearRecap.share(summary, older, year, _curves.value.let { (it as? Load.Ok)?.value }) }.getOrNull()
-                return YearRecap.pages(summary, older, year, _curves.value.let { (it as? Load.Ok)?.value }, swim, cd?.name, cd?.date, today)
+                _yearShare.value = runCatching { YearRecap.share(summary, null, year, _curves.value.let { (it as? Load.Ok)?.value }) }.getOrNull()
+                return YearRecap.pages(summary, null, year, _curves.value.let { (it as? Load.Ok)?.value }, swim, cd?.name, cd?.date, today)
             }
             if (_yearRecap.value !is Load.Ok) {
                 val c = cached("year_$year")?.first
-                _yearRecap.value = if (c != null) Load.Ok(build(c, cached("year_${year}_weeks")?.first), refreshing = true) else Load.Loading
+                _yearRecap.value = if (c != null) Load.Ok(build(c), refreshing = true) else Load.Loading
             }
             runCatching {
                 val summary = fetch("year_$year", "get_analytics_summary", JSONObject().put("start", "$year-01-01").put("end", end.toString()))
-                // Das ganze Jahr passt nicht in eine Antwort: ältere Wochen separat holen
-                val older = if (summary.has("_volume_coverage")) YearRecap.collect(java.time.LocalDate.of(year, 1, 1), end) { a, b ->
-                    client.callTool("get_analytics_summary", JSONObject().put("start", a.toString()).put("end", b.toString()).put("include", JSONArray().put("volume")))
-                }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put("year_${year}_weeks", w.toString()) } } ?: cached("year_${year}_weeks")?.first else null
                 if (_curves.value !is Load.Ok) cached("curves")?.first?.let { _curves.value = Load.Ok(it) }
                 if (_swimBests.value == null) cached("swim_summary")?.first?.optJSONArray("swims")?.let { a ->
                     _swimBests.value = SwimBests.summary(a.objects().map { SwimBests.Swim.fromJson(it) }, today, 1, 1)
                 }
-                build(summary, older).also { if (it.isEmpty()) throw McpException(t("Für dieses Jahr gibt es noch keine Daten.", "There is no data for this year yet.")) }
+                build(summary).also { if (it.isEmpty()) throw McpException(t("Für dieses Jahr gibt es noch keine Daten.", "There is no data for this year yet.")) }
             }.onSuccess { _yearRecap.value = Load.Ok(it) }
                 .onFailure { e -> val c = _yearRecap.value; _yearRecap.value = if (c is Load.Ok) c.copy(refreshing = false) else Load.Error(errMsg(e)) }
         }

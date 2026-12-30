@@ -37,7 +37,7 @@ object YearFilm {
     class Leg(val date: LocalDate, val sport: String, val km: Double, val minutes: Double, val up: Double, val way: List<RouteShape.Point>)
     class Mark(/** Stelle in den nach Datum geordneten Einheiten. */ val leg: Int, val title: String, val facts: List<String>, /** Farbe in [tints]; Rennen sind immer golden. */ val tint: Int = 0)
     class Year(val title: String, legs: List<Leg>, races: Map<LocalDate, String> = emptyMap(), /** Zeile über den Kilometern. */ val caption: String = t("Mein Jahr im Sport", "My year in sport"),
-        /** Einheiten desselben Zeitraums ohne Strecke: nicht zu sehen, aber „Längste Fahrt“ steht nur da, wo es auch stimmt. */ unseen: List<Leg> = emptyList(),
+        /** Einheiten desselben Zeitraums ohne Strecke: nicht zu sehen, aber sie zählen mit, und „Längste Fahrt“ steht nur da, wo es auch stimmt. */ val unseen: List<Leg> = emptyList(),
         /** Reicht der Zeitraum bis zum Jahresanfang? Nur dann gibt es „Erste 100 km“. */ firsts: Boolean = true,
         /** Name der Karte im Teilen-Studio. */ val name: String = t("Jahresfilm", "Year film")) { val legs = legs.sortedBy { it.date }; val marks = marks(this.legs, races, unseen, firsts)
         /** Kommt ein Rennen mit Namen vor? */ val named = marks.any { this.legs[it.leg].date in races } }
@@ -336,7 +336,7 @@ object YearFilm {
             g.text(title, W / 2, ty, size, alpha(color, a), g.num, Paint.Align.CENTER, W - 2 * M)
             val z = 38f; val gap = 34f; val w = k.facts.sumOf { g.width(it, z, g.semi).toDouble() }.toFloat() + gap * (k.facts.size - 1); var x = W / 2 - w / 2
             k.facts.forEachIndexed { q, s -> x += g.text(s, x, ty + 56f, z, alpha(if (q == 0 || q == 3) color else look.ink, a), g.semi) + gap } }
-        val legs = y.legs; var km = 0.0; var min = 0.0; var up = 0.0; var count = 0.0; legs.forEachIndexed { i, l -> val f = p.share(i); km += l.km * f; min += l.minutes * f; up += l.up * f; count += f }
+        val legs = y.legs; var km = 0.0; var min = 0.0; var up = 0.0; var count = 0.0; legs.forEachIndexed { i, l -> val f = p.share(i); km += l.km * f; min += l.minutes * f; up += l.up * f; count += f }; val rest = count / legs.size.coerceAtLeast(1); y.unseen.forEach { l -> km += l.km * rest; min += l.minutes * rest; up += l.up * rest }; count += y.unseen.size * rest
         val y0 = low + (if (story) 104f else 84f); val big = if (story) 230f else 170f
         g.caps(caption, M, y0, 27f, tone, maxW = W - 2 * M); g.value(ShareReport.int(km), "km", M - 6f, y0 + big * 0.86f, big, big * 0.36f)
         val sy = y0 + big * 0.86f + (if (story) 84f else 62f); val h = Math.round(min).toInt()

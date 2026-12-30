@@ -94,6 +94,14 @@ class DemoIdeaShots {
         tap(hasText("Bild teilen"), scroll = true); await("Studio", hasText("Alle Strecken teilen")); settle(20); shot("4_strecken_teilen")
     }
 
+    /** Fortschritt → Übersicht am Stück: Zeitraum wechseln, weitere Auswertungen aufklappen. */
+    @Config(qualifiers = "w400dp-h2600dp-xhdpi")
+    @Test fun progressOverview() = app {
+        tap(hasText("Fortschritt") and hasClickAction()); await("Sportarten", hasText("Radfahren")); settle(20); shot("8_fortschritt"); assertTrue("Schlaf hat Werte", count(hasText("noch keine Daten", substring = true)) == 0)
+        assertTrue(count(hasText("TRAININGSPLAN")) == 0); tap(hasText("12 Wochen") and hasClickAction()); await("Rückblicke bleiben stehen", hasText("Wochenrückblick")); settle(20); shot("8_fortschritt_12")
+        tap(hasText("Mehr Auswertungen") and hasClickAction(), scroll = true); settle(10); shot("8_fortschritt_offen"); assertTrue("aufgeklappt", count(hasText("PULSZONEN", substring = true)) > 0)
+    }
+
     @Test fun weekHasRings() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Wochenrückblick"), scroll = true); await("Story", desc("Teilen")); tap(desc("Teilen"))
         style("Ringe"); await("Ringe gewählt", hasText("Ringe")); shot("5_woche_ringe")

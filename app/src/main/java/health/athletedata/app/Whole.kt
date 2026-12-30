@@ -34,6 +34,15 @@ object Whole {
         return n > 0 && ("`${r.list}`" in o.optString("result_truncated") || o.optInt("count", 0) > n)
     }
 
+    /** Die Trainingsübersicht enthält oft nur die neuesten Wochen („_volume_coverage“): die älteren dazuholen. Fehlt danach noch etwas, bleibt der Hinweis stehen. */
+    private suspend fun weeks(args: JSONObject, first: JSONObject, call: suspend (JSONObject) -> JSONObject): JSONObject {
+        if (!first.has("_volume_coverage")) return first
+        val total = first.optJSONObject("range_totals") ?: JSONObject(); val from = day(args, "start") ?: day(total, "from") ?: return first
+        val have = YearRecap.weeks(first); val served = have.firstOrNull()?.let { day(it, "week") } ?: return first
+        val older = YearRecap.collect(from, served.minusDays(1)) { a, b -> gate.withPermit { call(JSONObject().put("start", a.toString()).put("end", b.toString()).put("include", JSONArray().put("volume")).apply { args.optString("sport").takeIf { it.isNotBlank() }?.let { put("sport", it) } }) } } ?: return first
+        return JSONObject(first.toString()).apply { remove("_volume_coverage") }.put("weekly_volume", JSONArray(YearRecap.weeks(first, older)))
+    }
+
     /** Lange Garmin-Listen kommen in einer Kurzform („distance“: „30.3km“, „min“) ohne Startzeit und mit gerundeten Werten. */
     internal fun isShort(o: JSONObject) = o.optJSONArray("activities").objects().any(GarminRow::isShort)
 
@@ -54,6 +63,7 @@ object Whole {
 
     /** [first] ist die Antwort auf [args]; [call] stellt dieselbe Frage mit einem kleineren Zeitraum. Fehler beim Nachladen gehen an den Aufrufer: lieber gar keine als eine halbe Liste. */
     suspend fun complete(tool: String, args: JSONObject, first: JSONObject, call: suspend (JSONObject) -> JSONObject): JSONObject {
+        if (tool == "get_analytics_summary") return weeks(args, first, call)
         val r = rules[tool] ?: return first
         if (tool == "garmin_get_activities" && isShort(first)) return long(tool, args, first, r, call)
         if (!isCut(first, r)) return first

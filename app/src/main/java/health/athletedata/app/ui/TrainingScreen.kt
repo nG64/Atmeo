@@ -43,6 +43,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,8 +85,12 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
             health.athletedata.app.Gallery.Look.WEEK -> "recap"; health.athletedata.app.Gallery.Look.MONTH -> "month"; health.athletedata.app.Gallery.Look.YEAR -> "year"; health.athletedata.app.Gallery.Look.YEARFILM -> "film"; else -> "routes" } }) { s -> openSession = "${s.date}|${s.name}" }
         navSport != null -> SportSessionsScreen(vm, navSport, days, { openSport = null }) { s -> openSession = "${s.date}|${s.name}" }
         else -> Column(modifier.fillMaxSize()) {
-            ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) })
-            LoadContent(state, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
+            Spacer(Modifier.height(8.dp))
+            // Beim Wechsel des Zeitraums bleibt die Seite stehen, bis die neuen Zahlen da sind
+            val last = androidx.compose.runtime.remember { arrayOfNulls<JSONObject>(1) }
+            (state as? health.athletedata.app.Load.Ok)?.let { last[0] = it.value }
+            val shown = last[0]?.takeIf { state is health.athletedata.app.Load.Loading }?.let { health.athletedata.app.Load.Ok(it, refreshing = true) } ?: state
+            LoadContent(shown, Modifier, onRetry = { vm.loadTraining(force = true) }) { data ->
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadYearAgo() }
                 val analysis by vm.analysis.collectAsState()
@@ -105,7 +113,8 @@ fun TrainingScreen(vm: AppViewModel, modifier: Modifier) {
                     health.athletedata.app.Pins.Key.RIDE, health.athletedata.app.Pins.Key.RUN, health.athletedata.app.Pins.Key.SWIM -> openSport = k.key
                     health.athletedata.app.Pins.Key.WEIGHT -> vm.progressSection.value = 3
                     health.athletedata.app.Pins.Key.FTP -> vm.progressSection.value = 1
-                    else -> vm.progressSection.value = 5 } }; GoalsCard(reached, today, lacks) { aiming = true } }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
+                    else -> vm.progressSection.value = 5 } }; if (goals.isNotEmpty()) GoalsCard(reached, today, lacks) { aiming = true } }, onGoal = if (goals.isEmpty()) ({ aiming = true }) else null,
+                    range = { ChipRow(listOf(14 to t("2 Wochen", "2 weeks"), 28 to t("4 Wochen", "4 weeks"), 84 to t("12 Wochen", "12 weeks")), days, { vm.loadTraining(it); vm.loadAnalysis(it) }, inset = 0.dp) }, analysis = (analysis as? health.athletedata.app.Load.Ok)?.value, onRecap = { openSport = "recap" },
                     onMonthStory = if (java.time.LocalDate.now().dayOfMonth <= 7) ({ openSport = "month" }) else null,
                     onYear = if (health.athletedata.app.YearRecap.visible(java.time.LocalDate.now())) ({ openSport = "year" }) else null,
                     yearAgo = vm.yearAgo.collectAsState().value, onMonth = { vm.shareMonthReport(ctx) }, monthBusy = vm.monthBusy.collectAsState().value, monthError = vm.monthError.collectAsState().value,
@@ -124,28 +133,20 @@ fun TrainingContent(
     yearAgo: health.athletedata.app.YearAgo? = null, onMonth: (() -> Unit)? = null, monthBusy: Boolean = false, monthError: String? = null,
     onMonthStory: (() -> Unit)? = null,
     onAll: (() -> Unit)? = null, onDiary: (() -> Unit)? = null, onGallery: (() -> Unit)? = null, pins: @Composable () -> Unit = {},
+    /** Auswahl des Zeitraums; steht dort, wo sie wirkt. */ range: (@Composable () -> Unit)? = null, onGoal: (() -> Unit)? = null, /** „Mehr Auswertungen“ gleich aufgeklappt. */ expanded: Boolean = false,
     onSport: (String) -> Unit = {},
 ) {
             CardScroll {
                 pins()
                 // Eingang zur Liste aller Einheiten weit oben, damit man alte Trainings schnell findet
                 onAll?.let { AllSessionsRow(onDiary, onGallery, it) }
-                LocalVm.current?.let { RaceProgressSlot(it) }
-                onYear?.let {
-                    val y = health.athletedata.app.YearRecap.year(java.time.LocalDate.now())
-                    RecapTeaser(t("Dein Jahr $y", "Your $y"), t("Stunden, Kilometer, Bestwerte – dein Jahresrückblick", "Hours, kilometres, bests – your year in review"), it, icon = Sym.Sparkle)
-                }
-                onMonthStory?.let {
-                    val m = health.athletedata.app.WeekStory.defaultMonth(java.time.LocalDate.now())
-                    RecapTeaser(t("Dein ${health.athletedata.app.WeekStory.monthName(m)}", "Your ${health.athletedata.app.WeekStory.monthName(m)}"),
-                        t("Der Monat als Story – mit Vergleich zum Vormonat", "The month as a story – compared with the month before"), it, icon = Sym.Calendar)
-                }
-                onRecap?.let { RecapTeaser(t("Wochenrückblick", "Weekly recap"), t("Deine letzte Woche als Story – mit Archiv und Ausblick", "Your last week as a story – with archive and outlook"), it) }
-                yearAgo?.let { YearAgoCard(it, java.time.LocalDate.now().get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()), partial = true) }
-                onMonth?.let { MonthReportRow(health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(java.time.LocalDate.now())), monthBusy, monthError, it) }
+                val now = java.time.LocalDate.now(); val month = health.athletedata.app.WeekStory.defaultMonth(now)
+                RecapTiles(listOfNotNull(
+                    onYear?.let { Triple(Sym.Sparkle, t("Dein Jahr ${health.athletedata.app.YearRecap.year(now)}", "Your ${health.athletedata.app.YearRecap.year(now)}"), it) },
+                    onRecap?.let { Triple(Sym.Chart, t("Wochenrückblick", "Weekly recap"), it) },
+                    onMonthStory?.let { Triple(Sym.Calendar, t("Dein ${health.athletedata.app.WeekStory.monthName(month)}", "Your ${health.athletedata.app.WeekStory.monthName(month)}"), it) }))
+                range?.let { Column(Modifier.fullSpan().fillMaxWidth().padding(start = 4.dp, top = 10.dp)) { Caps(t("Dein Training", "Your training")); Spacer(Modifier.height(10.dp)); it() } }
                 data.optJSONObject("range_totals")?.let { TotalsCard(it) }
-                health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
-                AnalysisCards(analysis)
                 val disc = health.athletedata.app.Progress.disciplines(data)
                 if (disc.isNotEmpty()) {
                     val targets = health.athletedata.app.Progress.raceTargets(season?.raceName, season?.raceType)
@@ -156,10 +157,73 @@ fun TrainingContent(
                     disc.forEach { d -> DisciplineCard(d, targets[d.key], season?.raceName) { onSport(d.key) } }
                 }
                 data.optJSONArray("weekly_volume")?.let { arr -> WeeksCard(arr.objects()) }
-                data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
-                data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
+                var more by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(expanded) }
+                FoldRow(t("Mehr Auswertungen", "More analysis"), t("Verteilung, Intensität, Plan, Pulszonen, Vorjahr", "Split, intensity, plan, heart rate zones, last year"), more) { more = !more }
+                if (more) {
+                    health.athletedata.app.SportSplit.of(data, season?.raceName, season?.raceType)?.let { SportSplitCard(it) }
+                    AnalysisCards(analysis)
+                    data.optJSONObject("plan_adherence")?.let { PlanCard(it) }
+                    data.optJSONObject("hr_zones")?.let { HrZonesCard(it) }
+                    yearAgo?.let { YearAgoCard(it, now.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()), partial = true) }
+                }
+                val vm = LocalVm.current
+                MoreList(listOfNotNull(
+                    vm?.let { v -> MoreRow(Sym.Chart, LoadBlue, t("Dein Jahr als Kurve", "Your year as a curve")) { v.openExtra("yearcurve") } },
+                    vm?.let { v -> MoreRow(androidx.compose.material.icons.Icons.Filled.Schedule, SleepPurple, t("Wann du trainierst", "When you train")) { v.openExtra("whentrain") } },
+                    onMonth?.let { go -> MoreRow(Sym.Report, LoadBlue, t("Monatsbericht als PDF", "Monthly report as PDF"),
+                        if (monthBusy) t("Wird erstellt …", "Creating …") else monthError ?: health.athletedata.app.MonthReport.monthName(health.athletedata.app.MonthReport.defaultMonth(now)), !monthBusy, !monthBusy && monthError != null, go) },
+                    onGoal?.let { MoreRow(androidx.compose.material.icons.Icons.Filled.Flag, RecGreen, t("Eigenes Ziel setzen", "Set your own goal"), go = it) }))
                 Spacer(Modifier.height(16.dp))
             }
+}
+
+/** Rückblicke als Kacheln, zwei nebeneinander. */
+@Composable
+private fun RecapTiles(tiles: List<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>>) {
+    if (tiles.isEmpty()) return
+    Column(Modifier.fullSpan().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(2).forEach { row -> Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { (icon, title, go) ->
+                Row(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(Corner.Card))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(if (ThemeState.light) listOf(Color(0xFFD5F2E3), Color(0xFFDCE7F6)) else listOf(Color(0xFF0F5132), Color(0xFF16324F))))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go).padding(horizontal = 14.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, tint = TextPrimary, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
+                    Text(title, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold, maxLines = 2)
+                } }
+        } }
+    }
+}
+
+/** Überschrift zum Auf- und Zuklappen. */
+@Composable
+private fun FoldRow(title: String, sub: String, open: Boolean, onClick: () -> Unit) =
+    Row(Modifier.fullSpan().fillMaxWidth().card().clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (open) t("Zuklappen", "Collapse") else t("Aufklappen", "Expand"), onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
+            if (!open) Text(sub, color = TextSecondary, fontSize = TextSize.Caption)
+        }
+        Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+    }
+
+private class MoreRow(val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val title: String, val sub: String? = null, val enabled: Boolean = true, val warn: Boolean = false, val go: () -> Unit)
+
+/** Was man seltener braucht, als eine ruhige Liste statt einzelner Karten. */
+@Composable
+private fun MoreList(rows: List<MoreRow>) {
+    if (rows.isEmpty()) return
+    Column(Modifier.fullSpan().fillMaxWidth().card()) {
+        rows.forEachIndexed { i, r ->
+            if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 50.dp).height(1.dp).background(Track))
+            Row(Modifier.fillMaxWidth().clickable(enabled = r.enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = r.go).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(r.icon, null, tint = r.color, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, color = TextPrimary, fontSize = TextSize.Body)
+                    r.sub?.let { Text(it, color = if (r.warn) RecYellow else TextSecondary, fontSize = TextSize.Caption) }
+                }
+                Chevron()
+            }
+        }
+    }
 }
 
 @Composable

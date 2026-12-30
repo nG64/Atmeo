@@ -102,33 +102,6 @@ fun MilestonesCard(list: List<Milestone>) {
     }
 }
 
-/** Hinweis auf den Wochenrückblick (Sonntag ab 17 Uhr und Montag). */
-@Composable
-fun RecapTeaser(
-    title: String = t("Dein Wochenrückblick ist da", "Your weekly recap is here"),
-    sub: String = t("Wischen, staunen, teilen", "Swipe, enjoy, share"),
-    onOpen: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = Sym.Chart,
-) {
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.Card))
-            .background(Brush.horizontalGradient(if (ThemeState.light) listOf(Color(0xFFD5F2E3), Color(0xFFDCE7F6)) else listOf(Color(0xFF0F5132), Color(0xFF16324F))))
-            .clickable(onClick = onOpen).padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(TextPrimary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = TextPrimary, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
-                Text(sub, color = TextPrimary.copy(alpha = 0.7f), fontSize = TextSize.Footnote)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextPrimary)
-        }
-    }
-}
-
 fun recapVisible(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) =
     (now.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 17) || now.dayOfWeek == java.time.DayOfWeek.MONDAY
 

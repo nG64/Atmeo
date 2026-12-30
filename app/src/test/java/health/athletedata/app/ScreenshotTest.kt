@@ -148,7 +148,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {}) }
+    @Test fun overview() = shot("17_uebersicht") { health.athletedata.app.ui.TrainingContent(json("training.json"), season(), onRecap = {}, onYear = {}, onMonth = {}, onGoal = {}, onAll = {}, onDiary = {}, onGallery = {}) }
     @Test fun swimList() = shot("17b_schwimmen_liste") {
         health.athletedata.app.ui.SportSessionsContent("swim", 28, Progress.sessions(json("swim_sessions.json")))
     }
@@ -206,7 +206,7 @@ class ScreenshotTest {
 
     @Test fun sleep() = shot("2_schlaf") { SleepContent(json("sleep.json"), 496.0) }
 
-    @Test fun training() = shot("3_training") { TrainingContent(json("training.json")) }
+    @Test fun training() = shot("3_training") { TrainingContent(json("training.json"), expanded = true) }
 
     @Test fun tools() = shot("4_tools") {
         val tools = res("tools.txt").trim().split(Regex("\\s+")).map { ToolInfo(it, "", null) }
@@ -667,8 +667,7 @@ class ScreenshotTest {
         val trend = Nutrition.trend(food, rows, 8, java.time.LocalDate.parse("2026-11-30"))
         val y = YearAgo(9.2, 11.3, 214.0, 262.0, 58.0, 71.0)
         shot("69_trend_vorjahr_bericht") { Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-            health.athletedata.app.ui.NutritionTrendCard(trend, 76.2); health.athletedata.app.ui.YearAgoCard(y, 48)
-            health.athletedata.app.ui.MonthReportRow("November 2026", false) {} } }
+            health.athletedata.app.ui.NutritionTrendCard(trend, 76.2); health.athletedata.app.ui.YearAgoCard(y, 48) } }
     }
 
     @Test fun trends() = shot("46_trends") {

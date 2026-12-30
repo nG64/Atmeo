@@ -45,6 +45,15 @@ class YearWeeksTest {
         assertEquals(255.0, share.hours, 0.01)
     }
 
+    /** Auch 12 Wochen passen nicht immer in eine Antwort: Der Rest wird für jede Übersicht nachgeladen. */
+    @Test fun jedeUebersichtBekommtAlleWochen() = runBlocking {
+        val a = JSONObject().put("days", 84); val first = server(LocalDate.of(2026, 10, 8), to, 7).apply { getJSONObject("range_totals").put("from", "2026-10-08") }
+        val o = Whole.complete("get_analytics_summary", a, first) { q -> assertEquals("volume", q.getJSONArray("include").getString(0)); server(LocalDate.parse(q.getString("start")), LocalDate.parse(q.getString("end")), 7) }
+        assertEquals(13, YearRecap.weeks(o).size); assertFalse(o.has("_volume_coverage")); assertEquals("2026-10-05", YearRecap.weeks(o).first().getString("week"))
+        assertSame("Rest nicht zu bekommen", first, Whole.complete("get_analytics_summary", a, first) { error("Netz") })
+        val full = server(LocalDate.of(2026, 12, 1), to, 7); assertSame(full, Whole.complete("get_analytics_summary", a, full) { error("nicht nötig") })
+    }
+
     @Test fun demoHatEinGanzesJahr() = runBlocking {
         val day = LocalDate.of(2026, 12, 20); val demo = Demo({ n -> java.io.File("src/main/assets/demo/$n").readText() }, { day }, {})
         fun ask(a: LocalDate, b: LocalDate, only: Boolean) = JSONObject(demo.respond("get_analytics_summary", JSONObject().put("start", a.toString()).put("end", b.toString()).apply { if (only) put("include", JSONArray().put("volume")) }))

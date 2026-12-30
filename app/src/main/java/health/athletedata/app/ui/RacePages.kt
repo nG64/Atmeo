@@ -42,12 +42,6 @@ private fun nextRace(vm: AppViewModel, s: Season, today: LocalDate): Race? =
     if (s.raceDate > today) EntryRow(Icons.Filled.DateRange, LoadBlue, t("Vorbereitung im Vergleich", "Preparation compared"), t("Heute gegen dein früheres Rennen", "Today against an earlier race")) { vm.openExtra("prepcompare") }
 }
 
-/** Auf „Fortschritt → Übersicht“, unter „Alle Einheiten / Tagebuch / Galerie“. */
-@Composable internal fun RaceProgressSlot(vm: AppViewModel) {
-    EntryRow(Sym.Chart, LoadBlue, t("Dein Jahr als Kurve", "Your year as a curve"), t("Dieses Jahr gegen die beiden davor", "This year against the two before")) { vm.openExtra("yearcurve") }
-    EntryRow(Icons.Filled.Schedule, SleepPurple, t("Wann du trainierst", "When you train"), t("Wochentage und Uhrzeiten", "Weekdays and times")) { vm.openExtra("whentrain") }
-}
-
 // ---------- Seiten ----------
 private class RaceData(val race: Race, val distances: Distances?, val estimate: TriEstimate.Result?)
 
