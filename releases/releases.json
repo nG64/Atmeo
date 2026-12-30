@@ -2,6 +2,25 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.66.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Jahresrückblick als Reel",
+   "changes": [
+    "Drei Stile: Der Jahresrückblick ist neu gezeichnet, und du wählst, wie er aussieht: „Leuchtspur“ mit deinen leuchtenden Strecken, „Magazin“ mit ruhigen Farbflächen und großen Zahlen oder „Jahresuhr“ mit allen Wochen als Ring",
+    "Als Reel posten: Aus dem Rückblick wird ein Video im Hochformat, meist gut 20 Sekunden lang. Du bestimmst, welche Szenen vorkommen. Werte wie Schlaf und Fitness sind zuerst ausgeschaltet",
+    "Eigene Fotos: Bis zu drei Fotos kommen als eigene Szenen dazu",
+    "Titelbild: Beim Speichern landet ein passendes Titelbild für dein Profil mit in der Galerie, einzeln geht es auch"
+   ],
+   "title_en": "Year in review as a reel",
+   "changes_en": [
+    "Three styles: The year in review has been redrawn, and you choose how it looks: \"Light trail\" with your glowing routes, \"Magazine\" with calm blocks of colour and large numbers, or \"Year clock\" with every week as a ring",
+    "Post as a reel: Your review becomes a portrait video, usually a little over 20 seconds long. You decide which scenes are in it. Values such as sleep and fitness are off at first",
+    "Your own photos: Up to three photos become scenes of their own",
+    "Cover image: When you save the reel, a matching cover for your profile is saved to the gallery too. You can also save it on its own"
+   ]
+  },
+  {
    "version": "3.65.0",
    "name": "atmeo",
    "commit": null,
