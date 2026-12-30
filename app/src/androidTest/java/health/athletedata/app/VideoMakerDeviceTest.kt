@@ -103,10 +103,11 @@ class VideoMakerDeviceTest {
         val legs = List(20) { YearFilm.Leg(java.time.LocalDate.of(2026, 1, 1).plusDays(it * 9L), if (it % 3 == 0) "run" else "ride", 20.0 + it * 6, 90.0, 300.0, way) }
         val d = YearReel.Data(2026, share, listOf(RecapPage("Dein Jahr 2026", "312", "h", "240 Einheiten", color = 0, key = "year"), RecapPage("Kilometer", "5.740", "km", "Das sind 14,3 %", color = 0, key = "km")), legs)
         val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF557799.toInt()) }; val all = YearReel.scenes(d, listOf(photo)); val scenes = listOf(all.first(), all.first { it.photo != null }, all.last())
-        YearReel.Style.entries.forEach { st -> val film = YearReel.film(ctx, d, st, scenes); val file = out; val t0 = System.nanoTime(); var last: Bitmap? = null
-            VideoMaker.make(film, file) { i, b -> if (i == film.frames - 1) last = b.copy(Bitmap.Config.ARGB_8888, false); true }
-            println("REEL ${st.key} ${film.frames} ${(System.nanoTime() - t0) / 1_000_000 / film.frames} ms je Bild ${file.length() / 1024} KB"); assertTrue(file.length() > 60_000)
-            val (mean, _) = diff(YearReel.picture(ctx, d, st, scenes.last()), last!!); assertTrue("$st $mean", mean < 6) }
+        YearReel.Style.entries.forEach { st -> val film = YearReel.film(ctx, d, st, scenes); val file = out; val t0 = System.nanoTime(); VideoMaker.make(film, file); val x = info(file)
+            Log.i(TAG, "Reel ${st.key}: ${x.w}x${x.h}, ${x.ms} ms, ${x.frames} Bilder, ${file.length() / 1024} KB, ${(System.nanoTime() - t0) / 1_000_000 / film.frames} ms je Bild")
+            assertEquals(1080 to 1920, x.w to x.h); assertEquals(film.frames, x.frames)
+            val r = MediaMetadataRetriever(); r.setDataSource(file.path); val got = r.getFrameAtTime(((film.seconds - 0.3) * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!; r.release()
+            val (mean, bad) = diff(YearReel.picture(ctx, d, st, scenes.last()), got); assertTrue("$st: $mean, $bad", mean < 8 && bad < 0.02) }
     }
 
     @Test fun cancelLeavesNoFile() {
