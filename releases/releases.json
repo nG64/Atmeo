@@ -2,6 +2,19 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.66.2",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Wieder alle Strecken",
+   "changes": [
+    "Behoben: Im Jahresfilm, im Jahresrückblick und bei „Alle Strecken“ fehlten viele Einheiten, weil athletedata lange Listen inzwischen verkürzt schickt. Die App holt sie jetzt in kleineren Stücken und vollständig. Das hilft auch bei Lieblingsstrecken, Trainingszeiten und dem Vergleich mit früheren Runden"
+   ],
+   "title_en": "All routes again",
+   "changes_en": [
+    "Year film, “Every route” and your year in review show all sessions again: athletedata now sends long lists in shortened form, so the app fetches them in smaller parts. This also helps favourite routes, training times and comparisons with earlier laps"
+   ]
+  },
+  {
    "version": "3.66.1",
    "name": "atmeo",
    "commit": null,
