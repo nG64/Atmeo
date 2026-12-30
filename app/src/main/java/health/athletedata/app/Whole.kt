@@ -3,6 +3,13 @@ package health.athletedata.app
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Der Server kürzt lange Antworten: Listen enden nach rund 24.000 Zeichen („result_truncated“), die Einheiten-Liste nach 60 Zeilen
@@ -27,9 +34,28 @@ object Whole {
         return n > 0 && ("`${r.list}`" in o.optString("result_truncated") || o.optInt("count", 0) > n)
     }
 
+    /** Lange Garmin-Listen kommen in einer Kurzform („distance“: „30.3km“, „min“) ohne Startzeit und mit gerundeten Werten. */
+    internal fun isShort(o: JSONObject) = o.optJSONArray("activities").objects().any(GarminRow::isShort)
+
+    private const val DAYS = 21L
+    private val gate = Semaphore(4)
+    /** Dieselbe Liste in Stücken von drei Wochen, die noch ausführlich kommen. Klappt ein Stück nicht, zählt dafür die Kurzform. */
+    private suspend fun long(tool: String, args: JSONObject, first: JSONObject, r: Rule, call: suspend (JSONObject) -> JSONObject): JSONObject = coroutineScope {
+        val to = day(args, r.end) ?: LocalDate.now(); val from = day(args, r.start) ?: first.optJSONArray(r.list).objects().mapNotNull { day(it, r.day) }.minOrNull() ?: to
+        val span = ChronoUnit.DAYS.between(from, to) + 1; val step = if (span > DAYS) DAYS else (span + 1) / 2
+        val rows = if (span <= 1) first.optJSONArray(r.list).objects().map(GarminRow::full) else generateSequence(to) { it.minusDays(step) }.takeWhile { it >= from }.toList().map { b -> async {
+            val a = maxOf(from, b.minusDays(step - 1)); val q = JSONObject(args.toString()).put(r.start, a.toString()).put(r.end, b.toString())
+            try { complete(tool, q, gate.withPermit { call(q) }, call).optJSONArray(r.list).objects() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (isCut(first, r) || first.has("truncated")) throw e
+                first.optJSONArray(r.list).objects().filter { o -> day(o, r.day)?.let { it in a..b } == true }.map(GarminRow::full) }
+        } }.awaitAll().flatten()
+        JSONObject(first.toString()).apply { listOf("result_truncated", "list_note", "truncated", "shape", "compact_note").forEach(::remove) }.put(r.list, JSONArray(rows))
+    }
+
     /** [first] ist die Antwort auf [args]; [call] stellt dieselbe Frage mit einem kleineren Zeitraum. Fehler beim Nachladen gehen an den Aufrufer: lieber gar keine als eine halbe Liste. */
     suspend fun complete(tool: String, args: JSONObject, first: JSONObject, call: suspend (JSONObject) -> JSONObject): JSONObject {
         val r = rules[tool] ?: return first
+        if (tool == "garmin_get_activities" && isShort(first)) return long(tool, args, first, r, call)
         if (!isCut(first, r)) return first
         var to = day(args, r.end) ?: LocalDate.now()
         var from = day(args, r.start) ?: args.optInt("days", 0).takeIf { it > 0 }?.let { to.minusDays(it - 1L) } ?: return first

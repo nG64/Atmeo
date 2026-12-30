@@ -2,6 +2,10 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.66.2 – Wieder alle Strecken
+
+- **Behoben:** Im Jahresfilm, im Jahresrückblick und bei „Alle Strecken“ fehlten viele Einheiten, weil athletedata lange Listen inzwischen verkürzt schickt. Die App holt sie jetzt in kleineren Stücken und vollständig. Das hilft auch bei Lieblingsstrecken, Trainingszeiten und dem Vergleich mit früheren Runden
+
 ## 3.66.1 – Jahresrückblick ohne Lücke
 
 - **Behoben:** Im Jahresrückblick fehlten Wochen, meist von Juli bis November. Jetzt sind alle Wochen da, auch in der Monatsübersicht und bei der stärksten Woche. Kann die App einmal nicht alle Wochen laden, lässt sie den Verlauf weg, statt Wochen ohne Training zu zeigen

@@ -11,6 +11,20 @@ object GarminRow {
     fun type(o: JSONObject): String = o.optString("activityType").ifBlank { o.optString("sport") }.uppercase()
     fun id(o: JSONObject): String? = listOf("activityId", "source_activity_id", "summaryId").firstNotNullOfOrNull { k -> o.optString(k).takeIf { it.isNotBlank() && it != "null" } }
 
+    fun isShort(o: JSONObject) = !o.has("distanceInMeters") && !o.has("durationInSeconds") && (o.has("distance") || o.has("min"))
+    /** Kurzform mit den gewohnten Feldnamen. Die Startzeit steht dort nicht und bleibt leer. */
+    fun full(o: JSONObject): JSONObject {
+        if (!isShort(o)) return o
+        fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() }
+        val far = o.optString("distance"); val meters = Regex("([\\d.]+)\\s*mi").find(far)?.let { it.groupValues[1].toDoubleOrNull()?.times(1609.344) } ?: Units.km(far)?.times(1000)
+        return JSONObject(o.toString()).apply {
+            if (!has("activityName")) put("activityName", o.optString("name"))
+            meters?.let { put("distanceInMeters", it) }; n("min")?.let { put("durationInSeconds", it * 60) }; n("ascent_m")?.let { put("totalElevationGainInMeters", it) }
+            n("avg_hr")?.let { put("averageHeartRateInBeatsPerMinute", it) }; n("max_hr")?.let { put("maxHeartRateInBeatsPerMinute", it) }
+            if (!has("power")) n("watts")?.let { put("power", JSONObject().put("avg_watts", it)) }
+        }
+    }
+
     private val indoor = listOf("INDOOR", "VIRTUAL", "TREADMILL", "SPIN")
     /** Im Archiv steht bei Rolle und Laufband nur „Ride“ oder „Run“; der Name verrät es. */
     private val apps = Regex("\\b(rouvy|zwift|mywhoosh|trainerroad|bkool|fulgaz|tacx|laufband\\w*|treadmill|indoor)\\b", RegexOption.IGNORE_CASE)
