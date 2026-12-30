@@ -112,7 +112,6 @@ class TrainingIdeaShots {
         val g = listOf(OwnGoals.Goal(OwnGoals.What.HOURS, false, 12.0), OwnGoals.Goal(OwnGoals.What.RUN, false, 20.0), OwnGoals.Goal(OwnGoals.What.RIDE, true, 6000.0))
         val list = sessions + (1..40).map { Progress.Session(LocalDate.parse("2026-01-05").plusDays(it * 5L).toString(), "Ausfahrt", 100.0, 200.0, "ride") }
         show { Column(Modifier.padding(16.dp)) { GoalsCard(g.map { OwnGoals.of(it, list, today) }, today) {} } }; snap("192a_ziele")
-        show { Column(Modifier.padding(16.dp)) { GoalsCard(emptyList(), today) {} } }; snap("192b_ziele_leer")
     }
     @Test fun goalsFields() {
         val e = GoalsEdit(listOf(OwnGoals.Goal(OwnGoals.What.HOURS, false, 8.0))); var deleted = 0; show { Column(Modifier.background(CardBg).padding(24.dp)) { GoalsFields(e) { deleted++ } } }

@@ -70,6 +70,9 @@ class FullWindowDeviceTest {
     /** Mit dem Finger ein Stück nach oben wischen, wie in der Hand. */
     private fun swipeUp() { val a = area(); val x = a.centerX(); val y = a.top + a.height() * 7 / 10
         ins.uiAutomation.executeShellCommand("input swipe $x $y $x ${y - a.height() / 5} 400").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }; Thread.sleep(900) }
+    /** Alle Texte mit ihrer Lage; direkt nach dem Bildschirmfoto antwortet der Emulator manchmal noch leer. */
+    private fun texts(): List<Pair<CharSequence, Rect>> { fun now() = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        val end = System.currentTimeMillis() + 15_000; var r = now(); while (r.isEmpty() && System.currentTimeMillis() < end) { Thread.sleep(250); r = now() }; return r }
     private fun nodes(text: String) = all(root()).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
     private fun rects(text: String) = nodes(text).map { Rect().also(it::getBoundsInScreen) }
     private fun await(text: String, s: Int = 20): List<Rect> { repeat(s * 4) { rects(text).takeIf { it.isNotEmpty() }?.let { r -> Thread.sleep(700); return rects(text).ifEmpty { r } }; Thread.sleep(250) }; return emptyList() }
@@ -145,20 +148,20 @@ class FullWindowDeviceTest {
 
     @Test fun foodSheets() {
         val ui = NutritionUi(null); show { FoodSheet(ui) { open.value = false } }
-        Thread.sleep(2500); photo("essen"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Thread.sleep(2500); photo("essen"); val a = area(); val r = texts()
         Log.i(TAG, "essen: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 
     @Test fun gearDialog() {
         show { GearContent(emptyList(), editing = true) }
-        Thread.sleep(2500); photo("material"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Thread.sleep(2500); photo("material"); val a = area(); val r = texts()
         Log.i(TAG, "material: $a $r"); assertTrue(r.any { "${it.first}" == "Speichern" } && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 
     @Test fun mealSheet() {
         val m = Nutrition.Meal(java.time.LocalTime.of(12, 30), "lunch", "Nudeln mit Tomatensoße", 620.0, 22.0, 98.0, 14.0, id = "1")
         show { MealSheet(m, NutritionUi(null)) { open.value = false } }
-        Thread.sleep(2500); photo("mahlzeit"); val a = area(); val r = all(root()).filter { it.text != null }.map { it.text to Rect().also(it::getBoundsInScreen) }
+        Thread.sleep(2500); photo("mahlzeit"); val a = area(); val r = texts()
         Log.i(TAG, "mahlzeit: $a $r"); assertTrue(r.isNotEmpty() && r.all { it.second.isEmpty || a.contains(it.second) })
     }
 

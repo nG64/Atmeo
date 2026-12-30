@@ -49,13 +49,6 @@ private fun colorOf(w: OwnGoals.What) = when (w) { OwnGoals.What.HOURS, OwnGoals
 /** Eigene Wochen- und Jahresziele mit Balken; der Strich darauf ist das Soll bis heute. */
 @Composable
 fun GoalsCard(states: List<OwnGoals.State>, today: LocalDate, loading: Boolean = false, onEdit: () -> Unit) {
-    if (states.isEmpty()) {
-        Row(Modifier.fullSpan().fillMaxWidth().card().clickable(role = Role.Button, onClick = onEdit).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Flag, null, tint = RecGreen, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))
-            Text(t("Eigenes Wochen- oder Jahresziel setzen", "Set your own weekly or yearly goal"), color = TextPrimary, fontSize = TextSize.Body, modifier = Modifier.weight(1f)); Chevron()
-        }
-        return
-    }
     DarkCard(Modifier.fullSpan()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Deine Ziele", "Your goals"), Modifier.weight(1f))

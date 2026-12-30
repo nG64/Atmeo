@@ -109,6 +109,6 @@ class TrainingIdeaFlowTest {
         val vm = demo(); OwnGoals.set(appPrefs(app), OwnGoals.What.RIDE, true, 5000.0); rule.setContent { AthleteTheme { health.athletedata.app.ui.TrainingScreen(vm, Modifier) } }
         rule.runOnIdle { vm.loadTraining() }; until("Ziel") { shows(hasText("Rad ${today.year}")) }
         until("Jahr geladen") { vm.allSessions.value.let { !it.loading && (it.done || it.oldest?.isAfter(today.withDayOfYear(1)) == false) } }; rule.waitForIdle(); assertTrue(!shows(hasText("Einheiten des Jahres werden geladen", substring = true)))
-        OwnGoals.set(appPrefs(app), OwnGoals.What.RIDE, true, null); until("ohne Ziel") { shows(hasText("Wochen- oder Jahresziel", substring = true)) }
+        OwnGoals.set(appPrefs(app), OwnGoals.What.RIDE, true, null); until("ohne Ziel") { shows(hasText("Eigenes Ziel setzen")) }
     }
 }
