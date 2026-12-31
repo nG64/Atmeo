@@ -2,6 +2,33 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.71.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Virtuell um die Welt",
+   "changes": [
+    "Virtuell um die Welt: Neue Seite im Jahresrückblick und im Reel. Eine leuchtende Weltkarte zeigt, wo du auf der Rolle unterwegs warst. Dafür braucht die Einheit eine Strecke, zum Beispiel aus einer GPX-Datei",
+    "Drinnen und draußen: Der Jahresrückblick stellt deine Radkilometer von Rolle und Straße gegenüber, Monat für Monat",
+    "GPX direkt teilen: In Garmin Connect, im Browser oder im Dateimanager auf „Teilen“ tippen und atmeo wählen. Die App sucht die passende Einheit, und mit einem Tipp nimmst du eine andere",
+    "Indoor-Strecken: Eine neue Seite zeigt, welche Einheiten von Rolle und Laufband noch keine Strecke haben. Du findest sie bei den Strecken und über die Suche",
+    "Kurse wiedererkennen: Fährst du einen Kurs noch einmal, trägt atmeo die Strecke von selbst ein und zeigt sie dir auf „Heute“. Passt sie nicht, nimmst du sie zurück",
+    "Gleicher Kurs, neuer Versuch: In der Einheit stehen Zeit, Leistung und Puls neben dem letzten Mal, verglichen bis zum selben Kilometer",
+    "Suche findet Funktionen: „GPX“, „Wecker“ oder „Widget“ führen direkt hin oder erklären kurz den Weg. Widgets legst du von dort auf den Startbildschirm",
+    "Start ins neue Jahr: Anfang Januar zeigt „Heute“ dein altes Jahr in drei Zahlen und schlägt Ziele fürs neue vor"
+   ],
+   "title_en": "Around the world, virtually",
+   "changes_en": [
+    "Around the world, virtually: a new page in your year in review and in the reel. A glowing world map shows where you rode on the trainer. The session needs a route for this, for example from a GPX file",
+    "Indoors and outdoors: the year in review compares your bike kilometres on the trainer and on the road, month by month",
+    "Share GPX files directly: tap Share in Garmin Connect, your browser or your file manager and pick atmeo. The app looks for the matching session, and one tap lets you choose another",
+    "Indoor routes: a new page shows which trainer and treadmill sessions still have no route. You'll find it under routes and in the search",
+    "Recognising courses: ride a course again and atmeo adds the route by itself and shows it on Today. If it doesn't fit, take it back",
+    "Same course, new attempt: the session shows time, power and heart rate next to your last attempt, compared up to the same kilometre",
+    "Search finds features: “GPX”, “alarm” or “widget” take you straight there or briefly explain the way. You can add widgets to your home screen from there",
+    "Start into the new year: in early January, Today shows your old year in three numbers and suggests goals for the new one"
+   ]
+  },
+  {
    "version": "3.70.0",
    "name": "atmeo",
    "commit": null,
