@@ -128,7 +128,10 @@ class DemoIdeaShots {
         tap(hasText("Sichern") and hasClickAction()); val end = System.nanoTime() + 20_000_000_000; while (count(hasText("Wie war's?")) > 0 && System.nanoTime() < end) settle(2); assertTrue("bewertet", count(hasText("Wie war's?")) == 0)
         tap(hasText("Fortschritt") and hasClickAction()); await("Legende", hasText("Einheiten", substring = true)); settle(10); shot("21_uebersicht")
         tap(hasText("Bestwerte")); await("Bestwert", hasText("auf Bestwert", substring = true)); settle(6); shot("21_bestwerte"); tap(hasText("Laufen") and hasClickAction()); settle(4); shot("21_bestwerte_lauf")
-        tap(hasText("Strecken") and hasClickAction()); await("Runde", hasText("Arbeitsweg")); repeat(12) { ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS); settle(2) }; shot("21_strecken")
+        tap(hasText("Strecken") and hasClickAction()); await("Runde", hasText("Arbeitsweg")); shot("21_strecken"); val file = java.io.File("build/demo/ideen_21_strecken.png"); val symbols = file.readBytes()
+        // Die Wartezeit vor dem Laden läuft auf der Uhr des Tests
+        repeat(12) { compose.mainClock.advanceTimeBy(300); settle(3) }; shot("21_strecken")
+        assertTrue("Umrisse da", !file.readBytes().contentEquals(symbols))
         tap(desc("Suchen")); await("Suchfeld", hasSetTextAction()); compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("ausfahrt"); await("Runde in der Suche", hasText("RUNDE")); settle(6); shot("21_suche")
         tap(hasText("anzeigen", substring = true) and hasClickAction()); settle(4); shot("21_suche_offen"); tap(hasText("in 12 Monaten", substring = true) and hasClickAction()); await("Runde offen", hasText("MONAT FÜR MONAT", substring = true))
         tap(desc("Zurück")); tap(desc("Einstellungen")); tap(hasText("Design") and hasClickAction()); await("Vorschau", hasText("Dunkel")); settle(4); shot("21_design"); assertTrue(count(hasText("Speichern")) == 0)
