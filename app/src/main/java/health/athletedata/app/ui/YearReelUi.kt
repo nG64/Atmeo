@@ -59,7 +59,10 @@ internal fun YearReelHost(vm: AppViewModel, share: YearShare, pages: List<RecapP
     val ready = book.span == RouteBook.Span.YEAR && !book.busy
     val legs by produceState(emptyList<YearFilm.Leg>(), ready, book.items.size, hidden) { value = if (!ready) emptyList() else withContext(Dispatchers.Default) {
         RouteBook.set(book, null, today) { Hidden.isHidden(it.id, it.date.toString(), it.name, hidden) }?.year?.legs.orEmpty().filter { it.date.year == share.year } } }
-    YearReelScreen(remember(share, pages, legs) { YearReel.Data(share.year, share, pages, legs) }, onClose, loading = !ready && book.error == null)
+    val ctx = LocalContext.current
+    val inside by produceState<health.athletedata.app.YearInside?>(null, ready, book.items.size, hidden) { value = if (!ready) null else withContext(Dispatchers.Default) {
+        health.athletedata.app.YearInside.of(book, share.year, health.athletedata.app.World.all(ctx)) { Hidden.isHidden(it.id, it.date.toString(), it.name, hidden) } } }
+    YearReelScreen(remember(share, pages, legs, inside) { YearReel.Data(share.year, share, pages, legs, inside) }, onClose, loading = !ready && book.error == null)
 }
 
 @Composable

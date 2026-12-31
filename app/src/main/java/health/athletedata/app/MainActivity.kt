@@ -79,6 +79,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     /** Was eine Benachrichtigung öffnen soll (z. B. "recap"). */
     private val openRequest = mutableStateOf<String?>(null)
 
+    /** GPX-Dateien aus einer anderen App. */
+    private val shared = mutableStateOf<List<android.net.Uri>>(emptyList())
+
     /** App-Sperre: gesperrt beim Start und nach einer Minute im Hintergrund. */
     private val locked = mutableStateOf(false)
     private var stoppedAt = 0L
@@ -106,7 +109,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        openRequest.value = intent.getStringExtra(EXTRA_OPEN)
+        openRequest.value = intent.getStringExtra(EXTRA_OPEN); GpxShareActivity.passed(intent, packageName).let { if (it.isNotEmpty()) shared.value += it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,7 +123,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
         health.athletedata.app.ui.ThemeState.systemDark =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
+        if (savedInstanceState == null) { openRequest.value = intent?.getStringExtra(EXTRA_OPEN); shared.value = GpxShareActivity.passed(intent, packageName) }
         enableEdgeToEdge()
         // Aufräumen, Kanäle, Verknüpfungen und Wecker brauchen den ersten Frame nicht: im Hintergrund erledigen,
         // damit „Heute“ schneller erscheint.
@@ -138,7 +141,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         setContent {
             AthleteTheme {
                 if (locked.value) health.athletedata.app.ui.LockScreen { unlock() }
-                else App(openRequest = openRequest.value, onOpened = { openRequest.value = null }, onLockChanged = { applySecureFlag() })
+                else App(openRequest = openRequest.value, onOpened = { openRequest.value = null }, shared = shared.value, onShared = { shared.value = emptyList() }, onLockChanged = { applySecureFlag() })
             }
         }
     }
@@ -158,11 +161,15 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, onLockChanged: () -> Unit = {}) =
+fun App(vm: AppViewModel = viewModel(), openRequest: String? = null, onOpened: () -> Unit = {}, shared: List<android.net.Uri> = emptyList(), onShared: () -> Unit = {}, onLockChanged: () -> Unit = {}) =
     androidx.compose.runtime.CompositionLocalProvider(health.athletedata.app.ui.LocalVm provides vm) {
         AppBody(vm, openRequest, onOpened, onLockChanged)
         // „x:seite“ aus einer Benachrichtigung öffnet eine zusätzliche Seite; jeder andere Sprung schließt sie
         LaunchedEffect(openRequest) { if (openRequest != null) { vm.closeExtras(); if (openRequest.startsWith("x:")) { vm.openExtra(openRequest.removePrefix("x:")); onOpened() } } }
+        if (shared.isNotEmpty()) { val ctx = androidx.compose.ui.platform.LocalContext.current
+            LaunchedEffect(shared) { onShared(); vm.closeExtras()
+                if (vm.demo.value || vm.apiKey.value.isBlank() || !vm.onboarded.value) android.widget.Toast.makeText(ctx, t("Verbinde atmeo zuerst mit deinem athletedata-Konto.", "Connect atmeo to your athletedata account first."), android.widget.Toast.LENGTH_LONG).show()
+                else { vm.importGpx(shared); vm.openExtra("gpx") } } }
         health.athletedata.app.ui.ExtraHost(vm)
     }
 

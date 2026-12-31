@@ -196,6 +196,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val trainingKit by lazy { TrainingKit(this, prefs, viewModelScope) }
     val rideKit by lazy { RideKit(this, prefs, viewModelScope) }
     val rouvyKit by lazy { RouvyKit(this, prefs, viewModelScope) }
+    val indoorKit by lazy { IndoorKit(this, prefs, viewModelScope) }
     val raceKit by lazy { RaceKit(this, prefs, viewModelScope) }
     val everydayKit by lazy { EverydayKit(this, prefs, viewModelScope) }
 
@@ -1294,6 +1295,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
 
+    /** Verlauf einer Einheit, aus dem gemeinsamen Zwischenspeicher oder frisch geladen. */
+    internal suspend fun course(id: String, source: String?, sec: Double?): RideStream.Data? {
+        val res = _intervalStreams.value[id]?.takeIf { it.length() > 0 } ?: stream(JSONObject().put("source_activity_id", id).put("channels", "watts,hr,cadence,velocity,altitude,distance")
+            .put("sample_seconds", ((sec ?: 3600.0) / 900).toInt().coerceIn(2, 10)).apply { source?.takeIf { it.isNotBlank() }?.let { put("source", it) } }).also { r -> _intervalStreams.update { it + (id to r) } }
+        return withContext(Dispatchers.Default) { RideStream.parse(res) } }
+    internal suspend fun detail(id: String) = detailById(id, null)
+
     /** Schon gefundene letzte Male, damit das Teilen beim zweiten Öffnen sofort fertig ist. */
     private val lastWays = java.util.concurrent.ConcurrentHashMap<String, Pair<JSONObject, RideStream.Data>>()
 
@@ -1389,25 +1397,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _routeBook.update { it.copy(items = items, listing = false) }
         val gate = kotlinx.coroutines.sync.Semaphore(3)
         coroutineScope {
-            items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit {
+            items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit { val way = routeWay(x)
+                _routeBook.update { if (way == null) it.copy(failed = it.failed + 1) else it.with(x.id, way) } } } }
+        }
+    }
+
+    /** Strecke einer Einheit ohne Anfang und Ende; null = gerade nicht zu bekommen. */
+    internal suspend fun routeWay(x: RouteBook.Item): RouteBook.Way? {
                 val key = RouteBook.key(x.id)
                 val kept = RouteBook.parse(cached(key)?.first)
                 // Eine zugeordnete GPX gilt vor allem anderen, wie auf der Seite der Einheit
                 val file = OwnRoute.route(x.id)?.let { p -> withContext(Dispatchers.Default) { RouteBook.Way(RouteBook.cut(p, x.id)) } }
                 // Aus dem eigenen Export: ist schon auf dem Handy und wird nicht noch einmal gespeichert
                 val own = if (file != null || demo.value || kept?.recorded == true) null else withContext(Dispatchers.IO) { Tracks.answer(JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds)))?.let { RouteBook.way(it, x.id) } }
-                val way = file ?: own ?: kept ?: try {
+                return file ?: own ?: kept ?: try {
                     val o = client.callTool("get_activity_stream", JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds))
                         .apply { x.source?.takeIf { it != "garmin" }?.let { put("source", it) } }) // Garmin ohne Angabe: Der Server darf eine andere Kopie mit GPS nehmen
                     withContext(Dispatchers.Default) { RouteBook.way(o, x.id) }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                _routeBook.update { if (way == null) it.copy(failed = it.failed + 1) else it.with(x.id, way) }
-            } } }
-        }
     }
 
     /** Alle Fahrten und Läufe eines Zeitraums, drinnen wie draußen, jede einmal. */
-    private suspend fun routeItems(from: java.time.LocalDate, to: java.time.LocalDate): List<RouteBook.Item> {
+    internal suspend fun routeItems(from: java.time.LocalDate, to: java.time.LocalDate): List<RouteBook.Item> {
         // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
         val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
             JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500)), true) } }.map { it.await() }.flatten().distinctBy { it.id } }
@@ -1431,24 +1442,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Liest die Dateien und sucht zu jeder die Einheit: sichere Treffer werden gleich eingetragen, bei den übrigen wählt man selbst. */
     fun importGpx(uris: List<android.net.Uri>) {
-        if (_gpxImport.value?.running == true || uris.isEmpty()) return
-        _gpxImport.value = GpxMatch.Import(true)
-        viewModelScope.launch {
+        if (uris.isEmpty()) return
+        // Aus einer anderen App kann schon die nächste Datei kommen, während die erste noch gesucht wird
+        val before = gpxJob?.takeIf { it.isActive }; if (before == null) _gpxImport.value = GpxMatch.Import(true)
+        gpxJob = viewModelScope.launch {
+            before?.join(); val had = if (before == null) emptyList() else _gpxImport.value?.rows.orEmpty(); _gpxImport.value = GpxMatch.Import(true, had)
             val files = getApplication<Application>().contentResolver
             val read = withContext(Dispatchers.IO) { uris.map { u ->
                 val name = runCatching { files.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()?.substringBeforeLast('.')?.take(60)
                 GpxMatch.File(name ?: t("Strecke", "Route"), runCatching { files.openInputStream(u)?.use(OwnRoute::read) }.getOrNull()) } }
-            _gpxImport.value = try { GpxMatch.Import(false, matchGpx(read)) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { GpxMatch.Import(false, error = errMsg(e)) }
+            _gpxImport.value = try { GpxMatch.Import(false, had + matchGpx(read)) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { GpxMatch.Import(false, had, errMsg(e)) }
+            // Dieselbe Strecke noch einmal gefahren? Dann gleich mit eintragen
+            indoorKit.recognise(gpxItems)
         }
     }
+    private var gpxJob: Job? = null
+    /** Einheiten der letzten Zuordnung, für „Andere Einheit“. */ private var gpxItems: List<RouteBook.Item> = emptyList()
     internal suspend fun matchGpx(read: List<GpxMatch.File>): List<GpxMatch.Row> {
         if (read.all { it.route == null }) return read.map { GpxMatch.Row(it, GpxMatch.State.BAD) }
         val today = java.time.LocalDate.now(); val items = routeItems(today.minusYears(1).plusDays(1), today).toMutableList()
         // Ältere Aufzeichnungen: nur die Tage um den Beginn nachladen
         read.mapNotNull { it.day }.filter { it <= today.minusYears(1) && it > today.minusYears(12) }.distinct().forEach { d -> items += routeItems(d.minusDays(1), d.plusDays(1)) }
+        gpxItems = items.distinctBy { it.id }
         return read.map { f -> val r = f.route ?: return@map GpxMatch.Row(f, GpxMatch.State.BAD)
-            val hit = GpxMatch.find(f.title, r, items.distinctBy { it.id }) { OwnRoute.of(it.id) != null }
+            val hit = GpxMatch.find(f.title, r, gpxItems) { OwnRoute.of(it.id) != null }
             hit.sure?.let { GpxMatch.Row(f, assign(it, f), it) } ?: GpxMatch.Row(f, if (hit.maybe.isEmpty()) GpxMatch.State.NONE else GpxMatch.State.CHOOSE, options = hit.maybe) }
     }
     internal suspend fun assign(x: RouteBook.Item, f: GpxMatch.File): GpxMatch.State {
@@ -1456,11 +1474,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Eine echte Aufzeichnung ist genauer als die Datei
         if (a != null && a.has("startLat") && !a.isNull("startLat")) return GpxMatch.State.HAS
         val r = f.route ?: return GpxMatch.State.BAD
-        if (!OwnRoute.add(prefs, x.id, x.km, f.title, r.points)) return GpxMatch.State.FULL
+        if (!OwnRoute.add(prefs, x.id, x.km, f.title, r.points, x.name)) return GpxMatch.State.FULL
         // Führt athletedata dieselbe Einheit unter einer anderen Kennung, gilt die Strecke auch dort
-        a?.optString("sourceActivityId")?.takeIf { it.isNotBlank() && it != x.id }?.let { if (OwnRoute.add(prefs, it, x.km, f.title, r.points)) ownRouteChanged(it) }
+        a?.optString("sourceActivityId")?.takeIf { it.isNotBlank() && it != x.id }?.let { if (OwnRoute.add(prefs, it, x.km, f.title, r.points, x.name)) { twins[x.id] = it; ownRouteChanged(it) } }
         ownRouteChanged(x.id); return GpxMatch.State.ADDED
     }
+    /** Einheiten, die athletedata zusätzlich unter einer anderen Kennung führt. */
+    internal val twins = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Nimmt eine zugeordnete Strecke wieder weg, auch unter der zweiten Kennung. */
+    internal fun unassign(id: String, twin: String? = twins[id]) = listOfNotNull(id, twin).forEach { OwnRoute.remove(prefs, it); ownRouteChanged(it) }
+    /** Doch eine andere Einheit: Strecke lösen und die übrigen zur Wahl stellen. */
+    fun changeGpx(row: GpxMatch.Row) { val cur = _gpxImport.value?.takeIf { !it.running } ?: return; val x = row.item ?: return; val r = row.file.route ?: return
+        val rest = GpxMatch.others(r, gpxItems, x.id); if (rest.isNotEmpty()) unassign(x.id)
+        _gpxImport.value = if (rest.isEmpty()) cur.copy(error = t("Zu dieser Datei passt keine andere Einheit.", "No other session fits this file.")) else cur.copy(rows = cur.rows.map { if (it === row) it.copy(state = GpxMatch.State.CHOOSE, item = null, options = rest) else it }, error = null) }
     /** Auswahl bei einer Datei, zu der mehrere Einheiten passen. */
     fun chooseGpx(row: GpxMatch.Row, x: RouteBook.Item) { val cur = _gpxImport.value?.takeIf { !it.running } ?: return
         _gpxImport.value = cur.copy(running = true)
@@ -1469,7 +1495,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _gpxImport.value = cur.copy(running = false, rows = cur.rows.map { if (it === row) done else it }, error = problem) }
     }
     fun undoGpx(row: GpxMatch.Row) { val cur = _gpxImport.value?.takeIf { !it.running } ?: return; val x = row.item ?: return
-        OwnRoute.remove(prefs, x.id); ownRouteChanged(x.id); _gpxImport.value = cur.copy(rows = cur.rows.map { if (it === row) it.copy(state = GpxMatch.State.UNDONE) else it }) }
+        unassign(x.id); _gpxImport.value = cur.copy(rows = cur.rows.map { if (it === row) it.copy(state = GpxMatch.State.UNDONE) else it }) }
     fun seenGpx() { if (_gpxImport.value?.running == false) _gpxImport.value = null }
 
     // ---------- Strecken aus dem Garmin-Export ----------
@@ -1569,7 +1595,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Strecke aus einer Datei zugeordnet oder entfernt. */
     fun ownRouteChanged(id: String) {
         // Die Sammlung für „Alle Strecken“ und den Jahresrückblick beim nächsten Öffnen neu zusammenstellen
-        _routeBook.value = RouteBook.State()
+        _routeBook.value = RouteBook.State(); indoorKit.changed()
         val own = OwnRoute.route(id); _routeShapes.update { if (own != null) it + (id to own) else it - id } }
 
     /** GPS-Spur einer Einheit, für den Kopf der Detailseite und zum Teilen. */

@@ -327,7 +327,7 @@ internal fun RouteTools(onPicture: (() -> Unit)?, vm: AppViewModel?) {
         tools.forEach { (look, title, go) -> Column(Modifier.weight(1f).fillMaxHeight().card().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go).padding(12.dp)) {
             IconBadge(look.first, look.second); Text(title, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp)) } }
     }
-    vm?.let { v -> if (!v.demo.collectAsState().value) Box(Modifier.fullSpan()) { GpxEntry(v) } }
+    vm?.let { v -> if (!v.demo.collectAsState().value) Column(Modifier.fullSpan(), verticalArrangement = Arrangement.spacedBy(12.dp)) { GpxEntry(v); IndoorEntry(v) } }
 }
 
 /** „Dez. 2025“: Bei langen Zeiträumen gehört das Jahr dazu. */

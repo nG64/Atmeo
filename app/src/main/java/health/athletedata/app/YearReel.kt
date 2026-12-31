@@ -38,7 +38,7 @@ object YearReel {
         /** Name in der Auswahl. */ val title get() = when (key) { "hours" -> t("Stunden", "Hours"); "sports" -> t("Sportarten", "Sports"); else -> kicker }
         /** Alles, was auf der Seite steht, für Screenreader. */ val spoken get() = (listOf(kicker, "$big $unit".trim(), text) + facts.map { "${it.first} ${it.second}" }).filter { it.isNotBlank() }.joinToString(". ")
     }
-    class Data(val year: Int, val share: YearShare, val pages: List<RecapPage>, val legs: List<YearFilm.Leg> = emptyList()) {
+    class Data(val year: Int, val share: YearShare, val pages: List<RecapPage>, val legs: List<YearFilm.Leg> = emptyList(), /** Rolle gegen Straße und die Orte auf der Rolle. */ val inside: YearInside? = null) {
         private val drawn = legs.filter { it.way.size > 2 }
         /** Die Strecke zum längsten Tag, aber nur, wenn sie wirklich dazugehört. */
         val longest = share.longestKm?.let { km -> drawn.filter { it.sport == share.longestSport && it.km in km * 0.97..km * 1.03 }.maxByOrNull { it.km } }
@@ -63,6 +63,10 @@ object YearReel {
         page("longest")?.let { p -> val l = d.longest
             out += if (l == null) p else Scene("longest", p.kicker, p.big, p.unit, p.text, listOfNotNull(t("Zeit", "Time") to Math.round(l.minutes).toInt().let { "%d:%02d h".format(it / 60, it % 60) },
                 l.up.takeIf { it >= 50 }?.let { t("Anstieg", "Ascent") to "${int(it)} m" })) }
+        d.inside?.let { x -> x.percent?.let { p -> out += Scene("inout", t("Drinnen und draußen", "Indoors and outdoors"), "$p", "%", t("deiner Radkilometer waren drinnen", "of your bike kilometres were indoors"),
+                listOf(t("Draußen", "Outdoors") to "${int(x.outKm)} km", t("Drinnen", "Indoors") to "${int(x.inKm)} km", t("Meist drinnen", "Most indoors") to YearInside.month(x.top))) }
+            if (x.places.isNotEmpty()) { val n = x.places.size; val c = x.countries; out += Scene("world", t("Virtuell um die Welt", "Around the world, virtually"), "$n", if (n == 1) t("Ort", "place") else t("Orte", "places"),
+                if (c <= 1) t("besucht, ohne das Haus zu verlassen", "visited without leaving the house") else t("in $c Ländern, ohne das Haus zu verlassen", "in $c countries without leaving the house")) } }
         photos.take(PHOTOS).forEachIndexed { i, b -> out += Scene("photo$i", t("Momente", "Moments"), photo = b) }
         listOf("fitness", "bests", "sleep", "plan", "ahead").forEach { k -> page(k)?.let { out += it } }
         out += Scene("end", t("Geschafft", "Done"), facts = listOfNotNull(
@@ -93,9 +97,9 @@ object YearReel {
     private class Tint(val bg: Int, val ink: Int, val sub: Int, val hot: Int)
     private fun tint(style: Style, key: String): Tint = if (style == Style.MAG) when (key) {
         "open", "end", "bests" -> Tint(CREAM, NIGHT, 0xFF6E6A5E.toInt(), RUST); "hours", "km", "plan" -> Tint(PINE, CREAM, 0xFFB9C4B8.toInt(), 0xFFE9B44C.toInt())
-        "bestweek" -> Tint(0xFFE3B04B.toInt(), NIGHT, 0xFF5A4A20.toInt(), RUST); "longest", "ahead" -> Tint(RUST, 0xFFFFF3E8.toInt(), 0xFFFFD9A8.toInt(), 0xFFFFE3B8.toInt())
-        "sleep" -> Tint(0xFF2A3350.toInt(), CREAM, 0xFFB4BAD0.toInt(), 0xFFE9B44C.toInt()); "fitness" -> Tint(SEA, 0xFFEAF4F8.toInt(), 0xFFB5D3E0.toInt(), 0xFFFFD98A.toInt()); "sports" -> Tint(PINE, CREAM, 0xFFB9C4B8.toInt(), RUST); else -> Tint(NIGHT, CREAM, 0xFFB9C4B8.toInt(), RUST) }
-    else { val hot = when (key) { "bestweek", "longest", "ahead" -> GOLD; "sleep" -> VIOLET; "fitness", "sports", "end" -> BLUE; "bests" -> 0xFFFF6E93.toInt(); else -> GREEN }; Tint(0xFF07090C.toInt(), WHITE, GREY, hot) }
+        "bestweek" -> Tint(0xFFE3B04B.toInt(), NIGHT, 0xFF5A4A20.toInt(), RUST); "longest", "ahead", "world" -> Tint(RUST, 0xFFFFF3E8.toInt(), 0xFFFFD9A8.toInt(), 0xFFFFE3B8.toInt())
+        "sleep" -> Tint(0xFF2A3350.toInt(), CREAM, 0xFFB4BAD0.toInt(), 0xFFE9B44C.toInt()); "fitness", "inout" -> Tint(SEA, 0xFFEAF4F8.toInt(), 0xFFB5D3E0.toInt(), 0xFFFFD98A.toInt()); "sports" -> Tint(PINE, CREAM, 0xFFB9C4B8.toInt(), RUST); else -> Tint(NIGHT, CREAM, 0xFFB9C4B8.toInt(), RUST) }
+    else { val hot = when (key) { "bestweek", "longest", "ahead" -> GOLD; "sleep", "inout" -> VIOLET; "fitness", "sports", "end" -> BLUE; "bests" -> 0xFFFF6E93.toInt(); else -> GREEN }; Tint(0xFF07090C.toInt(), WHITE, GREY, hot) }
 
     /** Zeichnet die Szenen; gehört immer nur einem Thread. */
     class Reel(private val ctx: Context, private val d: Data, private val style: Style, val scenes: List<Scene>) {
@@ -141,7 +145,8 @@ object YearReel {
         private fun dot(x: Float, y: Float, a: Float = 1f, r: Float = 15f) {
             if (!mag) { paint(WHITE); g.p.shader = RadialGradient(x, y, r * 5, intArrayOf(alpha(WHITE, (a * 140).toInt()), alpha(WHITE, 0)), null, Shader.TileMode.CLAMP); c.drawCircle(x, y, r * 5, g.p) }
             paint(alpha(k.ink, (a * 255).toInt())); c.drawCircle(x, y, r, g.p) }
-        private fun way(l: YearFilm.Leg, cx: Float, cy: Float, w: Float, h: Float): Path { val f = cos(Math.toRadians(l.way.first().lat)); val x = l.way.map { it.lng * f }; val y = l.way.map { -it.lat }
+        private fun way(l: YearFilm.Leg, cx: Float, cy: Float, w: Float, h: Float) = way(l.way, cx, cy, w, h)
+        private fun way(p: List<RouteShape.Point>, cx: Float, cy: Float, w: Float, h: Float): Path { val f = cos(Math.toRadians(p.first().lat)); val x = p.map { it.lng * f }; val y = p.map { -it.lat }
             val z = min(w / max(1e-9, x.max() - x.min()), h / max(1e-9, y.max() - y.min())); val mx = (x.max() + x.min()) / 2; val my = (y.max() + y.min()) / 2
             return Path().apply { for (i in x.indices) { val a = (cx + (x[i] - mx) * z).toFloat(); val b = (cy + (y[i] - my) * z).toFloat(); if (i == 0) moveTo(a, b) else lineTo(a, b) } } }
         /** Alle Strecken übereinander, jede in ähnlicher Größe um dieselbe Mitte; einmal gezeichnet, dann nur noch bewegt. */
@@ -240,7 +245,7 @@ object YearReel {
             // Im Magazin steht die Zahl mal oben, mal unten
             val above = mag && s.key in setOf("bestweek", "longest", "ahead", "sleep"); val y0 = if (above) 1010f else 360f; val y1 = if (above) 1440f else 1040f; val cy = (y0 + y1) / 2; val r = (y1 - y0) / 2 - 20f
             c.save(); art(s, y0, y1, cy, r); c.restore(); head(s)
-            val base = if (above) 740f else if (s.facts.isEmpty()) 1400f else 1330f; number(s, base, if (mag) (if (above) 520f else 400f) else 320f)
+            val base = if (above) 740f else if (s.facts.isEmpty()) 1400f else 1330f; number(s, base, if (mag && s.key != "world" && s.key != "inout") (if (above) 520f else 400f) else 320f)
             c.save(); val a = e(0.45, 0.5); say(s.text, base + (if (above) 118f else 84f), alpha(if (mag) k.ink else Ramps.mix(k.ink, k.sub, 0.4f), (a * 255).toInt())); c.restore(); facts(s.facts, 1536f) }
 
         private fun art(s: Scene, y0: Float, y1: Float, cy: Float, r: Float) { val f = e(0.15, 1.7); val tip = FloatArray(2)
@@ -256,6 +261,12 @@ object YearReel {
                     Style.GLOW -> { if (sums.size > 2) { months(1040f, k.sub, 0f, W); val q = wave(sums, 970f, 480f, top); line(part(q, e(0.0, 0.9)), GREEN, 7f, 0.5f); val x = W * d.best / (sums.size - 1f); val h = 480f * e(0.7, 0.8); line(Path().apply { moveTo(x, 970f); lineTo(x, 969f - h) }, k.hot, 13f); dot(x, 969f - h, e(0.7, 0.3)) } } }
                 "km" -> d.tour?.takeIf { style != Style.CLOCK }?.let { l -> if (mag) contours(l, cy, r) else tangle(W / 2, cy, 1050f, 0.28f, 0f); trace(l, 11f) } ?: globe(W / 2, cy, r - 10f, d.share.totalKm)
                 "longest" -> d.longest?.let { trace(it, 12f) } ?: road(cy, f)
+                "inout" -> d.inside?.let { x -> val most = (0 until 12).maxOf { x.out[it] + x.inside[it] }.coerceAtLeast(1.0); val hh = y1 - y0 - 130f; val step = (W - 2 * M) / 12; months(y1 + 6f, k.sub)
+                    for (m in 0 until 12) { val a = Play.ease(((f * 18 - m) / 6f).coerceIn(0f, 1f)); val u = (hh * x.out[m] / most).toFloat() * a; val o = (hh * x.inside[m] / most).toFloat() * a; val l = M + m * step + step * 0.19f; val rr = l + step * 0.62f; val b = y1 - 60f
+                        if (u > 1f) { paint(if (mag) alpha(k.ink, 150) else GREEN); c.drawRoundRect(l, b - u, rr, b, 10f, 10f, g.p) }; if (o > 1f) { paint(if (mag) k.hot else VIOLET); c.drawRoundRect(l, b - u - o - (if (u > 1f) 6f else 0f), rr, b - u - (if (u > 1f) 6f else 0f), 10f, 10f, g.p) } }
+                    val names = listOf(t("Draußen", "Outdoors") to (if (mag) alpha(k.ink, 150) else GREEN), t("Drinnen", "Indoors") to (if (mag) k.hot else VIOLET)); var lx = M
+                    names.forEach { (n, col) -> paint(col); c.drawCircle(lx + 12f, y0 + 6f, 12f, g.p); lx += 36f + g.text(n, lx + 36f, y0 + 20f, 40f, k.sub, g.med) + 40f } }
+                "world" -> d.inside?.let { world(it, y0, f) }
                 "fitness" -> { val a = d.share.ctlStart; val b = d.share.ctlEnd; if (a != null && b != null) { val hi = max(a, b).coerceAtLeast(1.0); fun yy(v: Double) = (y1 - 110f - (y1 - y0 - 260f) * (v / hi)).toFloat()
                     line(part(Path().apply { moveTo(M + 60f, yy(a)); lineTo(W - M - 60f, yy(b)) }, f, tip), k.hot, 11f); dot(M + 60f, yy(a)); dot(tip[0], tip[1]); g.text("${Math.round(a)}", M + 60f, yy(a) - 50f, 90f, k.sub, g.num, Paint.Align.CENTER); val z = (e(1.3, 0.5) * 255).toInt(); g.text("${Math.round(b)}", W - M - 60f, yy(b) - 50f, 110f, alpha(k.ink, z), g.num, Paint.Align.CENTER) } }
                 "sleep" -> (s.big.split(":").let { q -> (q.getOrNull(0)?.toFloatOrNull() ?: 0f) + (q.getOrNull(1)?.toFloatOrNull() ?: 0f) / 60 }).let { h -> arc(W / 2, cy, r - 20f, 34f, h / 24 * f, k.hot); g.text("24 h", W / 2, cy + 28f, 80f, k.sub, g.semi, Paint.Align.CENTER) }
@@ -265,6 +276,24 @@ object YearReel {
                     for (i in 0 until n) { val a = ((f * (n + 40) - i) / 40f).coerceIn(0f, 1f); if (a <= 0f) break; val x = M + (i % cols + 0.5f) * z; val y = y0 + 20f + (i / cols + 0.5f) * z; paint(alpha(if (i == n - 1) k.ink else k.hot, (a * (if (i == n - 1) 255 else 190)).toInt())); c.drawCircle(x, y, z * (if (i == n - 1) 0.42f else 0.26f), g.p) } }
                 "bests" -> for (i in 0 until 5) { val q = 1f - i * 0.17f; val a = e(0.1 + (4 - i) * 0.12, 0.7); arc(W / 2, cy, (r - 20f) * q, 6f + i * 5f, (0.35f + 0.13f * i) * a, Ramps.mix(k.hot, if (mag) k.ink else GOLD, i / 5f)) }
             } }
+        /** Alle Länder als eine Fläche, von 72° Nord bis 56° Süd über die ganze Breite. */
+        private val land by lazy { Path().apply { World.all(ctx).forEach { x -> x.rings.forEach { r -> for (i in 0 until r.size - 1 step 2) { val a = mx(r[i].toDouble()); val b = my(r[i + 1].toDouble()); if (i == 0) moveTo(a, b) else lineTo(a, b) }; close() } } } }
+        private fun mx(lng: Double) = ((lng + 180) / 360 * W).toFloat()
+        private fun my(lat: Double) = ((74 - lat) / 360 * W * 1.12f).toFloat()
+        /** Die Weltkarte mit den Orten von der Rolle, verbunden in der Reihenfolge des ersten Besuchs; darunter ihre Umrisse. */
+        private fun world(x: YearInside, y0: Float, f: Float) { val top = y0 - 10f; val h = my(-56.0); val glow = if (mag) k.hot else GREEN
+            c.save(); c.translate(0f, top); c.clipRect(0f, 0f, W, h); paint(if (mag) alpha(k.ink, 46) else 0xFF1E3A33.toInt()); c.drawPath(land, g.p); g.stroke(if (mag) alpha(k.bg, 120) else 0xFF3C6A5D.toInt(), 1.2f); c.drawPath(land, g.p); c.restore()
+            fun at(p: YearInside.Place) = mx(p.lng) to top + my(p.lat).coerceIn(12f, h - 12f)
+            x.places.zipWithNext().forEachIndexed { i, (a, b) -> val (ax, ay) = at(a); val (bx, by) = at(b); val q = Path().apply { moveTo(ax, ay); quadTo((ax + bx) / 2, max(top + 6f, min(ay, by) - kotlin.math.abs(ax - bx) * 0.22f), bx, by) }
+                line(part(q, e(0.4 + 1.0 * i / x.places.size, 0.8)), glow, 3.5f, 0.75f) }
+            x.places.forEachIndexed { i, p -> val (px, py) = at(p); val a = e(0.2 + 1.0 * i / x.places.size, 0.4); if (!mag) { paint(WHITE); g.p.shader = RadialGradient(px, py, 46f, intArrayOf(alpha(glow, (a * 190).toInt()), alpha(glow, 0)), null, Shader.TileMode.CLAMP); c.drawCircle(px, py, 46f, g.p); g.p.shader = null }
+                paint(alpha(if (mag) k.hot else 0xFFD9FFE9.toInt(), (a * 255).toInt())); c.drawCircle(px, py, 9f, g.p) }
+            // Namen nur, wo Platz ist; alle stehen noch einmal bei den Umrissen
+            val taken = mutableListOf<RectF>(); x.groups.take(8).forEach { q -> val (px, py) = at(x.places.first { it.name == q.name }); val w = g.width(q.name, 32f, g.semi); val l = (px - w / 2).coerceIn(12f, W - w - 12f)
+                val r = listOf(RectF(l, py - 58f, l + w, py - 20f), RectF(l, py + 18f, l + w, py + 56f)).firstOrNull { b -> b.top > top && taken.none { RectF.intersects(it, b) } } ?: return@forEach; taken += r; g.text(q.name, r.left, r.bottom - 8f, 32f, alpha(k.ink, (e(0.9, 0.5) * 255).toInt()), g.semi) }
+            val some = x.groups.take(4); val w = (W - 2 * M) / some.size.coerceAtLeast(1); val y = top + h + 150f
+            some.forEachIndexed { i, q -> val cx = M + w * (i + 0.5f); val a = e(0.7 + i * 0.15, 0.6); line(part(way(q.way, cx, y, min(w - 60f, 190f), 150f), max(0.01f, a)), glow, 5f, a); val col = (a * 255).toInt()
+                g.text(q.name, cx, y + 130f, 34f, alpha(k.ink, col), g.semi, Paint.Align.CENTER, w - 16f); g.text("${int(q.km)} km", cx, y + 174f, 32f, alpha(k.sub, col), g.med, Paint.Align.CENTER, w - 16f) } }
         /** Höhenlinien um die Strecke, als ruhiger Grund im Magazin. */
         private fun contours(l: YearFilm.Leg, cy: Float, r: Float) { for (i in 1..12) { g.stroke(alpha(k.ink, 20 + i), 2.5f); c.drawPath(way(l, W / 2, cy, r * 0.45f * i, r * 0.45f * i), g.p) } }
         /** Ohne Aufzeichnung: ein Weg mit Marken, den der Punkt abfährt. */

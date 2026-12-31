@@ -72,10 +72,12 @@ sealed interface SearchGo {
     class Settings(val page: String) : SearchGo
     /** Seiten der App: „tab:1“, „progress:4“, „today:season“, „recap“, „year“. */
     class Page(val key: String) : SearchGo
+    /** Erst eine kurze Erklärung, dann weiter. */
+    class How(val feature: Feature) : SearchGo
 }
 
-private const val PAGES = 0; private const val VALUES = 1; private const val SESSIONS = 2; private const val SETTINGS = 3; private const val EXPLAIN = 4
-private fun groupName(g: Int) = when (g) { PAGES -> t("Bereiche", "Pages"); VALUES -> t("Werte", "Values"); SESSIONS -> t("Einheiten", "Sessions"); SETTINGS -> t("Einstellungen", "Settings"); else -> t("Erklärungen", "Explanations") }
+private const val FEATURES = -1; private const val PAGES = 0; private const val VALUES = 1; private const val SESSIONS = 2; private const val SETTINGS = 3; private const val EXPLAIN = 4
+private fun groupName(g: Int) = when (g) { FEATURES -> t("Funktionen", "Features"); PAGES -> t("Bereiche", "Pages"); VALUES -> t("Werte", "Values"); SESSIONS -> t("Einheiten", "Sessions"); SETTINGS -> t("Einstellungen", "Settings"); else -> t("Erklärungen", "Explanations") }
 
 /** Alles, was sich finden lässt; Stichworte in beiden Sprachen, damit auch „sleep“ in der deutschen App trifft. */
 internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple<String, String, String>> = settingsPages()): List<Finder.Entry<Hit>> = buildList {
@@ -101,6 +103,7 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     page(t("Rennstrecke und Tempoplan", "Race course and pacing plan"), "gpx tcx strecke höhenprofil pacing watt anstieg überflug rennen course climb flyover race", Icons.Filled.Route, RecGreen, "today:season")
     page(t("Wochen- und Jahresziel", "Weekly and yearly goal"), "ziel kilometer stunden fortschritt goal distance hours target", Icons.Filled.Flag, RecGreen, "progress:0")
     page(t("Heute anpassen", "Customise Today"), "karten reihenfolge ausblenden tagesring kugeln tageszeit cards order hide", Sym.Tune, TextSecondary, "today:layout")
+    features().forEach { f -> add(Finder.Entry(FEATURES, f.title, f.words, value = Hit(f.icon, f.color, f.sub, if (f.how == null && f.page != null) SearchGo.Page(f.page) else SearchGo.How(f)))) }
     extraHits().forEach { page(it.title, it.words, it.icon, it.color, "x:${it.key}") }
     KeyMetric.entries.forEach { m -> add(Finder.Entry(VALUES, m.title, "${m.titleDe} ${m.titleEn}", m.info, Hit(m.icon, m.color, t("Verlauf und Durchschnitt", "History and average"), SearchGo.Metric(m)))) }
     sessions.forEach { s -> val sp = sport(s.sport ?: "")
@@ -131,7 +134,7 @@ fun SearchScreen(vm: AppViewModel, onClose: () -> Unit, onSettings: (String) -> 
             is SearchGo.Settings -> onSettings(go.page)
             is SearchGo.Page -> onPage(go.key)
             is SearchGo.Route -> { vm.routeOpen.value = go.key; onPage("progress:4") }
-            is SearchGo.Explain -> {}
+            is SearchGo.Explain, is SearchGo.How -> {}
         } }
     }
 }
@@ -140,8 +143,9 @@ fun SearchScreen(vm: AppViewModel, onClose: () -> Unit, onSettings: (String) -> 
 fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, start: String = "", focus: Boolean = true, routes: List<Progress.Route> = emptyList(), onClose: () -> Unit = {}, onGo: (SearchGo) -> Unit = {}) {
     var q by rememberSaveable { mutableStateOf(start) }; var explain by remember { mutableStateOf<Info?>(null) }
     explain?.let { InfoDialog(it) { explain = null } }
+    var how by remember { mutableStateOf<Feature?>(null) }; how?.let { f -> FeatureDialog(f, { p -> onGo(if (p.startsWith("settings:")) SearchGo.Settings(p.removePrefix("settings:")) else SearchGo.Page(p)) }) { how = null } }
     val index = remember(sessions, health.athletedata.app.I18n.lang) { searchIndex(sessions) }
-    val hits = remember(index, q) { Finder.find(q, index) }
+    val hits = remember(index, q) { Finder.find(q, index).filter { it.group != FEATURES }.let { Finder.find(q, index.filter { e -> e.group == FEATURES }, perGroup = 8) + it } }
     // Viele gleichnamige Einheiten: zusammenfassen statt sechsmal dasselbe zu zeigen
     val digest = remember(index, q) { if (q.isBlank()) null else health.athletedata.app.SearchDigest.of(Finder.find(q, index.filter { it.group == SESSIONS }, perGroup = Int.MAX_VALUE).mapNotNull { it.value.session }) }
     var allOf by rememberSaveable(digest?.name) { mutableStateOf(false) }
@@ -172,7 +176,7 @@ fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, st
                     Caps(if (g == SESSIONS && q.isBlank()) t("Zuletzt", "Recent") else groupName(g), Modifier.padding(start = 4.dp, bottom = 8.dp))
                     if (g == SESSIONS && digest != null) DigestCards(digest, routes, allOf, { allOf = !allOf }, onGo)
                     else DarkCard(padding = 4.dp) { l.forEachIndexed { i, e -> if (i > 0) androidx.compose.material3.HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 60.dp))
-                        HitRow(e.title, e.value) { (e.value.go as? SearchGo.Explain)?.let { explain = it.info } ?: onGo(e.value.go) } } }
+                        HitRow(e.title, e.value) { when (val go = e.value.go) { is SearchGo.Explain -> explain = go.info; is SearchGo.How -> how = go.feature; else -> onGo(go) } } } }
                 }
             }
             if (loading && sessions.isEmpty()) item { LoadingBar(Modifier.fillMaxWidth()) }

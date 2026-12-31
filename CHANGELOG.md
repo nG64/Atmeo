@@ -2,6 +2,17 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.71.0 – Virtuell um die Welt
+
+- **Virtuell um die Welt:** Neue Seite im Jahresrückblick und im Reel. Eine leuchtende Weltkarte zeigt, wo du auf der Rolle unterwegs warst. Dafür braucht die Einheit eine Strecke, zum Beispiel aus einer GPX-Datei
+- **Drinnen und draußen:** Der Jahresrückblick stellt deine Radkilometer von Rolle und Straße gegenüber, Monat für Monat
+- **GPX direkt teilen:** In Garmin Connect, im Browser oder im Dateimanager auf „Teilen“ tippen und atmeo wählen. Die App sucht die passende Einheit, und mit einem Tipp nimmst du eine andere
+- **Indoor-Strecken:** Eine neue Seite zeigt, welche Einheiten von Rolle und Laufband noch keine Strecke haben. Du findest sie bei den Strecken und über die Suche
+- **Kurse wiedererkennen:** Fährst du einen Kurs noch einmal, trägt atmeo die Strecke von selbst ein und zeigt sie dir auf „Heute“. Passt sie nicht, nimmst du sie zurück
+- **Gleicher Kurs, neuer Versuch:** In der Einheit stehen Zeit, Leistung und Puls neben dem letzten Mal, verglichen bis zum selben Kilometer
+- **Suche findet Funktionen:** „GPX“, „Wecker“ oder „Widget“ führen direkt hin oder erklären kurz den Weg. Widgets legst du von dort auf den Startbildschirm
+- **Start ins neue Jahr:** Anfang Januar zeigt „Heute“ dein altes Jahr in drei Zahlen und schlägt Ziele fürs neue vor
+
 ## 3.70.0 – Indoor-Strecken und GPX-Import
 
 - **GPX-Dateien hinzufügen:** Unter „Strecken“ und „Alle Strecken“ wählst du eine oder mehrere Dateien aus, und atmeo findet über Startzeit, Name und Länge die passende Einheit

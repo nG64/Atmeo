@@ -45,7 +45,7 @@ typealias ExtraPage = @Composable (vm: AppViewModel, arg: String, onBack: () -> 
 /** Eintrag für die Suche: Titel, Suchwörter, Symbol, Farbe, Schlüssel der Seite. */
 class ExtraHit(val title: String, val words: String, val icon: ImageVector, val color: Color, val key: String)
 
-private val extraPages: Map<String, ExtraPage> by lazy { trainingPages + ridePages + racePages + everydayPages }
+private val extraPages: Map<String, ExtraPage> by lazy { trainingPages + ridePages + racePages + everydayPages + indoorPages }
 internal fun extraHits() = trainingHits() + rideHits() + raceHits() + everydayHits()
 
 /** Zusätzliche Seiten liegen über dem aktuellen Tab; „Zurück“ führt genau dorthin, wo man war. */

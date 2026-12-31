@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
  */
 object OwnRoute {
     /** [ids] = Einheiten auf dieser Strecke mit ihrer Länge in km (0 = unbekannt). Ohne Einheit gibt es keinen Eintrag. */
-    class Entry(val name: String, val points: List<RouteShape.Point>, val ids: Map<String, Double>) { val km by lazy { length(points) / 1000 } }
+    class Entry(val name: String, val points: List<RouteShape.Point>, val ids: Map<String, Double>, /** Namen der Einheiten, die schon auf dieser Strecke waren; daran erkennt [Courses] den Kurs wieder. */ val titles: Set<String> = emptySet()) { val km by lazy { length(points) / 1000 } }
     class File(val name: String?, val points: List<RouteShape.Point>, /** Zeit des ersten Punkts in Sekunden, wenn die Datei Zeiten enthält. */ val start: Long? = null)
 
     private const val KEY = "own_routes"
@@ -34,22 +34,22 @@ object OwnRoute {
     fun route(id: String?): List<RouteShape.Point>? = of(id)?.let { e -> fit(e.points, e.ids.getValue(id!!)) }
 
     /** Ordnet [points] der Einheit zu; dieselbe Strecke wird nur einmal gespeichert. false = kein Platz mehr. */
-    @Synchronized fun add(p: SharedPreferences, id: String, km: Double?, name: String, points: List<RouteShape.Point>): Boolean {
+    @Synchronized fun add(p: SharedPreferences, id: String, km: Double?, name: String, points: List<RouteShape.Point>, /** Name der Einheit. */ title: String? = null): Boolean {
         val rest = without(id); val line = encode(points); val same = rest.indexOfFirst { encode(it.points) == line }
         if (same < 0 && rest.size >= MAX) return false
-        val ids = mapOf(id to (km ?: 0.0))
-        save(p, if (same >= 0) rest.toMutableList().also { val e = it.removeAt(same); it.add(0, Entry(e.name, e.points, e.ids + ids)) } else listOf(Entry(name, decode(line), ids)) + rest); return true
+        val ids = mapOf(id to (km ?: 0.0)); val said = setOfNotNull(title?.trim()?.take(80)?.ifBlank { null })
+        save(p, if (same >= 0) rest.toMutableList().also { val e = it.removeAt(same); it.add(0, Entry(e.name, e.points, e.ids + ids, (said + e.titles).take(8).toSet())) } else listOf(Entry(name, decode(line), ids, said)) + rest); return true
     }
     @Synchronized fun remove(p: SharedPreferences, id: String) = save(p, without(id))
-    private fun without(id: String) = state.value.mapNotNull { e -> if (id !in e.ids) e else Entry(e.name, e.points, e.ids - id).takeIf { it.ids.isNotEmpty() } }
+    private fun without(id: String) = state.value.mapNotNull { e -> if (id !in e.ids) e else Entry(e.name, e.points, e.ids - id, e.titles).takeIf { it.ids.isNotEmpty() } }
     private fun save(p: SharedPreferences, list: List<Entry>) {
         state.value = list
-        p.edit().putString(KEY, JSONArray(list.map { e -> JSONObject().put("name", e.name).put("line", encode(e.points)).put("ids", JSONObject(e.ids)) }).toString()).apply()
+        p.edit().putString(KEY, JSONArray(list.map { e -> JSONObject().put("name", e.name).put("line", encode(e.points)).put("ids", JSONObject(e.ids)).apply { if (e.titles.isNotEmpty()) put("titles", JSONArray(e.titles)) } }).toString()).apply()
     }
     internal fun parse(s: String?): List<Entry> = runCatching {
         val a = JSONArray(s ?: return emptyList())
         (0 until a.length()).mapNotNull { i -> val o = a.optJSONObject(i) ?: return@mapNotNull null; val ids = o.optJSONObject("ids") ?: return@mapNotNull null
-            Entry(o.optString("name"), decode(o.optString("line")), ids.keys().asSequence().associateWith { k -> ids.optDouble(k, 0.0) }).takeIf { it.points.size >= 2 && it.ids.isNotEmpty() } }
+            Entry(o.optString("name"), decode(o.optString("line")), ids.keys().asSequence().associateWith { k -> ids.optDouble(k, 0.0) }, o.optJSONArray("titles")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty().toSet()).takeIf { it.points.size >= 2 && it.ids.isNotEmpty() } }
     }.getOrDefault(emptyList())
 
     fun length(p: List<RouteShape.Point>): Double { var m = 0.0; for (i in 1 until p.size) m += RouteShape.meters(p[i - 1], p[i]); return m }

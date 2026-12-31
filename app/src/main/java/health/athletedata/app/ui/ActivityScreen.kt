@@ -128,7 +128,7 @@ private fun SessionPage(vm: AppViewModel, idArg: String?, source: String?, planT
             val same by vm.sameRoute.collectAsState()
             val trace = rememberStreamUi(vm, it, id, source)
             ActivityContent(it, planTitle, feedback = fb, fuel = fuel, intervals = intervals, sameRoute = id?.let { k -> same[k] }, plan = plan, sharedKey = idArg?.let { k -> "act-$k" }, trace = trace, route = rememberRouteUi(vm, it, id, source), line = oneLine(vm, it),
-                onCompare = { c -> comparing = c }, addRoute = { OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, export = { if (act != null && id != null) GpxEntry(vm, act, id, source) }, weather = weather, gut = gut) { rpe, feel ->
+                onCompare = { c -> comparing = c }, addRoute = { CourseCompareSlot(vm, act, id) { c -> comparing = c }; OwnRouteEntry(vm, act, id) }, neighbours = { NeighbourRow(newer, older, onGo) }, export = { if (act != null && id != null) GpxEntry(vm, act, id, source) }, weather = weather, gut = gut) { rpe, feel ->
                 act?.str("id")?.let { aid -> vm.saveFeedback(aid, idArg, rpe, feel) }
             }
         } }

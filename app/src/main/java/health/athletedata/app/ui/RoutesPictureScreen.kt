@@ -70,7 +70,7 @@ fun RoutesPictureScreen(vm: AppViewModel, film: Boolean = false, onBack: () -> U
     LaunchedEffect(span, again, tracks.size, reading?.running == true, own, gpx?.running == true) { if (reading?.running != true && gpx?.running != true) vm.collectRoutes(span) }
     val state by vm.routeBook.collectAsState()
     RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack, film = film,
-        extra = { if (!vm.demo.collectAsState().value) { GpxEntry(vm); TracksEntry(vm, state.missing) } })
+        extra = { if (!vm.demo.collectAsState().value) { GpxEntry(vm); IndoorEntry(vm); TracksEntry(vm, state.missing) } })
 }
 
 @Composable

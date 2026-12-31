@@ -32,11 +32,12 @@ internal fun GpxEntry(vm: AppViewModel) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.importGpx(it) }
     // Dateimanager kennen den Typ von GPX oft nicht, deshalb ohne Filter
     val choose = { problem = runCatching { pick.launch(arrayOf("*/*")) }.isFailure }
-    GpxContent(run, problem, choose, vm::chooseGpx, vm::undoGpx, vm::seenGpx)
+    GpxContent(run, problem, choose, vm::chooseGpx, vm::undoGpx, vm::seenGpx, vm::changeGpx) { x -> vm.openExtra("session:${x.date}|${x.name}") }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GpxContent(run: GpxMatch.Import?, problem: Boolean = false, onPick: () -> Unit = {}, onChoose: (GpxMatch.Row, RouteBook.Item) -> Unit = { _, _ -> }, onUndo: (GpxMatch.Row) -> Unit = {}, onDone: () -> Unit = {}) {
+internal fun GpxContent(run: GpxMatch.Import?, problem: Boolean = false, onPick: () -> Unit = {}, onChoose: (GpxMatch.Row, RouteBook.Item) -> Unit = { _, _ -> }, onUndo: (GpxMatch.Row) -> Unit = {}, onDone: () -> Unit = {}, onChange: ((GpxMatch.Row) -> Unit)? = null, onOpen: ((RouteBook.Item) -> Unit)? = null) {
     if (run == null) Row(Modifier.fillMaxWidth().card().clickable(role = Role.Button, onClick = onPick).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBadge(Icons.Filled.Map, Teal, 36.dp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -54,9 +55,14 @@ internal fun GpxContent(run: GpxMatch.Import?, problem: Boolean = false, onPick:
             name(r.file.title)
             val x = r.item
             when (r.state) {
-                GpxMatch.State.ADDED -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { note(t("Hinzugefügt zu „${x!!.name}“, ${session(x)}", "Added to “${x!!.name}”, ${session(x)}"), RecGreen) }
-                    TextButton(onClick = { onUndo(r) }, enabled = !run.running) { Text(t("Rückgängig", "Undo"), color = TextSecondary) } }
+                GpxMatch.State.ADDED -> { val far = remember(r) { r.file.route?.let { OwnRoute.length(it.points) / 1000 } ?: 0.0 }
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { RouteOutline(remember(r) { r.file.route?.points?.let { p -> OwnRoute.fit(p, x!!.km) ?: p }.orEmpty() }, 60.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) { note(t("Hinzugefügt zu „${x!!.name}“, ${session(x)}", "Added to “${x!!.name}”, ${session(x)}"), RecGreen)
+                            if (far > x.km * 1.03) note(t("Die Datei ist länger. atmeo zeigt die Strecke bis Kilometer ${x.km.fmt(1)}.", "The file is longer. atmeo shows the route up to kilometre ${x.km.fmt(1)}.")) } }
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { onUndo(r) }, enabled = !run.running) { Text(t("Rückgängig", "Undo"), color = TextSecondary) }
+                        onChange?.let { TextButton(onClick = { it(r) }, enabled = !run.running) { Text(t("Andere Einheit", "Other session"), color = TextSecondary) } }
+                        onOpen?.let { TextButton(onClick = { it(x!!) }) { Text(t("Öffnen", "Open"), color = TextPrimary, fontWeight = FontWeight.Bold) } } } }
                 GpxMatch.State.UNDONE -> note(t("Wieder entfernt.", "Removed again."))
                 GpxMatch.State.HAS -> note(t("„${x!!.name}“, ${session(x)}, hat schon eine aufgezeichnete Strecke.", "“${x!!.name}”, ${session(x)}, already has a recorded route."))
                 GpxMatch.State.NONE -> note(t("Dazu gibt es keine passende Einheit.", "There is no matching session."), RecYellow)

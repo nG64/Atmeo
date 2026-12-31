@@ -74,7 +74,7 @@ internal fun OwnRouteDialog(vm: AppViewModel, a: JSONObject?, id: String, onDone
     fun take(name: String, pts: List<health.athletedata.app.RouteShape.Point>) {
         val fitted = OwnRoute.fit(pts, km); val long = OwnRoute.length(pts) / 1000
         if (fitted == null) { problem = t("Diese Strecke ist ${long.fmt(1)} km lang, deine Einheit ${km?.fmt(1)} km. Sie passt nicht zusammen.", "This route is ${long.fmt(1)} km long, your session ${km?.fmt(1)} km. They don't match."); return }
-        if (!OwnRoute.add(prefs, id, km, name, pts)) { problem = t("Mehr als ${OwnRoute.MAX} eigene Strecken passen nicht. Entferne zuerst eine andere.", "No room for more than ${OwnRoute.MAX} routes of your own. Remove another one first."); return }
+        if (!OwnRoute.add(prefs, id, km, name, pts, a?.str("name"))) { problem = t("Mehr als ${OwnRoute.MAX} eigene Strecken passen nicht. Entferne zuerst eine andere.", "No room for more than ${OwnRoute.MAX} routes of your own. Remove another one first."); return }
         vm.ownRouteChanged(id)
         val extra = if (!FlightTiles.covers(fitted)) t(". Der Überflug geht nur in Deutschland, Karte und 3D überall.", ". The flyover only works in Germany, map and 3D work everywhere.")
             else if (km != null && long > km * 1.03) t(", bis Kilometer ${km.fmt(1)}", ", up to kilometre ${km.fmt(1)}") else ""
