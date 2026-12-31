@@ -2,6 +2,39 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.69.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Klarer, und bereit für morgen",
+   "changes": [
+    "Überall dieselbe Zahl: Fitness, HRV, Ruhepuls, Schlaf und Gewicht zeigen in der Übersicht und unter „Körper und Trends“ jetzt denselben Wert, den Schnitt dieser Woche",
+    "Wie war's? Nach dem Training fragt „Heute“ einmal nach. Anstrengung antippen, wenn du magst das Gefühl dazu, sichern. Dein Coach bei athletedata bekommt die Bewertung",
+    "Tasche und Wecker für morgen: Die Karte für morgen hat jetzt eine Packliste passend zu Sport und Wetter, die du ergänzen kannst. Die Aufstehzeit gibst du mit einem Tipp an die Uhr-App deines Handys weiter",
+    "Einheiten heute: Erledigtes aus dem Plan steht nur noch einmal da und trägt „Plan erfüllt“. Die Zeilen sind kürzer",
+    "Neues Widget „Deine Woche“: geschafft, geplant und ein Balken je Tag auf dem Startbildschirm",
+    "Schnell über das App-Symbol: Lange drücken und ein Glas Wasser eintragen, einsprechen, die letzte Einheit teilen oder den Plan öffnen",
+    "Bestwerte: Kurve und Tabelle stehen in einer Karte, mit Zahlen direkt an der Kurve",
+    "Strecken: Deine Runden kommen zuerst, mit ihrem Umriss. Bild, Abschnitte und Wind liegen darunter",
+    "Zeiten und Farben: Trainingszeiten stehen einheitlich als Stunden und Minuten da, und die Farben im Balken haben Namen",
+    "Einstellungen ohne „Speichern“: Änderungen gelten von selbst, und beim Design siehst du eine kleine Vorschau",
+    "Suche: Viele gleichnamige Einheiten werden zusammengefasst: deine Runde, die letzte, die schnellste und die weiteste"
+   ],
+   "title_en": "Clearer, and ready for tomorrow",
+   "changes_en": [
+    "The same number everywhere: fitness, HRV, resting heart rate, sleep and weight now show the same value in the overview and under Body and trends, this week's average",
+    "How was it? After training, Today asks once. Tap the effort, add how you felt if you like, save. Your coach at athletedata receives the rating",
+    "Bag and alarm for tomorrow: the card for tomorrow now has a packing list that fits the sport and the weather, and you can add to it. One tap hands your wake-up time to your phone's clock app",
+    "Sessions today: completed plan sessions appear only once and are marked as plan done. The rows are shorter",
+    "New widget Your week: done, planned and one bar per day on your home screen",
+    "Quick access from the app icon: long-press to log a glass of water, speak an entry, share your last session or open the plan",
+    "Bests: curve and table share one card, with numbers right on the curve",
+    "Routes: your loops come first, with their outline. Picture, segments and wind are below",
+    "Times and colours: training times are shown as hours and minutes throughout, and the colours in the bar have names",
+    "Settings without a save button: changes apply by themselves, and the design page shows a small preview",
+    "Search: many sessions with the same name are summed up: your loop, the last, the fastest and the longest"
+   ]
+  },
+  {
    "version": "3.68.0",
    "name": "atmeo",
    "commit": null,
