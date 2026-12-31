@@ -1384,13 +1384,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val items = try {
             // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
             val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
-                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500))) } }.map { it.await() }.flatten().distinctBy { it.id } }
+                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500)), true) } }.map { it.await() }.flatten().distinctBy { it.id } }
             } catch (e: McpException) { emptyList() }
-            garmin.ifEmpty {
+            val main = garmin.ifEmpty {
                 val days = RouteBook.days(client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", to.toString())))
                 val few = kotlinx.coroutines.sync.Semaphore(3)
-                coroutineScope { days.map { d -> async { few.withPermit { try { RouteBook.ofDay(dayDetail(d.toString()), d) } catch (e: McpException) { emptyList() } } } }.map { it.await() } }.flatten().distinctBy { it.id }.sortedByDescending { it.date }
+                coroutineScope { days.map { d -> async { few.withPermit { try { RouteBook.ofDay(dayDetail(d.toString()), d, true) } catch (e: McpException) { emptyList() } } } }.map { it.await() } }.flatten().distinctBy { it.id }.sortedByDescending { it.date }
             }
+            // Fahrten aus Rouvy und Zwift reicht Garmin nicht weiter. Ihre Strecke kann im eingelesenen Garmin-Export stecken; ohne Verbindung zur App bleibt die Liste leer
+            val apps = if (demo.value) emptyList() else coroutineScope { RouteBook.APPS.map { p -> async {
+                try { val o = client.callTool("terra_get_activities", JSONObject().put("provider", p).put("start_date", from.toString()).put("end_date", to.toString()).put("limit", 200)); Tracks.note(o); RouteBook.ofApp(o, p, main) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } } }.map { it.await() } }.flatten()
+            (main + apps).distinctBy { it.id }.sortedByDescending { it.date }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             _routeBook.update { it.copy(listing = false, error = errMsg(e)) }; return
         }
@@ -1400,9 +1405,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             items.filter { it.id !in _routeBook.value.ways }.forEach { x -> launch { gate.withPermit {
                 val key = RouteBook.key(x.id)
                 val kept = RouteBook.parse(cached(key)?.first)
+                // Eine zugeordnete GPX gilt vor allem anderen, wie auf der Seite der Einheit
+                val file = OwnRoute.route(x.id)?.let { p -> withContext(Dispatchers.Default) { RouteBook.Way(RouteBook.cut(p, x.id)) } }
                 // Aus dem eigenen Export: ist schon auf dem Handy und wird nicht noch einmal gespeichert
-                val own = if (demo.value || kept?.recorded == true) null else withContext(Dispatchers.IO) { Tracks.answer(JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds)))?.let { RouteBook.way(it, x.id) } }
-                val way = own ?: kept ?: try {
+                val own = if (file != null || demo.value || kept?.recorded == true) null else withContext(Dispatchers.IO) { Tracks.answer(JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds)))?.let { RouteBook.way(it, x.id) } }
+                val way = file ?: own ?: kept ?: try {
                     val o = client.callTool("get_activity_stream", JSONObject().put("source_activity_id", x.id).put("channels", "lat,lng").put("sample_seconds", RouteBook.sampleSeconds(x.seconds))
                         .apply { x.source?.takeIf { it != "garmin" }?.let { put("source", it) } }) // Garmin ohne Angabe: Der Server darf eine andere Kopie mit GPS nehmen
                     withContext(Dispatchers.Default) { RouteBook.way(o, x.id) }?.also { w -> if (!demo.value) withContext(Dispatchers.IO) { cache.put(key, RouteBook.toJson(w).toString()) } }
@@ -1507,7 +1514,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Strecke aus einer Datei zugeordnet oder entfernt. */
-    fun ownRouteChanged(id: String) { val own = OwnRoute.route(id); _routeShapes.update { if (own != null) it + (id to own) else it - id } }
+    fun ownRouteChanged(id: String) {
+        // Die Sammlung für „Alle Strecken“ und den Jahresrückblick beim nächsten Öffnen neu zusammenstellen
+        _routeBook.value = RouteBook.State()
+        val own = OwnRoute.route(id); _routeShapes.update { if (own != null) it + (id to own) else it - id } }
 
     /** GPS-Spur einer Einheit, für den Kopf der Detailseite und zum Teilen. */
     fun loadRoute(id: String, source: String?, durationSec: Double?) {

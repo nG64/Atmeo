@@ -29,9 +29,12 @@ object GarminRow {
     /** Im Archiv steht bei Rolle und Laufband nur „Ride“ oder „Run“; der Name verrät es. */
     private val apps = Regex("\\b(rouvy|zwift|mywhoosh|trainerroad|bkool|fulgaz|tacx|laufband\\w*|treadmill|indoor)\\b", RegexOption.IGNORE_CASE)
     /** „ride“ oder „run“ für Einheiten, die draußen stattgefunden haben können; sonst null. */
-    fun outdoor(o: JSONObject): String? {
+    fun outdoor(o: JSONObject): String? = if (inside(o)) null else sport(o)
+    /** Rolle oder Laufband. */
+    fun inside(o: JSONObject) = type(o).let { s -> indoor.any { it in s } } || apps.containsMatchIn(name(o))
+    /** „ride“ oder „run“, drinnen wie draußen; sonst null. */
+    fun sport(o: JSONObject): String? {
         val s = type(o)
-        if (indoor.any { it in s } || apps.containsMatchIn(name(o))) return null
         return when { "RID" in s || "CYCL" in s || "BIK" in s -> "ride"; "RUN" in s -> "run"; else -> null }
     }
 }

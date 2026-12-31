@@ -2,6 +2,12 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.69.1 – Indoor-Strecken im Jahresrückblick
+
+- **Indoor-Strecken zählen mit:** Jahresrückblick, Jahresfilm und „Alle Strecken“ zeichnen jetzt auch Einheiten von der Rolle, wenn es zu ihnen eine Strecke gibt
+- **Eigene GPX-Strecken:** Eine Strecke, die du bei einer Einheit hinzugefügt hast, erscheint jetzt auch dort
+- **Rouvy und Zwift:** Fahrten aus diesen Apps bekommen ihre Strecke aus deinem Garmin-Export, wenn sie darin enthalten ist
+
 ## 3.69.0 – Klarer, und bereit für morgen
 
 - **Überall dieselbe Zahl:** Fitness, HRV, Ruhepuls, Schlaf und Gewicht zeigen in der Übersicht und unter „Körper und Trends“ jetzt denselben Wert, den Schnitt dieser Woche

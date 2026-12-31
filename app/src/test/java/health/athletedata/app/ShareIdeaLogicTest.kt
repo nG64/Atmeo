@@ -228,6 +228,11 @@ class ShareIdeaLogicTest {
         val l = JSONObject().put("activities", JSONArray().put(fresh("1", "2026-12-18", "GRAVEL_CYCLING", 30.0)).put(archive("2", "2026-08-02", "Ride", 30.5)).put(archive("3", "2026-07-02", "Run", 9.0))
             .put(fresh("4", "2026-12-10", "INDOOR_CYCLING", 30.0)).put(fresh("5", "2026-12-11", "VIRTUAL_RIDE", 30.0)).put(fresh("6", "2026-12-12", "LAP_SWIMMING", 2.4)).put(archive("7", "2026-06-02", "Ride", 1.1)).put(archive("8", "2026-06-03", "Ride", 90.0).put("activity_name", "ROUVY - Musterrunde")).put(JSONObject()))
         val i = RouteBook.items(l); assertEquals(listOf("1", "2", "3"), i.map { it.id }); assertEquals(listOf("ride", "ride", "run"), i.map { it.sport })
+        val all = RouteBook.items(l, true); assertEquals(setOf("1", "2", "3", "4", "5", "8"), all.map { it.id }.toSet()); assertEquals(setOf("4", "5", "8"), all.filter { it.indoor }.map { it.id }.toSet())
+        // Dieselbe Fahrt kam schon über Garmin; neu ist nur, was dort fehlt
+        fun app(id: String, d: String, km: Double) = JSONObject().put("sourceActivityId", id).put("date", d).put("sportType", "Ride").put("name", "Musterrunde").put("distanceMeters", km * 1000).put("durationSec", 9000)
+        val more = RouteBook.ofApp(JSONObject().put("activities", JSONArray().put(app("r1", "2026-06-03", 90.0)).put(app("r2", "2026-06-05", 100.0)).put(app("r3", "2026-06-06", 0.3))), "rouvy", all)
+        assertEquals(listOf("r2"), more.map { it.id }); assertTrue(more.single().indoor); assertEquals("rouvy", more.single().source); assertTrue(RouteBook.ofApp(JSONObject().put("message", "nicht verbunden"), "zwift", all).isEmpty())
         // Lieblingsstrecken: nur zusammen sind es drei Fahrten
         val r = Progress.routes(JSONObject().put("activities", JSONArray().put(fresh("1", "2026-12-18", "ROAD_BIKING", 30.0)).put(archive("2", "2026-08-02", "Ride", 30.5)).put(archive("3", "2026-07-02", "Ride", 29.6))))
         assertEquals("Abendrunde", r.single().name); assertEquals(3, r.single().rides.size)
@@ -244,6 +249,13 @@ class ShareIdeaLogicTest {
         val d = JSONObject().put("activity", JSONObject().put("sourceActivityId", "a").put("source", "strava").put("sportType", "Ride").put("name", "Tour").put("distanceMeters", 42_100).put("elapsedSec", 5400).put("elevationGainM", 300))
             .put("other_activities_on_date", JSONArray().put(JSONObject().put("source_activity_id", "b").put("source", "strava").put("sport_type", "Run").put("name", "Lauf").put("distance_display", "8.0km")).put(JSONObject().put("source_activity_id", "c").put("sport_type", "Strength")))
         assertEquals(listOf("a" to 42.1, "b" to 8.0), RouteBook.ofDay(d, day).map { it.id to it.km }); assertTrue(RouteBook.ofDay(JSONObject(), day).isEmpty())
+    }
+
+    /** Rolle zählt nur mit Strecke und gilt sonst nicht als fehlend. */
+    @Test fun indoorCountsOnlyWithARoute() {
+        val items = listOf(RouteBook.Item("1", null, day, "ride", "A", 60.0, 7200.0, 500.0), RouteBook.Item("2", null, day, "ride", "Rolle mit", 90.0, 9000.0, 0.0, true), RouteBook.Item("3", null, day, "ride", "Rolle ohne", 30.0, 3600.0, 0.0, true))
+        val s = RouteBook.State(RouteBook.Span.YEAR, items, mapOf("1" to listOf(loop(60.0)), "2" to listOf(loop(90.0)), "3" to emptyList()), setOf("3"))
+        assertEquals(0, s.missing); assertEquals(0, s.close); assertFalse(s.busy); assertEquals(150.0, RouteBook.set(s, null, day)!!.km, 0.01)
     }
 
     @Test fun routeSetCountsEverySessionOutside() {

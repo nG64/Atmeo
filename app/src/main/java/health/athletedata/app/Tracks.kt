@@ -45,7 +45,9 @@ object Tracks {
         o ?: return
         fun add(id: String?, start: Double, m: Double) { if (!id.isNullOrBlank() && start > 0) known[id] = Known(start.toLong(), if (m.isNaN()) 0.0 else m) }
         o.optJSONObject("activity")?.let { add(it.optString("sourceActivityId"), it.optDouble("startTimeSec"), it.optDouble("distanceMeters")) }
-        o.optJSONArray("activities").objects().forEach { add(GarminRow.id(it), it.optDouble("startTimeInSeconds"), it.optDouble("distanceInMeters")) }
+        o.optJSONArray("activities").objects().forEach { add(GarminRow.id(it), it.optDouble("startTimeInSeconds"), it.optDouble("distanceInMeters"))
+            // Zeilen aus terra_get_activities
+            if (it.has("sourceActivityId")) add(it.optString("sourceActivityId"), it.optDouble("startTimeSec"), it.optDouble("distanceMeters")) }
     }
 
     fun of(id: String?, list: List<Entry> = state.value): Entry? = id?.let { known[it] }?.let { find(it.start, it.meters, list) }

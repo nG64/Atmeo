@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 /** Sammlung der eigenen Strecken für das gemeinsame Bild „Alle Strecken“. Gespeichert wird jede Strecke nur ohne Anfang und Ende. */
 object RouteBook {
-    data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double)
+    data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double, /** Rolle oder Laufband: zählt nur mit, wenn es eine Strecke gibt. */ val indoor: Boolean = false)
     enum class Span { QUARTER, YEAR, TWELVE }
 
     data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = nichts zu zeichnen. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
@@ -16,10 +16,10 @@ object RouteBook {
         val done get() = items.count { it.id in ways }
         val busy get() = listing || done + failed < items.size
         /** Mit GPS, aber ganz im ausgeblendeten Bereich um Start und Ziel. */
-        val close get() = items.count { it.id !in none && ways[it.id]?.isEmpty() == true }
-        val missing get() = items.count { it.id in none }
+        val close get() = items.count { it.id !in none && ways[it.id]?.isEmpty() == true && !it.indoor }
+        val missing get() = items.count { it.id in none && !it.indoor }
         /** Tag der ersten aufgezeichneten Einheit, wenn die meisten ohne GPS davor liegen. */
-        val since: LocalDate? get() { val first = items.filter { it.id in ways && it.id !in none }.minOfOrNull { it.date } ?: return null; return first.takeIf { items.count { i -> i.id in none && i.date < first } * 2 > missing } }
+        val since: LocalDate? get() { val first = items.filter { it.id in ways && it.id !in none }.minOfOrNull { it.date } ?: return null; return first.takeIf { items.count { i -> i.id in none && !i.indoor && i.date < first } * 2 > missing } }
         fun with(id: String, w: Way) = copy(ways = ways + (id to w.parts), none = if (w.recorded) none - id else none + id)
     }
 
@@ -38,13 +38,24 @@ object RouteBook {
     fun chunks(from: LocalDate, to: LocalDate): List<Pair<LocalDate, LocalDate>> = generateSequence(to) { it.minusMonths(3) }.takeWhile { it >= from }
         .map { end -> maxOf(from, end.minusMonths(3).plusDays(1)) to end }.toList()
 
-    fun items(list: JSONObject?): List<Item> = list?.optJSONArray("activities").objects().mapNotNull { o ->
-        val sport = GarminRow.outdoor(o) ?: return@mapNotNull null; val id = GarminRow.id(o) ?: return@mapNotNull null
+    fun items(list: JSONObject?, /** Auch Rolle und Laufband. */ inside: Boolean = false): List<Item> = list?.optJSONArray("activities").objects().mapNotNull { o ->
+        val sport = (if (inside) GarminRow.sport(o) else GarminRow.outdoor(o)) ?: return@mapNotNull null; val id = GarminRow.id(o) ?: return@mapNotNull null
         val d = runCatching { LocalDate.parse(o.optString("local_date").take(10)) }.getOrNull() ?: return@mapNotNull null
         fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() } ?: 0.0
         val km = n("distanceInMeters") / 1000; if (km < 2) return@mapNotNull null
-        Item(id, "garmin", d, sport, GarminRow.name(o), km, n("durationInSeconds"), n("totalElevationGainInMeters"))
+        Item(id, "garmin", d, sport, GarminRow.name(o), km, n("durationInSeconds"), n("totalElevationGainInMeters"), GarminRow.inside(o))
     }.distinctBy { it.id }.sortedByDescending { it.date }
+
+    /** Apps für die Rolle, die ihre Einheiten nicht über Garmin weitergeben. */
+    val APPS = listOf("rouvy", "zwift")
+    /** Einheiten aus terra_get_activities, ohne die, die schon in [known] stehen (dieselbe Fahrt kam auch über Garmin). */
+    fun ofApp(list: JSONObject?, app: String, known: List<Item>): List<Item> = list?.optJSONArray("activities").objects().mapNotNull { o ->
+        val sport = WeekShareBuilder.sportKey(o.optString("sportType")).takeIf { it == "ride" || it == "run" } ?: return@mapNotNull null
+        val id = o.optString("sourceActivityId").ifBlank { return@mapNotNull null }; val d = runCatching { LocalDate.parse(o.optString("date").take(10)) }.getOrNull() ?: return@mapNotNull null
+        fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() } ?: 0.0
+        val km = n("distanceMeters") / 1000
+        if (km < 2 || known.any { it.id == id || it.date == d && it.sport == sport && kotlin.math.abs(it.km - km) < 0.03 * km }) null else Item(id, app, d, sport, o.optString("name"), km, n("durationSec"), n("elevationGainM"), true)
+    }.distinctBy { it.id }
 
     /** Ohne Garmin: Tage mit Fahrten oder Läufen aus der allgemeinen Einheiten-Liste; Kennungen kommen dann je Tag. */
     fun days(sessions: JSONObject?): List<LocalDate> = sessions?.optJSONArray("sessions").objects().filter { o ->
@@ -52,10 +63,12 @@ object RouteBook {
     }.mapNotNull { runCatching { LocalDate.parse(it.optString("date").take(10)) }.getOrNull() }.distinct()
 
     /** Fahrten und Läufe eines Tages aus get_activity_detail. */
-    fun ofDay(day: JSONObject, date: LocalDate): List<Item> {
+    fun ofDay(day: JSONObject, date: LocalDate, /** Auch Rolle und Laufband. */ inside: Boolean = false): List<Item> {
         fun item(id: String, source: String, sport: String, name: String, km: Double?, sec: Double?, up: Double): Item? {
             val k = WeekShareBuilder.sportKey(sport).takeIf { it == "ride" || it == "run" }
-            return if (k == null || id.isBlank() || km == null || km < 2 || sport.lowercase().startsWith("virtual")) null else Item(id, source.ifBlank { null }, date, k, name, km, sec ?: (km * 180), up)
+            val virtual = sport.lowercase().startsWith("virtual")
+            return if (k == null || id.isBlank() || km == null || km < 2 || virtual && !inside) null else Item(id, source.ifBlank { null }, date, k, name, km, sec ?: (km * 180), up,
+                virtual || source in APPS || GarminRow.inside(JSONObject().put("activityName", name)))
         }
         val a = day.optJSONObject("activity")
         val main = a?.let { item(it.optString("sourceActivityId"), it.optString("source"), it.optString("sportType"), it.optString("name"), it.optDouble("distanceMeters").takeIf { m -> !m.isNaN() }?.div(1000), Units.seconds(it),
@@ -98,8 +111,8 @@ object RouteBook {
         val span = s.span ?: return null
         val list = s.items.filter { !s.ways[it.id].isNullOrEmpty() && (sport == null || it.sport == sport) && !hidden(it) }
         if (list.isEmpty()) return null
-        // Gezeichnet werden nur Einheiten mit GPS, gezählt alle draußen: sonst stünde im Jahresbild ein Bruchteil der Kilometer
-        val every = s.items.filter { (sport == null || it.sport == sport) && !hidden(it) }
+        // Gezeichnet werden nur Einheiten mit Strecke, gezählt auch alle übrigen draußen: sonst stünde im Jahresbild ein Bruchteil der Kilometer
+        val every = s.items.filter { (sport == null || it.sport == sport) && !hidden(it) && (!it.indoor || !s.ways[it.id].isNullOrEmpty()) }
         val by = listOf("ride", "run").map { k -> k to every.count { it.sport == k } }.filter { it.second > 0 }
         fun unit(k: String, n: Int) = if (k == "ride") (if (n == 1) t("Fahrt", "ride") else t("Fahrten", "rides")) else (if (n == 1) t("Lauf", "run") else t("Läufe", "runs"))
         val up = every.sumOf { it.up }; val far = every.maxOf { it.km }
