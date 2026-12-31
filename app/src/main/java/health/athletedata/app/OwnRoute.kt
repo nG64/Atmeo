@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 object OwnRoute {
     /** [ids] = Einheiten auf dieser Strecke mit ihrer Länge in km (0 = unbekannt). Ohne Einheit gibt es keinen Eintrag. */
     class Entry(val name: String, val points: List<RouteShape.Point>, val ids: Map<String, Double>) { val km by lazy { length(points) / 1000 } }
-    class File(val name: String?, val points: List<RouteShape.Point>)
+    class File(val name: String?, val points: List<RouteShape.Point>, /** Zeit des ersten Punkts in Sekunden, wenn die Datei Zeiten enthält. */ val start: Long? = null)
 
     private const val KEY = "own_routes"
     const val MAX = 40
@@ -87,10 +87,10 @@ object OwnRoute {
     }
 
     /** Punkte einer Datei, wie sie dort stehen; [alt] = Höhe je Punkt, NaN = nicht angegeben. */
-    internal class Raw(val name: String?, val points: List<RouteShape.Point>, val alt: List<Double>)
+    internal class Raw(val name: String?, val points: List<RouteShape.Point>, val alt: List<Double>, val start: Long? = null)
 
     /** Liest GPX (Spur oder Route) und TCX. null = keine brauchbare Strecke. */
-    fun read(input: InputStream): File? = raw(input)?.let { File(it.name, even(it.points)) }
+    fun read(input: InputStream): File? = raw(input)?.let { File(it.name, even(it.points), it.start) }
     internal fun raw(input: InputStream): Raw? = runCatching {
         var left = MAX_BYTES
         val capped = object : java.io.FilterInputStream(input) {
@@ -98,7 +98,7 @@ object OwnRoute {
             override fun read(b: ByteArray, off: Int, len: Int): Int = if (left <= 0) throw java.io.IOException("zu groß") else super.read(b, off, len).also { if (it > 0) left -= it }
         }
         val x = android.util.Xml.newPullParser(); x.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true); x.setInput(capped, null)
-        val track = ArrayList<RouteShape.Point>(); val plan = ArrayList<RouteShape.Point>(); val up = java.util.IdentityHashMap<List<RouteShape.Point>, ArrayList<Double>>().apply { put(track, ArrayList()); put(plan, ArrayList()) }; var last: MutableList<RouteShape.Point> = track; var name: String? = null; val path = ArrayList<String>(); var lat: Double? = null; var lng: Double? = null
+        val track = ArrayList<RouteShape.Point>(); val plan = ArrayList<RouteShape.Point>(); val up = java.util.IdentityHashMap<List<RouteShape.Point>, ArrayList<Double>>().apply { put(track, ArrayList()); put(plan, ArrayList()) }; var last: MutableList<RouteShape.Point> = track; var name: String? = null; val path = ArrayList<String>(); var start: Long? = null; var lat: Double? = null; var lng: Double? = null
         fun add(to: MutableList<RouteShape.Point>, a: Double?, b: Double?) { if (a != null && b != null && abs(a) <= 90 && abs(b) <= 180 && (a != 0.0 || b != 0.0) && to.size < MAX_RAW) RouteShape.Point(a, b).let { if (to.lastOrNull() != it) { to += it; up.getValue(to) += Double.NaN }; last = to } }
         while (true) when (x.next()) {
             XmlPullParser.END_DOCUMENT -> break
@@ -106,6 +106,8 @@ object OwnRoute {
                 when (x.name) { "trkpt" -> add(track, a, b); "rtept" -> add(plan, a, b); "Position" -> { lat = null; lng = null } } }
             XmlPullParser.TEXT -> when (path.lastOrNull()) {
                 "name" -> if (name == null && path.getOrNull(path.size - 2) in setOf("trk", "rte", "metadata")) name = x.text.trim().take(60).ifBlank { null }
+                // Nur Zeiten an den Punkten: Die Zeit im Kopf sagt oft nur, wann die Datei entstand
+                "time", "Time" -> if (start == null && path.getOrNull(path.size - 2) in setOf("trkpt", "Trackpoint")) start = instant(x.text.trim())
                 "LatitudeDegrees" -> lat = x.text.trim().toDoubleOrNull() ?: lat
                 "LongitudeDegrees" -> lng = x.text.trim().toDoubleOrNull() ?: lng
                 "ele", "AltitudeMeters" -> x.text.trim().toDoubleOrNull()?.takeIf { it in -500.0..9000.0 }?.let { h -> up.getValue(last).let { if (it.isNotEmpty()) it[it.lastIndex] = h } }
@@ -113,8 +115,9 @@ object OwnRoute {
             XmlPullParser.END_TAG -> { if (x.name == "Position") add(if ("Trackpoint" in path) track else plan, lat, lng); path.removeLastOrNull() }
         }
         val best = if (track.size >= 2) track else plan
-        if (best.size < 2 || length(best) < 300) null else Raw(name, best, up.getValue(best))
+        if (best.size < 2 || length(best) < 300) null else Raw(name, best, up.getValue(best), start.takeIf { best === track })
     }.getOrNull()
+    private fun instant(s: String): Long? = runCatching { java.time.OffsetDateTime.parse(s).toEpochSecond() }.recoverCatching { java.time.LocalDateTime.parse(s).toEpochSecond(java.time.ZoneOffset.UTC) }.getOrNull()
 
     /** Linie als kurzer Text (Googles „encoded polyline“, fünf Nachkommastellen, etwa 1 m genau). */
     fun encode(p: List<RouteShape.Point>): String = buildString {

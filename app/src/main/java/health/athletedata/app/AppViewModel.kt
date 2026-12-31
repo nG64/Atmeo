@@ -1382,20 +1382,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _routeBook.update { it.copy(races = names) }
         }
         val items = try {
-            // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
-            val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
-                JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500)), true) } }.map { it.await() }.flatten().distinctBy { it.id } }
-            } catch (e: McpException) { emptyList() }
-            val main = garmin.ifEmpty {
-                val days = RouteBook.days(client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", to.toString())))
-                val few = kotlinx.coroutines.sync.Semaphore(3)
-                coroutineScope { days.map { d -> async { few.withPermit { try { RouteBook.ofDay(dayDetail(d.toString()), d, true) } catch (e: McpException) { emptyList() } } } }.map { it.await() } }.flatten().distinctBy { it.id }.sortedByDescending { it.date }
-            }
-            // Fahrten aus Rouvy und Zwift reicht Garmin nicht weiter. Ihre Strecke kann im eingelesenen Garmin-Export stecken; ohne Verbindung zur App bleibt die Liste leer
-            val apps = if (demo.value) emptyList() else coroutineScope { RouteBook.APPS.map { p -> async {
-                try { val o = client.callTool("terra_get_activities", JSONObject().put("provider", p).put("start_date", from.toString()).put("end_date", to.toString()).put("limit", 200)); Tracks.note(o); RouteBook.ofApp(o, p, main) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } } }.map { it.await() } }.flatten()
-            (main + apps).distinctBy { it.id }.sortedByDescending { it.date }
+            routeItems(from, to)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             _routeBook.update { it.copy(listing = false, error = errMsg(e)) }; return
         }
@@ -1418,6 +1405,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } } }
         }
     }
+
+    /** Alle Fahrten und Läufe eines Zeitraums, drinnen wie draußen, jede einmal. */
+    private suspend fun routeItems(from: java.time.LocalDate, to: java.time.LocalDate): List<RouteBook.Item> {
+        // Garmin liefert alles in wenigen Antworten; ohne Garmin kommen die Kennungen Tag für Tag
+        val garmin = try { coroutineScope { RouteBook.chunks(from, to).map { (a, b) -> async { RouteBook.items(client.callTool("garmin_get_activities",
+            JSONObject().put("start_date", a.toString()).put("end_date", b.toString()).put("limit", 500)), true) } }.map { it.await() }.flatten().distinctBy { it.id } }
+        } catch (e: McpException) { emptyList() }
+        val main = garmin.ifEmpty {
+            val days = RouteBook.days(client.callTool("analyze_pattern", JSONObject().put("view", "sessions").put("start", from.toString()).put("end", to.toString())))
+            val few = kotlinx.coroutines.sync.Semaphore(3)
+            coroutineScope { days.map { d -> async { few.withPermit { try { RouteBook.ofDay(dayDetail(d.toString()), d, true) } catch (e: McpException) { emptyList() } } } }.map { it.await() } }.flatten().distinctBy { it.id }.sortedByDescending { it.date }
+        }
+        // Fahrten aus Rouvy und Zwift reicht Garmin nicht weiter. Ihre Strecke kann im eingelesenen Garmin-Export stecken; ohne Verbindung zur App bleibt die Liste leer
+        val apps = if (demo.value) emptyList() else coroutineScope { RouteBook.APPS.map { p -> async {
+            try { val o = client.callTool("terra_get_activities", JSONObject().put("provider", p).put("start_date", from.toString()).put("end_date", to.toString()).put("limit", 200)); Tracks.note(o); RouteBook.ofApp(o, p, main) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } } }.map { it.await() } }.flatten()
+        return (main + apps).distinctBy { it.id }.sortedByDescending { it.date }
+    }
+
+    // ---------- GPX-Dateien den Einheiten zuordnen ----------
+
+    private val _gpxImport = MutableStateFlow<GpxMatch.Import?>(null)
+    val gpxImport: StateFlow<GpxMatch.Import?> = _gpxImport
+
+    /** Liest die Dateien und sucht zu jeder die Einheit: sichere Treffer werden gleich eingetragen, bei den übrigen wählt man selbst. */
+    fun importGpx(uris: List<android.net.Uri>) {
+        if (_gpxImport.value?.running == true || uris.isEmpty()) return
+        _gpxImport.value = GpxMatch.Import(true)
+        viewModelScope.launch {
+            val files = getApplication<Application>().contentResolver
+            val read = withContext(Dispatchers.IO) { uris.map { u ->
+                val name = runCatching { files.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()?.substringBeforeLast('.')?.take(60)
+                GpxMatch.File(name ?: t("Strecke", "Route"), runCatching { files.openInputStream(u)?.use(OwnRoute::read) }.getOrNull()) } }
+            _gpxImport.value = try { GpxMatch.Import(false, matchGpx(read)) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { GpxMatch.Import(false, error = errMsg(e)) }
+        }
+    }
+    internal suspend fun matchGpx(read: List<GpxMatch.File>): List<GpxMatch.Row> {
+        if (read.all { it.route == null }) return read.map { GpxMatch.Row(it, GpxMatch.State.BAD) }
+        val today = java.time.LocalDate.now(); val items = routeItems(today.minusYears(1).plusDays(1), today).toMutableList()
+        // Ältere Aufzeichnungen: nur die Tage um den Beginn nachladen
+        read.mapNotNull { it.day }.filter { it <= today.minusYears(1) && it > today.minusYears(12) }.distinct().forEach { d -> items += routeItems(d.minusDays(1), d.plusDays(1)) }
+        return read.map { f -> val r = f.route ?: return@map GpxMatch.Row(f, GpxMatch.State.BAD)
+            val hit = GpxMatch.find(f.title, r, items.distinctBy { it.id }) { OwnRoute.of(it.id) != null }
+            hit.sure?.let { GpxMatch.Row(f, assign(it, f), it) } ?: GpxMatch.Row(f, if (hit.maybe.isEmpty()) GpxMatch.State.NONE else GpxMatch.State.CHOOSE, options = hit.maybe) }
+    }
+    internal suspend fun assign(x: RouteBook.Item, f: GpxMatch.File): GpxMatch.State {
+        val a = client.callTool("get_activity_detail", JSONObject().put("source_activity_id", x.id).apply { x.source?.let { put("source", it) } }).optJSONObject("activity")
+        // Eine echte Aufzeichnung ist genauer als die Datei
+        if (a != null && a.has("startLat") && !a.isNull("startLat")) return GpxMatch.State.HAS
+        val r = f.route ?: return GpxMatch.State.BAD
+        if (!OwnRoute.add(prefs, x.id, x.km, f.title, r.points)) return GpxMatch.State.FULL
+        // Führt athletedata dieselbe Einheit unter einer anderen Kennung, gilt die Strecke auch dort
+        a?.optString("sourceActivityId")?.takeIf { it.isNotBlank() && it != x.id }?.let { if (OwnRoute.add(prefs, it, x.km, f.title, r.points)) ownRouteChanged(it) }
+        ownRouteChanged(x.id); return GpxMatch.State.ADDED
+    }
+    /** Auswahl bei einer Datei, zu der mehrere Einheiten passen. */
+    fun chooseGpx(row: GpxMatch.Row, x: RouteBook.Item) { val cur = _gpxImport.value?.takeIf { !it.running } ?: return
+        _gpxImport.value = cur.copy(running = true)
+        viewModelScope.launch { var problem: String? = null
+            val done = try { row.copy(state = assign(x, row.file), item = x, options = emptyList()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = errMsg(e); row }
+            _gpxImport.value = cur.copy(running = false, rows = cur.rows.map { if (it === row) done else it }, error = problem) }
+    }
+    fun undoGpx(row: GpxMatch.Row) { val cur = _gpxImport.value?.takeIf { !it.running } ?: return; val x = row.item ?: return
+        OwnRoute.remove(prefs, x.id); ownRouteChanged(x.id); _gpxImport.value = cur.copy(rows = cur.rows.map { if (it === row) it.copy(state = GpxMatch.State.UNDONE) else it }) }
+    fun seenGpx() { if (_gpxImport.value?.running == false) _gpxImport.value = null }
 
     // ---------- Strecken aus dem Garmin-Export ----------
 

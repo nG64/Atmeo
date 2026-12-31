@@ -65,11 +65,12 @@ fun RoutesPictureScreen(vm: AppViewModel, film: Boolean = false, onBack: () -> U
     var span by rememberSaveable { mutableStateOf(RouteBook.Span.YEAR) }
     var again by remember { mutableIntStateOf(0) }
     val tracks by health.athletedata.app.Tracks.entries.collectAsState(); val reading by vm.trackImport.collectAsState()
-    // Nach dem Einlesen des Garmin-Exports noch einmal sammeln
-    LaunchedEffect(span, again, tracks.size, reading?.running == true) { if (reading?.running != true) vm.collectRoutes(span) }
+    val own by health.athletedata.app.OwnRoute.entries.collectAsState(); val gpx by vm.gpxImport.collectAsState()
+    // Nach dem Einlesen des Garmin-Exports oder von GPX-Dateien noch einmal sammeln
+    LaunchedEffect(span, again, tracks.size, reading?.running == true, own, gpx?.running == true) { if (reading?.running != true && gpx?.running != true) vm.collectRoutes(span) }
     val state by vm.routeBook.collectAsState()
     RoutesPictureContent(state, span, onSpan = { span = it }, onRetry = { again++ }, onBack = onBack, film = film,
-        extra = { if (!vm.demo.collectAsState().value) TracksEntry(vm, state.missing) })
+        extra = { if (!vm.demo.collectAsState().value) { GpxEntry(vm); TracksEntry(vm, state.missing) } })
 }
 
 @Composable

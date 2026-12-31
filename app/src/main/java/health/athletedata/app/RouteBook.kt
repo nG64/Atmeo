@@ -6,7 +6,8 @@ import java.time.LocalDate
 
 /** Sammlung der eigenen Strecken für das gemeinsame Bild „Alle Strecken“. Gespeichert wird jede Strecke nur ohne Anfang und Ende. */
 object RouteBook {
-    data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double, /** Rolle oder Laufband: zählt nur mit, wenn es eine Strecke gibt. */ val indoor: Boolean = false)
+    data class Item(val id: String, val source: String?, val date: LocalDate, val sport: String, val name: String, val km: Double, val seconds: Double, val up: Double, /** Rolle oder Laufband: zählt nur mit, wenn es eine Strecke gibt. */ val indoor: Boolean = false,
+        /** Beginn in Sekunden, wenn die Quelle ihn nennt. */ val start: Long? = null)
     enum class Span { QUARTER, YEAR, TWELVE }
 
     data class State(val span: Span? = null, val items: List<Item> = emptyList(), /** Teilstücke je Einheit; leer = nichts zu zeichnen. */ val ways: Map<String, List<List<RouteShape.Point>>> = emptyMap(),
@@ -43,7 +44,7 @@ object RouteBook {
         val d = runCatching { LocalDate.parse(o.optString("local_date").take(10)) }.getOrNull() ?: return@mapNotNull null
         fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() } ?: 0.0
         val km = n("distanceInMeters") / 1000; if (km < 2) return@mapNotNull null
-        Item(id, "garmin", d, sport, GarminRow.name(o), km, n("durationInSeconds"), n("totalElevationGainInMeters"), GarminRow.inside(o))
+        Item(id, "garmin", d, sport, GarminRow.name(o), km, n("durationInSeconds"), n("totalElevationGainInMeters"), GarminRow.inside(o), n("startTimeInSeconds").toLong().takeIf { it > 0 })
     }.distinctBy { it.id }.sortedByDescending { it.date }
 
     /** Apps für die Rolle, die ihre Einheiten nicht über Garmin weitergeben. */
@@ -54,7 +55,7 @@ object RouteBook {
         val id = o.optString("sourceActivityId").ifBlank { return@mapNotNull null }; val d = runCatching { LocalDate.parse(o.optString("date").take(10)) }.getOrNull() ?: return@mapNotNull null
         fun n(k: String) = o.optDouble(k).takeIf { !it.isNaN() } ?: 0.0
         val km = n("distanceMeters") / 1000
-        if (km < 2 || known.any { it.id == id || it.date == d && it.sport == sport && kotlin.math.abs(it.km - km) < 0.03 * km }) null else Item(id, app, d, sport, o.optString("name"), km, n("durationSec"), n("elevationGainM"), true)
+        if (km < 2 || known.any { it.id == id || it.date == d && it.sport == sport && kotlin.math.abs(it.km - km) < 0.03 * km }) null else Item(id, app, d, sport, o.optString("name"), km, n("durationSec"), n("elevationGainM"), true, n("startTimeSec").toLong().takeIf { it > 0 })
     }.distinctBy { it.id }
 
     /** Ohne Garmin: Tage mit Fahrten oder Läufen aus der allgemeinen Einheiten-Liste; Kennungen kommen dann je Tag. */

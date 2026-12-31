@@ -2,6 +2,11 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.70.0 – GPX auswählen, atmeo ordnet zu
+
+- **GPX-Dateien hinzufügen:** Unter „Strecken“ und „Alle Strecken“ wählst du eine oder mehrere Dateien aus, und atmeo findet über Startzeit, Name und Länge die passende Einheit
+- **Du behältst die Kontrolle:** Passen mehrere Einheiten, wählst du selbst. Eine Zuordnung nimmst du mit einem Tipp zurück, und aufgezeichnete Strecken ersetzt die App nie
+
 ## 3.69.1 – Indoor-Strecken im Jahresrückblick
 
 - **Indoor-Strecken zählen mit:** Jahresrückblick, Jahresfilm und „Alle Strecken“ zeichnen jetzt auch Einheiten von der Rolle, wenn es zu ihnen eine Strecke gibt
