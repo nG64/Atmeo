@@ -2,6 +2,27 @@
  "keep_latest": 1,
  "releases": [
   {
+   "version": "3.70.0",
+   "name": "atmeo",
+   "commit": null,
+   "title": "Indoor-Strecken und GPX-Import",
+   "changes": [
+    "GPX-Dateien hinzufügen: Unter „Strecken“ und „Alle Strecken“ wählst du eine oder mehrere Dateien aus, und atmeo findet über Startzeit, Name und Länge die passende Einheit",
+    "Du behältst die Kontrolle: Passen mehrere Einheiten, wählst du selbst. Eine Zuordnung nimmst du mit einem Tipp zurück, und aufgezeichnete Strecken ersetzt die App nie",
+    "Indoor-Strecken zählen mit: Jahresrückblick, Jahresfilm und „Alle Strecken“ zeichnen jetzt auch Einheiten von der Rolle, wenn es zu ihnen eine Strecke gibt",
+    "Eigene GPX-Strecken: Eine Strecke, die du bei einer Einheit hinzugefügt hast, erscheint jetzt auch dort",
+    "Rouvy und Zwift: Fahrten aus diesen Apps bekommen ihre Strecke aus deinem Garmin-Export, wenn sie darin enthalten ist"
+   ],
+   "title_en": "Indoor routes and GPX import",
+   "changes_en": [
+    "Add GPX files: under Routes and All routes you choose one or more files, and atmeo finds the matching session by start time, name and length",
+    "You stay in control: if several sessions match, you choose. You can undo an assignment with one tap, and the app never replaces recorded routes",
+    "Indoor routes count too: the year in review, the year film and All routes now also draw indoor sessions if they have a route",
+    "Your own GPX routes: a route you added to a session now appears there as well",
+    "Rouvy and Zwift: rides from these apps get their route from your Garmin export if it contains them"
+   ]
+  },
+  {
    "version": "3.69.0",
    "name": "atmeo",
    "commit": null,
