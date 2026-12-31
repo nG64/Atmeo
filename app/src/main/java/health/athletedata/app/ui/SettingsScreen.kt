@@ -1,5 +1,7 @@
 package health.athletedata.app.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import health.athletedata.app.readNBytesCompat
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -95,6 +97,7 @@ fun SettingsDialog(
     onToday: (() -> Unit)? = null,
     /** Direkt eine Unterseite öffnen (aus der Suche). */
     start: String? = null,
+    /** Jede Änderung an den Mitteilungen, sofort. */ onNotify: (NotifySettings) -> Unit = {},
     /** Für den Garmin-Export; null = Zeile fehlt (Vorschau). */ vmTracks: health.athletedata.app.AppViewModel? = null,
 ) {
     // Vollbild-Ansicht im App-Fenster statt Dialog: nur dort kommen die Abstände zu Status- und Navigationsleiste
@@ -107,7 +110,7 @@ fun SettingsDialog(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding().imePadding(),
     ) {
-        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday, start = start, vmTracks = vmTracks)
+        SettingsContent(current, notify, onDismiss, onSave, onTest, season, onSaveSeason, pool, onSavePool, onImportPool, fuel, onSaveFuel, wake, onWake, lockAvailable, lock, onLock, onTools, backup, demo, onEndDemo, dataCheck, onCheckData, onToday = onToday, start = start, vmTracks = vmTracks, onNotify = onNotify)
     }
 }
 
@@ -139,6 +142,7 @@ fun SettingsContent(
     onToday: (() -> Unit)? = null,
     /** Direkt eine Unterseite öffnen (aus der Suche). */
     start: String? = null,
+    /** Jede Änderung an den Mitteilungen, sofort. */ onNotify: (NotifySettings) -> Unit = {},
     /** Für den Garmin-Export; null = Zeile fehlt (Vorschau). */ vmTracks: health.athletedata.app.AppViewModel? = null,
 ) {
     var so by remember { mutableStateOf(season) }
@@ -150,9 +154,22 @@ fun SettingsContent(
     var ns by remember { mutableStateOf(notify) }
     var lk by remember { mutableStateOf(lock) }
     val ctx = LocalContext.current
+    // Kein „Speichern“: Schalter gelten sofort, Textfelder beim Verlassen der Seite oder der App
+    var savedNs by remember { mutableStateOf(notify) }; var savedSo by remember { mutableStateOf(season) }; var savedFu by remember { mutableStateOf(fuel) }
+    var savedPool by remember(pool) { mutableStateOf(poolDays) }
+    val sendNotify by androidx.compose.runtime.rememberUpdatedState(onNotify); val sendSeason by androidx.compose.runtime.rememberUpdatedState(onSaveSeason)
+    val sendPool by androidx.compose.runtime.rememberUpdatedState(onSavePool); val sendFuel by androidx.compose.runtime.rememberUpdatedState(onSaveFuel)
+    androidx.compose.runtime.LaunchedEffect(ns) { if (ns != savedNs) { savedNs = ns; sendNotify(ns) } }
+    fun commit() {
+        if (so != savedSo) { savedSo = so; sendSeason(so) }
+        if (poolDays != savedPool) { savedPool = poolDays; sendPool(poolDays) }
+        if (fu != savedFu) { savedFu = fu; sendFuel(fu) }
+    }
     // Unterseite der Einstellungen (null = Übersicht); Zurück führt zur Übersicht
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start) }
     androidx.activity.compose.BackHandler(enabled = page != null) { if (start != null) onDismiss() else page = null }
+    androidx.compose.runtime.DisposableEffect(page) { onDispose { commit() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { commit() }
     // Unterseiten beginnen oben, die Übersicht bleibt, wo sie war
     val overview = rememberScrollState(); val scroll = if (page == null) overview else androidx.compose.runtime.key(page) { rememberScrollState() }
     run {
@@ -179,7 +196,7 @@ fun SettingsContent(
                                 }
                             }
                         }
-                        val onCount = listOf(ns.morning, ns.activities, ns.reminder, ns.warning, ns.weather, ns.bedtime, ns.protein, ns.notes, ns.recap, ns.weekCheck, ns.milestones).count { it }
+                        val onCount = ns.onCount
                         SettingsGroup(t("Allgemein", "General")) {
                             SettingsRow(Sym.Language, t("Sprache", "Language"), if (health.athletedata.app.I18n.lang == "en") "English" else "Deutsch") { page = "lang" }
                             SettingsRow(Sym.Palette, t("Design", "Design"), when (ThemeState.mode) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Automatisch", "Automatic") } +
@@ -244,24 +261,8 @@ fun SettingsContent(
                         "design" -> {
                             DarkCard {
                                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("auto" to t("Automatisch", "Automatic"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")).forEach { (code, label) ->
-                                        androidx.compose.material3.FilterChip(
-                                            selected = ThemeState.mode == code,
-                                            onClick = {
-                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                                ThemeState.save(health.athletedata.app.appPrefs(ctx), code)
-                                            },
-                                            label = { Text(label) },
-                                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                                containerColor = CardBg2, labelColor = TextSecondary,
-                                                selectedContainerColor = TextPrimary, selectedLabelColor = OnText,
-                                            ),
-                                            border = null,
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(6.dp))
+                                DesignTiles(ThemeState.mode) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); ThemeState.save(health.athletedata.app.appPrefs(ctx), it) }
+                                Spacer(Modifier.height(10.dp))
                                 Text(t("„Automatisch“ folgt dem Handy – tagsüber hell, abends dunkel.", "“Automatic” follows your phone – light by day, dark in the evening."),
                                     color = TextSecondary, fontSize = TextSize.Caption)
                                 if (ThemeState.dynamicAvailable) {
@@ -290,7 +291,7 @@ fun SettingsContent(
                         "connect" -> {
                             DarkCard {
                                 Text(t("Dein MCP-API-Key (beginnt mit sk_soma_). Du findest ihn im athletedata-Dashboard unter MCP.", "Your MCP API key (starts with sk_soma_). You'll find it in the athletedata dashboard under MCP."), color = TextSecondary, fontSize = TextSize.Footnote)
-                                if (demo) Text(t("Eintragen und speichern beendet die Demo.", "Entering and saving it ends the demo."), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
+                                if (demo) Text(t("Eintragen und verbinden beendet die Demo.", "Entering it and connecting ends the demo."), color = RecYellow, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
                                     value = key, onValueChange = { key = it }, label = { Text("API-Key") }, singleLine = true,
@@ -408,15 +409,39 @@ fun SettingsContent(
                         "about" -> AboutCard()
                     }
 
-                    AppButton(
-                        onClick = { if (so != season) onSaveSeason(so); if (poolDays != pool) onSavePool(poolDays); if (fu != fuel) onSaveFuel(fu); onSave(key, ns) }, enabled = key.isNotBlank(),
+                    // Nur der Schlüssel braucht einen Knopf: Er soll erst gelten, wenn er vollständig ist
+                    if (page == "connect") AppButton(
+                        onClick = { onSave(key, ns) }, enabled = key.isNotBlank() && key.trim() != current,
                         shape = RoundedCornerShape(Corner.Card),
                         colors = ButtonDefaults.buttonColors(containerColor = TextPrimary, contentColor = OnText),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text(t("Speichern", "Save"), fontWeight = FontWeight.Bold, fontSize = TextSize.Headline) }
+                    ) { Text(t("Verbinden", "Connect"), fontWeight = FontWeight.Bold, fontSize = TextSize.Headline) }
+                    if (page in setOf("notify", "season", "pool", "fuel")) Text(t("Änderungen werden von selbst gespeichert.", "Changes are saved automatically."), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(horizontal = 4.dp))
                     Spacer(Modifier.height(24.dp))
                 }
             }
+        }
+    }
+}
+
+/** Hell, Dunkel und Automatisch als kleine Vorschau; die Farben stehen fest, damit alle drei immer echt aussehen. */
+@Composable
+private fun DesignTiles(mode: String, onPick: (String) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    listOf("auto" to t("Automatisch", "Automatic"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")).forEach { (code, label) ->
+        val on = mode == code
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(Corner.Tile)).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(code) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(Corner.Tile)).border(if (on) 2.dp else 1.dp, if (on) RecGreen else Track, RoundedCornerShape(Corner.Tile))) {
+                val w = size.width; val h = size.height; val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                fun look(dark: Boolean) {
+                    drawRect(Color(if (dark) 0xFF0E1014 else 0xFFF2F3F5)); val x = w * 0.13f
+                    fun bar(y: Float, len: Float, tall: Float, c: Color) = drawRoundRect(c, androidx.compose.ui.geometry.Offset(x, h * y), androidx.compose.ui.geometry.Size(w * len, h * tall), r)
+                    bar(0.14f, 0.42f, 0.09f, Color(if (dark) 0xFFF2F4F7 else 0xFF15181D)); bar(0.33f, 0.74f, 0.26f, Color(if (dark) 0xFF1C2027 else 0xFFFFFFFF)); bar(0.68f, 0.56f, 0.09f, Color(0xFF1FA866))
+                }
+                look(code == "dark")
+                // Automatisch: schräg geteilt, eine Hälfte hell, eine dunkel
+                if (code == "auto") drawContext.canvas.let { c -> c.save(); c.clipPath(androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.62f, 0f); lineTo(w, 0f); lineTo(w, h); lineTo(w * 0.38f, h); close() }); look(true); c.restore() }
+            }
+            Text(label, color = if (on) TextPrimary else TextSecondary, fontSize = TextSize.Footnote, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
         }
     }
 }

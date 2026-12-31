@@ -65,7 +65,7 @@ class OverviewIdeaTest {
     }
 
     @Test fun koerperwerteGegenDenVormonat() {
-        val days = (0L..34L).map { DayPoint(today.minusDays(it), 60.0, 80.0, 70.0, if (it < 7) 48.0 else 52.0, 60.0, if (it < 7) 420.0 else 450.0) }
+        val days = (0L..34L).map { DayPoint(today.minusDays(it), 60.0, 80.0, 70.0, if (today.minusDays(it) >= Season.monday(today)) 48.0 else 52.0, 60.0, if (today.minusDays(it) >= Season.monday(today)) 420.0 else 450.0) }
         val r = Pins.of(Pins.Key.RHR, days, emptyList(), null, today)!!
         assertEquals("48", r.text); assertEquals("▼ 4 zum Vormonat", r.sub); assertEquals(true, r.good)
         val z = Pins.of(Pins.Key.SLEEP, days, emptyList(), null, today)!!

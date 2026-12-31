@@ -155,6 +155,7 @@ class RateWorker(ctx: Context, params: androidx.work.WorkerParameters) : android
         inputData.getString("source")?.let { args.put("source", it) }
         return runCatching { client.callTool("set_activity_feedback", args) }.fold(
             onSuccess = {
+                health.athletedata.app.Rated.mark(prefs, id)
                 Notifier.confirm(applicationContext, notif, t("✓ Bewertung gespeichert", "✓ Rating saved"), t("${inputData.getString("label")} (Anstrengung $rpe von 10)", "${inputData.getString("label")} (effort $rpe of 10)"))
                 Result.success()
             },

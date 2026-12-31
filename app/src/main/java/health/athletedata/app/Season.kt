@@ -151,6 +151,9 @@ data class Season(
             )
         }
 
+        /** Durchschnitt, auf ein Millionstel gerundet: Sonst entscheidet die Reihenfolge beim Addieren, ob aus x,5 auf- oder abgerundet wird. */
+        fun mean(l: List<Double>) = Math.round(l.average() * 1e6) / 1e6
+
         fun dayPoints(rows: List<JSONObject>): List<DayPoint> = rows.mapNotNull { r ->
             val d = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return@mapNotNull null
             fun n(k: String) = r.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }

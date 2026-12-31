@@ -24,19 +24,19 @@ class OverviewLogicTest {
     private fun before(n: Int, km: Double = 40.0, hr: Double? = 140.0, watts: Double? = 180.0) = (1..n).map { OneLine.Past(day.minusDays(it * 3L), "ride", km, km * 2, hr, watts) }
 
     @Test fun lineComparesPulseAtSamePower() {
-        assertEquals("Ruhige Fahrt, Puls 5 Schläge niedriger als sonst bei gleicher Leistung", OneLine.of(ride(40.0, 80, 135, 182), before(4)))
-        assertEquals("Harte Fahrt, Puls 8 Schläge höher als sonst bei gleicher Leistung", OneLine.of(ride(40.0, 80, 148, 182, 0.95), before(4)))
+        assertEquals("Ruhig, Puls 5 Schläge niedriger als sonst bei gleicher Leistung", OneLine.of(ride(40.0, 80, 135, 182), before(4)))
+        assertEquals("Hart, Puls 8 Schläge höher als sonst bei gleicher Leistung", OneLine.of(ride(40.0, 80, 148, 182, 0.95), before(4)))
         // Andere Leistung: kein Pulsvergleich, dafür die Länge
-        assertEquals("Ruhige Fahrt, deine längste seit 8 Wochen", OneLine.of(ride(90.0, 180, 135, 240), before(5)))
-        assertEquals("Ruhige Fahrt, kürzer als deine meisten Fahrten", OneLine.of(ride(20.0, 40, 141, 240), before(5)))
-        assertEquals("Ruhige Fahrt, wie meistens auf ähnlicher Länge", OneLine.of(ride(40.0, 80, 141, 181), before(5)))
+        assertEquals("Ruhig, deine längste seit 8 Wochen", OneLine.of(ride(90.0, 180, 135, 240), before(5)))
+        assertEquals("Ruhig, kürzer als meistens", OneLine.of(ride(20.0, 40, 141, 240), before(5)))
+        assertEquals("Ruhig, so schnell wie meistens", OneLine.of(ride(40.0, 80, 141, 181), before(5)))
     }
     /** Arbeitswege zwischen langen Ausfahrten messen sich an Arbeitswegen. */
     @Test fun lineComparesSimilarLengths() {
         val past = before(5) + (1..4).map { OneLine.Past(day.minusDays(it * 2L), "ride", 11.0 + it * 0.1, 30.0 + it * 0.2, 130.0, 170.0) }
-        assertEquals("Ruhige Fahrt, 3 min schneller als sonst auf ähnlicher Länge", OneLine.of(ride(11.2, 27, null, null), past))
-        assertEquals("Ruhige Fahrt, 5 min länger unterwegs als sonst auf ähnlicher Länge", OneLine.of(ride(11.2, 35, null, null), past))
-        assertEquals("Ruhige Fahrt, wie meistens auf ähnlicher Länge", OneLine.of(ride(11.2, 31, null, null), past))
+        assertEquals("Ruhig, 3 min schneller als sonst", OneLine.of(ride(11.2, 27, null, null), past))
+        assertEquals("Ruhig, 5 min länger unterwegs als sonst", OneLine.of(ride(11.2, 35, null, null), past))
+        assertEquals("Ruhig, so schnell wie meistens", OneLine.of(ride(11.2, 31, null, null), past))
     }
     @Test fun lineStaysSilentWithoutEvidence() {
         assertNull(OneLine.of(ride(40.0, 80, 135, 182), emptyList())); assertNull(OneLine.of(ride(40.0, 80, 135, 182), before(2)))
@@ -47,7 +47,7 @@ class OverviewLogicTest {
     @Test fun runUsesPace() {
         val run = JSONObject().put("activity", JSONObject().put("sportType", "running").put("date", "$day").put("distanceMeters", 10000).put("elapsedSec", 3300).put("avgHr", 150)
             .put("hrZones", JSONObject().put("sums", JSONObject().put("z1+z2", JSONObject().put("pct", 80)).put("z4+z5", JSONObject().put("pct", 2)))))
-        assertEquals("Lockerer Lauf, Puls 4 Schläge niedriger als sonst bei gleichem Tempo", OneLine.of(run, (1..4).map { OneLine.Past(day.minusDays(it * 2L), "run", 8.0, 44.0, 154.0, null) }))
+        assertEquals("Locker, Puls 4 Schläge niedriger als sonst bei gleichem Tempo", OneLine.of(run, (1..4).map { OneLine.Past(day.minusDays(it * 2L), "run", 8.0, 44.0, 154.0, null) }))
     }
 
     // ---------- Heute nach Tageszeit ----------

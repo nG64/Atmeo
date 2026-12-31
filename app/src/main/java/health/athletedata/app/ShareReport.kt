@@ -401,7 +401,7 @@ object ShareReport {
             if (d.totalKm > 0) add(Stat(t("Distanz", "Distance"), int(d.totalKm), "km"))
         })
         val facts = buildList {
-            d.hoursPerWeek?.let { add(Stat(t("Pro Woche", "Per week"), f1(it), "h")) }
+            d.hoursPerWeek?.let { add(Stat(t("Pro Woche", "Per week"), Share.hm(it * 60), "h")) }
             d.sleepAvgMin?.let { add(Stat(t("Ø Schlaf", "Avg sleep"), Share.hm(it), "h")) }
             d.hrvAvg?.let { add(Stat("HRV", f0(it), "ms")) }
             d.best20W?.let { add(Stat(t("Beste 20 min", "Best 20 min"), f0(it), "W")) }
@@ -415,7 +415,7 @@ object ShareReport {
         sports(g, d.sports, 210f, { int(it) }) { key, _ -> km[key]?.takeIf { it > 0 }?.let { dist(key, it) } }?.let { blocks += it }
         val tiles = buildList {
             if (d.longestKm != null) add(Triple(t("Längster Tag", "Longest day") + (d.longestSport?.let { s -> Share.sportNames[s] }?.let { " · $it" } ?: ""), dist(d.longestSport ?: "", d.longestKm).first, dist(d.longestSport ?: "", d.longestKm).second))
-            d.bestWeekHours?.let { add(Triple(t("Stärkste Woche", "Biggest week"), f1(it), "h")) }
+            d.bestWeekHours?.let { add(Triple(t("Stärkste Woche", "Biggest week"), Share.hm(it * 60), "h")) }
             if (d.ctlStart != null && d.ctlEnd != null) add(Triple("Fitness", "${f0(d.ctlStart)} → ${f0(d.ctlEnd)}", ""))
         }
         if (tiles.isNotEmpty()) blocks += Block(50, 138f, 146f, 160f) { y, h ->

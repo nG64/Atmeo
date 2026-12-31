@@ -180,19 +180,6 @@ private fun YearFilmRow(y: health.athletedata.app.YearFilm.Year, onClick: () -> 
     }
 }
 
-/** Zeile, die zum gemeinsamen Bild führt. */
-@Composable
-fun RoutesPictureRow(onClick: () -> Unit) = DarkCard(Modifier.clip(RoundedCornerShape(Corner.Card)).clickable(onClick = onClick)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Route, null, tint = Accent, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t("Alle Strecken in einem Bild", "All routes in one picture"), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold)
-            Text(t("Dein Jahr als Zeichnung, zum Teilen", "Your year as a drawing, ready to share"), color = TextSecondary, fontSize = TextSize.Caption)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-    }
-}
-
 private const val YEAR_FILM = "yearfilm"
 
 /** Inhalt des Teilen-Studios für „Alle Strecken“. */

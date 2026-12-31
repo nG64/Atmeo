@@ -217,8 +217,8 @@ fun TrainingFuelCard(e: TrainingFuel.Eval) {
         Spacer(Modifier.height(6.dp))
         if (e.items.isEmpty()) {
             Text(t("Nichts eingetragen", "Nothing logged"), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.SemiBold)
-            Text(t("Für ${f1(e.minutes / 60)} h wären ${e.targetLo}–${e.targetHi} g Kohlenhydrate pro Stunde gut. Trag beim nächsten Mal ein, was du unterwegs isst und trinkst (z. B. „2 Gels während der Ausfahrt“), dann wertet atmeo es hier aus.",
-                "For ${f1(e.minutes / 60)} h, ${e.targetLo}–${e.targetHi} g carbs per hour would be good. Next time log what you eat and drink on the way (e.g. “2 gels during the ride”) and atmeo evaluates it here."),
+            Text(t("Für ${minutesToHm(e.minutes)} h wären ${e.targetLo}–${e.targetHi} g Kohlenhydrate pro Stunde gut. Trag beim nächsten Mal ein, was du unterwegs isst und trinkst (z. B. „2 Gels während der Ausfahrt“), dann wertet atmeo es hier aus.",
+                "For ${minutesToHm(e.minutes)} h, ${e.targetLo}–${e.targetHi} g carbs per hour would be good. Next time log what you eat and drink on the way (e.g. “2 gels during the ride”) and atmeo evaluates it here."),
                 color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(top = 4.dp))
             return@DarkCard
         }

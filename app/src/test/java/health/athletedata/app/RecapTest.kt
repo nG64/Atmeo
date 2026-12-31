@@ -140,7 +140,7 @@ class RecapTest {
         assertNull(WeekStory.rank(ctx(listOf(3.0, 4.0, 5.0)), START, 5.0))
         // Jahres-Treppe zählt Wochen über ¾, ½, ¼ der besten
         val y = YearRecap.yearStairs(listOf(10.0, 8.0, 6.0, 4.0, 3.0, 2.0, 1.0))!!
-        assertEquals(listOf("10,0 h", "2 Wo.", "3 Wo.", "5 Wo."), y.steps)
+        assertEquals(listOf("10:00 h", "2 Wo.", "3 Wo.", "5 Wo."), y.steps)
     }
 
     @Test fun outlook() {

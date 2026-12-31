@@ -2,6 +2,20 @@
 
 Alle Versionen von atmeo. Die aktuelle APK liegt bei den GitHub-Releases.
 
+## 3.69.0 – Klarer, und bereit für morgen
+
+- **Überall dieselbe Zahl:** Fitness, HRV, Ruhepuls, Schlaf und Gewicht zeigen in der Übersicht und unter „Körper und Trends“ jetzt denselben Wert, den Schnitt dieser Woche
+- **Wie war's?** Nach dem Training fragt „Heute“ einmal nach. Anstrengung antippen, wenn du magst das Gefühl dazu, sichern. Dein Coach bei athletedata bekommt die Bewertung
+- **Tasche und Wecker für morgen:** Die Karte für morgen hat jetzt eine Packliste passend zu Sport und Wetter, die du ergänzen kannst. Die Aufstehzeit gibst du mit einem Tipp an die Uhr-App deines Handys weiter
+- **Einheiten heute:** Erledigtes aus dem Plan steht nur noch einmal da und trägt „Plan erfüllt“. Die Zeilen sind kürzer
+- **Neues Widget „Deine Woche“:** geschafft, geplant und ein Balken je Tag auf dem Startbildschirm
+- **Schnell über das App-Symbol:** Lange drücken und ein Glas Wasser eintragen, einsprechen, die letzte Einheit teilen oder den Plan öffnen
+- **Bestwerte:** Kurve und Tabelle stehen in einer Karte, mit Zahlen direkt an der Kurve
+- **Strecken:** Deine Runden kommen zuerst, mit ihrem Umriss. Bild, Abschnitte und Wind liegen darunter
+- **Zeiten und Farben:** Trainingszeiten stehen einheitlich als Stunden und Minuten da, und die Farben im Balken haben Namen
+- **Einstellungen ohne „Speichern“:** Änderungen gelten von selbst, und beim Design siehst du eine kleine Vorschau
+- **Suche:** Viele gleichnamige Einheiten werden zusammengefasst: deine Runde, die letzte, die schnellste und die weiteste
+
 ## 3.68.0 – Ruhiger und mit Blick auf morgen
 
 - **Deine Woche:** Auf „Heute“ siehst du, wie viel von deiner Trainingswoche geschafft ist und was noch kommt. Ein Tipp öffnet den Plan

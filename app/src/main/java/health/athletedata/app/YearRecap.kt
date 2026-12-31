@@ -63,8 +63,8 @@ object YearRecap {
         fun n(f: Double) = hours.count { it >= best * f }
         val wk = t("Wo.", "wks")
         return RecapStairs(
-            listOf("${f1(best)} h", "${n(0.75)} $wk", "${n(0.5)} $wk", "${n(0.25)} $wk"), 0,
-            t("Stärkste Woche: ${f1(best)} h", "Biggest week: ${f1(best)} h"),
+            listOf("${Share.hm(best * 60)} h", "${n(0.75)} $wk", "${n(0.5)} $wk", "${n(0.25)} $wk"), 0,
+            t("Stärkste Woche: ${Share.hm(best * 60)} h", "Biggest week: ${Share.hm(best * 60)} h"),
             t("Stufen: Wochen mit mehr als ¾, ½ und ¼ davon", "Steps: weeks above ¾, ½ and ¼ of it"),
         )
     }
@@ -78,10 +78,10 @@ object YearRecap {
         val pages = mutableListOf<RecapPage>()
         val hours = t.d("hours") ?: 0.0
         pages += RecapPage(t("Dein Jahr $year", "Your $year"), int(hours), "h",
-            t("${t.optInt("sessions")} Einheiten · ${f1(t.d("hours_per_week") ?: 0.0)} h pro Woche", "${t.optInt("sessions")} sessions · ${f1(t.d("hours_per_week") ?: 0.0)} h per week"),
+            t("${t.optInt("sessions")} Einheiten · ${Share.hm((t.d("hours_per_week") ?: 0.0) * 60)} h pro Woche", "${t.optInt("sessions")} sessions · ${Share.hm((t.d("hours_per_week") ?: 0.0) * 60)} h per week"),
             listOfNotNull(t.d("load")?.let { t("Belastung", "Load") to int(it) }), 0xFFFFC53D, key = "year",
             hero = RecapHero(t("Dein Jahr", "Your year"), "$year", t("Trainingszeit", "Training time"),
-                rank = t.d("hours_per_week")?.let { t("Ø ${f1(it)} h / Woche", "Avg ${f1(it)} h / week") },
+                rank = t.d("hours_per_week")?.let { t("Ø ${Share.hm(it * 60)} h / Woche", "Avg ${Share.hm(it * 60)} h / week") },
                 tiles = listOfNotNull(
                     t("Einheiten", "Sessions") to "${t.optInt("sessions")}",
                     listOf("Ride", "Run", "Swim").mapNotNull { km(t.optJSONObject("by_sport_distance_display")?.optString(it)) }.sum()
@@ -126,10 +126,10 @@ object YearRecap {
         all(summary, older).maxByOrNull { it.d("hours") ?: 0.0 }?.let { w ->
             val start = date(w.optString("week"))
             val bs = w.optJSONObject("by_sport")
-            pages += RecapPage(t("Stärkste Woche", "Biggest week"), f1(w.d("hours") ?: 0.0), "h",
+            pages += RecapPage(t("Stärkste Woche", "Biggest week"), Share.hm((w.d("hours") ?: 0.0) * 60), "h",
                 start?.let { t("Woche ab ${day(it)} · ${w.optInt("sessions")} Einheiten", "Week of ${day(it)} · ${w.optInt("sessions")} sessions") } ?: "",
                 bs?.keys()?.asSequence()?.map { it to (bs.d(it) ?: 0.0) }?.filter { it.second >= 0.1 }?.sortedByDescending { it.second }
-                    ?.map { (s, h) -> (sportName[s] ?: s) to "${f1(h)} h" }?.toList().orEmpty(),
+                    ?.map { (s, h) -> (sportName[s] ?: s) to "${Share.hm(h * 60)} h" }?.toList().orEmpty(),
                 0xFFFF8A3D, key = "bestweek")
         }
 

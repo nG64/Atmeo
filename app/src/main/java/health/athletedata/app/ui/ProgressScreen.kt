@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -116,7 +118,7 @@ fun ProgressScreen(vm: AppViewModel, modifier: Modifier) {
                     else pages.SaveableStateProvider("list") { LoadContent(s, Modifier, { vm.loadProgress(true) }) { val fav by health.athletedata.app.RouteLog.favorites.collectAsState(); val ctx = androidx.compose.ui.platform.LocalContext.current
                         val list = androidx.compose.runtime.remember(it) { Progress.routes(it) }
                         RoutesContent(list, onPicture = { picture = true }, favorites = fav, onFavorite = { r -> health.athletedata.app.RouteLog.toggle(health.athletedata.app.appPrefs(ctx), r) },
-                            shape = { r -> RouteShapeOf(vm, r) }) } }
+                            shape = { r, h -> RouteShapeOf(vm, r, h) }, want = vm.routeOpen.collectAsState().value, onWanted = { vm.routeOpen.value = null }) } }
                 }
                 7 -> GearScreen(vm)
                 6 -> {
@@ -304,12 +306,27 @@ fun InsightsContent(
 
 /** Umriss der Runde aus der letzten Einheit; leer, wenn es keinen gibt. */
 @Composable
-private fun RouteShapeOf(vm: AppViewModel, r: Progress.Route) {
+private fun RouteShapeOf(vm: AppViewModel, r: Progress.Route, height: androidx.compose.ui.unit.Dp) {
     val last = r.rides.last(); val s = androidx.compose.runtime.remember(r) { Progress.Session(last.date.toString(), last.name, last.km, last.minutes, if (r.run) "run" else "ride") }
     val minis by vm.minis.collectAsState()
     LaunchedEffect(s) { vm.mini(s) }
     val m = minis[health.athletedata.app.MiniArt.key(s)]
-    if (m?.kind == health.athletedata.app.MiniArt.Kind.ROUTE) MiniPicture(m, if (r.run) "run" else "ride", 60.dp)
+    if (m?.kind == health.athletedata.app.MiniArt.Kind.ROUTE) MiniPicture(m, if (r.run) "run" else "ride", height)
+    // In der Liste hält ein Symbol den Platz frei
+    else if (height < 60.dp) sport(if (r.run) "run" else "ride").let { IconBadge(it.icon, it.color) }
+}
+
+/** Die drei Werkzeuge rund um Strecken, nebeneinander unter der Liste. */
+@Composable
+internal fun RouteTools(onPicture: (() -> Unit)?, vm: AppViewModel?) {
+    val tools = listOfNotNull(
+        onPicture?.let { Triple(androidx.compose.material.icons.Icons.Filled.Route to Accent, t("Alle Strecken als Bild", "All routes as a picture"), it) },
+        vm?.let { v -> Triple(Icons.Filled.Flag to Teal, t("Eigene Abschnitte", "My segments")) { v.openExtra("segments") } },
+        vm?.let { v -> Triple(Sym.Wind to LoadBlue, t("Wind auf der Runde", "Wind on your loop")) { v.openExtra("wind") } })
+    if (tools.isNotEmpty()) Row(Modifier.fullSpan().fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        tools.forEach { (look, title, go) -> Column(Modifier.weight(1f).fillMaxHeight().card().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go).padding(12.dp)) {
+            IconBadge(look.first, look.second); Text(title, color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp)) } }
+    }
 }
 
 /** „Dez. 2025“: Bei langen Zeiträumen gehört das Jahr dazu. */
@@ -319,10 +336,12 @@ internal fun monthYear(d: java.time.LocalDate): String = d.format(java.time.form
 private fun tempo(kmh: Double, run: Boolean) = if (run) "${health.athletedata.app.RideStream.pace(kmh)} /km" else "${kmh.fmt(1)} km/h"
 
 @Composable
-fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, favorites: Set<String> = emptySet(), onFavorite: ((Progress.Route) -> Unit)? = null, shape: @Composable (Progress.Route) -> Unit = {}, start: Int? = null) {
+fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, favorites: Set<String> = emptySet(), onFavorite: ((Progress.Route) -> Unit)? = null, shape: @Composable (Progress.Route, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> }, start: Int? = null,
+    /** Runde, die gleich offen sein soll (aus der Suche), als „Name|km“. */ want: String? = null, onWanted: () -> Unit = {}) {
     val routes = androidx.compose.runtime.remember(all, favorites) { health.athletedata.app.RouteLog.sort(all, favorites) }
     // Gemerkt wird die Runde selbst: Ein Stern sortiert die Liste um
     var open by rememberSaveable { mutableStateOf(start?.let { routes.getOrNull(it) }?.let { "${it.name}|${it.km}" }) }
+    LaunchedEffect(want) { if (want != null) { open = want; onWanted() } }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val sel = open?.let { k -> routes.firstOrNull { "${it.name}|${it.km}" == k } }
     if (sel != null) {
@@ -339,26 +358,26 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
         return
     }
     pages.SaveableStateProvider("list") { Scroll {
-        onPicture?.let { RoutesPictureRow(it) }
-        LocalVm.current?.let { RideRoutesSlot(it) }
-        DarkCard {
-            Caps(t("Streckenbuch · 12 Monate", "Route book · 12 months"), info = Info.ROUTES)
-            Spacer(Modifier.height(6.dp))
-            Text(t("Runden mit gleichem Namen und ähnlicher Länge, mindestens 3-mal gefahren oder gelaufen. Mit dem Stern bleiben Lieblingsrunden oben.", "Routes with the same name and similar length, done at least 3 times. Star your favourites to keep them on top."), color = TextSecondary, fontSize = TextSize.Footnote)
-        }
+        var all12 by rememberSaveable { mutableStateOf(false) }; val few = 5
         if (routes.isEmpty()) EmptyCard(androidx.compose.material.icons.Icons.Filled.Route, t("Noch keine Lieblingsstrecken", "No favourite routes yet"),
             t("Sobald du eine Runde mindestens 3-mal fährst oder läufst, vergleicht atmeo hier deine Zeiten.", "Once you ride or run a loop at least 3 times, atmeo compares your times here."))
         else DarkCard(padding = 6.dp) {
-            routes.forEachIndexed { i, r ->
-                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                val first = r.rides.first(); val last = r.rides.last()
-                val best = health.athletedata.app.RouteLog.best(r)
-                Row(Modifier.fillMaxWidth().clickable { open = "${r.name}|${r.km}" }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (health.athletedata.app.RouteLog.isFavorite(r, favorites)) Icon(Icons.Filled.Star, t("Lieblingsrunde", "Favourite"), tint = RecYellow, modifier = Modifier.padding(end = 10.dp).size(18.dp))
+            Caps(t("Streckenbuch · 12 Monate", "Route book · 12 months"), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), info = Info.ROUTES)
+            // Ein Rest von einer Runde lohnt das Einklappen nicht
+            val shown = if (all12 || routes.size <= few + 1) routes else routes.take(few)
+            shown.forEachIndexed { i, r -> androidx.compose.runtime.key(r.name, r.km) {
+                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 82.dp, end = 12.dp))
+                val last = r.rides.last(); val best = health.athletedata.app.RouteLog.best(r)
+                Row(Modifier.fillMaxWidth().clickable { open = "${r.name}|${r.km}" }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) { shape(r, 38.dp) }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(r.name.replace("/Offroad-Radfahren", "").replace("-Radfahren", " Rad"), color = TextPrimary, fontSize = TextSize.Body,
-                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("~${kmText(r.km)} · ${r.rides.size}× · ${t("seit", "since")} ${monthYear(first.date)}", color = TextSecondary, fontSize = TextSize.Caption)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.name.replace("/Offroad-Radfahren", "").replace("-Radfahren", " Rad"), color = TextPrimary, fontSize = TextSize.Body,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (health.athletedata.app.RouteLog.isFavorite(r, favorites)) Icon(Icons.Filled.Star, t("Lieblingsrunde", "Favourite"), tint = RecYellow, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        }
+                        Text("${kmText(r.km)} · ${t("${r.rides.size}-mal", "${r.rides.size} times")}", color = TextSecondary, fontSize = TextSize.Caption)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(health.athletedata.app.RideStream.clock(best.minutes * 60), color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.Bold)
@@ -366,13 +385,16 @@ fun RoutesContent(all: List<Progress.Route>, onPicture: (() -> Unit)? = null, fa
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
-            }
+            } }
+            if (routes.size > few + 1) { HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                InlineFold(if (all12) t("Weniger anzeigen", "Show less") else t("Alle ${routes.size} Runden", "All ${routes.size} routes"), all12, Modifier.padding(horizontal = 12.dp)) { all12 = !all12 } }
         }
+        RouteTools(onPicture, LocalVm.current)
     } }
 }
 
 @Composable
-private fun RouteDetail(r: Progress.Route, shape: @Composable (Progress.Route) -> Unit = {}, today: java.time.LocalDate = java.time.LocalDate.now()) = Scroll {
+private fun RouteDetail(r: Progress.Route, shape: @Composable (Progress.Route, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> }, today: java.time.LocalDate = java.time.LocalDate.now()) = Scroll {
     val pts = r.rides.takeLast(10); val best = health.athletedata.app.RouteLog.best(r); val last = r.rides.last()
     val labels = pts.map { "${it.date.dayOfMonth}.${it.date.monthValue}." }
     DarkCard {
@@ -381,7 +403,7 @@ private fun RouteDetail(r: Progress.Route, shape: @Composable (Progress.Route) -
                 Text(r.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
                 Text(t("~${kmText(r.km)} · seit ${monthYear(r.rides.first().date)}", "~${kmText(r.km)} · since ${monthYear(r.rides.first().date)}"), color = TextSecondary, fontSize = TextSize.Footnote)
             }
-            shape(r)
+            shape(r, 60.dp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

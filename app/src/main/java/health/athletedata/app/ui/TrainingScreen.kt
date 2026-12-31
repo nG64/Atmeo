@@ -251,7 +251,7 @@ fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
                 Text("${Math.round(sh.pct)} %", color = when (sh.status) { -1 -> RecYellow; else -> TextPrimary }, fontSize = TextSize.Body, fontFamily = NumberFont,
                     fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
-            Text(t("${sh.hours.fmt(1)} h · Richtwert ${sh.low}–${sh.high} %", "${sh.hours.fmt(1)} h · guide ${sh.low}–${sh.high} %"), color = TextSecondary, fontSize = TextSize.Label,
+            Text(t("${minutesToHm(sh.hours * 60)} h · Richtwert ${sh.low}–${sh.high} %", "${minutesToHm(sh.hours * 60)} h · guide ${sh.low}–${sh.high} %"), color = TextSecondary, fontSize = TextSize.Label,
                 modifier = Modifier.padding(start = 90.dp))
         }
         Spacer(Modifier.height(10.dp))
@@ -260,13 +260,14 @@ fun SportSplitCard(r: health.athletedata.app.SportSplit.Result) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TotalsCard(t: JSONObject) {
     DarkCard {
         Caps("${prettyDate(t.str("from"))} – ${prettyDate(t.str("to"))}")
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric(t("Stunden", "Hours"), t.num("hours").fmt(1), m, sub = t("${t.num("hours_per_week").fmt(1)} pro Woche", "${t.num("hours_per_week").fmt(1)} per week")) },
+            { m -> Metric(t("Stunden", "Hours"), minutesToHm(t.num("hours")?.times(60)), m, sub = t("${minutesToHm(t.num("hours_per_week")?.times(60))} pro Woche", "${minutesToHm(t.num("hours_per_week")?.times(60))} per week")) },
             { m -> Metric(t("Einheiten", "Sessions"), t.num("sessions").fmt(), m) },
             { m -> Metric(t("Belastung", "Load"), t.num("load").fmt(), m, color = LoadBlue, info = Info.LOAD) },
         )
@@ -278,12 +279,13 @@ private fun TotalsCard(t: JSONObject) {
             Spacer(Modifier.height(16.dp))
             StackedBar(entries.map { it.second.toFloat() to sport(it.first).color }, height = 10.dp)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                entries.forEach { (sp, h) ->
+            // Name und Zeit statt nur Prozent: So erklärt sich der Balken von selbst
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                entries.filter { it.second * 60 >= 1 }.forEach { (sp, h) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(sport(sp).color))
-                        Spacer(Modifier.width(4.dp))
-                        Text("${(h / total * 100).fmt()} %", color = TextSecondary, fontSize = TextSize.Label)
+                        Text(sport(sp).name, color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(start = 5.dp, end = 4.dp))
+                        Text("${minutesToHm(h * 60)} h", color = TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -312,16 +314,16 @@ private fun DisciplineCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(st.name, color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
-                Text(t("${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % deiner Zeit", "${d.hours.fmt(1)} h · ${(d.share * 100).fmt()} % of your time"), color = TextSecondary, fontSize = TextSize.Caption)
+                Text(t("${minutesToHm(d.hours * 60)} h · ${(d.share * 100).fmt()} % deiner Zeit", "${minutesToHm(d.hours * 60)} h · ${(d.share * 100).fmt()} % of your time"), color = TextSecondary, fontSize = TextSize.Caption)
             }
             Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
         }
         Spacer(Modifier.height(12.dp))
         MetricRow(
-            { m -> Metric(t("Pro Woche", "Per week"), if (d.kmPerWeek != null) k(d.kmPerWeek) else "${d.hoursPerWeek.fmt(1)} h", m, size = 18,
-                sub = if (d.kmPerWeek != null) "${d.hoursPerWeek.fmt(1)} h" else null) },
+            { m -> Metric(t("Pro Woche", "Per week"), if (d.kmPerWeek != null) k(d.kmPerWeek) else "${minutesToHm(d.hoursPerWeek?.times(60))} h", m, size = 18,
+                sub = if (d.kmPerWeek != null) "${minutesToHm(d.hoursPerWeek?.times(60))} h" else null) },
             { m -> Metric(t("Längster Tag", "Longest day"), k(d.longestKm), m, size = 18, sub = d.longestDate?.let { prettyDate(it) }) },
-            { m -> Metric(t("Gesamt", "Total"), if (d.totalKm != null) k(d.totalKm) else "${d.hours.fmt(1)} h", m, size = 18) },
+            { m -> Metric(t("Gesamt", "Total"), if (d.totalKm != null) k(d.totalKm) else "${minutesToHm(d.hours * 60)} h", m, size = 18) },
         )
         if (target != null && d.longestKm != null) {
             val pct = d.longestKm / target.longestTargetKm
@@ -329,7 +331,7 @@ private fun DisciplineCard(
             Row(Modifier.fillMaxWidth()) {
                 Text(t("Für ${raceName ?: "dein Zielrennen"}", "For ${raceName ?: "your goal race"}"), color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.weight(1f))
                 Text(t("${k(d.longestKm)} von ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %", "${k(d.longestKm)} of ${k(target.longestTargetKm)} · ${(pct * 100).fmt()} %"),
-                    color = if (pct >= 1) RecGreen else TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
+                    color = if (pct >= 1) RecGreen else TextPrimary, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(pct.toFloat(), st.color, height = 6.dp)
@@ -355,7 +357,8 @@ private fun WeeksCard(weeks: List<JSONObject>) {
                 val bySport = w.optJSONObject("by_sport")
                 val segs = bySport?.keys()?.asSequence()?.map { (bySport.num(it) ?: 0.0) to sport(it).color }?.filter { it.first > 0 }?.toList().orEmpty()
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(w.num("hours").fmt(1), color = TextSecondary, fontSize = TextSize.Label)
+                    // Bei vielen Wochen ist für Minuten kein Platz
+                    Text(if (weeks.size > 6) w.num("hours").fmt() else minutesToHm(w.num("hours")?.times(60)), color = TextSecondary, fontSize = TextSize.Label, maxLines = 1, softWrap = false)
                     Spacer(Modifier.height(2.dp))
                     Column(
                         Modifier.fillMaxWidth().fillMaxHeight((((w.num("hours") ?: 0.0) / maxH) * 0.85).toFloat().coerceIn(0.01f, 0.85f))
@@ -421,7 +424,7 @@ private fun HrZonesCard(z: JSONObject) {
     val colors = listOf(Color(0xFF8B929C), LoadBlue, RecGreen, RecYellow, RecRed)
     val names = listOf(t("Regeneration", "Recovery"), t("Grundlage", "Endurance"), t("Tempo", "Tempo"), t("Schwelle", "Threshold"), t("Maximal", "Maximal"))
     DarkCard {
-        Caps(t("Pulszonen · ${z.num("total_hours").fmt(1)} h", "HR zones · ${z.num("total_hours").fmt(1)} h"), info = Info.HR_ZONES)
+        Caps(t("Pulszonen · ${minutesToHm(z.num("total_hours")?.times(60))} h", "HR zones · ${minutesToHm(z.num("total_hours")?.times(60))} h"), info = Info.HR_ZONES)
         Spacer(Modifier.height(10.dp))
         (1..5).forEach { i ->
             val zo = zones.optJSONObject("z$i") ?: return@forEach

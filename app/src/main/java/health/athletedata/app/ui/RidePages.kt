@@ -61,11 +61,6 @@ internal fun rideHits(): List<ExtraHit> = listOf(
     EntryRow(Icons.Filled.Speed, Teal, t("Reifendruck", "Tyre pressure"), t("Startwert für vorne und hinten", "Starting point for front and rear")) { vm.openExtra("tyres") }
 }
 
-/** Oben auf „Fortschritt → Strecken“. */
-@Composable internal fun RideRoutesSlot(vm: AppViewModel) {
-    EntryRow(Icons.Filled.Flag, Teal, t("Eigene Abschnitte", "My segments"), t("Deine Zeiten auf markierten Stücken", "Your times on marked stretches")) { vm.openExtra("segments") }
-    EntryRow(Sym.Wind, LoadBlue, t("Wind auf deiner Runde", "Wind on your loop"), t("Welche Richtung heute besser ist", "Which direction is better today")) { vm.openExtra("wind") }
-}
 
 /** Oben auf „Fortschritt → Bestwerte“. */
 @Composable internal fun RideBestsSlot(vm: AppViewModel) {

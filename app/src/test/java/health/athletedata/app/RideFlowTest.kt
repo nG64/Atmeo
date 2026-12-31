@@ -27,11 +27,11 @@ class RideFlowTest : IdeaBase() {
 
     @Test fun abschnittAnlegenSuchenLoeschen() {
         val vm = demo(); vm.rideKit.put("77", rideHills())
-        show(vm) { ExtraFrame("Strecken", {}) { RideRoutesSlot(vm) } }
+        show(vm) { ExtraFrame("Strecken", {}) { RouteTools(null, vm) } }
         tap("Eigene Abschnitte"); sees("Noch keine Abschnitte")
         vm.openExtra("newsegment:77|garmin"); sees("Name des Abschnitts")
         rule.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("Waldweg"); tap("Abschnitt speichern")
-        sees("Deine Zeiten")
+        sees("DEINE ZEITEN")
         assertEquals(1, vm.rideKit.segments.value.single().tries.size)
         tap("Frühere Einheiten durchsuchen")
         // 40 Einheiten brauchen länger als die übliche Wartezeit
@@ -55,8 +55,8 @@ class RideFlowTest : IdeaBase() {
 
     @Test fun windSeite() {
         val vm = demo()
-        show(vm) { ExtraFrame("Strecken", {}) { RideRoutesSlot(vm) } }
-        tap("Wind auf deiner Runde"); sees("Gerade aus Nordwesten")
+        show(vm) { ExtraFrame("Strecken", {}) { RouteTools(null, vm) } }
+        tap("Wind auf der Runde"); sees("Gerade aus Nordwesten")
         back(); sees("Eigene Abschnitte")
     }
 

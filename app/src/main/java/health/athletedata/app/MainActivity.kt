@@ -114,7 +114,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         I18n.load(appPrefs(this))
         Hidden.load(appPrefs(this))
-        TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this)); Pins.load(appPrefs(this))
+        TodayLayout.load(appPrefs(this)); Detail.load(appPrefs(this)); Pins.load(appPrefs(this)); Bag.load(appPrefs(this)); Rated.load(appPrefs(this))
         Gear.load(appPrefs(this)); RouteLog.load(appPrefs(this))
         MyLook.load(appPrefs(this)); OwnRoute.load(appPrefs(this)); Course.load(appPrefs(this)); OwnGoals.load(appPrefs(this)); Gut.load(appPrefs(this)); CalendarPlan.load(appPrefs(this)); if (Tracks.entries.value.isEmpty()) Tracks.load(applicationContext)
         health.athletedata.app.ui.ThemeState.load(appPrefs(this), this)
@@ -410,9 +410,10 @@ private fun AppBody(vm: AppViewModel, openRequest: String?, onOpened: () -> Unit
                 val leaveDemo = demo && k.isNotBlank()
                 vm.saveSettings(k, n)
                 if (leaveDemo) act?.let { restartFresh(it) }
-                if (n.anyEnabled) askPermissionIfNeeded()
                 showSettings = false
             },
+            // Gilt sofort; nach der Erlaubnis fragt Android nur, wenn etwas neu eingeschaltet wurde
+            onNotify = { n -> val more = n.onCount > ns.onCount; vm.saveSettings(apiKey, n); if (more) askPermissionIfNeeded() },
             onTest = { askPermissionIfNeeded(); vm.sendTestNotification() },
             season = vm.seasonOverrides(),
             onSaveSeason = { vm.saveSeasonOverrides(it) },

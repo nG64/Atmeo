@@ -183,6 +183,7 @@ fun TodayScreen(vm: AppViewModel, modifier: Modifier, onNutrition: () -> Unit = 
                 bedtime = if (java.time.LocalTime.now().hour >= 18) bedtimeTip(vm) else null,
                 week = (vm.plan.collectAsState().value as? health.athletedata.app.Load.Ok)?.value?.sessions, onWeek = { vm.tabNav.value = AppViewModel.TAB_PLAN },
                 lines = oneLines(vm, data.activities),
+                rate = RateUi(vm.rated.collectAsState().value, vm.rate.collectAsState().value, vm::rateToday, vm::rateLater),
                 gear = gearDue(vm), onGear = { vm.progressSection.value = 7; vm.tabNav.value = AppViewModel.TAB_PROGRESS },
                 onCustomize = { open = "layout" },
                 greeting = false, listen = listenUi(vm, data, name, calendar, pool),
@@ -282,6 +283,7 @@ fun TodayContent(
     bedtime: health.athletedata.app.Bedtime.Tip? = null,
     /** Alle Einheiten dieser und der nächsten Woche für „Deine Woche“ und „Morgen vorbereiten“. */ week: List<JSONObject>? = null, onWeek: () -> Unit = {},
     lines: Map<String, String> = emptyMap(),
+    /** „Wie war's?“ nach dem Training; null = fragt nicht. */ rate: RateUi? = null,
     /** Schuhe, Kette oder Rad, die bald fällig sind. */
     gear: List<health.athletedata.app.Gear.Use> = emptyList(), onGear: (() -> Unit)? = null,
     onCustomize: (() -> Unit)? = null,
@@ -315,6 +317,10 @@ fun TodayContent(
             }
             val answer = if (missing) null else health.athletedata.app.Greeting.answer(data.readiness, data.plan, today)
             answer?.let { Box(Modifier.fullSpan()) { DayAnswerCard(it, listen) } }
+            rate?.let { r ->
+                val hidden by health.athletedata.app.Hidden.entries.collectAsState()
+                androidx.compose.runtime.remember(data.activities, sessionDetails, today, r.done, hidden) { toRate(data.activities, sessionDetails, today.toString(), r.done, hidden) }?.let { RateCard(it, r) }
+            }
             raceWeek?.let { RaceWeekCards(it, today) }
             raceReport?.let { RaceReportCard(it, health.athletedata.app.RaceReport.advice(it),
                 t("Rennen ${if (it.race.date == today.minusDays(1)) "gestern" else "vorgestern"}", "Race ${if (it.race.date == today.minusDays(1)) "yesterday" else "two days ago"}")) }
@@ -336,7 +342,7 @@ fun TodayContent(
                 }
                 when (card) {
                     TodayLayout.Card.WEEK -> glance?.let { WeekCard(it, today, onWeek) }
-                    TodayLayout.Card.TOMORROW -> next?.let { TomorrowCard(it, commute?.takeIf { vacationUntil == null }, pool, bedtime, onPlan) }
+                    TodayLayout.Card.TOMORROW -> next?.let { TomorrowCard(it, commute?.takeIf { vacationUntil == null }, pool, bedtime, onOpen = onPlan) }
                     TodayLayout.Card.RACE -> season?.let { Box(Modifier.tourTarget("race")) { SeasonCard(it, onSeason) } }
                     TodayLayout.Card.ORBS -> if (!missing) Box(Modifier.tourTarget("orbs")) {
                         val sleep = health.athletedata.app.MorningData.sleepOfToday(data.sleep, today.toString())
@@ -370,7 +376,7 @@ fun TodayContent(
                         val suggest = androidx.compose.runtime.remember(data.plan, calendar, pool, today, hour, minute, wet, ring) {
                             health.athletedata.app.DayRing.open(data.plan, calendar, pool, today, hour * 60 + minute, wet).filter { ring || it.note != null }.mapNotNull { o -> o.start?.let { s -> o.id to (s to o.note) } }.toMap()
                         }
-                        SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails, today, suggest, lines)
+                        SessionsCard(data.activities, data.plan, refreshing, onOpen, onPlan, sessionDetails, today, suggest, lines, tomorrowShown = next != null && TodayLayout.Card.TOMORROW in shown && (!brief || TodayLayout.Card.TOMORROW in top))
                     }
                     TodayLayout.Card.DAY -> DayPlanCard(calendar, data.plan, pool, today)
                     TodayLayout.Card.WEATHER -> commute?.takeIf { vacationUntil == null }?.let { CommuteCard(it, today) }
@@ -728,11 +734,18 @@ data class Session(
 )
 
 
-private fun extraOf(a: JSONObject?) = listOfNotNull(
-    a?.num("avgHr")?.let { "Ø ${it.fmt()} bpm" },
-    a?.num("avgPower")?.let { "Ø ${it.fmt()} W" },
-    a?.num("trainingLoad")?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") },
-).joinToString(" · ").ifEmpty { null }
+/** Puls und Leistung; wo beides fehlt (Kraft), die Belastung. */
+private fun extraOf(a: JSONObject?) = listOfNotNull(a?.num("avgHr")?.let { "${it.fmt()} bpm" }, a?.num("avgPower")?.let { "${it.fmt()} W" })
+    .ifEmpty { listOfNotNull(a?.num("trainingLoad")?.let { t("Last ${it.fmt()}", "Load ${it.fmt()}") }) }.joinToString(" · ").ifEmpty { null }
+
+/** Die jüngste Einheit von heute ohne Bewertung; [done] wurde schon gefragt. Kurzes unter zehn Minuten zählt nicht. */
+private fun toRate(json: JSONObject?, details: Map<String, JSONObject>, today: String, done: Set<String>, hidden: List<health.athletedata.app.Hidden.Entry>): Session? {
+    val list = sessionsOf(json, details, today)
+    fun raw(id: String) = json?.optJSONObject("activity")?.takeIf { it.str("sourceActivityId") == id } ?: details[id]?.optJSONObject("activity")
+    return list.filter { s -> s.id != null && !health.athletedata.app.Hidden.isHidden(s.id, today, s.name, hidden) && (s.minutes ?: 0.0) >= 10 }
+        .mapNotNull { s -> raw(s.id!!)?.let { s to it } }.maxByOrNull { it.second.num("startTimeSec") ?: 0.0 }
+        ?.takeIf { (s, a) -> s.id !in done && a.num("rpe") == null && a.num("feel") == null }?.first
+}
 
 private fun sessionsOf(json: JSONObject?, details: Map<String, JSONObject> = emptyMap(), today: String = java.time.LocalDate.now().toString()): List<Session> {
     val a = json?.optJSONObject("activity") ?: return emptyList()
@@ -793,19 +806,27 @@ private fun SessionsCard(
     activities: JSONObject?, plan: JSONObject?, refreshing: Boolean,
     onOpen: (Session, String?) -> Unit, onPlan: (JSONObject) -> Unit = {}, details: Map<String, JSONObject> = emptyMap(),
     day: java.time.LocalDate = java.time.LocalDate.now(), suggest: Map<String, Pair<Int, String?>> = emptyMap(), lines: Map<String, String> = emptyMap(),
+    /** Die Einheiten von morgen stehen schon in einer eigenen Karte. */ tomorrowShown: Boolean = false,
 ) {
     val today = day.toString()
     val hidden by health.athletedata.app.Hidden.entries.collectAsState()
     val sessions = sessionsOf(activities, details, today).filterNot { health.athletedata.app.Hidden.isHidden(it.id, today, it.name, hidden) }
     val planned = plan?.optJSONArray("sessions")?.let { arr -> arr.objects() }.orEmpty()
-    val todayPlan = planned.filter { it.str("date") == today }
-    val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }
-    val planByActivity = planned.mapNotNull { p -> p.str("linkedActivityId")?.let { it to (p.str("title") ?: "") } }.toMap()
+    // Eine erledigte Einheit aus dem Plan steht nur einmal da: oben, mit „Plan erfüllt“
+    val match = androidx.compose.runtime.remember(plan, sessions, day) { health.athletedata.app.PlanGlance.match(planned, day, sessions.mapNotNull { s -> s.id?.let { it to s.sport } }) }
+    val todayPlan = match.open
+    val next = planned.firstOrNull { (it.str("date") ?: "") > today && it.str("status") == "planned" && it.str("sport") != "Rest" }?.takeUnless { tomorrowShown && it.str("date") == day.plusDays(1).toString() }
 
     DarkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps(t("Einheiten heute", "Sessions today"), Modifier.weight(1f), info = Info.SESSIONS, area = Area.TRAINING)
-            if (sessions.isNotEmpty()) Caps("${sessions.size} ${if (sessions.size == 1) t("Einheit", "session") else t("Einheiten", "sessions")}", color = TextPrimary)
+            if (sessions.size > 1) {
+                // Gesamt-Distanz ohne Schwimmen (Meter und Kilometer zusammenzählen wäre irreführend); nur Schwimmen → in Metern
+                val swimOnly = sessions.all { health.athletedata.app.Units.isSwim(it.sport) }
+                val totalKm = sessions.filter { swimOnly || !health.athletedata.app.Units.isSwim(it.sport) }.mapNotNull { s -> s.distance?.let { d -> health.athletedata.app.Units.km(d.replace(".", "").replace(",", ".")) } }.sum()
+                Text(listOfNotNull(prettyDuration(sessions.mapNotNull { it.minutes }.sum()), if (totalKm <= 0) null else if (swimOnly) health.athletedata.app.Units.meters(totalKm) else "${totalKm.fmt(1)} km").joinToString(" · "),
+                    color = TextSecondary, fontSize = TextSize.Footnote)
+            }
         }
         if (sessions.isEmpty() && activities == null && refreshing) {
             Spacer(Modifier.height(4.dp))
@@ -814,27 +835,15 @@ private fun SessionsCard(
             Spacer(Modifier.height(10.dp))
             Text(t("Heute noch keine Einheit aufgezeichnet.", "No session recorded yet today."), color = TextSecondary, fontSize = TextSize.Body)
         } else {
-            Spacer(Modifier.height(12.dp))
-            val totalMin = sessions.mapNotNull { it.minutes }.sum()
-            // Gesamt-Distanz ohne Schwimmen (Meter und Kilometer zusammenzählen wäre irreführend); nur Schwimmen → in Metern
-            val swimOnly = sessions.isNotEmpty() && sessions.all { health.athletedata.app.Units.isSwim(it.sport) }
-            val totalKm = sessions.filter { swimOnly || !health.athletedata.app.Units.isSwim(it.sport) }
-                .mapNotNull { s -> s.distance?.let { d -> health.athletedata.app.Units.km(d.replace(".", "").replace(",", ".")) } }.sum()
-            MetricRow(
-                { m -> Metric(t("Dauer", "Duration"), prettyDuration(totalMin), m) },
-                { m -> Metric(t("Distanz", "Distance"), if (totalKm <= 0) "–" else if (swimOnly) health.athletedata.app.Units.meters(totalKm) else "${totalKm.fmt(1)} km", m) },
-                { m -> Metric(t("Sportarten", "Sports"), sessions.map { sport(it.sport).name }.distinct().size.toString(), m) },
-            )
-            Spacer(Modifier.height(8.dp))
-            sessions.forEach { s ->
-                HorizontalDivider(color = Track, thickness = 0.5.dp)
-                val planTitle = s.id?.let { planByActivity[it] }
-                SessionRow(s, inPlan = planTitle != null) { if (s.id != null) onOpen(s, planTitle) }
-                lines[s.id]?.let { Text(it, color = TextPrimary, fontSize = TextSize.Footnote, lineHeight = 18.sp, modifier = Modifier.padding(start = 50.dp, bottom = 12.dp)) }
+            Spacer(Modifier.height(4.dp))
+            sessions.forEachIndexed { i, s ->
+                if (i > 0) HorizontalDivider(color = Track, thickness = 0.5.dp)
+                val planTitle = s.id?.let { match.titles[it] }
+                SessionRow(s, inPlan = planTitle != null, line = lines[s.id]) { if (s.id != null) onOpen(s, planTitle) }
             }
         }
         if (todayPlan.isNotEmpty() || next != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = Track, thickness = 0.5.dp)
             Spacer(Modifier.height(14.dp))
             if (todayPlan.isNotEmpty()) {
@@ -853,25 +862,31 @@ private fun SessionsCard(
     }
 }
 
+/** „28,41 km“ → „28,4 km“; Meter und ganze Zahlen bleiben. */
+private fun shortDistance(d: String): String = Regex("^(\\d+)[.,](\\d+) km$").matchEntire(d)?.let { "${it.groupValues[1]}.${it.groupValues[2]}".toDoubleOrNull() }?.let { "${it.fmt(1)} km" } ?: d
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SessionRow(s: Session, inPlan: Boolean, onClick: () -> Unit) {
+private fun SessionRow(s: Session, inPlan: Boolean, line: String? = null, onClick: () -> Unit) {
     val st = sport(s.sport)
-    Row(Modifier.fillMaxWidth().clickable(enabled = s.id != null, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = s.id != null, onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         // Das Symbol gleitet beim Öffnen in den Kopf der Detailseite
         Box(Modifier.shared(s.id?.let { "act-$it" }).size(38.dp).clip(CircleShape).background(st.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Icon(st.icon, st.name, tint = st.color, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(sourceLabel(s.source), s.distance).joinToString(" · "), color = TextSecondary, fontSize = TextSize.Caption)
-            s.extra?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // Passt „Plan erfüllt“ nicht mehr daneben, rutscht es darunter, statt den Namen zu zerteilen
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(s.name.ifEmpty { st.name }, color = TextPrimary, fontSize = TextSize.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (inPlan) Text(t("Plan erfüllt", "Plan done"), color = RecGreen, fontSize = TextSize.Label, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    modifier = Modifier.align(Alignment.CenterVertically).clip(CircleShape).background(RecGreen.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp))
+            }
+            listOfNotNull(s.distance?.let(::shortDistance), s.extra).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, color = TextSecondary, fontSize = TextSize.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            line?.let { Text(it, color = TextPrimary, fontSize = TextSize.Caption, lineHeight = 17.sp) }
         }
         Spacer(Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
-            if (inPlan) Text("✓ Plan", color = RecGreen, fontSize = TextSize.Caption, fontWeight = FontWeight.SemiBold)
-        }
+        Text(prettyDuration(s.minutes), color = TextPrimary, fontSize = TextSize.Headline, fontWeight = FontWeight.Bold)
         if (s.id != null) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))

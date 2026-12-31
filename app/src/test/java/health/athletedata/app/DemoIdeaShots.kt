@@ -119,6 +119,22 @@ class DemoIdeaShots {
         tap(hasText("Wunschgewicht festlegen") and hasClickAction()); await("Felder", hasText("von kg")); shot("20_gewicht")
     }
 
+    /** Verbesserungen aus 3.69.0 als ganze Seiten. */
+    @Config(qualifiers = "w400dp-h2600dp-xhdpi")
+    @Test fun clearPages() = app {
+        await("Deine Woche", hasText("DEINE WOCHE")); await("Plan erfüllt", hasText("Plan erfüllt")); settle(10); shot("21_heute")
+        assertTrue("Erledigtes nur einmal", count(hasText("Erledigt")) == 0)
+        await("Wie war's", hasText("Wie war's?")); tap(hasText("fordernd") and hasClickAction()); tap(hasText("gut") and hasClickAction()); shot("21_bewerten")
+        tap(hasText("Sichern") and hasClickAction()); val end = System.nanoTime() + 20_000_000_000; while (count(hasText("Wie war's?")) > 0 && System.nanoTime() < end) settle(2); assertTrue("bewertet", count(hasText("Wie war's?")) == 0)
+        tap(hasText("Fortschritt") and hasClickAction()); await("Legende", hasText("Einheiten", substring = true)); settle(10); shot("21_uebersicht")
+        tap(hasText("Bestwerte")); await("Bestwert", hasText("auf Bestwert", substring = true)); settle(6); shot("21_bestwerte"); tap(hasText("Laufen") and hasClickAction()); settle(4); shot("21_bestwerte_lauf")
+        tap(hasText("Strecken") and hasClickAction()); await("Runde", hasText("Arbeitsweg")); repeat(12) { ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS); settle(2) }; shot("21_strecken")
+        tap(desc("Suchen")); await("Suchfeld", hasSetTextAction()); compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("ausfahrt"); await("Runde in der Suche", hasText("RUNDE")); settle(6); shot("21_suche")
+        tap(hasText("anzeigen", substring = true) and hasClickAction()); settle(4); shot("21_suche_offen"); tap(hasText("in 12 Monaten", substring = true) and hasClickAction()); await("Runde offen", hasText("MONAT FÜR MONAT", substring = true))
+        tap(desc("Zurück")); tap(desc("Einstellungen")); tap(hasText("Design") and hasClickAction()); await("Vorschau", hasText("Dunkel")); settle(4); shot("21_design"); assertTrue(count(hasText("Speichern")) == 0)
+        tap(desc("Zurück")); tap(hasText("Benachrichtigungen") and hasClickAction()); settle(4); shot("21_mitteilungen")
+    }
+
     @Test fun weekHasRings() = app {
         tap(hasText("Fortschritt") and hasClickAction()); tap(hasText("Wochenrückblick"), scroll = true); await("Story", desc("Teilen")); tap(desc("Teilen"))
         style("Ringe"); await("Ringe gewählt", hasText("Ringe")); shot("5_woche_ringe")
@@ -148,7 +164,7 @@ class DemoIdeaShots {
         fun find(q: String) { tap(desc("Suchen")); await("Suchfeld", hasSetTextAction()); compose.onAllNodes(hasSetTextAction()).onLast().performTextInput(q); settle(4) }
         // Die Seite unter der Suche kann denselben Text enthalten: Der Treffer liegt obenauf, also zuletzt
         fun hit(title: String) { val m = hasText(title) and hasClickAction(); await(title, m); compose.onAllNodes(m).onLast().performClick(); settle(6) }
-        find("ausfahrt"); await("Einheit gefunden", hasText("Lange Ausfahrt")); shot("11_suche"); tap(hasText("Lange Ausfahrt") and hasClickAction()); await("Einheit offen", desc("Teilen"))
+        find("ausfahrt"); await("Einheit gefunden", hasText("Lange Ausfahrt", substring = true)); shot("11_suche"); await("zusammengefasst", hasText("Zuletzt", substring = true)); tap(hasText("Zuletzt", substring = true) and hasClickAction()); await("Einheit offen", desc("Teilen"))
         await("Ein Satz", androidx.compose.ui.test.hasTestTag("satz")); compose.onNode(androidx.compose.ui.test.hasTestTag("satz")).performScrollTo(); settle(); shot("12_ein_satz"); tap(desc("Zurück")); await("wieder in der Suche", hasSetTextAction()); tap(desc("Zurück"))
         find("material"); hit("Schuhe, Kette und Rad"); await("Knopf", hasText("hinzufügen", substring = true)); Gear.save(appPrefs(RuntimeEnvironment.getApplication()), Gear.Item("x", Gear.Kind.SHOE, "Rote Trainingsschuhe", 0.0, 700, java.time.LocalDate.now().minusDays(90))); await("Kilometer gezählt", hasText("Wochen bei deinem", substring = true)); shot("13_material")
         find("streckenbuch"); hit("Strecken"); await("Runde", hasText("Arbeitsweg")); shot("14_streckenbuch"); tap(hasText("Arbeitsweg")); await("Verlauf", hasText("MONAT FÜR MONAT", substring = true)); shot("15_runde")

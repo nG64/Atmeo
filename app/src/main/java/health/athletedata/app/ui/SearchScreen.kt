@@ -60,11 +60,13 @@ import health.athletedata.app.Progress
 import health.athletedata.app.t
 
 /** Ein Treffer: Zeile mit Symbol; [go] führt hin. */
-class Hit(val icon: ImageVector, val color: Color, val sub: String?, val go: SearchGo)
+class Hit(val icon: ImageVector, val color: Color, val sub: String?, val go: SearchGo, /** Nur bei Einheiten. */ val session: Progress.Session? = null)
 
 /** Wohin ein Treffer führt. */
 sealed interface SearchGo {
     class Session(val date: String, val name: String) : SearchGo
+    /** Eine Runde im Streckenbuch, „Name|km“. */
+    class Route(val key: String) : SearchGo
     class Metric(val metric: KeyMetric) : SearchGo
     class Explain(val info: Info) : SearchGo
     class Settings(val page: String) : SearchGo
@@ -102,7 +104,7 @@ internal fun searchIndex(sessions: List<Progress.Session>, settings: List<Triple
     extraHits().forEach { page(it.title, it.words, it.icon, it.color, "x:${it.key}") }
     KeyMetric.entries.forEach { m -> add(Finder.Entry(VALUES, m.title, "${m.titleDe} ${m.titleEn}", m.info, Hit(m.icon, m.color, t("Verlauf und Durchschnitt", "History and average"), SearchGo.Metric(m)))) }
     sessions.forEach { s -> val sp = sport(s.sport ?: "")
-        add(Finder.Entry(SESSIONS, s.name.ifBlank { sp.name }, "${sp.name} ${s.sport.orEmpty()} ${prettyDate(s.date)} ${s.date}", value = Hit(sp.icon, sp.color, listOfNotNull(prettyDate(s.date), s.km?.let { "${it.fmt(1)} km" }, s.minutes?.let { prettyDuration(it) }).joinToString(" · "), SearchGo.Session(s.date, s.name)))) }
+        add(Finder.Entry(SESSIONS, s.name.ifBlank { sp.name }, "${sp.name} ${s.sport.orEmpty()} ${prettyDate(s.date)} ${s.date}", value = Hit(sp.icon, sp.color, listOfNotNull(prettyDate(s.date), s.km?.let { "${it.fmt(1)} km" }, s.minutes?.let { prettyDuration(it) }).joinToString(" · "), SearchGo.Session(s.date, s.name), s))) }
     settings.forEach { (page, title, words) -> add(Finder.Entry(SETTINGS, title, words, value = Hit(Sym.Tune, TextSecondary, null, SearchGo.Settings(page)))) }
     Info.entries.forEach { i -> add(Finder.Entry(EXPLAIN, i.title, i.titleDe, i.body, Hit(Icons.Outlined.Info, Teal, i.body.replace("\n", " ").trim(), SearchGo.Explain(i)))) }
 }
@@ -121,22 +123,28 @@ fun SearchScreen(vm: AppViewModel, onClose: () -> Unit, onSettings: (String) -> 
     } else pages.SaveableStateProvider("list") {
         androidx.activity.compose.BackHandler(onBack = onClose)
         val sessions = remember(st.list, hidden) { st.list.filterNot { health.athletedata.app.Hidden.isHidden(null, it.date, it.name, hidden) } }
-        SearchContent(sessions, st.loading, onClose = onClose) { go -> when (go) {
+        // Das Streckenbuch liegt meist schon auf dem Handy; für die Suche allein wird es nicht geladen
+        val routes by androidx.compose.runtime.produceState(emptyList<Progress.Route>()) { value = vm.routeBook() }
+        SearchContent(sessions, st.loading, routes = routes, onClose = onClose) { go -> when (go) {
             is SearchGo.Session -> open = "${go.date}|${go.name}"
             is SearchGo.Metric -> open = "metric:${go.metric.name}"
             is SearchGo.Settings -> onSettings(go.page)
             is SearchGo.Page -> onPage(go.key)
+            is SearchGo.Route -> { vm.routeOpen.value = go.key; onPage("progress:4") }
             is SearchGo.Explain -> {}
         } }
     }
 }
 
 @Composable
-fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, start: String = "", focus: Boolean = true, onClose: () -> Unit = {}, onGo: (SearchGo) -> Unit = {}) {
+fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, start: String = "", focus: Boolean = true, routes: List<Progress.Route> = emptyList(), onClose: () -> Unit = {}, onGo: (SearchGo) -> Unit = {}) {
     var q by rememberSaveable { mutableStateOf(start) }; var explain by remember { mutableStateOf<Info?>(null) }
     explain?.let { InfoDialog(it) { explain = null } }
     val index = remember(sessions, health.athletedata.app.I18n.lang) { searchIndex(sessions) }
     val hits = remember(index, q) { Finder.find(q, index) }
+    // Viele gleichnamige Einheiten: zusammenfassen statt sechsmal dasselbe zu zeigen
+    val digest = remember(index, q) { if (q.isBlank()) null else health.athletedata.app.SearchDigest.of(Finder.find(q, index.filter { it.group == SESSIONS }, perGroup = Int.MAX_VALUE).mapNotNull { it.value.session }) }
+    var allOf by rememberSaveable(digest?.name) { mutableStateOf(false) }
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (focus && q.isEmpty()) runCatching { field.requestFocus() } }
     Column(Modifier.fillMaxSize().background(Bg).imePadding().readable()) {
@@ -157,8 +165,13 @@ fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, st
             val groups = shown.groupBy { it.group }.toList().let { l -> if (q.isBlank()) l else l.sortedBy { it.first } }
             items(groups, key = { it.first }) { (g, l) ->
                 Column {
+                    if (g == SESSIONS && digest != null) health.athletedata.app.SearchDigest.route(digest.name, routes)?.let { r -> val best = health.athletedata.app.RouteLog.best(r); val sp = sport(if (r.run) "run" else "ride")
+                        Caps(t("Runde", "Route"), Modifier.padding(start = 4.dp, bottom = 8.dp))
+                        DarkCard(padding = 4.dp) { HitRow(r.name, Hit(sp.icon, sp.color, t("${r.rides.size}-mal in 12 Monaten · Bestzeit ", "${r.rides.size} times in 12 months · best ") + health.athletedata.app.RideStream.clock(best.minutes * 60), SearchGo.Route("${r.name}|${r.km}"))) { onGo(SearchGo.Route("${r.name}|${r.km}")) } }
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(14.dp)) }
                     Caps(if (g == SESSIONS && q.isBlank()) t("Zuletzt", "Recent") else groupName(g), Modifier.padding(start = 4.dp, bottom = 8.dp))
-                    DarkCard(padding = 4.dp) { l.forEachIndexed { i, e -> if (i > 0) androidx.compose.material3.HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 60.dp))
+                    if (g == SESSIONS && digest != null) DigestCards(digest, routes, allOf, { allOf = !allOf }, onGo)
+                    else DarkCard(padding = 4.dp) { l.forEachIndexed { i, e -> if (i > 0) androidx.compose.material3.HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 60.dp))
                         HitRow(e.title, e.value) { (e.value.go as? SearchGo.Explain)?.let { explain = it.info } ?: onGo(e.value.go) } } }
                 }
             }
@@ -167,6 +180,17 @@ fun SearchContent(sessions: List<Progress.Session>, loading: Boolean = false, st
     }
 }
 
+/** Zuletzt, Schnellste und Weiteste; der Rest klappt auf. */
+@Composable
+private fun DigestCards(d: health.athletedata.app.SearchDigest, routes: List<Progress.Route>, open: Boolean, onOpen: () -> Unit, onGo: (SearchGo) -> Unit) = DarkCard(padding = 4.dp) {
+    fun hit(s: Progress.Session) = sport(s.sport ?: "").let { sp -> Hit(sp.icon, sp.color, listOfNotNull(s.km?.let { "${it.fmt(1)} km" }, s.minutes?.let { prettyDuration(it) }).joinToString(" · "), SearchGo.Session(s.date, s.name)) }
+    @Composable fun line() = androidx.compose.material3.HorizontalDivider(color = Track, thickness = 0.5.dp, modifier = Modifier.padding(start = 60.dp))
+    if (health.athletedata.app.SearchDigest.route(d.name, routes) == null) Text("${d.name} · ${d.all.size}×", color = TextSecondary, fontSize = TextSize.Caption, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp))
+    if (!open) d.picks.forEachIndexed { i, (word, s) -> if (i > 0) line(); HitRow("$word: ${prettyDate(s.date)}", hit(s)) { onGo(SearchGo.Session(s.date, s.name)) } }
+    else d.all.take(100).forEachIndexed { i, s -> if (i > 0) line(); HitRow(prettyDate(s.date), hit(s)) { onGo(SearchGo.Session(s.date, s.name)) } }
+    if (d.all.size > d.picks.size) { line(); InlineFold(if (open) t("Weniger anzeigen", "Show less") else t("Alle ${d.all.size} anzeigen", "Show all ${d.all.size}"), open, Modifier.padding(horizontal = 12.dp), onOpen) }
+    d.others.take(3).forEach { s -> line(); HitRow(s.name.ifBlank { sport(s.sport ?: "").name }, hit(s).let { h -> Hit(h.icon, h.color, "${prettyDate(s.date)} · ${h.sub}", h.go) }) { onGo(SearchGo.Session(s.date, s.name)) } }
+}
 
 @Composable
 private fun HitRow(title: String, h: Hit, onClick: () -> Unit) {

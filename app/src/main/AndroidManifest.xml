@@ -7,6 +7,8 @@
     <!-- Video weiter erstellen, wenn man die App verlässt -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Wecker in der Uhr-App des Handys stellen (Karte für morgen) -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Sprachausgabe des Handys finden (Briefing zum Anhören) -->
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application
@@ -80,6 +82,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/next_session_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WeekWidgetReceiver"
+            android:exported="true"
+            android:label="atmeo – Deine Woche">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/week_widget_info" />
         </receiver>
         <receiver
             android:name=".widget.NutritionWidgetReceiver"

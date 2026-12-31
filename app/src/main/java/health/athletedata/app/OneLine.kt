@@ -29,8 +29,8 @@ object OneLine {
         return if (high >= 40) Feel.HARD else if (high >= 18) Feel.BRISK else if (low >= 65) Feel.EASY else Feel.STEADY
     }
 
-    private fun name(sport: String, f: Feel) = if (sport == "ride") when (f) { Feel.EASY -> t("Lockere Fahrt", "Easy ride"); Feel.STEADY -> t("Ruhige Fahrt", "Steady ride"); Feel.BRISK -> t("Zügige Fahrt", "Brisk ride"); Feel.HARD -> t("Harte Fahrt", "Hard ride") }
-        else when (f) { Feel.EASY -> t("Lockerer Lauf", "Easy run"); Feel.STEADY -> t("Ruhiger Lauf", "Steady run"); Feel.BRISK -> t("Zügiger Lauf", "Brisk run"); Feel.HARD -> t("Harter Lauf", "Hard run") }
+    /** Ohne „Fahrt“ oder „Lauf“: Das Symbol daneben sagt es schon. */
+    private fun name(f: Feel) = when (f) { Feel.EASY -> t("Locker", "Easy"); Feel.STEADY -> t("Ruhig", "Steady"); Feel.BRISK -> t("Zügig", "Brisk"); Feel.HARD -> t("Hart", "Hard") }
 
     private fun List<Double>.median() = sorted().let { if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
 
@@ -40,7 +40,7 @@ object OneLine {
         val day = runCatching { LocalDate.parse(a.optString("date").take(10)) }.getOrNull() ?: return null
         val km = a.d("distanceMeters")?.div(1000) ?: return null; val min = Units.seconds(a)?.div(60) ?: return null
         val before = past.filter { it.sport == sport && it.date < day && it.date >= day.minusWeeks(WEEKS) && it.minutes >= 10 }
-        val feel = feel(json, a)?.let { name(sport, it) }; val fact = pulse(sport, a.d("avgHr"), a.d("avgPower"), km / min, before) ?: length(sport, km, min, before)
+        val feel = feel(json, a)?.let { name(it) }; val fact = pulse(sport, a.d("avgHr"), a.d("avgPower"), km / min, before) ?: length(sport, km, min, before)
         if (fact == null && before.size < 3) return null
         val rest = fact ?: t("im üblichen Rahmen der letzten Wochen", "in line with your recent weeks")
         return if (feel != null) "$feel, $rest" else rest.replaceFirstChar { it.uppercase() }
@@ -65,11 +65,10 @@ object OneLine {
         val like = before.filter { abs(it.km - km) <= km * 0.2 }
         if (like.size >= 3) {
             val d = min - km / like.map { it.speed }.median(); val n = Math.round(abs(d)).toInt()
-            return if (n < 1 || abs(d) < min * 0.04) t("wie meistens auf ähnlicher Länge", "as usual for this distance")
-                else if (d < 0) t("$n min schneller als sonst auf ähnlicher Länge", "$n min faster than usual for this distance") else t("$n min länger unterwegs als sonst auf ähnlicher Länge", "$n min longer than usual for this distance")
+            return if (n < 1 || abs(d) < min * 0.04) t("so schnell wie meistens", "as fast as usual")
+                else if (d < 0) t("$n min schneller als sonst", "$n min faster than usual") else t("$n min länger unterwegs als sonst", "$n min longer than usual")
         }
         val x = km / before.map { it.km }.median(); val pct = Math.round(abs(x - 1) * 20).toInt() * 5
-        return if (x >= 1.25) t("$pct % länger als üblich", "$pct% longer than usual") else if (x <= 0.7)
-            if (sport == "ride") t("kürzer als deine meisten Fahrten", "shorter than most of your rides") else t("kürzer als deine meisten Läufe", "shorter than most of your runs") else null
+        return if (x >= 1.25) t("$pct % länger als üblich", "$pct% longer than usual") else if (x <= 0.7) t("kürzer als meistens", "shorter than usual") else null
     }
 }

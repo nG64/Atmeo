@@ -160,7 +160,7 @@ object Nutrition {
                 hours < 3.0 -> Triple(6.0, "langer Trainingstag", "long training day")
                 else -> Triple(7.0, "sehr langer Trainingstag", "very long training day")
             }
-            val h = String.format(I18n.locale, "%.1f", hours)
+            val h = Share.hm(hours * 60)
             Target((w * gkg / 5).roundToInt() * 5.0, t("${fmt(gkg)} g pro kg · $de ($h h)", "${fmt(gkg)} g per kg · $en ($h h)"))
         }
         val need = targets?.optJSONObject("today")?.optJSONObject("targets")?.let { it.d("kcal") ?: it.d("calories") }

@@ -28,8 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -80,12 +80,10 @@ fun BestsContent(c: JSONObject, swim: SwimBests.Summary? = null, storedCss: Doub
     ChipRow(listOf(0 to t("Rad", "Bike"), 1 to t("Laufen", "Run"), 2 to t("Schwimmen", "Swim")), sel, { sel = it }, inset = 0.dp)
     when (sel) {
         0 -> if (ride.isEmpty()) Empty(t("Keine Einheiten mit Leistungsmesser.", "No sessions with a power meter.")) else {
-            CurveCard(t("Leistungskurve", "Power curve"), ride, RideC, pace = false, info = Info.BEST_POWER)
-            RowsCard(t("Rad · Bestwerte 90 Tage", "Bike · bests 90 days"), ride, RideC, pace = false)
+            BestsCard(t("Rad · 90 Tage", "Bike · 90 days"), t("Leistungskurve", "Power curve"), ride, RideC, pace = false, info = Info.BEST_POWER)
         }
         1 -> if (run.isEmpty()) Empty(t("Keine Läufe mit Pace.", "No runs with pace.")) else {
-            CurveCard(t("Pace-Kurve", "Pace curve"), run, RunC, pace = true, info = Info.BEST_PACE)
-            RowsCard(t("Laufen · Bestwerte 90 Tage", "Run · bests 90 days"), run, RunC, pace = true)
+            BestsCard(t("Laufen · 90 Tage", "Run · 90 days"), t("Pace-Kurve", "Pace curve"), run, RunC, pace = true, info = Info.BEST_PACE)
         }
         else -> SwimTiles(swim, storedCss)
     }
@@ -145,72 +143,62 @@ private fun Highlights(ride: List<BestPoint>, run: List<BestPoint>, swim: SwimBe
     }
 }
 
-/** Kurve: 90 Tage als volle Linie, 12 Monate gestrichelt, x logarithmisch nach Dauer. Bei Pace ist „oben“ schneller. */
-@Composable
-private fun CurveCard(title: String, pts: List<BestPoint>, color: Color, pace: Boolean, info: Info) {
-    DarkCard {
-        Caps(title, info = info)
-        Spacer(Modifier.height(10.dp))
-        val all = pts.flatMap { listOfNotNull(it.v90, it.v365) }
-        if (all.size < 2) return@DarkCard
-        val lo = all.min(); val hi = all.max()
-        val xs = pts.map { ln(it.sec.toDouble()) }; val x0 = xs.min(); val x1 = xs.max().coerceAtLeast(x0 + 0.01)
-        val grey = TextSecondary; val track = Track
-        Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = title }) {
-            val w = size.width; val h = size.height
-            fun x(i: Int) = ((xs[i] - x0) / (x1 - x0)).toFloat() * (w - 16f) + 8f
-            fun y(v: Double): Float { val f = ((v - lo) / (hi - lo).coerceAtLeast(1e-6)).toFloat(); return if (pace) 10f + f * (h - 20f) else h - 10f - f * (h - 20f) }
-            for (k in 0..2) drawLine(track, Offset(0f, 10f + k * (h - 20f) / 2), Offset(w, 10f + k * (h - 20f) / 2), 2f)
-            fun line(sel: (BestPoint) -> Double?, c: Color, dashed: Boolean, width: Float) {
-                val p = Path(); var first = true
-                pts.forEachIndexed { i, pt -> sel(pt)?.let { v -> if (first) p.moveTo(x(i), y(v)) else p.lineTo(x(i), y(v)); first = false } }
-                drawPath(p, c, style = Stroke(width, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null))
-            }
-            line({ it.v365 }, grey, true, 4f)
-            line({ it.v90 }, color, false, 7f)
-            pts.forEachIndexed { i, pt ->
-                val a = pt.v90; val b = pt.v365
-                if (a != null && b != null && (if (pace) a <= b + 0.5 else a >= b - 0.5)) drawCircle(Gold, 8f, Offset(x(i), y(a)))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(dur(pts.first().sec), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
-            Text(dur(pts.last().sec), color = TextSecondary, fontSize = TextSize.Label)
-        }
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(14.dp).height(3.dp).background(color)); Text(t("  letzte 90 Tage   ", "  last 90 days   "), color = TextSecondary, fontSize = TextSize.Label)
-            Box(Modifier.width(14.dp).height(3.dp).background(TextSecondary)); Text(t("  12 Monate   ", "  12 months   "), color = TextSecondary, fontSize = TextSize.Label)
-            Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(Corner.Bar)).background(Gold)); Text(t("  Bestwert", "  best"), color = TextSecondary, fontSize = TextSize.Label)
-        }
-    }
-}
+/** Gegen den besten Wert der letzten zwölf Monate: 1 = gleichauf; null, wenn einer fehlt. */
+internal fun ratio(p: BestPoint, pace: Boolean): Double? { val cur = p.v90 ?: return null; val best = p.v365 ?: return null; return if (pace) best / cur else cur / best }
+private fun isBest(r: Double?) = r != null && r >= 0.999
 
+/** Kurve der letzten 90 Tage mit Zahlen an den wichtigsten Dauern, darunter alle Werte in zwei Spalten. Bei Pace ist „oben“ schneller. */
 @Composable
-private fun RowsCard(title: String, pts: List<BestPoint>, color: Color, pace: Boolean) {
-    DarkCard {
-        Caps(title)
-        pts.forEachIndexed { i, p ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Track))
-            val cur = p.v90; val best = p.v365
-            val ratio = if (cur != null && best != null) (if (pace) best / cur else cur / best) else null
-            val isBest = ratio != null && ratio >= 0.999
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(dur(p.sec), color = TextPrimary, fontSize = TextSize.Footnote, modifier = Modifier.width(60.dp))
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    ratio?.let { ProgressBar(it.toFloat(), color) }
-                    Text(when {
-                        isBest -> t("★ Bestwert", "★ Best")
-                        ratio != null -> t("${(ratio * 100).roundToInt()} % vom Bestwert · ", "${(ratio * 100).roundToInt()} % of best · ") + (if (pace) "${pace(best!!)} /km" else "${best!!.roundToInt()} W")
-                        cur == null -> t("in 90 Tagen keiner", "none in 90 days") + (best?.let { " · " + if (pace) "${pace(it)} /km" else "${it.roundToInt()} W" } ?: "")
-                        else -> ""
-                    }, color = if (isBest) Gold else TextSecondary, fontSize = TextSize.Label, fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(top = 3.dp))
-                }
-                Text(cur?.let { if (pace) "${pace(it)} /km" else "${it.roundToInt()} W" } ?: "–", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold)
+private fun BestsCard(title: String, curve: String, pts: List<BestPoint>, color: Color, pace: Boolean, info: Info) = DarkCard {
+    fun text(v: Double) = if (pace) "${pace(v)} /km" else "${v.roundToInt()} W"
+    val now = pts.filter { it.v90 != null }; val best = pts.count { isBest(ratio(it, pace)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Caps(title, Modifier.weight(1f), info = info)
+        if (best > 0) Pill(t("$best von ${pts.size} auf Bestwert", "$best of ${pts.size} at your best"), RecGreen)
+    }
+    if (now.size >= 2) {
+        val lo = now.minOf { it.v90!! }; val hi = now.maxOf { it.v90!! }
+        val xs = now.map { ln(it.sec.toDouble()) }; val x0 = xs.first(); val x1 = xs.last().coerceAtLeast(x0 + 0.01)
+        // Beschriftet: die kürzeste Dauer, dann 20 min und 1 h, sonst die mittlere
+        val marks = (listOf(0) + now.indices.filter { now[it].sec == 1200 || now[it].sec == 3600 }.ifEmpty { listOf(now.size / 2) }).distinct()
+        val measure = androidx.compose.ui.text.rememberTextMeasurer(); val bold = androidx.compose.ui.text.TextStyle(color = TextPrimary, fontSize = TextSize.Footnote, fontWeight = FontWeight.Bold)
+        val small = androidx.compose.ui.text.TextStyle(color = TextSecondary, fontSize = TextSize.Label)
+        Canvas(Modifier.fillMaxWidth().height(158.dp).padding(top = 8.dp).semantics { contentDescription = "$curve: " + now.joinToString { "${dur(it.sec)} ${text(it.v90!!)}" } }) {
+            val w = size.width; val top = 26.dp.toPx(); val bottom = size.height - 24.dp.toPx(); val pad = 6.dp.toPx()
+            fun at(i: Int): Offset { val f = ((now[i].v90!! - lo) / (hi - lo).coerceAtLeast(1e-6)).toFloat().let { if (pace) 1 - it else it }; return Offset(pad + ((xs[i] - x0) / (x1 - x0)).toFloat() * (w - 2 * pad), bottom - f * (bottom - top)) }
+            val path = Path(); now.indices.forEach { i -> at(i).let { if (i == 0) path.moveTo(it.x, it.y) else path.lineTo(it.x, it.y) } }
+            drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            now.indices.forEach { drawCircle(color, 3.5.dp.toPx(), at(it)) }
+            var free = -1f
+            marks.forEach { i ->
+                val p = at(i); val v = measure.measure(text(now[i].v90!!), bold); val d = measure.measure(dur(now[i].sec), small)
+                val x = (p.x + if (i == 0) 9.dp.toPx() else -v.size.width / 2f).coerceIn(0f, w - v.size.width)
+                // Über dem höchsten Stück der Kurve unter der Zahl, damit die Linie nicht durchläuft; die erste steht rechts neben ihrem Punkt
+                val high = now.indices.map(::at).let { l -> (l.zipWithNext().flatMap { (a, b) -> listOf(x, x + v.size.width).filter { it in a.x..b.x }.map { a.y + (b.y - a.y) * (it - a.x) / (b.x - a.x).coerceAtLeast(1f) } } + l.filter { it.x in x..x + v.size.width }.map { it.y }).minOrNull() ?: p.y }
+                if (x > free) { drawText(v, topLeft = Offset(x, (if (i == 0) p.y - v.size.height else high - v.size.height - 6.dp.toPx()).coerceAtLeast(0f))); drawText(d, topLeft = Offset((p.x - d.size.width / 2f).coerceIn(0f, w - d.size.width), size.height - d.size.height)); free = x + v.size.width + 8.dp.toPx() }
             }
         }
-        Text(t("Balken = wie nah am 12-Monats-Bestwert. ★ = aktueller Wert ist auch dein bester der letzten 12 Monate.",
-            "Bar = how close to your 12-month best. ★ = current value is also your best of the last 12 months."), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
+    // Spaltenweise lesen: links die kurzen, rechts die langen Dauern
+    val half = (pts.size + 1) / 2
+    for (r in 0 until half) {
+        Box(Modifier.fillMaxWidth().padding(top = if (r == 0) 8.dp else 0.dp).height(1.dp).background(Track))
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            listOf(pts[r], pts.getOrNull(r + half)).forEach { p -> if (p == null) Spacer(Modifier.weight(1f)) else {
+                val q = ratio(p, pace)
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(dur(p.sec), color = TextSecondary, fontSize = TextSize.Footnote, modifier = Modifier.weight(1f))
+                        Text(p.v90?.let(::text) ?: "–", color = TextPrimary, fontSize = TextSize.Headline, fontFamily = NumberFont, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                    Text(when { isBest(q) -> t("★ Bestwert", "★ Best"); q != null -> t("${(q * 100).roundToInt()} % von ${text(p.v365!!)}", "${(q * 100).roundToInt()}% of ${text(p.v365!!)}")
+                        p.v90 == null && p.v365 != null -> t("davor ${text(p.v365)}", "before ${text(p.v365)}"); else -> "" },
+                        color = if (isBest(q)) RecGreen else TextSecondary, fontSize = TextSize.Label, fontWeight = if (isBest(q)) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.fillMaxWidth())
+                }
+            } }
+        }
+    }
+    Text(t("★ = zugleich dein bester Wert der letzten 12 Monate", "★ = also your best of the last 12 months"), color = TextSecondary, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable

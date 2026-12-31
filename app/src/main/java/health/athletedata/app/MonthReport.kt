@@ -58,7 +58,7 @@ object Compare {
         return RecapPage(t("Vor einem Jahr · KW $week", "A year ago · week $week"), (if (p >= 0) "+" else "") + p, "%",
             t("Trainingszeit gegenüber derselben Woche im Vorjahr.", "Training time compared with the same week last year."),
             listOfNotNull(
-                t("Stunden", "Hours") to "${f1(y.hoursThen)} → ${f1(y.hoursNow)}",
+                t("Stunden", "Hours") to "${Share.hm(y.hoursThen * 60)} → ${Share.hm(y.hoursNow * 60)}",
                 if (y.kmThen != null && y.kmNow != null) t("Kilometer", "Kilometres") to "${y.kmThen.roundToInt()} → ${y.kmNow.roundToInt()}" else null,
                 if (y.ctlThen != null && y.ctlNow != null) "Fitness" to "${y.ctlThen.roundToInt()} → ${y.ctlNow.roundToInt()}" else null,
             ), 0xFF9AA3AD, key = "yearago")
@@ -133,7 +133,7 @@ object MonthReport {
         text(t("Monatsbericht", "Monthly report"), r, 52f, 12f, grey, right = true)
         fun f1(v: Double) = String.format(I18n.locale, "%.1f", v)
         val tiles = listOfNotNull(
-            t("Stunden", "Hours") to f1(d.hours), t("Einheiten", "Sessions") to d.sessions.toString(),
+            t("Stunden", "Hours") to Share.hm(d.hours * 60), t("Einheiten", "Sessions") to d.sessions.toString(),
             d.km?.let { t("Kilometer", "Kilometres") to String.format(I18n.locale, "%,d", it.roundToInt()) },
             if (d.ctlStart != null && d.ctlEnd != null) "Fitness" to "${d.ctlStart.roundToInt()} → ${d.ctlEnd.roundToInt()}" else null,
             d.planPct?.let { "Plan" to "$it %" },
@@ -159,7 +159,7 @@ object MonthReport {
         text(t("Sportarten", "Sports"), l, y, 12f, bold = true); y += 18
         d.sports.take(5).forEach { (k, h) ->
             p.reset(); p.color = Share.sportColors[k] ?: grey; c.drawCircle(l + 5, y - 4, 5f, p)
-            text("${Share.sportNames[k] ?: k}", l + 16, y, 11f); text("${f1(h)} h", r, y, 11f, right = true); y += 18
+            text("${Share.sportNames[k] ?: k}", l + 16, y, 11f); text("${Share.hm(h * 60)} h", r, y, 11f, right = true); y += 18
         }
         y += 10
         if (d.kcal != null || d.proteinPerKg != null) {

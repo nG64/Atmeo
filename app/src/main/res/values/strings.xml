@@ -5,6 +5,7 @@
     <string name="countdown_widget_description">Countdown bis zu deinem Zielrennen</string>
     <string name="nutrition_widget_description">Kalorien, Eiweiß und Trinken von heute, mit Schnell-Eintrag</string>
     <string name="next_session_widget_description">Deine nächste geplante Einheit mit Uhrzeit und Bad-Fenster</string>
+    <string name="week_widget_description">Deine Trainingswoche: geschafft, geplant und ein Balken je Tag</string>
     <string name="mini_countdown_widget_description">Tage bis zum Zielrennen und Fitness</string>
     <string name="last_activity_widget_description">Letzte Einheit als Sticker teilen</string>
 </resources>

@@ -25,7 +25,7 @@ class YearRecapTest {
         assertEquals("338", p[0].big)
         assertEquals("6.304", p.first { it.key == "km" }.big)            // Rad + Laufen + Schwimmen
         assertEquals("161,3", p.first { it.key == "longest" }.big)
-        assertEquals("15,6", p.first { it.key == "bestweek" }.big)      // aus den älteren Wochen
+        assertEquals("15:36", p.first { it.key == "bestweek" }.big)      // aus den älteren Wochen
         assertEquals("+37", p.first { it.key == "fitness" }.big)
         assertEquals("245", p.first { it.key == "ahead" }.big)
     }

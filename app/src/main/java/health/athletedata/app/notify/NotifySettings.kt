@@ -36,7 +36,8 @@ data class NotifySettings(
     fun vacationEnd(today: java.time.LocalDate = java.time.LocalDate.now()): java.time.LocalDate? =
         runCatching { java.time.LocalDate.parse(vacationUntil) }.getOrNull()?.takeIf { !it.isBefore(today) }
 
-    val anyEnabled get() = morning || activities || reminder || warning || weather || recap || weekCheck || milestones || bedtime || protein || notes
+    val onCount get() = listOf(morning, activities, reminder, warning, weather, bedtime, protein, notes, recap, weekCheck, milestones).count { it }
+    val anyEnabled get() = onCount > 0
 
     fun save(p: SharedPreferences) = p.edit()
         .putBoolean("n_morning", morning).putInt("n_morning_hour", morningHour)

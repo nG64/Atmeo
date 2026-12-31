@@ -87,10 +87,11 @@ fun weekly(rows: List<JSONObject>, key: String, from: LocalDate, scale: Double =
     rows.mapNotNull { r ->
         val d = runCatching { LocalDate.parse(r.optString("date")) }.getOrNull() ?: return@mapNotNull null
         val v = r.optDouble(key).takeIf { !it.isNaN() && !r.isNull(key) } ?: return@mapNotNull null
-        if (d.isBefore(from)) null else Season.monday(d) to v * scale
-    }.groupBy({ it.first }, { it.second }).map { (w, v) -> w to v.average() }.sortedBy { it.first }
+        // Das Gewicht aus dem Whoop-Profil ist keine Messung; unter „Deine Werte“ zählt es auch nicht
+        if (d.isBefore(from) || key == "weight" && r.optString("weightSource") == "whoop_profile") null else Season.monday(d) to v * scale
+    }.groupBy({ it.first }, { it.second }).map { (w, v) -> w to Season.mean(v) }.sortedBy { it.first }
 private fun weeklyWeight(days: List<DayPoint>, from: LocalDate) =
-    days.filter { it.weight != null && !it.date.isBefore(from) }.groupBy({ Season.monday(it.date) }, { it.weight!! }).map { (w, v) -> w to v.average() }.sortedBy { it.first }
+    days.filter { it.weight != null && !it.date.isBefore(from) }.groupBy({ Season.monday(it.date) }, { it.weight!! }).map { (w, v) -> w to Season.mean(v) }.sortedBy { it.first }
 
 private fun dayDot(d: LocalDate) = if (I18n.en) dayMonth(d.toString()) else "${d.dayOfMonth}.${d.monthValue}."
 

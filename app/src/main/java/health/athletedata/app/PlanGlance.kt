@@ -51,4 +51,19 @@ object PlanGlance {
         val after = on(day.plusDays(1)); val hard = after.any { s -> Workout.segments(s).filter { it.intensity >= 4 }.sumOf { it.seconds } >= 600 }
         return Next(day, on(day), Nutrition.carbLevel(sum(on(day)), sum(after), hard))
     }
+
+    /** Plan von heute gegen die aufgezeichneten Einheiten: [titles] je Einheit, [open] steht noch unter „Plan für heute“. */
+    class Matched(val titles: Map<String, String>, val open: List<JSONObject>)
+    /** [sessions] sind Id und Sportart. Ist nichts verknüpft, gilt die erste freie Einheit derselben Sportart. */
+    fun match(plan: List<JSONObject>, today: LocalDate, sessions: List<Pair<String, String>>): Matched {
+        val titles = LinkedHashMap<String, String>()
+        plan.forEach { p -> p.optString("linkedActivityId").takeIf { id -> !p.isNull("linkedActivityId") && sessions.any { it.first == id } }?.let { titles[it] = p.optString("title") } }
+        val open = plan.filter { it.optString("date").take(10) == "$today" }.filterNot { p ->
+            if (!done(p) || isRest(p)) return@filterNot false
+            if (!p.isNull("linkedActivityId") && p.optString("linkedActivityId") in titles) return@filterNot true
+            val free = sessions.firstOrNull { (id, sp) -> id !in titles && WeekShareBuilder.sportKey(sp) == WeekShareBuilder.sportKey(p.optString("sport")) }
+            free?.let { titles[it.first] = p.optString("title") } != null
+        }
+        return Matched(titles, open)
+    }
 }

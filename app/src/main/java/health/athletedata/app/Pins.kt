@@ -65,14 +65,18 @@ object Pins {
         return Value(v, unit, if (mean > 0) show(mean).let { (m, u) -> t("sonst Ø $m $u", "usually avg $m $u") } else null, null, line)
     }
 
-    /** Schnitt der letzten sieben Tage gegen die vier Wochen davor; [digits] -1 = Stunden und Minuten. */
+    /**
+     * Schnitt der laufenden Kalenderwoche, genau wie unter „Körper und Trends“, gegen die vier Wochen davor.
+     * Fehlen in dieser Woche noch Werte, zählt die letzte. [digits] -1 = Stunden und Minuten.
+     */
     private fun body(days: List<DayPoint>, today: LocalDate, of: (DayPoint) -> Double?, up: Boolean?, digits: Int, unit: String): Value? {
-        fun mean(from: LocalDate, to: LocalDate) = days.filter { it.date > from && it.date <= to }.mapNotNull(of).takeIf { it.isNotEmpty() }?.average()
-        val now = mean(today.minusDays(7), today) ?: return null; val before = mean(today.minusDays(35), today.minusDays(7))
+        val by = days.filter { it.date <= today }.mapNotNull { d -> of(d)?.let { Season.monday(d.date) to it } }.groupBy({ it.first }, { it.second })
+        val week = by.keys.maxOrNull()?.takeIf { it >= Season.monday(today).minusWeeks(1) } ?: return null; val now = Season.mean(by.getValue(week))
+        val before = (1L..4L).flatMap { by[week.minusWeeks(it)].orEmpty() }.takeIf { it.isNotEmpty() }?.average()
         fun show(v: Double) = when (digits) { -1 -> hm(v); 0 -> Math.round(v).toString(); else -> ShareReport.f1(v) }
         val d = before?.let { now - it }; val small = d != null && show(kotlin.math.abs(d)) == show(0.0)
-        val line = (WEEKS - 1 downTo 0).mapNotNull { w -> val end = today.minusWeeks(w.toLong()); mean(end.minusDays(7), end) }
-        return Value(show(now), unit, when { d == null -> t("Ø 7 Tage", "7-day avg"); small -> t("wie im Vormonat", "same as last month"); else -> (if (d > 0) "▲ " else "▼ ") + show(kotlin.math.abs(d)) + t(" zum Vormonat", " vs last month") },
+        val line = (WEEKS - 1 downTo 0).mapNotNull { by[week.minusWeeks(it.toLong())]?.let(Season::mean) }
+        return Value(show(now), unit, when { d == null -> t("Ø diese Woche", "this week's avg"); small -> t("wie im Vormonat", "same as last month"); else -> (if (d > 0) "▲ " else "▼ ") + show(kotlin.math.abs(d)) + t(" zum Vormonat", " vs last month") },
             if (d == null || small || up == null) null else (d > 0) == up, line)
     }
 }

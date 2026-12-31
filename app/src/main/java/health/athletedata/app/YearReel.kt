@@ -67,7 +67,7 @@ object YearReel {
         listOf("fitness", "bests", "sleep", "plan", "ahead").forEach { k -> page(k)?.let { out += it } }
         out += Scene("end", t("Geschafft", "Done"), facts = listOfNotNull(
             s.totalKm.takeIf { it >= 1 }?.let { t("Kilometer", "Kilometres") to int(it) }, t("Stunden", "Hours") to int(s.hours), t("Einheiten", "Sessions") to "${s.sessions}",
-            s.longestKm?.takeIf { s.longestSport != "swim" }?.let { t("Längster Tag", "Longest day") to "${int(it)} km" }, s.bestWeekHours?.let { t("Stärkste Woche", "Biggest week") to "${ShareReport.f1(it)} h" }).take(4))
+            s.longestKm?.takeIf { s.longestSport != "swim" }?.let { t("Längster Tag", "Longest day") to "${int(it)} km" }, s.bestWeekHours?.let { t("Stärkste Woche", "Biggest week") to "${Share.hm(it * 60)} h" }).take(4))
         return out.filter { it.key !in off }
     }
     private fun int(v: Double) = ShareReport.int(v)

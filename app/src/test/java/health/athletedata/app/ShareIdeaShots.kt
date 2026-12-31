@@ -178,6 +178,20 @@ class ShareIdeaShots {
         shots("wochenringe") { p, h -> PosterCards.weekRings(ctx, own, days, p, h) }
     }
 
+    @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
+    @Test fun weekWidget() {
+        val today = java.time.LocalDate.parse("2026-12-23"); val mon = Season.monday(today)
+        fun s(d: Long, sport: String, min: Int, status: String = "planned") = JSONObject().put("date", "${mon.plusDays(d)}").put("sport", sport).put("targetDurationMin", min).put("status", status)
+        val w = PlanGlance.week(listOf(s(1, "Swim", 40, "completed"), s(1, "Run", 30, "skipped"), s(2, "Ride", 75, "completed"), s(3, "Strength", 40), s(3, "Swim", 33), s(4, "Run", 45), s(5, "Ride", 180), s(6, "Run", 60)), today)
+        val density = ctx.resources.displayMetrics.density; val bars = health.athletedata.app.widget.WeekWidgetSource.bars(w, today)
+        for ((name, wd, h, full) in listOf(listOf("voll", 330, 160, true), listOf("schmal", 200, 130, true), listOf("leer", 330, 120, false))) {
+            val views = kotlinx.coroutines.runBlocking { androidx.glance.appwidget.GlanceRemoteViews().compose(ctx, androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp((wd as Int).toFloat()), androidx.compose.ui.unit.Dp((h as Int).toFloat()))) { health.athletedata.app.widget.WeekContent(if (full as Boolean) w else null, if (full) bars else null) } }.remoteViews
+            val parent = android.widget.FrameLayout(ctx); parent.addView(views.apply(ctx, parent)); val pw = ((wd as Int) * density).toInt(); val ph = ((h as Int) * density).toInt()
+            parent.measure(android.view.View.MeasureSpec.makeMeasureSpec(pw, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(ph, android.view.View.MeasureSpec.EXACTLY)); parent.layout(0, 0, pw, ph)
+            save("widget_woche_$name", Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { parent.draw(android.graphics.Canvas(it)) })
+        }
+    }
+
     /** Das echte Widget (Glance), gezeichnet wie auf dem Startbildschirm. */
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
     @Test fun ringWidget() {

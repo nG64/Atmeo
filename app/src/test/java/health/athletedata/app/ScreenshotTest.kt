@@ -62,6 +62,16 @@ class ScreenshotTest {
         }
     }
 
+    /** Karte für morgen mit Wecker und aufgeklappter Tasche; das Wetter ist nass und kalt. */
+    @Test fun tomorrowWithBag() {
+        val day = java.time.LocalDate.parse("2026-12-24"); val prefs = appPrefs(org.robolectric.RuntimeEnvironment.getApplication())
+        Bag.load(prefs); Bag.addOwn(prefs, "Spindschloss"); listOf("goggles", "swimwear", "towel").forEach { Bag.toggle(prefs, day, it) }
+        fun s(sport: String, title: String, min: Int) = JSONObject().put("date", "$day").put("sport", sport).put("title", title).put("targetDurationMin", min).put("status", "planned")
+        val next = PlanGlance.next(listOf(s("Strength", "Kraft – Beine & Rumpf", 40), s("Swim", "Techniktraining – 1.200 m", 33)), day)
+        shot("0_morgen_mit_tasche") { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { health.athletedata.app.ui.TomorrowCard(next, null, emptyMap(), Bedtime.Tip(java.time.LocalTime.of(21, 50), java.time.LocalTime.of(6, 30), 505, null, null, 0), openBag = true) {} } }
+        Bag.removeOwn(prefs, "own:spindschloss")
+    }
+
     @Test fun rideDetail() = shot("5_einheit_rad") {
         health.athletedata.app.ui.ActivityContent(json("ride_detail.json"))
     }

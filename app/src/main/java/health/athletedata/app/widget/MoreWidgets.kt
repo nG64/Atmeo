@@ -156,6 +156,8 @@ data class LastActivity(val id: String, val source: String?, val name: String, v
             appPrefs(context).edit().putString(KEY, JSONObject().put("id", a.id).put("source", a.source ?: "").put("name", a.name).put("sport", a.sport)
                 .put("date", a.date).put("distance", a.distance ?: "").put("duration", a.duration ?: "").toString()).apply()
             runCatching { LastActivityWidget().updateAll(context) }
+            // „Letzte Einheit teilen“ beim langen Drücken aufs App-Icon meint ab jetzt diese
+            health.athletedata.app.Shortcuts.update(context)
         }
     }
 }
@@ -194,4 +196,5 @@ suspend fun refreshMoreWidgets(context: Context) {
     runCatching { NextSessionWidget().updateAll(context) }
     runCatching { MiniCountdownWidget().updateAll(context) }
     runCatching { RingWidget().updateAll(context) }
+    runCatching { WeekWidget().updateAll(context) }
 }

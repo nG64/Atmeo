@@ -423,7 +423,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     JSONObject().put("start_date", from.toString()).put("end_date", today.plusDays(13).toString()))
                 val w = runCatching { fetch("watch", "list_workouts_on_watch") }.getOrNull()
                 planData(p, w)
-            }.onSuccess { _plan.value = Load.Ok(it) }
+            }.onSuccess { _plan.value = Load.Ok(it); health.athletedata.app.widget.refreshWeekWidget(getApplication()) }
                 .onFailure { e ->
                     val cur = _plan.value
                     _plan.value = if (cur is Load.Ok) cur.copy(refreshing = false) else Load.Error(errMsg(e))
@@ -700,6 +700,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val strength: StateFlow<Load<JSONObject>> = _strength
     private val _routes = MutableStateFlow<Load<JSONObject>>(Load.Idle)
     val routes: StateFlow<Load<JSONObject>> = _routes
+    /** Runde, die der Tab „Strecken“ gleich öffnen soll („Name|km“). */
+    val routeOpen = MutableStateFlow<String?>(null)
+    /** Das Streckenbuch, soweit es ohne Laden da ist; in der Demo immer. */
+    suspend fun routeBook(): List<Progress.Route> = withContext(Dispatchers.Default) { runCatching {
+        Progress.routes((_routes.value as? Load.Ok)?.value ?: cached("routes")?.first ?: if (demo.value) client.callTool("garmin_get_activities", JSONObject().put("start_date", java.time.LocalDate.now().minusYears(1).toString()).put("end_date", java.time.LocalDate.now().toString()).put("limit", 500)) else null)
+    }.getOrDefault(emptyList()) }
 
     // ---------- Auswertungen: 80/20, Belastungsbalance, Effizienz ----------
 
@@ -1125,6 +1131,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetFeedback() { _feedback.value = Load.Idle }
+
+    // „Wie war's?“ auf Heute: ein eigener Zustand, damit die Seite der Einheit nichts davon mitbekommt
+    private val _rate = MutableStateFlow<Load<String>>(Load.Idle)
+    val rate: StateFlow<Load<String>> = _rate
+    val rated: StateFlow<Set<String>> = Rated.ids
+
+    fun rateToday(id: String, source: String?, rpe: Int, feel: Int?) {
+        _rate.value = Load.Loading
+        viewModelScope.launch {
+            _rate.value = runCatching {
+                val args = JSONObject().put("source_activity_id", id).put("rpe", rpe)
+                source?.takeIf { it.isNotBlank() }?.let { args.put("source", it) }; feel?.let { args.put("feel", it) }
+                client.callToolText("set_activity_feedback", args)
+                activityCache[id]?.optJSONObject("activity")?.apply { put("rpe", rpe); feel?.let { put("feel", it) } }
+                Rated.mark(prefs, id)
+            }.fold({ Load.Idle }, { Load.Error(errMsg(it)) })
+        }
+    }
+    fun rateLater(id: String) { _rate.value = Load.Idle; Rated.mark(prefs, id) }
 
     // ---------- Einheit im Detail ----------
 
@@ -1563,6 +1588,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onShow(tab: Int) {
+        // Über das App-Icon eingetragene Gläser stehen nur in den Einstellungen
+        drinks.value = Hydration.loadEntries(prefs)
         when (tab) {
             TAB_TODAY -> {
                 loadToday(force = stale("today", 5))

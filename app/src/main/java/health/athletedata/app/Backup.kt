@@ -64,6 +64,7 @@ object Backup {
             if (has("shopping_")) t("Einkaufsliste", "Shopping list") else null,
             if (has("own_goals")) t("Eigene Ziele", "Your goals") else null,
             if (has("race_courses")) t("Rennstrecken", "Race courses") else null,
+            if (has("bag_own")) t("Eigene Sachen für die Tasche", "Your own bag items") else null,
             if (has("pins")) t("Angepinnte Werte", "Pinned values") else null,
             if (has("today_layout", "today_top")) t("Karten auf „Heute“", "Cards on Today") else null,
             if (has("tri_est_", "pred_hist_")) t("Verlauf der Schätzungen", "Estimate history") else null,
